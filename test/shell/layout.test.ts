@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   backdropRunning, backdropStatePath, chooseMonitor, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
-  readBackdropState, rendererUrl, type BackdropMonitor
+  readBackdropState, rendererUrl, gpuReport, softwareDrawn, type BackdropMonitor
 } from '../../src/shell/layout.ts';
 
 const dp3: BackdropMonitor = { name: 'DP-3', x: 0, y: 0, width: 1920, height: 1080, primary: true, visualizer: { geometry: '1920x270+0+810', running: true } };
@@ -166,5 +166,25 @@ describe('shell layout', () => {
     expect(rendererUrl('http://127.0.0.1:6620/', 'overlay')).to.equal('http://127.0.0.1:6620/?mode=overlay');
     expect(rendererUrl('http://127.0.0.1:6620/', 'window')).to.equal('http://127.0.0.1:6620/');
     expect(rendererUrl('http://127.0.0.1:6620/', 'overlay', true)).to.equal('http://127.0.0.1:6620/?mode=overlay&words=estimate');
+  });
+});
+
+describe('the shell\'s report of drawing without the GPU', () => {
+  it('counts anything but an enabled gpu_compositing as software, and no status as unknown', () => {
+    expect(softwareDrawn({ gpu_compositing: 'enabled' })).to.equal(false);
+    expect(softwareDrawn({ gpu_compositing: 'enabled_on' })).to.equal(false);
+    expect(softwareDrawn({ gpu_compositing: 'disabled_software' })).to.equal(true);
+    expect(softwareDrawn({ gpu_compositing: 'unavailable_software' })).to.equal(true);
+    expect(softwareDrawn({})).to.equal(false);
+    expect(softwareDrawn(null)).to.equal(false);
+  });
+
+  it('says so at the start only in software, and again only when it changes', () => {
+    expect(gpuReport({ gpu_compositing: 'enabled' }, null)).to.deep.equal({ software: false, line: null });
+    const start = gpuReport({ gpu_compositing: 'disabled_software' }, null);
+    expect(start).to.deep.equal({ software: true, line: 'drawing without the GPU (gpu_compositing: disabled_software)' });
+    expect(gpuReport({ gpu_compositing: 'disabled_software' }, true).line).to.equal(null);
+    expect(gpuReport({ gpu_compositing: 'enabled' }, true)).to.deep.equal({ software: false, line: 'drawing with the GPU again' });
+    expect(gpuReport({ gpu_compositing: 'unavailable_software' }, false).line).to.match(/^drawing without the GPU/);
   });
 });

@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-04
+
+### Added
+
+- The shell says on stderr when Chromium draws without the GPU (`sleeve shell: drawing without the GPU (gpu_compositing:
+  disabled_software)`), and when the GPU comes back. A broken GL driver, such as NVIDIA's userspace upgraded under the
+  loaded kernel module, leaves a moving cover to one CPU core, which stutters at 1440p; backdrop 3.20.0 notifies and keeps
+  its covers still when it sees the line.
+
 ## [0.54.0] - 2026-11-28
 
 ### Added

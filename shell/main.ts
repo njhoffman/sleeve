@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
-  backdropRunning, backdropStatePath, chooseMonitor, chooseOverlay, formatGeometry, overlayColors, overlayGeometry, parseMonitors,
+  backdropRunning, backdropStatePath, chooseMonitor, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
   parseShellArgs, readBackdropState, rendererUrl, waitForBackdrop, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
@@ -266,7 +266,18 @@ function openWindow(options: ShellOptions): BrowserWindow {
   return window;
 }
 
+// Says on stderr when Chromium draws in software, and when that changes (a GPU process that crashed falls back to it);
+// backdrop matches the line and keeps its covers still
+let software: boolean | null = null;
+function reportGpu(): void {
+  const report = gpuReport(app.getGPUFeatureStatus() as unknown as Record<string, string>, software);
+  software = report.software;
+  if (report.line) log(report.line);
+}
+app.on('gpu-info-update', () => { if (app.isReady()) reportGpu(); });
+
 app.whenReady().then(async () => {
+  reportGpu();
   let options: ShellOptions;
   try {
     options = parseShellArgs(process.argv.slice(2));

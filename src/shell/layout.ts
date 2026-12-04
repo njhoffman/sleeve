@@ -284,3 +284,21 @@ export function overlayColors(state: BackdropState | null, window: number): Over
   }
   return null;
 }
+
+// Whether Chromium composites in software, from app.getGPUFeatureStatus(): anything but an enabled gpu_compositing
+// ('disabled_software', 'unavailable_software', ...). Unknown (no status yet) is not software.
+export function softwareDrawn(status: Partial<Record<string, string>> | null | undefined): boolean {
+  const compositing = status?.gpu_compositing;
+  return typeof compositing === 'string' && compositing !== '' && !compositing.startsWith('enabled');
+}
+
+// The stderr line for a change in how the shell draws, or null when nothing changed; backdrop matches the first
+// (docs/specs/sleeve.md in backdrop). before: the last state reported, null at the start (where only software is told)
+export function gpuReport(status: Partial<Record<string, string>> | null | undefined, before: boolean | null): { software: boolean; line: string | null } {
+  const software = softwareDrawn(status);
+  if (software === (before ?? false)) return { software, line: null };
+  return {
+    software,
+    line: software ? `drawing without the GPU (gpu_compositing: ${status?.gpu_compositing})` : 'drawing with the GPU again'
+  };
+}
