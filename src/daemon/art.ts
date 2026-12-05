@@ -83,7 +83,8 @@ export class CoverArt {
     return true;
   }
 
-  // The track's cover, looked for once while it is among the last few
+  // The track's cover, looked for once while it is among the last few. A look that failed for now (the network, a timeout,
+  // the CDN's 5xx or 429) answers no cover but is not kept, so the next request looks again.
   cover(track: PlayingTrack): Promise<Picture | null> {
     const known = this.kept.get(track.key);
     if (known) {
@@ -91,7 +92,10 @@ export class CoverArt {
       this.kept.set(track.key, known);
       return known;
     }
-    const found = this.find(track).catch(() => null);
+    const found: Promise<Picture | null> = this.find(track).catch(() => {
+      if (this.kept.get(track.key) === found) this.kept.delete(track.key);
+      return null;
+    });
     this.kept.set(track.key, found);
     while (this.kept.size > KEEP) this.kept.delete(this.kept.keys().next().value!);
     return found;
@@ -115,6 +119,10 @@ export class CoverArt {
   private async download(url: string): Promise<Picture | null> {
     const response = await this.fetch(url, { headers: { 'User-Agent': this.userAgent }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     const length = Number(response.headers.get('content-length') ?? 0);
+    if (response.status >= 500 || response.status === 429) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error(`cover download answered ${response.status}`);
+    }
     if (!response.ok || !response.body || length > MAX_BYTES) {
       await response.body?.cancel().catch(() => {});
       return null;

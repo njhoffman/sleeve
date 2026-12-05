@@ -95,6 +95,26 @@ describe('cover art', () => {
     expect(cancelled).to.equal(2);
   });
 
+  it('looks again after a download that failed for now, and not after a definitive answer', async () => {
+    let answer: () => Response | Promise<Response> = () => new Response('busy', { status: 503 });
+    let asked = 0;
+    const art = new CoverArt({ tags: tags(null), fetch: (async () => { asked++; return answer(); }) as typeof globalThis.fetch });
+    const playing = track({ key: 'sp', artUrl: 'https://example.com/cover' });
+    expect(await art.cover(playing)).to.equal(null);
+    answer = () => { throw new TypeError('fetch failed'); };
+    expect(await art.cover(playing)).to.equal(null);
+    answer = () => new Response(new Uint8Array(PNG));
+    expect(await art.cover(playing)).to.deep.equal({ format: 'image/png', data: new Uint8Array(PNG) });
+    expect(await art.cover(playing)).to.not.equal(null);
+    expect(asked).to.equal(3);
+    // Not found is an answer: kept
+    const missing = track({ key: 'gone', artUrl: 'https://example.com/gone' });
+    answer = () => new Response('no', { status: 404 });
+    expect(await art.cover(missing)).to.equal(null);
+    expect(await art.cover(missing)).to.equal(null);
+    expect(asked).to.equal(4);
+  });
+
   it('looks a track up once while it is among the last few', async () => {
     const reader = tags({ format: 'image/png', data: PNG });
     const art = new CoverArt({ tags: reader });
