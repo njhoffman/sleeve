@@ -570,9 +570,12 @@ out of the words once they are there.
       3s | off`.
       Done in 0.70.0: `countIn` (view.ts), dots over the next line, `--lyrics-count-in` (3s default, or off); after 5 s
       without singing, counted from the line before's end or a blank line; the song's first line too. Page only.
-- [ ] **Backing vocals.** (p3) [feature] (added 2026-12-04) Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
+- [x] **Backing vocals.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 02:33) Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
       sung over or after the lead. Draw them smaller and dimmer, and check whether richsync or the lyricsfile marks
       them, or the singer of a duet part, more precisely than the parentheses.
+      Done in 0.72.0: neither source marks them (lyricsfile keys: text, start_ms, end_ms, words; richsync: ts, te, l, x),
+      so balanced parentheses it is (`backingParts`, `backingWords` in view.ts). In 500 LRCLIB records 4.6% of lines have
+      them: 737 at the end, 259 whole lines, 72 at the start (some of those credits, "(Hit-Boy)", dimmed alike).
 - [x] **Where the timing came from.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 01:45) Nothing shows whether the words are timed by the source,
       estimated, or not at all. A small mark in the pick panel and `sleeve now` (`words: musixmatch`, `estimated`), and
       `wordsFrom` in `sleeve lyrics --json`.

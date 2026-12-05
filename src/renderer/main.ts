@@ -5,7 +5,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
-import { candidateEntries, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { backingParts, backingWords, candidateEntries, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -726,7 +726,7 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
       div.classList.add('worded');
       div.append(...wordNodes(line, wordElements[at]));
     } else {
-      div.textContent = line.text;
+      div.append(...backingParts(line.text).map(part => part.backing ? Object.assign(document.createElement('span'), { className: 'backing', textContent: part.text }) : document.createTextNode(part.text)));
     }
     if (line.translation) {
       const translation = document.createElement('span');
@@ -744,10 +744,12 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
 // A word drawn twice: the line's color underneath, and a full-color copy over it clipped to how much is sung
 // (--fill), so the fill sweeps through the word while its shadow stays whole underneath
 function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
-  return wordTexts(line).flatMap((text, at) => {
+  const texts = wordTexts(line);
+  const backing = backingWords(texts);
+  return texts.flatMap((text, at) => {
     const word = text.trimEnd();
     const element = elements[at];
-    element.className = 'word';
+    element.className = backing[at] ? 'word backing' : 'word';
     const fill = document.createElement('span');
     fill.className = 'fill';
     fill.setAttribute('aria-hidden', 'true');

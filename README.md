@@ -223,6 +223,8 @@ across its area, along the top edge for a `top-*` position and the bottom one ot
   --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded) or #rrggbb, as given */
   --lyrics-sung-color: auto;     /* the current line's words as they are sung: auto (--lyrics-color) or #rrggbb, as given */
   --lyrics-sung-glow: 0px;       /* a glow around the words sung in their color, this wide */
+  --lyrics-backing-size: 0.8em;  /* backing vocals, the parts of a line in parentheses: smaller (1em: as the line) */
+  --lyrics-backing-opacity: 0.7; /* and dimmer (1: as the line) */
   --lyrics-weight: 700;          /* every line's weight; also --lyrics-current-weight for the current line alone */
   --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
 }

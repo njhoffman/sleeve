@@ -658,3 +658,43 @@ export function singingWord(fills: number[]): number {
   }
   return -1;
 }
+
+// Backing vocals: neither LRCLIB's lyricsfile nor Musixmatch's richsync marks them, so a line's parenthesized parts
+// ("(Come up to meet you)", a whole line in parentheses, an echo "(mine)") are taken as backing, parentheses included.
+// Only balanced pairs count; an unclosed "(" is left as it is. Outermost parts only, nested ones inside them.
+function backingMask(text: string): boolean[] {
+  const mask = Array.from(text, () => false);
+  const open: number[] = [];
+  for (let at = 0; at < text.length; at++) {
+    if (text[at] === '(') open.push(at);
+    else if (text[at] === ')' && open.length) {
+      const start = open.pop()!;
+      if (!open.length) mask.fill(true, start, at + 1);
+    }
+  }
+  return mask;
+}
+
+// A line's text in runs, each backing or not; [{ text, backing: false }] for a line without any
+export function backingParts(text: string): Array<{ text: string; backing: boolean }> {
+  const mask = backingMask(text);
+  const parts: Array<{ text: string; backing: boolean }> = [];
+  Array.from(text).forEach((char, at) => {
+    const last = parts.at(-1);
+    if (last && last.backing === mask[at]) last.text += char;
+    else parts.push({ text: char, backing: mask[at] });
+  });
+  return parts;
+}
+
+// For each of a line's word pieces (lines.ts wordTexts), whether it is backing: its first letter inside a backing part
+export function backingWords(texts: string[]): boolean[] {
+  const mask = backingMask(texts.join(''));
+  let at = 0;
+  return texts.map(text => {
+    const lead = text.length - text.trimStart().length;
+    const backing = text.trim() !== '' && mask[at + lead] === true;
+    at += text.length;
+    return backing;
+  });
+}

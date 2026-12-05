@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { backingParts, backingWords, candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -492,6 +492,19 @@ describe('renderer view', () => {
     expect(tintPixels([10, 20, 30, 255], 'none')).to.deep.equal([10, 20, 30, 255]);
     const white = Array.from({ length: 16 }, () => [255, 255, 255, 255]).flat();
     expect(coverColors(tintPixels(white, '#0086ff'), { opacity: 1, dim: 0, base: [0, 0, 0] }).background).to.equal('#0086ff');
+  });
+
+  it('takes a line\'s balanced parts in parentheses as backing vocals, by runs and by word', () => {
+    expect(backingParts('Eardrums de-virginized (mine)')).to.deep.equal([{ text: 'Eardrums de-virginized ', backing: false }, { text: '(mine)', backing: true }]);
+    expect(backingParts('(Come up to meet you)')).to.deep.equal([{ text: '(Come up to meet you)', backing: true }]);
+    // Nested inside one part; an unclosed one left as it is
+    expect(backingParts('a (b (c) d) e (open')).to.deep.equal([{ text: 'a ', backing: false }, { text: '(b (c) d)', backing: true }, { text: ' e (open', backing: false }]);
+    expect(backingParts('no parentheses')).to.deep.equal([{ text: 'no parentheses', backing: false }]);
+    expect(backingParts('')).to.deep.equal([]);
+    expect(backingWords(['What ', 'you ', '(You\'re ', 'a ', 'mug)'])).to.deep.equal([false, false, true, true, true]);
+    expect(backingWords(['(Hit-Boy)'])).to.deep.equal([true]);
+    // Leading space before a word, and a word glued to its echo, which counts as the lead
+    expect(backingWords([' ', ' (oh)', 'mine(mine)'])).to.deep.equal([false, true, false]);
   });
 
   it('marks the candidates with word times, and where they come from', () => {

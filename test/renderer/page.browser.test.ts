@@ -453,6 +453,29 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('draws backing vocals, a line\'s parts in parentheses, smaller and dimmer, words and whole lines alike', async () => {
+    const lines = [{ time: 0, text: 'first' }, { time: 4000, text: 'Just a word of advice (advice)' }, { time: 30_000, text: '(Come up to meet you)' }];
+    answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
+    await session.refresh();
+    type Sized = { document: { querySelectorAll(selector: string): ArrayLike<{ textContent: string; className: string }> }; getComputedStyle(element: unknown): { fontSize: string; opacity: string } };
+    const sizes = (page: Page, selector: string) => page.evaluate(found => {
+      const root = globalThis as unknown as Sized;
+      return Array.from(root.document.querySelectorAll(found)).map(each => ({ text: each.textContent, backing: each.className.includes('backing'), size: parseFloat(root.getComputedStyle(each).fontSize), opacity: Number(root.getComputedStyle(each).opacity) }));
+    }, selector);
+    // Words estimated: the current line's words, the echo backing
+    const worded = await open('?words=estimate');
+    await worded.page.waitForSelector('#lines .line.current .word.backing');
+    const words = (await sizes(worded.page, '#lines .line.current .word')).map(word => ({ ...word, text: word.text.slice(0, word.text.length / 2) }));
+    expect(words.map(word => [word.text, word.backing])).to.deep.equal([['Just', false], ['a', false], ['word', false], ['of', false], ['advice', false], ['(advice)', true]]);
+    expect(words[5].size).to.be.closeTo(words[0].size * 0.8, 0.5);
+    expect(words[5].opacity).to.equal(0.7);
+    // Whole lines: the parts as spans, a line all in parentheses one of them
+    const plain = await open(`?lyrics-words=none&style=${encodeURIComponent('--lyrics-backing-opacity:0.5')}`);
+    await plain.page.waitForSelector('#lines .line .backing');
+    expect((await sizes(plain.page, '#lines .line .backing')).map(part => [part.text, part.opacity])).to.deep.equal([['(advice)', 0.5], ['(Come up to meet you)', 0.5]]);
+    for (const each of [worded, plain]) expect(each.problems).to.deep.equal([]);
+  });
+
   it('colors the words sung with --lyrics-sung-color and its glow, filled or underlined', async () => {
     type Painted = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown, pseudo?: string): { color: string; textShadow: string; backgroundColor: string } };
     const style = encodeURIComponent('--lyrics-sung-color:#ff4000;--lyrics-sung-glow:6px');

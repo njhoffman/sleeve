@@ -70,6 +70,8 @@
   --lyrics-sung-glow: 0px;       /* a glow around the words sung in their color, this wide */
   --lyrics-count-in: 3s;         /* after 5 s or more without singing, three dots over the next line fill in turn over its
                                     last seconds: 3s, 2.5s, 800ms, or off */
+  --lyrics-backing-size: 0.8em;  /* backing vocals, a line's parts in parentheses: their size against the line's */
+  --lyrics-backing-opacity: 0.7; /* and how much of their color shows; 1em and 1 draw them as the rest of the line */
   --lyrics-weight: 700;          /* every line's font weight */
   --lyrics-current-weight: var(--lyrics-weight);
   --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
@@ -466,6 +468,7 @@ html[data-lyrics-words="underline"] .line.current .word::after {
   background: currentColor;
   border-radius: 0.04em;
 }
+.line .backing { font-size: var(--lyrics-backing-size); opacity: var(--lyrics-backing-opacity); }
 .line .translation { display: block; font-size: 0.55em; font-weight: 500; opacity: 0.75; }
 
 .unsynced .line { color: var(--text); transform: none; font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.75); }
