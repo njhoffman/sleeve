@@ -44,6 +44,7 @@ sleeve now --once --json                       # the same with the lyrics, for s
 sleeve line                                    # the line playing, printed each time it changes, for status bars
 sleeve line --between ' '                      # the same, with this instead of an empty line during a synced track's gaps
 sleeve line --word                             # the word being sung, for lyrics with word times (the line for the rest)
+sleeve line --split                            # KIND<TAB>SUNG<TAB>REST for a bar that colors the words sung: KIND words or lines
 sleeved                                        # the daemon: serve what plays to displays (sleeve daemon)
 sleeve cache                                   # how many answers are stored, by provider (also --json)
 sleeve cache clear --not-found                 # forget "no lyrics" answers so those tracks are asked again

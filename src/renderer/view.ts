@@ -1,5 +1,5 @@
 import type { LyricLine, Lyrics, LyricsResult, ScoredCandidate } from '../core/types.ts';
-import { wordSource, wordTimings } from '../now/lines.ts';
+import { lyricsTiming, wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { isLyricsArea, LYRICS_ALIGNS, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
@@ -58,11 +58,8 @@ export function status(state: NowState, connected: boolean, estimate = false): S
 // The panel's badge by the times: how the lyrics shown are timed. words (their own or borrowed), words est. (the page
 // estimates them, ?words=estimate), lines, or unsynced; '' with no lyrics to show (nothing found, instrumental, marked)
 export function syncBadge(state: NowState, estimate = false): string {
-  const best = state.result?.best;
-  if (!best || best.lyrics.instrumental || !best.lyrics.lines.length) return '';
-  if (!best.lyrics.synced) return 'unsynced';
-  const source = wordSource(best, estimate);
-  return source === 'estimated' ? 'words est.' : source ? 'words' : 'lines';
+  const timing = lyricsTiming(state.result?.best);
+  return timing === 'lines' && estimate ? 'words est.' : timing ?? '';
 }
 
 // The scroll position for unsynced lyrics: how far through the track playback is, 0 to 1

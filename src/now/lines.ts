@@ -40,6 +40,16 @@ export function wordSource(candidate: ScoredCandidate, estimate = false): string
   return estimate && candidate.lyrics.synced && !candidate.lyrics.instrumental ? 'estimated' : null;
 }
 
+// How lyrics are timed: words (word times of their own or borrowed, on any line), lines, unsynced; null for nothing to
+// time (instrumental, no lines). For the page's badge and `sleeve line --split`.
+export type LyricsTiming = 'words' | 'lines' | 'unsynced';
+
+export function lyricsTiming(candidate: ScoredCandidate | null | undefined): LyricsTiming | null {
+  if (!candidate || candidate.lyrics.instrumental || !candidate.lyrics.lines.length) return null;
+  if (!candidate.lyrics.synced) return 'unsynced';
+  return candidate.lyrics.lines.some(line => line.words?.length) ? 'words' : 'lines';
+}
+
 // Word-by-word timing for the line playing. A line with its own word times (enhanced LRC) uses them; any other line
 // can have them estimated: the line split at its spaces, its time spread over the words by their length. A line that
 // says when it ends (`end`) ends its last word, or the estimate, there; otherwise ends are capped at MAX_MS_PER_CHAR per
@@ -140,6 +150,18 @@ export function wordAt(result: LyricsResult | null, positionMs: number): string 
   const timings = wordTimings(current.line, result!.offsetMs, nextLineTime(result, positionMs));
   const started = timings.filter(timing => timing.start <= positionMs);
   return started.length ? started.at(-1)!.text.trim() : '';
+}
+
+// The line playing at positionMs split where singing has got to: sung, the words already started, and rest, those still
+// to come, so sung + rest is the line. Only by the line's own word times: a line without them is all rest, as is the
+// time before its first word. null with no line playing.
+export function splitAt(result: LyricsResult | null, positionMs: number): { sung: string; rest: string } | null {
+  const current = lineAt(result, positionMs);
+  if (!current.line?.text.trim()) return null;
+  if (!current.line.words?.length) return { sung: '', rest: current.line.text };
+  const timings = wordTimings(current.line, result!.offsetMs, nextLineTime(result, positionMs));
+  const started = timings.filter(timing => timing.start <= positionMs).length;
+  return { sung: timings.slice(0, started).map(timing => timing.text).join(''), rest: timings.slice(started).map(timing => timing.text).join('') };
 }
 
 // Every word of synced lyrics as the page fills it: start and end (ms, the offset applied), its line (an index into

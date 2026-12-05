@@ -134,6 +134,44 @@ describe('sleeve line', () => {
     expect(out).to.deep.equal(['one', 'two', 'plain line', 'three']);
   });
 
+  it('splits the line at the word being sung with --split, saying how the lyrics are timed', async function () {
+    this.timeout(5000);
+    const lines = [
+      { time: 0, text: 'one\ttwo', words: [{ time: 0, text: 'one\t' }, { time: 400, text: 'two' }] },
+      { time: 800, text: 'plain line' },
+      { time: 1200, text: 'three', words: [{ time: 1200, text: 'three' }] }
+    ];
+    const best = { ...candidate, lyrics: { synced: true, instrumental: false, lines } };
+    await startDaemon(0, { ...result, best, candidates: [best] });
+    running = lineCommand({ socket: socketPath, split: true }, { out: text => out.push(text), err: text => err.push(text) }, { signal: stopped.signal, reconnectMs: 10 });
+    await until(() => out.length > 0);
+    player.set(playing(0));
+    await until(() => out.includes('words\tthree\t'), 3000);
+    // Tabs in the lyrics as spaces; a line without word times all rest, though the lyrics have some
+    expect(out).to.deep.equal(['words\tone \ttwo', 'words\tone two\t', 'words\t\tplain line', 'words\tthree\t']);
+    await lineCommand({ split: true, word: true }, { out: () => {}, err: () => {} }).then(() => expect.fail('ran'), error => expect(error.message).to.equal('--split and --word do not go together'));
+  });
+
+  it('gives lines-only lyrics as lines with --split, --between\'s text before the first, and nothing for unsynced ones', async function () {
+    this.timeout(5000);
+    await startDaemon(0, { ...result, best: { ...candidate, lyrics: { ...candidate.lyrics, lines: [{ time: 100_000, text: 'late' }] } } });
+    running = lineCommand({ socket: socketPath, split: true, between: '...' }, { out: text => out.push(text), err: text => err.push(text) }, { signal: stopped.signal, reconnectMs: 10 });
+    await until(() => out.length > 0);
+    player.set(playing(100_500));
+    await until(() => out.length > 1);
+    expect(out).to.deep.equal(['lines\t\t...', 'lines\t\tlate']);
+    await stopDaemon();
+    stopped.abort();
+    await running;
+    stopped = new AbortController();
+    out.length = 0;
+    const plain = { ...candidate, lyrics: { synced: false, instrumental: false, lines: [{ time: null, text: 'words' }] } };
+    await startDaemon(0, { ...result, best: plain, candidates: [plain] });
+    running = lineCommand({ socket: socketPath, split: true }, { out: text => out.push(text), err: text => err.push(text) }, { signal: stopped.signal, reconnectMs: 10, seen: event => events.push(event) });
+    await until(() => events.includes('reply'));
+    expect(out.filter(Boolean)).to.deep.equal([]);
+  });
+
   it('waits for sleeved, saying so once, and clears the line when it goes away and follows it back', async () => {
     start();
     await until(() => err.length > 0);

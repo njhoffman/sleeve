@@ -151,6 +151,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .option('--between <text>', 'print this instead of an empty line while the track has synced lyrics but no line is playing')
     .option('--word', 'print the word being sung, for lyrics with word times (the line for the rest)')
+    .option('--split', 'for a bar that draws the line itself: KIND<TAB>SUNG<TAB>REST on every change, KIND words or lines, SUNG the words already sung (by word times only)')
     .action(async (options: LineOptions) => {
       setExit(await lineCommand(options, io));
     });

@@ -1,6 +1,7 @@
 import { DaemonClient } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { lineAt, wordAt } from '../now/lines.ts';
+import { lineAt, lyricsTiming, splitAt, wordAt } from '../now/lines.ts';
+import type { LyricsResult } from '../core/types.ts';
 import { positionAt } from '../players/clock.ts';
 import type { Io } from './lyrics.ts';
 
@@ -10,6 +11,11 @@ import type { Io } from './lyrics.ts';
 // restarts, so it waits for sleeved and comes back to it rather than exiting; only a signal ends it. With --word, the
 // word being sung instead, for lines with word times of their own (the whole line for the rest), worked out here from
 // the playback every WORD_TICK_MS, the line too (so the two never disagree): sleeved sends lines, not words.
+//
+// --split is for a bar that draws the line itself (polybar's sleeve-line.sh): KIND<TAB>SUNG<TAB>REST on every change,
+// KIND how the lyrics are timed (words or lines; unsynced lyrics have no line playing, so an empty line as ever), SUNG the words already started and
+// REST the rest, by the line's own word times only (all of it in REST without them), worked out every WORD_TICK_MS.
+// Tabs in lyrics become spaces. With no line: --between's text as REST while the lyrics are synced, else an empty line.
 
 export const RECONNECT_MS = 2000;
 export const WORD_TICK_MS = 50;
@@ -18,6 +24,7 @@ export interface LineOptions {
   socket?: string;
   between?: string;
   word?: boolean;
+  split?: boolean;
 }
 
 export interface LineDeps {
@@ -44,7 +51,19 @@ const pause = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => 
   signal.addEventListener('abort', done, { once: true });
 });
 
+const untabbed = (text: string) => text.replace(/\t/g, ' ');
+
+// The --split line for the state now: KIND, SUNG and REST; '' for nothing to show
+function splitLine(result: LyricsResult | null, positionMs: number | null, between: string): string {
+  const timing = lyricsTiming(result?.best);
+  if (!timing) return '';
+  const split = positionMs === null ? null : splitAt(result, positionMs);
+  if (split) return [timing, untabbed(split.sung), untabbed(split.rest)].join('\t');
+  return result?.best?.lyrics.synced && between ? [timing, '', untabbed(between)].join('\t') : '';
+}
+
 export async function lineCommand(options: LineOptions, io: Io, { signal = signals(), reconnectMs = RECONNECT_MS, seen }: LineDeps = {}): Promise<number> {
+  if (options.split && options.word) throw new Error('--split and --word do not go together');
   const socketPath = options.socket ?? defaultSocketPath();
   let last: string | null = null;
   let told = false;
@@ -63,6 +82,7 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
       const show = () => {
         const state = client.mirror.current();
         let text = line;
+        if (options.split) return print(splitLine(state.result, state.playback ? positionAt(state.playback) : null, between));
         if (options.word) {
           const position = state.playback ? positionAt(state.playback) : 0;
           const own = state.playback ? lineAt(state.result, position).line?.text ?? '' : '';
@@ -70,7 +90,7 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
         }
         print(text || (state.result?.best?.lyrics.synced ? between : ''));
       };
-      const ticks = options.word ? setInterval(show, WORD_TICK_MS) : null;
+      const ticks = options.word || options.split ? setInterval(show, WORD_TICK_MS) : null;
       await new Promise<void>(resolve => {
         client.onMessage(message => {
           if (message.type === 'line') line = message.line.text?.trim() ? message.line.text : '';

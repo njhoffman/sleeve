@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sleeve line --split`, for a status bar that draws the line itself: `KIND<TAB>SUNG<TAB>REST` on every change, KIND
+  `words` or `lines` (how the lyrics are timed), SUNG the words already started by the line's own word times and REST
+  the rest. polybar's `sleeve-line.sh` uses it to color the words sung and show an icon for word-synced lyrics.
+
 ## [0.73.1] - 2026-12-05
 
 ### Fixed

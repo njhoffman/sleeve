@@ -1,12 +1,37 @@
 import { expect } from 'chai';
 import type { LyricLine, LyricsResult } from '../../src/core/types.ts';
-import { ESTIMATE, MAX_MS_PER_CHAR, tapOffset, wordAt, wordFill, wordRows, wordTexts, wordTimings } from '../../src/now/lines.ts';
+import { ESTIMATE, lyricsTiming, MAX_MS_PER_CHAR, splitAt, tapOffset, wordAt, wordFill, wordRows, wordTexts, wordTimings } from '../../src/now/lines.ts';
 
 const worded: LyricLine = {
   time: 1000, text: 'Hello big world',
   words: [{ time: 1000, text: 'Hello ' }, { time: 1500, text: 'big ' }, { time: 2250, text: 'world' }]
 };
 const plain: LyricLine = { time: 1000, text: 'ab  cd efgh' };
+
+describe('the line split where singing has got to', () => {
+  const result = (lines: LyricLine[], offsetMs = 0, synced = true): LyricsResult => {
+    const best = { provider: 'p', id: '1', track: { artist: 'A', title: 'T' }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null }, lyrics: { synced, instrumental: false, lines } };
+    return { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs };
+  };
+
+  it('splits by the line\'s own word times, the offset applied, and gives a line without them whole', () => {
+    const lyrics = result([worded, { time: 4000, text: 'plain line' }]);
+    expect(splitAt(lyrics, 1700)).to.deep.equal({ sung: 'Hello big ', rest: 'world' });
+    expect(splitAt(lyrics, 3000)).to.deep.equal({ sung: 'Hello big world', rest: '' });
+    expect(splitAt(lyrics, 4500)).to.deep.equal({ sung: '', rest: 'plain line' });
+    expect(splitAt(result([worded], 500), 1700)).to.deep.equal({ sung: 'Hello ', rest: 'big world' });
+    expect([splitAt(lyrics, 500), splitAt(result([{ time: 0, text: ' ' }]), 10), splitAt(null, 0)]).to.deep.equal([null, null, null]);
+    // A first word starting after its line: nothing sung yet
+    expect(splitAt(result([{ ...worded, words: [{ time: 1200, text: 'Hello ' }, ...worded.words!.slice(1)] }]), 1100)).to.deep.equal({ sung: '', rest: 'Hello big world' });
+  });
+
+  it('says how lyrics are timed: words on any line, lines, unsynced, or null for nothing to time', () => {
+    expect(lyricsTiming(result([plain, worded]).best)).to.equal('words');
+    expect(lyricsTiming(result([plain]).best)).to.equal('lines');
+    expect(lyricsTiming(result([{ time: null, text: 'x' }], 0, false).best)).to.equal('unsynced');
+    expect([lyricsTiming(result([]).best), lyricsTiming(null)]).to.deep.equal([null, null]);
+  });
+});
 
 describe('word timing', () => {
   it('splits a line into its own words, or after each run of spaces', () => {
