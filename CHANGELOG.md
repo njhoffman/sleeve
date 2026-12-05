@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.73.1] - 2026-12-05
+
+### Fixed
+
+- `just words-playlist` leaves out musicman's working directories (`.musicman/`) by name, rather than every hidden
+  directory on the mistaken ground that MPD does not index them; it does.
+
 ## [0.73.0] - 2026-12-05
 
 ### Added

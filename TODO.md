@@ -600,7 +600,8 @@ out of the words once they are there.
 - [x] **A playlist of word-timed songs.** (p3) [chore] (added 2026-12-04) (done 2026-12-05 02:30) From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
       charon) and Musixmatch, write an MPD playlist of songs with word times (`sleeve review --words`, or a just
       recipe), for trying the display on real songs.
-      Done in 0.72.0 as `just words-playlist` over the scan (2,476 songs on charon once hidden directories are left out).
+      Done in 0.72.0 as `just words-playlist` over the scan (2,476 songs on charon, musicman's `.musicman/`
+      working directories left out: MPD indexes them too, but they are not the library).
       Musixmatch is left out: knowing which songs it has richsync for costs a call per song.
 - [ ] **What word fill costs.** (p3) [perf] (added 2026-12-04) Each word of the current line is drawn twice (a clipped full-color copy);
       add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
