@@ -5,7 +5,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -33,6 +33,7 @@ const seekBar = element<HTMLDivElement>('seek');
 const seekFill = element<HTMLDivElement>('seek-fill');
 const elapsedTime = element<HTMLSpanElement>('elapsed');
 const totalTime = element<HTMLSpanElement>('total');
+const syncBadgeBox = element<HTMLSpanElement>('sync-badge');
 const picker = element<HTMLElement>('picker');
 const candidateList = element<HTMLOListElement>('candidates');
 const help = element<HTMLElement>('help');
@@ -851,7 +852,11 @@ function render(now: number): void {
     source.textContent = view.source;
   }
   if (nowShowsCover(display!.preset)) updateThumbnail(state.playback?.track?.key ?? null);
-  if (nowShowsProgress(display!.preset)) updateProgress(state, now);
+  if (nowShowsProgress(display!.preset)) {
+    updateProgress(state, now);
+    const badge = syncBadge(state, estimateWords);
+    if (syncBadgeBox.textContent !== badge) syncBadgeBox.textContent = badge;
+  }
   const best = state.result?.best ?? null;
   if (best !== shownLyrics || view.message !== shownMessage) rebuild(best, view.message);
   const offsetMs = state.result?.offsetMs ?? 0;

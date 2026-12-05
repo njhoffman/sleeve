@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { backingParts, backingWords, candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -505,6 +505,17 @@ describe('renderer view', () => {
     expect(backingWords(['(Hit-Boy)'])).to.deep.equal([true]);
     // Leading space before a word, and a word glued to its echo, which counts as the lead
     expect(backingWords([' ', ' (oh)', 'mine(mine)'])).to.deep.equal([false, true, false]);
+  });
+
+  it('badges how the lyrics shown are timed: words, words estimated, lines or unsynced, and nothing without lyrics', () => {
+    const worded = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'one', words: [{ time: 1000, text: 'one' }] }] };
+    expect(syncBadge(state())).to.equal('lines');
+    expect(syncBadge(state(), true)).to.equal('words est.');
+    expect(syncBadge(state({ result: result({ best: candidate('lrclib', '1', { lyrics: worded }) }) }), true)).to.equal('words');
+    expect(syncBadge(state({ result: result({ best: candidate('netease', '1', { lyrics: worded, wordsFrom: { provider: 'musixmatch' } }) }) }))).to.equal('words');
+    expect(syncBadge(state({ result: result({ best: candidate('lrclib', '1', { lyrics: { synced: false, instrumental: false, lines: [{ time: null, text: 'one' }] } }) }) }), true)).to.equal('unsynced');
+    expect(syncBadge(state({ result: result({ best: candidate('lrclib', '1', { lyrics: { synced: false, instrumental: true, lines: [] } }) }) }))).to.equal('');
+    expect(syncBadge(state({ result: result({ best: null, candidates: [] }) }))).to.equal('');
   });
 
   it('marks the candidates with word times, and where they come from', () => {

@@ -258,7 +258,11 @@ html[data-now="strip"] #elapsed, html[data-now="strip"] #total { opacity: 0.8; }
 #seek::before { content: ''; position: absolute; left: 0; right: 0; top: calc(5px * var(--now-scale)); height: calc(3px * var(--now-scale)); background: currentColor; opacity: 0.25; }
 html.overlay #seek { pointer-events: none; cursor: default; }
 #seek-fill { height: calc(3px * var(--now-scale)); background: currentColor; transform-origin: left center; transform: scaleX(0); }
-#times { display: flex; justify-content: space-between; margin-top: 1px; opacity: 0.8; }
+#times { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1px; opacity: 0.8; }
+/* How the lyrics are timed (view.ts syncBadge): words, words est., lines or unsynced */
+#sync-badge { font-size: 0.85em; line-height: 1.2; padding: 0 0.45em; border: 1px solid currentColor; border-radius: 0.6em; opacity: 0.75; white-space: nowrap; }
+#sync-badge:empty { display: none; }
+html[data-now="strip"] #sync-badge { order: 3; }
 
 /* The cover: a tiny blurred canvas stretched over its layer, so the blur costs nothing per frame, and any
    animation only moves a composited layer (rotate, scale). Two layers draw it: #art over the window, and #lyrics-art

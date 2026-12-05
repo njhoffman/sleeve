@@ -453,6 +453,26 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('badges how the lyrics are timed by the times, in the full panel and the strip, live as they change', async () => {
+    type Badge = { document: { getElementById(id: string): { textContent: string; getBoundingClientRect(): { width: number } } | null } };
+    const badge = (page: Page) => page.evaluate(() => {
+      const element = (globalThis as unknown as Badge).document.getElementById('sync-badge')!;
+      return { text: element.textContent, shown: element.getBoundingClientRect().width > 0 };
+    });
+    const full = await open('?now=full');
+    await full.page.waitForFunction(() => (globalThis as unknown as Badge).document.getElementById('sync-badge')?.textContent === 'lines');
+    expect(await badge(full.page)).to.deep.equal({ text: 'lines', shown: true });
+    const strip = await open('?now=strip&words=estimate');
+    await strip.page.waitForFunction(() => (globalThis as unknown as Badge).document.getElementById('sync-badge')?.textContent === 'words est.');
+    expect((await badge(strip.page)).shown).to.equal(true);
+    // Lyrics with word times of their own come in: the badge follows
+    const lines = [{ time: 0, text: 'one two', words: [{ time: 0, text: 'one ' }, { time: 500, text: 'two' }] }];
+    answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
+    await session.refresh();
+    await full.page.waitForFunction(() => (globalThis as unknown as Badge).document.getElementById('sync-badge')?.textContent === 'words');
+    for (const each of [full, strip]) expect(each.problems).to.deep.equal([]);
+  });
+
   it('draws backing vocals, a line\'s parts in parentheses, smaller and dimmer, words and whole lines alike', async () => {
     const lines = [{ time: 0, text: 'first' }, { time: 4000, text: 'Just a word of advice (advice)' }, { time: 30_000, text: '(Come up to meet you)' }];
     answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };

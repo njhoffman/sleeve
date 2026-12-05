@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The player panel badges how the lyrics are timed, by the times in the `full`, `card` and `strip` presets: `words`,
+  `words est.`, `lines` or `unsynced`.
+
 ## [0.72.0] - 2026-12-05
 
 ### Added

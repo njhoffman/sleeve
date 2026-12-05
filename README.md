@@ -204,7 +204,9 @@ What shows besides the lyrics is a preset, set the same way, with the panel at a
 of it, except in the `center`, where `--now-area` and `--lyrics-area` keep the two apart. `lyrics` shows nothing else,
 `minimal` a line with artist and title, `full` the cover, title, artist, album, a seek bar you can click, and the times,
 `card` the same with a large cover and the text beneath it, and `strip` title, artist, seek bar and times on one line
-across its area, along the top edge for a `top-*` position and the bottom one otherwise. All of them grow with
+across its area, along the top edge for a `top-*` position and the bottom one otherwise. Those three badge how the
+lyrics are timed by the times: `words` (word times, their own or borrowed), `words est.` (`?words=estimate`), `lines`
+or `unsynced`; the source line under the title says where the word times come from. All of them grow with
 `--now-scale`. The overlay shows `lyrics` and a window `minimal` unless you say otherwise:
 
 ```css

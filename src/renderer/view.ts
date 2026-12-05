@@ -55,6 +55,16 @@ export function status(state: NowState, connected: boolean, estimate = false): S
   return { title, source, message };
 }
 
+// The panel's badge by the times: how the lyrics shown are timed. words (their own or borrowed), words est. (the page
+// estimates them, ?words=estimate), lines, or unsynced; '' with no lyrics to show (nothing found, instrumental, marked)
+export function syncBadge(state: NowState, estimate = false): string {
+  const best = state.result?.best;
+  if (!best || best.lyrics.instrumental || !best.lyrics.lines.length) return '';
+  if (!best.lyrics.synced) return 'unsynced';
+  const source = wordSource(best, estimate);
+  return source === 'estimated' ? 'words est.' : source ? 'words' : 'lines';
+}
+
 // The scroll position for unsynced lyrics: how far through the track playback is, 0 to 1
 export function progress(positionMs: number, durationMs: number | undefined): number {
   if (!durationMs) return 0;
