@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import { acceptKey, CLOSE, encodeFrame, handshakeProblem, refuseUpgrade, upgrade, type WebSocketConnection, type WebSocketOptions } from '../../src/daemon/websocket.ts';
+import { acceptKey, CLOSE, MAX_FRAGMENTS, encodeFrame, handshakeProblem, refuseUpgrade, upgrade, type WebSocketConnection, type WebSocketOptions } from '../../src/daemon/websocket.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { rawClient, wsClient } from '../helpers/ws.ts';
 
@@ -114,6 +114,16 @@ describe('WebSocket server', () => {
       expect(raw.frames.find(item => item.opcode === 8)!.payload.readUInt16BE(0)).to.equal(code);
       raw.socket.destroy();
     }
+  });
+
+  it('refuses a message in endless empty fragments', async () => {
+    echo = await echoServer({ maxMessageBytes: 10 });
+    const raw = await rawClient(echo.port);
+    raw.write(1, 'x', { fin: false });
+    for (let at = 0; at < MAX_FRAGMENTS; at++) raw.write(0, '', { fin: false });
+    await until(() => raw.frames.some(item => item.opcode === 8));
+    expect(raw.frames.find(item => item.opcode === 8)!.payload.readUInt16BE(0)).to.equal(CLOSE.tooBig);
+    raw.socket.destroy();
   });
 
   it('refuses requests that are not a version 13 handshake', async () => {

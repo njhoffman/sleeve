@@ -67,6 +67,9 @@ export function encodeFrame(opcode: number, payload: Buffer): Buffer {
   return Buffer.concat([header, payload]);
 }
 
+// The frames one message may be split into
+export const MAX_FRAGMENTS = 1024;
+
 const OP = { continuation: 0x0, text: 0x1, binary: 0x2, close: 0x8, ping: 0x9, pong: 0xa } as const;
 
 export class WebSocketConnection {
@@ -74,6 +77,7 @@ export class WebSocketConnection {
   private buffer: Buffer = Buffer.alloc(0);
   private fragments: Buffer[] = [];
   private fragmentBytes = 0;
+  private fragmentCount = 0;
   private fragmenting = false;
   private closing = false;
   private closed = false;
@@ -228,13 +232,17 @@ export class WebSocketConnection {
       return this.fail(CLOSE.protocolError, `unknown opcode ${opcode}`);
     }
     this.fragmentBytes += payload.length;
+    this.fragmentCount++;
     if (this.fragmentBytes > this.maxMessageBytes) return this.fail(CLOSE.tooBig, 'message too big');
-    this.fragments.push(payload);
+    // Empty fragments count toward the frames a message may take, not its bytes: an endless run of them must end too
+    if (this.fragmentCount > MAX_FRAGMENTS) return this.fail(CLOSE.tooBig, 'message in too many frames');
+    if (payload.length) this.fragments.push(payload);
     this.fragmenting = !fin;
     if (!fin) return;
     const whole = this.fragments.length === 1 ? this.fragments[0] : Buffer.concat(this.fragments);
     this.fragments = [];
     this.fragmentBytes = 0;
+    this.fragmentCount = 0;
     let text: string;
     try {
       text = this.decoder.decode(whole);
