@@ -261,12 +261,38 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
 
   // The lyrics background (0.57.0): over the left half, where the lyrics are
   const HALF = encodeURIComponent('50%x100%+0+0');
-  type Styled = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): Record<string, string> };
+  type Styled = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown, pseudo?: string): Record<string, string> };
   const computed = (page: Page, selector: string, names: string[]) => page.evaluate(([wanted, keys]) => {
     const root = globalThis as unknown as Styled;
     const style = root.getComputedStyle(root.document.querySelector(wanted));
     return Object.fromEntries(keys.map(key => [key, key.startsWith('--') ? (style as unknown as { getPropertyValue(name: string): string }).getPropertyValue(key).trim() : style[key]]));
   }, [selector, names] as const);
+
+  it('styles the now panel: sizes, colors, glow, weights and a backing its text is colored for', async () => {
+    const style = '--now-text-scale:1.5;--now-cover-scale:0.5;--now-color:#ffd000;--now-color-dim:#80c0ff;--now-glow:6px;--now-weight:500;--now-title-weight:800;'
+      + '--now-background:#f0f0f0e6;--now-background-radius:12px;--now-background-edge:10px';
+    const { page, problems } = await open(`?now=card&now-position=center&style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#now-art:not([hidden])');
+    await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('title').textContent === 'Title');
+    const art = await page.locator('#now-art').boundingBox();
+    expect(art!.width).to.be.closeTo(110, 1);
+    expect(await computed(page, '#title', ['fontSize', 'fontWeight', 'color'])).to.deep.equal({ fontSize: '27px', fontWeight: '800', color: 'rgb(255, 208, 0)' });
+    expect(await computed(page, '#source', ['color', 'fontWeight'])).to.deep.equal({ color: 'rgb(128, 192, 255)', fontWeight: '500' });
+    expect((await computed(page, '#now-text', ['textShadow'])).textShadow).to.match(/0px 0px 6px$/);
+    const backing = await computed(page, '#status', ['--now-veil']);
+    expect(backing['--now-veil']).to.match(/^rgba\(240, 240, 240, 0\.90\d*\)$/);
+    expect(await page.evaluate(() => {
+      const root = globalThis as unknown as Styled;
+      const before = root.getComputedStyle(root.document.querySelector('#status'), '::before');
+      return [before.display, before.borderTopLeftRadius];
+    })).to.deep.equal(['block', '12px']);
+    // A light backing: dark text worked out for the panel (its album, with no color given, shows it)
+    for (let tries = 0; (await computed(page, '#now-area', ['--overlay-text']))['--overlay-text'] !== '18, 21, 28'; tries++) {
+      if (tries > 50) throw new Error(`the panel kept ${JSON.stringify(await computed(page, '#now-area', ['--overlay-text']))}`);
+      await page.waitForTimeout(100);
+    }
+    expect(problems).to.deep.equal([]);
+  });
 
   it('lays a veil behind the lyrics area alone, colors the lyrics for it and drops the scrim', async () => {
     const { page, problems } = await open(`?lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#f0f0f0e6')}&style=${encodeURIComponent('--lyrics-background-radius:12px;--lyrics-art-size:512;--lyrics-art-blur:0')}`);
@@ -307,8 +333,13 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     // The backgrounds: their alpha halved, not the element (so the text over them keeps its own)
     expect((await computed(page, '#lyrics-backdrop', ['backgroundColor'])).backgroundColor).to.equal('rgba(240, 240, 240, 0.45)');
     expect((await computed(page, 'html', ['backgroundColor'])).backgroundColor).to.equal('rgba(16, 32, 48, 0.5)');
-    // The glow at half its alpha
-    expect((await computed(page, '#lines .line.current', ['textShadow'])).textShadow).to.match(/0\.3\) 0px 0px 8px$/);
+    // The glow at half its alpha, once its transition is over
+    let glow = '';
+    for (let tries = 0; !/0\.3\) 0px 0px 8px$/.test(glow) && tries < 40; tries++) {
+      if (tries) await page.waitForTimeout(100);
+      glow = (await computed(page, '#lines .line.current', ['textShadow'])).textShadow;
+    }
+    expect(glow, glow).to.match(/0\.3\) 0px 0px 8px$/);
     expect(problems).to.deep.equal([]);
   });
 

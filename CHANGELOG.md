@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.80.0] - 2026-12-05
+
+### Added
+
+- The now panel's own look, as stylesheet variables: `--now-text-scale` and `--now-cover-scale`, `--now-color` (title
+  and artist) and `--now-color-dim` (album, source, seek bar and times), `--now-glow`, `--now-weight` and
+  `--now-title-weight`, and a backing, `--now-background` (`#rrggbb` or `#rrggbbaa`, the text's automatic colors
+  worked out for it) with `--now-background-padding`, `--now-background-radius`, `--now-background-edge` and
+  `--now-background-shape` (`rect` or `ellipse`).
+
+### Fixed
+
+- A browser test of the glow's opacity read it before its transition was over, now and then.
+
 ## [0.79.0] - 2026-12-05
 
 ### Added

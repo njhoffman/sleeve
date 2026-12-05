@@ -461,9 +461,12 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.78.0: `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`,
       `--lyrics-glow-opacity`, `--lyrics-background-opacity`, `--background-opacity`, `--now-opacity`,
       `--now-cover-opacity`, `--now-text-opacity`.
-- [ ] **Styling the now panel.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session: `--now-text-scale`,
+- [x] **Styling the now panel.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 07:07) Asked from backdrop's session: `--now-text-scale`,
       `--now-cover-scale`, `--now-color`/`--now-color-dim` (gradients if cheap), `--now-glow`, a backing like the
       lyrics' (`--now-background`, its edge and radius, the soft shapes above), `--now-opacity`, `--now-weight`.
+      Done in 0.80.0 (`--now-opacity` in 0.78.0). Colors only, no gradients: the panel's lines end in an ellipsis,
+      which a gradient clipped to the text does not draw. `--now-background` is a color (a cover would need a third
+      cover layer); `--now-title-weight` beside `--now-weight`.
 - [ ] **Crossfade on a song change.** (p3) [feature] (added 2026-12-05) Asked from backdrop's session: the cover
       background, the now panel's cover and text and the colors worked out from the cover change at once today. Fade
       the old cover layer out over the new and ease the colors, over `--song-fade` (ms, about 800 by default, 0 for

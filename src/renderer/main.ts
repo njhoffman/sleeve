@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -396,6 +396,18 @@ function applyTheme(): void {
     lyricsVariables = themeVariables(textTheme(lyricsColors, detail, fixed));
   }
   setTheme(lyricsArea, lyricsVariables);
+  // The now panel: its own backing, the text's colors worked out for it as for the lyrics', and its fixed colors
+  const root = document.documentElement;
+  const backing = nowBacking(setting('--now-background'));
+  root.classList.toggle('now-backed', !!backing);
+  if (backing) nowArea.style.setProperty('--now-veil', pageColor(backing.color, backing.alpha));
+  else nowArea.style.removeProperty('--now-veil');
+  const under = windowColors ?? plain;
+  setTheme(nowArea, backing ? themeVariables(textTheme(pageTheme(backing, null, under, plain.background) ?? under, (windowArt.colors ? windowArt.detail : 0) * (1 - backing.alpha))) : null);
+  root.classList.toggle('now-color', !!parseHex(setting('--now-color')));
+  root.classList.toggle('now-color-dim', !!parseHex(setting('--now-color-dim')));
+  root.classList.toggle('now-glow', parseFloat(setting('--now-glow')) > 0);
+  root.classList.toggle('now-ellipse', setting('--now-background-shape').trim() === 'ellipse');
   applyScrim();
 }
 

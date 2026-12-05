@@ -106,6 +106,19 @@
   --now-cover-opacity: 1;         /* its cover */
   --now-text-opacity: 1;          /* its text, seek bar and times */
   --now-scale: 1;                /* size of the panel */
+  /* The panel's own look (since 0.80.0) */
+  --now-text-scale: 1;           /* its text's size, over --now-scale */
+  --now-cover-scale: 1;          /* its cover's, over --now-scale (card: the panel's width goes with it) */
+  --now-color: auto;             /* title and artist: auto (light or dark by what is behind) or #rrggbb */
+  --now-color-dim: auto;         /* album, source, seek bar and times: auto or #rrggbb */
+  --now-glow: 0px;               /* a glow around the text in its color, this wide */
+  --now-weight: 400;             /* the text's weight */
+  --now-title-weight: 600;       /* the title's */
+  --now-background: none;        /* a backing behind the panel: none, #rrggbb or #rrggbbaa; the text's auto colors are worked out for it */
+  --now-background-padding: 0.75em; /* how far it reaches past the panel */
+  --now-background-radius: 8px;
+  --now-background-edge: 0px;    /* how far in from each side it fades in (a length or a percentage): 0 a hard edge */
+  --now-background-shape: rect;  /* rect, or ellipse: the largest in its box, fading over the edge */
   --now-margin: 24px;            /* its distance from the window's edge */
 
   /* With sleeve-art-flow (the opacity, dim, saturation, blur and fade above apply too; --art-duration and the like do not) */
@@ -214,7 +227,11 @@ html.overlay #lyrics-area #viewport { pointer-events: none; }
 #status {
   position: absolute;
   max-width: calc(100cqw - 2 * var(--now-margin));
-  font-size: calc(14px * var(--now-scale));
+  --now-text: calc(var(--now-scale) * var(--now-text-scale));
+  --now-cover: calc(var(--now-scale) * var(--now-cover-scale));
+  font-size: calc(14px * var(--now-text));
+  font-weight: var(--now-weight);
+  isolation: isolate;
   line-height: 1.4;
   pointer-events: none;
 }
@@ -229,10 +246,31 @@ html[data-now-position="center"] #status { left: 50%; translate: -50% -50%; text
 
 #status { opacity: var(--now-opacity); }
 #now-text, #now-progress { opacity: var(--now-text-opacity); }
-#title { font-weight: 600; }
-#source { color: var(--dim); font-size: calc(12px * var(--now-scale)); }
+#title { font-weight: var(--now-title-weight); }
+#source { color: var(--dim); font-size: calc(12px * var(--now-text)); }
 #artist:empty, #album:empty, #source:empty { display: none; }
-#album { font-size: calc(12px * var(--now-scale)); opacity: 0.8; }
+#album { font-size: calc(12px * var(--now-text)); opacity: 0.8; }
+/* --now-background: a veil (--now-veil, set by main.ts) behind the panel, padded, rounded, edged */
+#status::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--now-background-padding));
+  z-index: -1;
+  display: none;
+  pointer-events: none;
+  background: var(--now-veil, transparent);
+  border-radius: var(--now-background-radius);
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--now-background-edge), #000 calc(100% - var(--now-background-edge)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--now-background-edge), #000 calc(100% - var(--now-background-edge)), transparent);
+  mask-composite: intersect;
+}
+html.now-backed #status::before { display: block; }
+html.now-ellipse #status::before {
+  border-radius: 0;
+  mask-image: radial-gradient(closest-side, #000 calc(100% - var(--now-background-edge)), transparent 100%);
+  mask-composite: add;
+}
 
 /* The cover's thumbnail with full and card, the seek bar and times with full, card and strip */
 html:not([data-now="full"]):not([data-now="card"]) #now-art,
@@ -246,12 +284,12 @@ html[data-now="full"] #status {
   width: min(calc(340px * var(--now-scale)), calc(100cqw - 2 * var(--now-margin)));
   text-align: left;
 }
-html[data-now="full"] #title { font-size: calc(16px * var(--now-scale)); }
+html[data-now="full"] #title { font-size: calc(16px * var(--now-text)); }
 html[data-now="full"] #now-text { min-width: 0; }
 html[data-now="full"] #now-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #now-art {
-  width: calc(84px * var(--now-scale));
-  height: calc(84px * var(--now-scale));
+  width: calc(84px * var(--now-cover));
+  height: calc(84px * var(--now-cover));
   object-fit: cover;
   border-radius: 6px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
@@ -262,7 +300,7 @@ html[data-now="card"] #status {
   display: flex;
   flex-direction: column;
   gap: calc(12px * var(--now-scale));
-  width: min(calc(220px * var(--now-scale)), calc(100cqw - 2 * var(--now-margin)), calc(100cqh - 2 * var(--now-margin) - 7.5em));
+  width: min(calc(220px * var(--now-cover)), calc(100cqw - 2 * var(--now-margin)), calc(100cqh - 2 * var(--now-margin) - 7.5em));
   text-align: center;
 }
 html[data-now="card"] #now-art {
@@ -272,7 +310,7 @@ html[data-now="card"] #now-art {
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
 }
-html[data-now="card"] #title { font-size: calc(18px * var(--now-scale)); }
+html[data-now="card"] #title { font-size: calc(18px * var(--now-text)); }
 html[data-now="card"] #now-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* strip: the width of its area along one edge, title and artist, then the seek bar between the times */
@@ -296,7 +334,7 @@ html[data-now="strip"] #seek { flex: 1; order: 1; }
 html[data-now="strip"] #total { order: 2; }
 html[data-now="strip"] #elapsed, html[data-now="strip"] #total { opacity: 0.8; }
 
-#now-progress { grid-column: 1 / -1; font-size: calc(11px * var(--now-scale)); font-variant-numeric: tabular-nums; }
+#now-progress { grid-column: 1 / -1; font-size: calc(11px * var(--now-text)); font-variant-numeric: tabular-nums; }
 /* A taller target than it looks, growing with the panel as the track does; the overlay takes no mouse */
 #seek { position: relative; padding: calc(5px * var(--now-scale)) 0; cursor: pointer; pointer-events: auto; }
 #seek::before { content: ''; position: absolute; left: 0; right: 0; top: calc(5px * var(--now-scale)); height: calc(3px * var(--now-scale)); background: currentColor; opacity: 0.25; }
@@ -628,8 +666,12 @@ html.solid, html.solid body { background: var(--page-background); }
 html.cover-page, html.cover-page body { background: var(--bg); }
 html.see-through, html.see-through body { background: transparent; }
 html.overlay #message { display: none; }
-html.overlay #status, html.art #status, html.solid #status, html.themed #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)); }
-html.overlay #source, html.art #source, html.solid #source, html.themed #source { color: rgba(var(--overlay-text), 0.65); }
+html.overlay #status, html.art #status, html.solid #status, html.themed #status, html.now-backed #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)); }
+html.overlay #source, html.art #source, html.solid #source, html.themed #source, html.now-backed #source { color: rgba(var(--overlay-text), 0.65); }
+/* The panel's fixed colors and glow (main.ts: html.now-color, now-color-dim, now-glow) */
+html.now-color #title, html.now-color #artist { color: var(--now-color); }
+html.now-color-dim #album, html.now-color-dim #source, html.now-color-dim #now-progress { color: var(--now-color-dim); }
+html.now-glow #now-text, html.now-glow #now-progress { text-shadow: 0 1px 4px rgba(var(--overlay-shadow, 0, 0, 0), var(--overlay-shadow-alpha, 0)), 0 0 var(--now-glow) currentColor; }
 html[data-lyrics-align="center"] #lines, html[data-lyrics-align="center"] #message { text-align: center; }
 html[data-lyrics-align="center"] .line { transform-origin: center center; }
 html[data-lyrics-align="right"] #lines, html[data-lyrics-align="right"] #message { text-align: right; }

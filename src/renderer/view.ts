@@ -527,6 +527,12 @@ export function coverDetail(pixels: ArrayLike<number>, side: number): number {
   return Math.min(1, Math.max(0, (sum / count - DETAIL_FLAT) / DETAIL_RANGE));
 }
 
+// The now panel's backing (--now-background): #rrggbb or #rrggbbaa; none, or anything else, for none
+export function nowBacking(setting: string): { kind: 'color'; color: string; alpha: number } | null {
+  const background = parseBackground(setting);
+  return background?.kind === 'color' && background.alpha > 0 ? background : null;
+}
+
 // A part's opacity setting (--lyrics-opacity, --background-opacity, ...): 0 to 1, or a percentage; 1 when unset or
 // not a number
 export function partOpacity(setting: string): number {

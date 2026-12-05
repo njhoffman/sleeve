@@ -258,6 +258,13 @@ line with a soft pill in the shadow's color, that strong, reaching `--lyrics-hal
 fading over twice that: a backing that hugs the words, cheap, and the only one that works on the overlay over any
 wallpaper.
 
+The panel has a look of its own, since 0.80.0: `--now-text-scale` and `--now-cover-scale` (over `--now-scale`),
+`--now-color` (title and artist) and `--now-color-dim` (album, source, seek bar and times), `#rrggbb` or `auto`,
+`--now-glow` (`0px`), `--now-weight` (`400`) and `--now-title-weight` (`600`), and a backing: `--now-background`
+(`none`, `#rrggbb` or `#rrggbbaa`; the text's auto colors are worked out for it), `--now-background-padding`
+(`0.75em`), `--now-background-radius` (`8px`), `--now-background-edge` (`0px`, a hard edge) and
+`--now-background-shape` (`rect` or `ellipse`).
+
 `--lyrics-word-effects` (`?lyrics-word-effects=`, `sleeve ctl display --word-effects`) stacks effects on any word
 style, spaces or commas between. Each is timed by the word's own start and length, so a slow held word moves slowly and a
 quick run snaps, and each follows pausing and seeking:

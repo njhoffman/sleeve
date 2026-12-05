@@ -103,14 +103,16 @@ export function parseLyricsBackground(text: string): PageBackground | null {
 // Stylesheet variables a page takes from its URL or a display change, over its stylesheet: the cover and its animation
 // (--art-*, --flow-*, --swirl-*), the lyrics (--lyrics-*: their scrim, and since 0.56.0 their size, colors, weight, glow
 // and edge fades), the now-playing panel's size and distance from the edge (--now-scale, --now-margin, since 0.49.0),
-// and since 0.78.0 the parts' opacities (--now-opacity, --now-cover-opacity, --now-text-opacity, --background-opacity),
+// since 0.78.0 the parts' opacities (--now-opacity, --now-cover-opacity, --now-text-opacity, --background-opacity), and
+// since 0.80.0 the panel's look (NOW_LOOK),
 // all but those the page works out itself. Values keep to a set of characters that cannot leave a declaration or load anything (no quotes, semicolons,
 // braces, slashes or url()), so a page can write them into a stylesheet as they are. An empty value removes the name.
 export type StyleVariables = Record<string, string>;
-const STYLE_NAME = /^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin|opacity|cover-opacity|text-opacity)$|^--background-opacity$/;
+const NOW_LOOK = ['text-scale', 'cover-scale', 'color', 'color-dim', 'glow', 'weight', 'title-weight', 'background', 'background-padding', 'background-radius', 'background-edge', 'background-shape'];
+const STYLE_NAME = new RegExp(`^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin|opacity|cover-opacity|text-opacity|${NOW_LOOK.join('|')})$|^--background-opacity$`);
 const STYLE_COMPUTED = ['--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics-veil', '--swirl-tint-color'];
 const STYLE_VALUE = /^[a-z0-9 .,%()#+-]{0,100}$/i;
-export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity or --background-opacity names, with values of letters, digits, spaces and . , % ( ) # + -';
+export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity, --now-text-scale, --now-cover-scale, --now-color, --now-color-dim, --now-glow, --now-weight, --now-title-weight, --now-background(-padding, -radius, -edge, -shape) or --background-opacity names, with values of letters, digits, spaces and . , % ( ) # + -';
 
 // The page's own options, which it also reads from its stylesheet: set through their options (lyricsArea, align,
 // lyricsBackground), which check them, never through style

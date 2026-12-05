@@ -100,12 +100,15 @@ describe('parseCommand', () => {
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-scale': '2.5', '--now-margin': '48px' } }))).to.have.property('command');
     // The parts' opacities, since 0.78.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-opacity': '0.5', '--now-cover-opacity': '0', '--now-text-opacity': '80%', '--background-opacity': '0.3', '--lyrics-past-opacity': '0.2', '--lyrics-background-opacity': '0.5' } }))).to.have.property('command');
+    // The panel's look, since 0.80.0
+    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-text-scale': '1.4', '--now-color': '#ffd000', '--now-background': '#000000a0', '--now-background-shape': 'ellipse', '--now-title-weight': '800' } }))).to.have.property('command');
     // The lyric text, since 0.56.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--lyrics-scale': '1.5', '--lyrics-color': '#ffd000', '--lyrics-color-coming': 'auto', '--lyrics-weight': '500', '--lyrics-current-weight': '800', '--lyrics-current-glow': '12px', '--lyrics-fade-top': '10%', '--lyrics-clear-bottom': '4%' } }))).to.have.property('command');
     for (const [style, wrong] of [
       [{ '--now-preset': 'full' }, '--now-preset'],
       [{ '--now-scale-x': '2' }, '--now-scale-x'],
       [{ '--background': 'cover' }, '--background'],
+      [{ '--now-veil': '#000000' }, '--now-veil'],
       [{ '--now-area': '33%x100%+0+0' }, '--now-area'],
       [{ '--lyrics-scrim-alpha': '1' }, '--lyrics-scrim-alpha'],
       [{ '--lyrics': '1' }, '--lyrics'],
