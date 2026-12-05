@@ -92,7 +92,8 @@ export interface ProviderError {
 export type TrackMark = 'none' | 'instrumental';
 
 // What the user can say about lyrics shown: not this song's words, or this song's words at the wrong times
-export type ReportKind = 'wrong' | 'mistimed';
+// wrong: not this song's words; mistimed: the right words at the wrong times; words: the lines right, their word times not
+export type ReportKind = 'wrong' | 'mistimed' | 'words';
 
 export interface LyricsResult {
   best: ScoredCandidate | null;

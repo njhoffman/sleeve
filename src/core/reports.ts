@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { Candidate, Lyrics, ReportKind, ScoredCandidate } from './types.ts';
 
-// What the user said about lyrics they were shown: the words are wrong, or the words are right and the times are not. A
+// What the user said about lyrics they were shown: the words are wrong, the words are right and the times are not, or the
+// lines and their times are right and the word times within them are not (words: the lyrics still show, without them). A
 // report is kept for the track until the user takes it back (`sleeve reports --reset`), and picking the lyrics takes it
 // back too.
 //
@@ -50,11 +51,21 @@ function caught(report: LyricsReport, candidate: Reportable, local: boolean): bo
     : sameTimes(report.times, lineTimes(candidate.lyrics));
 }
 
-// What was reported about these lyrics, wrong before mistimed; null for nothing. local: the candidate comes with the file.
+// What was reported about these lyrics, wrong before mistimed before words; null for nothing. local: the candidate comes
+// with the file.
 export function reportFor(candidate: Reportable, reports: LyricsReport[], local: boolean): ReportKind | null {
-  const found = reports.filter(report => caught(report, candidate, local));
-  if (found.some(report => report.kind === 'wrong')) return 'wrong';
-  return found.length ? 'mistimed' : null;
+  const found = reports.filter(report => caught(report, candidate, local)).map(report => report.kind);
+  return found.includes('wrong') ? 'wrong' : found.includes('mistimed') ? 'mistimed' : found.includes('words') ? 'words' : null;
+}
+
+// The reports that keep lyrics out (wrong, mistimed), as opposed to words, which keeps them and drops their word times
+export const keepsOut = (kind: ReportKind | null | undefined): boolean => kind === 'wrong' || kind === 'mistimed';
+
+// Lyrics whose word times were reported: their lines and times, no word times, and none borrowed
+export function withoutWords(candidate: ScoredCandidate): ScoredCandidate {
+  const lines = candidate.lyrics.lines.map(({ words: _words, ...line }) => line);
+  const { wordsFrom: _from, ...rest } = candidate;
+  return { ...rest, lyrics: { ...candidate.lyrics, lines }, reported: 'words' };
 }
 
 // The reports left once the user picked these lyrics: a pick says they are right

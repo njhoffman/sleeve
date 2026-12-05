@@ -6,7 +6,7 @@ import { lrclib } from './providers/lrclib.ts';
 import { embedded, sidecar } from './providers/local.ts';
 import { musixmatch } from './providers/musixmatch.ts';
 import { netease } from './providers/netease.ts';
-import { asUntimed, reportFor } from './reports.ts';
+import { asUntimed, keepsOut, reportFor, withoutWords } from './reports.ts';
 import { overlayWords } from './words.ts';
 import { latinCandidate, latinCandidates } from './script.ts';
 import { formatRef, sameCandidate, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
@@ -148,7 +148,8 @@ const hasWords = (candidate: ScoredCandidate) => candidate.lyrics.lines.some(lin
 
 // The lyrics shown with the words of the first of sources (best first) whose words fit them, or as they are
 function withWords(shown: ScoredCandidate, sources: ScoredCandidate[]): ScoredCandidate {
-  if (!shown.lyrics.synced || hasWords(shown)) return shown;
+  // Lyrics whose word times were reported borrow none either
+  if (!shown.lyrics.synced || hasWords(shown) || shown.reported === 'words') return shown;
   for (const source of sources) {
     if (source === shown || sameCandidate(source, { provider: shown.provider, id: shown.id ?? '' }) || !hasWords(source)) continue;
     const lyrics = overlayWords(shown.lyrics, source.lyrics);
@@ -249,12 +250,12 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
   const reports = record?.reports ?? [];
   const flagged = (candidate: ScoredCandidate): ScoredCandidate => {
     const kind = reportFor(candidate, reports, onFile.has(candidate.provider));
-    return kind ? { ...candidate, reported: kind } : candidate;
+    return kind === 'words' ? withoutWords(candidate) : kind ? { ...candidate, reported: kind } : candidate;
   };
-  const passes = (candidate: ScoredCandidate) => candidate.score >= THRESHOLD && !candidate.reported;
+  const passes = (candidate: ScoredCandidate) => candidate.score >= THRESHOLD && !keepsOut(candidate.reported);
   // The providers to ask for words for lyrics shown without them, of those not asked already
   const wordProviders = (shown: ScoredCandidate | undefined, asked: Provider[]) =>
-    options.words !== false && shown?.lyrics.synced && !hasWords(shown)
+    options.words !== false && shown?.lyrics.synced && !hasWords(shown) && shown.reported !== 'words'
       ? providers.filter(provider => provider.words && !provider.local && !asked.includes(provider))
       : [];
   const wordSources = async (shown: ScoredCandidate, asked: Provider[]) => {

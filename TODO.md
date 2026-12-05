@@ -475,9 +475,11 @@ out of the words once they are there.
       Done in 0.62.0: `LyricLine.end` from richsync `te`, the lyricsfile's `end_ms` and enhanced LRC's closing time (written
       back by `formatLrc`), carried by the overlay; `wordTimings` ends the last word (or an estimate) there. Not done: a
       line going dim at its end; the blank lines at breaks (richsync, LRC) already cover the long gaps.
-- [ ] **Words a little wrong, lines right.** (p3) [feature] (added 2026-12-04) Reporting `mistimed` (`t`) drops the whole lyrics' timing.
+- [x] **Words a little wrong, lines right.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 01:47) Reporting `mistimed` (`t`) drops the whole lyrics' timing.
       A third kind, `words`, would keep the lines and their times and drop only the word times (back to whole lines
       or `?words=estimate`), for sources whose words drift.
+      Done in 0.71.0: report kind `words` (matched like `mistimed`, by id or line times; `withoutWords` and `keepsOut` in
+      reports.ts), `w` and a pick-panel button, `sleeve ctl words`; `sleeve tag --fix-reported` ignores it.
 - [x] **Word times out of order.** (p3) [bug] (done 2026-12-05 00:23) `wordTimings` keeps each start at or after the one before, but a word past
       the next line's start, or a line whose words begin long after the line, is kept as given. Check the data from
       both providers (the scan's 1,800-odd songs) for such cases and clamp or drop them in the provider, with a test.

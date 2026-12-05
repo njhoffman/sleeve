@@ -297,7 +297,8 @@ export interface OffsetCommand extends Command { type: 'offset'; ms: number }
 export interface PickCommand extends Command { type: 'pick'; ref: string }
 export interface MarkCommand extends Command { type: 'mark'; mark: TrackMark }
 export interface UnpickCommand extends Command { type: 'unpick' }
-// The lyrics shown are wrong or mistimed: remembered for the track, and the next best shown
+// The lyrics shown are wrong or mistimed: remembered for the track, and the next best shown; words: their word times
+// are wrong, and they show without them
 export interface ReportCommand extends Command { type: 'report'; kind: ReportKind }
 // Forgets what was reported about the track playing
 export interface UnreportCommand extends Command { type: 'unreport' }
@@ -340,6 +341,7 @@ export interface ReportReply {
 
 // The reply in a sentence, for a key's toast and for sleeve ctl
 export function describeReport({ kind, ref, next, untimed }: ReportReply): string {
+  if (kind === 'words') return `Wrong word times: ${ref}; showing ${next && next !== ref ? next : 'its lines'} without them`;
   const shows = untimed ? 'showing the words without times' : next ? `showing ${next}` : 'no lyrics left';
   return `${kind === 'wrong' ? 'Wrong lyrics' : 'Wrong times'}: ${ref}; ${shows}`;
 }
@@ -362,7 +364,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   if ((type === 'nudge' || type === 'offset') && !Number.isInteger(record.ms)) return failed(`${type} needs ms, whole milliseconds`);
   if (type === 'pick' && (typeof record.ref !== 'string' || !record.ref)) return failed('pick needs ref, as provider:id');
   if (type === 'mark' && record.mark !== 'none' && record.mark !== 'instrumental') return failed('mark needs mark, none or instrumental');
-  if (type === 'report' && record.kind !== 'wrong' && record.kind !== 'mistimed') return failed('report needs kind, wrong or mistimed');
+  if (type === 'report' && record.kind !== 'wrong' && record.kind !== 'mistimed' && record.kind !== 'words') return failed('report needs kind, wrong, mistimed or words');
   if (type === 'seek' && (!Number.isInteger(record.ms) || (record.ms as number) < 0)) return failed('seek needs ms, whole milliseconds, not negative');
   if (type === 'tap' && record.at !== undefined && (!Number.isInteger(record.at) || (record.at as number) < 0)) return failed('tap\'s at must be whole milliseconds of the wall clock');
   if (type === 'latency') {

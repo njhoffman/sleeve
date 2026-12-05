@@ -11,6 +11,9 @@ All notable changes to sleeve are recorded here. The format follows
 - Where the word times come from is shown: the page's source line says `words: lrclib` (or the provider they are
   borrowed from, or `words estimated` with `?words=estimate`), the pick panel says `word timing` or `word timing from
   musixmatch`, and so do `sleeve lyrics` and `sleeve now` (`words estimated` with `--estimate-words`).
+- A third report: `w` in the window (or the pick panel's button, or `sleeve ctl words`) says the lines are timed right
+  but their word times are not. The same lyrics stay up line by line, without word times of their own or borrowed;
+  files are untouched, since they hold no word times.
 
 ## [0.70.0] - 2026-12-05
 

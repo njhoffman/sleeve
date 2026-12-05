@@ -3,7 +3,7 @@ import { LyricsCache } from '../../src/core/cache.ts';
 import { fetchLyrics } from '../../src/core/fetchLyrics.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
-import { asUntimed, reportFor, wordsHash, type LyricsReport } from '../../src/core/reports.ts';
+import { asUntimed, keepsOut, reportFor, withoutWords, wordsHash, type LyricsReport } from '../../src/core/reports.ts';
 import type { Candidate, Lyrics, ScoredCandidate } from '../../src/core/types.ts';
 
 const timed = (words: string[], start = 1000): Lyrics => ({ synced: true, instrumental: false, lines: words.map((text, index) => ({ time: start + index * 2000, text })) });
@@ -40,6 +40,14 @@ describe('reportFor', () => {
     expect(reportFor(online, [mistimed, report('wrong', online)], false)).to.equal('wrong');
   });
 
+  it('catches word times reported like times, after wrong and mistimed, and keeps those lyrics in', () => {
+    const words = report('words', online);
+    expect(reportFor(online, [words], false)).to.equal('words');
+    expect(reportFor(answer('embedded', 'f#USLT', timed(['Another song', 'Altogether'], 1100)), [words], true)).to.equal('words');
+    expect(reportFor(online, [words, report('mistimed', online)], false)).to.equal('mistimed');
+    expect([keepsOut('wrong'), keepsOut('mistimed'), keepsOut('words'), keepsOut(null)]).to.deep.equal([true, true, false, false]);
+  });
+
   it('holds a local candidate by what it says, since its id names a file whose lyrics may be replaced', () => {
     const local = answer('embedded', '/m/song.mp3#USLT', otherWords);
     expect(reportFor(answer('embedded', '/m/song.mp3#USLT', rightWords), [report('wrong', local)], true)).to.equal(null);
@@ -57,6 +65,11 @@ describe('reportFor', () => {
     const scored = { ...answer('a', '1', { synced: true, instrumental: false, lines: [{ time: 5, text: 'x', words: [{ time: 5, text: 'x' }], translation: 'y' }] }), score: 1, detail: { title: 1, artist: 1, album: null, duration: null } } as ScoredCandidate;
     expect(asUntimed(scored).lyrics).to.deep.equal({ synced: false, instrumental: false, lines: [{ time: null, text: 'x', translation: 'y' }] });
     expect(asUntimed(scored).reported).to.equal('mistimed');
+    // Without word times: the lines and their times kept, the words and where they came from dropped
+    const stripped = withoutWords({ ...scored, wordsFrom: { provider: 'b' } });
+    expect(stripped.lyrics).to.deep.equal({ synced: true, instrumental: false, lines: [{ time: 5, text: 'x', translation: 'y' }] });
+    expect(stripped).to.not.have.property('wordsFrom');
+    expect(stripped.reported).to.equal('words');
   });
 });
 
@@ -74,6 +87,29 @@ describe('fetchLyrics with reports', () => {
     expect(result.best!.provider).to.equal('netease');
     expect(result.candidates.map(item => item.provider)).to.deep.equal(['netease']);
     expect(result.rejected.map(item => [item.provider, item.reported])).to.deep.equal([['lrclib', 'wrong']]);
+  });
+
+  it('shows lyrics whose word times were reported without them, borrowing none, and asks no one for words', async () => {
+    const worded: Lyrics = { synced: true, instrumental: false, lines: rightWords.lines.map(line => ({ ...line, words: [{ time: line.time!, text: line.text }] })) };
+    const shown = answer('lrclib', '1', worded);
+    const lender = answer('musixmatch', '3', worded);
+    prefs.addReport(query, 'words', shown);
+    const asked: string[] = [];
+    const result = await fetchLyrics(query, { prefs, providers: [source('lrclib', false, [shown], asked), source('netease', false, [right], asked)] });
+    expect(result.best).to.deep.include({ provider: 'lrclib', id: '1', reported: 'words' });
+    expect(result.best!.lyrics.lines.map(line => [line.time, line.text, line.words])).to.deep.equal([[1000, 'Right words', undefined], [3000, 'Second line', undefined]]);
+    expect(result.best).to.not.have.property('wordsFrom');
+    // Shown from a file (no word times of its own): no provider asked for words to lay over it
+    const file = answer('sidecar', '/m/song.lrc', rightWords);
+    const local = new TrackPrefs(':memory:');
+    local.addReport(query, 'words', file);
+    const words = { ...source('musixmatch', false, [lender], asked), words: true };
+    asked.length = 0;
+    const fromFile = await fetchLyrics(query, { prefs: local, providers: [source('sidecar', true, [file], asked), words] });
+    expect(fromFile.best).to.deep.include({ provider: 'sidecar', reported: 'words' });
+    expect(fromFile.best!.lyrics.lines.some(line => line.words)).to.equal(false);
+    expect(asked).to.deep.equal(['sidecar']);
+    local.close();
   });
 
   it('asks online when the lyrics in the file are the ones reported, and passes over the copy online too', async () => {

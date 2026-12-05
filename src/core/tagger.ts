@@ -4,7 +4,7 @@ import path from 'node:path';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from './fetchLyrics.ts';
 import { formatLrc, looksLikeLrc, parseLrc, plainText } from './lrc.ts';
 import { formatRef } from './prefs.ts';
-import { reportFor } from './reports.ts';
+import { keepsOut, reportFor } from './reports.ts';
 import { gaveUp, lyricsHash, type TagFallbacks, type TagRetries } from './retries.ts';
 import { Id3Error } from './tags/id3.ts';
 import { FileChangedError, readLyricsTag, writeLyricsTag } from './tags/lyricsTag.ts';
@@ -320,7 +320,8 @@ export async function reportedFiles(files: string[], { prefs, tags }: Pick<TagOp
   const found: string[] = [];
   for (const file of files) {
     try {
-      if (prefs.get(await queryForFile(file, {}, tags))?.reports) found.push(file);
+      // Word times are never in files: a report of them alone leaves the file be
+      if (prefs.get(await queryForFile(file, {}, tags))?.reports?.some(report => keepsOut(report.kind))) found.push(file);
     } catch {
       // No tags to find its track by
     }
@@ -349,7 +350,8 @@ async function fixReportedFile(file: string, options: TagOptions & { fetch: type
   const { fetch, cache, prefs, timeoutMs, userAgent, tags, signal, providers } = options;
   const decided = prefs?.get(query);
   const existing = tag.uslt?.text.trim() ? tag.uslt.text : '';
-  const reported = existing && decided?.reports ? reportFor({ provider: 'embedded', lyrics: lyricsInFile(existing) }, decided.reports, true) : null;
+  const kept = decided?.reports?.filter(report => keepsOut(report.kind)) ?? [];
+  const reported = existing && kept.length ? reportFor({ provider: 'embedded', lyrics: lyricsInFile(existing) }, kept, true) : null;
   if (!reported) return report('unchanged', 'the lyrics reported are not in this file');
   if (decided?.mark) return report('has lyrics', 'marked by you; the lyrics reported stay in the file');
   const result = await fetchLyrics(query, {

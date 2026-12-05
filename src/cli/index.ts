@@ -115,7 +115,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 
   program.command('ctl')
     .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms>, tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player]')
-    .argument('<action>', 'nudge, offset, tap, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display or latency')
+    .argument('<action>', 'nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display or latency')
     .argument('[args...]', 'milliseconds for nudge and offset (+100, -250; offset 0 removes it), a candidate for pick, for latency milliseconds (200, +50) and a player')
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .option('--json', 'with candidates, print them all as JSON')
@@ -174,7 +174,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   program.command('reports')
-    .description('List the lyrics you reported as wrong or mistimed (sleeve ctl wrong, the x and t keys); --reset forgets those of a track')
+    .description('List the lyrics you reported as wrong, mistimed or with wrong word times (sleeve ctl wrong, mistimed, words; the x, t and w keys); --reset forgets those of a track')
     .argument('[file]', 'with --reset: an audio file; its tags give the track')
     .option('-a, --artist <artist>', 'with --reset: artist (overrides the file\'s tag)')
     .option('-t, --title <title>', 'with --reset: title (overrides the file\'s tag)')

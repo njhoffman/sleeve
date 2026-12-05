@@ -374,7 +374,7 @@ describe('sleeve tag', () => {
     describe('reports', () => {
       const reportedLrc = '[00:01.00]Other song\n[00:02.50]Other line';
       const other: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'Other song' }, { time: 2500, text: 'Other line' }] };
-      const report = async (file: string, kind: 'wrong' | 'mistimed', prefs: TrackPrefs) => {
+      const report = async (file: string, kind: 'wrong' | 'mistimed' | 'words', prefs: TrackPrefs) => {
         prefs.addReport(await readQuery(file), kind, { provider: 'embedded', id: `${file}#USLT`, track: { artist: 'Artist', title: 'Song' }, lyrics: other });
       };
 
@@ -439,6 +439,9 @@ describe('sleeve tag', () => {
         const prefs = new TrackPrefs(database);
         const reported = await mp3('a.mp3', { title: 'One', unsynced: reportedLrc });
         const quiet = await mp3('b.mp3', { title: 'Two', unsynced: reportedLrc });
+        expect(await reportedFiles([reported, quiet], { prefs })).to.deep.equal([]);
+        // Word times are never in files: a report of them alone is no reason to touch one
+        await report(reported, 'words', prefs);
         expect(await reportedFiles([reported, quiet], { prefs })).to.deep.equal([]);
         await report(reported, 'wrong', prefs);
         expect(await reportedFiles([reported, quiet], { prefs })).to.deep.equal([reported]);

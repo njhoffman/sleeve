@@ -248,6 +248,7 @@ describe('NowPlaying commands', () => {
       const plain = await started();
       (plain as unknown as { state: NowState }).state = { ...plain.current(), result: { ...result(), best: untimed } };
       await plain.report('mistimed').then(() => expect.fail('reported'), error => expect(error.message).to.equal('These lyrics have no times'));
+      await plain.report('words').then(() => expect.fail('reported'), error => expect(error.message).to.equal('These lyrics have no word times'));
       (plain as unknown as { state: NowState }).state = { ...plain.current(), result: { ...result(), best: null, candidates: [] } };
       await plain.report('wrong').then(() => expect.fail('reported'), error => expect(error.message).to.equal('No lyrics shown'));
       const off = await started({ prefs: null });

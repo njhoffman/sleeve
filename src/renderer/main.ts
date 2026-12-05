@@ -964,6 +964,7 @@ element<HTMLElement>('mark-none').addEventListener('click', () => void markTrack
 element<HTMLElement>('mark-instrumental').addEventListener('click', () => void markTrack('instrumental'));
 element<HTMLElement>('report-wrong').addEventListener('click', () => void reportShown('wrong'));
 element<HTMLElement>('report-mistimed').addEventListener('click', () => void reportShown('mistimed'));
+element<HTMLElement>('report-words').addEventListener('click', () => void reportShown('words'));
 
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -975,6 +976,7 @@ document.addEventListener('keydown', event => {
     else if (key === 'i') void markTrack('instrumental');
     else if (key === 'x') void reportShown('wrong');
     else if (key === 't') void reportShown('mistimed');
+    else if (key === 'w') void reportShown('words');
     else if (key === 'u') {
       picker.hidden = true;
       void simple('unpick', data => (data as { removed: boolean }).removed ? 'Back to the ranking' : 'No pick for this track');
@@ -989,6 +991,7 @@ document.addEventListener('keydown', event => {
   else if (key === 'p') void openPicker();
   else if (key === 'x') void reportShown('wrong');
   else if (key === 't') void reportShown('mistimed');
+  else if (key === 'w') void reportShown('words');
   else if (key === 'r') void simple('refresh', () => 'Looked up again');
   else if (key === '?') help.hidden = !help.hidden;
   else if (key === 'Escape') help.hidden = true;

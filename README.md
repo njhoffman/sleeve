@@ -360,7 +360,8 @@ lists the pick first; `-p` without the pick's provider leaves it out.
 
 When the lyrics shown are simply wrong, say so: `x` in the window (or `sleeve ctl wrong`) never shows them for this track
 again and shows the next best, or nothing when none is left. `t` (or `sleeve ctl mistimed`) is for the right words at the
-wrong times: other timing is tried, else the words stay up without times. The same lyrics are caught whoever offers them,
+wrong times: other timing is tried, else the words stay up without times. `w` (or `sleeve ctl words`) is for lines timed
+right whose word times drift: the same lyrics stay up, line by line, without word times (theirs or borrowed). The same lyrics are caught whoever offers them,
 so a file holding what LRCLIB gave is passed over too. `sleeve reports` lists what you reported; picking those lyrics,
 `sleeve ctl unreport` (what plays) or `sleeve reports --reset` (a file, `--artist` and `--title`, or `--all`) takes it back.
 Reporting does not change files: `sleeve tag <paths> --fix-reported --write` replaces reported lyrics in the files that hold

@@ -367,7 +367,8 @@ export class NowPlaying {
     await this.reload();
   }
 
-  // Remembers that the lyrics shown are wrong or mistimed, for good, and shows what is next best; the lyrics reported and what
+  // Remembers that the lyrics shown are wrong or mistimed, for good, and shows what is next best (or, for words, the same
+  // lyrics without their word times); the lyrics reported and what
   // shows now. Files are left as they are (`sleeve tag --fix-reported`).
   async report(kind: ReportKind): Promise<{ reported: ScoredCandidate; next: ScoredCandidate | null }> {
     const prefs = this.requirePrefs();
@@ -376,6 +377,7 @@ export class NowPlaying {
     const reported = result?.best;
     if (!reported) throw new Error(loading ? 'Still looking up lyrics' : 'No lyrics shown');
     if (kind === 'mistimed' && !reported.lyrics.synced) throw new Error('These lyrics have no times');
+    if (kind === 'words' && !reported.lyrics.lines.some(line => line.words?.length)) throw new Error('These lyrics have no word times');
     prefs.addReport(query, kind, reported);
     await this.reload();
     return { reported, next: this.state.result?.best ?? null };

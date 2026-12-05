@@ -74,9 +74,9 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'nudge': case 'offset': needs(1, '<ms>'); break;
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
-    case 'unpick': case 'wrong': case 'mistimed': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': needs(0, ''); break;
+    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
-    default: throw new Error(`Unknown action: ${action} (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)`);
+    default: throw new Error(`Unknown action: ${action} (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency)`);
   }
   const latency = action === 'latency' ? parseLatencyArgs(args) : null;
   const ms = action === 'nudge' || action === 'offset' ? parseOffset(args[0]) : 0;
@@ -119,7 +119,8 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         return 0;
       }
       case 'wrong':
-      case 'mistimed': {
+      case 'mistimed':
+      case 'words': {
         const data = await send(client, { type: 'report', kind: action }, io) as ReportReply | undefined;
         if (!data) return 1;
         done(io, describeReport(data));

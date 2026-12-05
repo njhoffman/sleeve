@@ -15,6 +15,7 @@ describe('describeReport', () => {
     expect(describeReport({ kind: 'wrong', ref: 'lrclib:1', next: 'netease:2', untimed: false })).to.equal('Wrong lyrics: lrclib:1; showing netease:2');
     expect(describeReport({ kind: 'wrong', ref: 'lrclib:1', next: null, untimed: false })).to.equal('Wrong lyrics: lrclib:1; no lyrics left');
     expect(describeReport({ kind: 'mistimed', ref: 'lrclib:1', next: 'lrclib:1', untimed: true })).to.equal('Wrong times: lrclib:1; showing the words without times');
+    expect(describeReport({ kind: 'words', ref: 'lrclib:1', next: 'lrclib:1', untimed: false })).to.equal('Wrong word times: lrclib:1; showing its lines without them');
   });
 });
 
@@ -33,7 +34,8 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"tap"}')).to.deep.equal({ command: { type: 'tap' } });
     expect(parseCommand('{"type":"tap","at":1764900000000}')).to.deep.equal({ command: { type: 'tap', at: 1764900000000 } });
     expect(parseCommand('{"type":"tap","at":"now"}')).to.deep.equal({ error: 'tap\'s at must be whole milliseconds of the wall clock' });
-    expect(parseCommand('{"type":"report","kind":"bad"}')).to.deep.equal({ error: 'report needs kind, wrong or mistimed' });
+    expect(parseCommand('{"type":"report","kind":"bad"}')).to.deep.equal({ error: 'report needs kind, wrong, mistimed or words' });
+    expect(parseCommand('{"type":"report","kind":"words"}')).to.deep.equal({ command: { type: 'report', kind: 'words' } });
   });
 
   it('takes every command with what it needs', () => {
