@@ -48,14 +48,21 @@ describe('Musixmatch provider', () => {
     expect(lines.at(-1)!.text).to.equal('');
   });
 
-  it('asks by ISRC first, and by artist and title when that finds nothing', async () => {
+  it('asks by ISRC first, as an exact match, and by artist and title when that finds nothing or no lyrics', async () => {
     const found = context([{ match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);
-    await provider.search({ ...query, isrc: 'GBAYE0200771' }, found.context);
+    const [exact] = await provider.search({ ...query, isrc: 'GBAYE0200771' }, found.context);
+    expect(exact.exact).to.equal(true);
     expect(Object.fromEntries(new URL(found.calls[0].url).searchParams)).to.deep.equal({ track_isrc: 'GBAYE0200771', apikey: 'test-key' });
     expect(found.paths()).to.deep.equal(['matcher.track.get', 'track.richsync.get']);
     const missed = context([{ match: /track_isrc/, body: miss }, { match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);
     expect(await provider.search({ ...query, isrc: 'GBAYE0200771' }, missed.context)).to.have.length(1);
     expect(missed.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
+    // The ISRC's track has no lyrics: artist and title, matched as usual (not exact)
+    const bare = withTrack({ has_richsync: 0, has_subtitles: 0, has_lyrics: 0 });
+    const empty = context([{ match: /track_isrc/, body: bare }, { match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);
+    const [byName] = await provider.search({ ...query, isrc: 'GBAYE0200771' }, empty.context);
+    expect(empty.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
+    expect(byName.exact).to.equal(undefined);
   });
 
   it('falls back to synced lines, then the words alone, and knows an instrumental', async () => {
