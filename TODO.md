@@ -595,9 +595,11 @@ out of the words once they are there.
       Done in 0.63.0: `src/bench/words.ts` (`just bench-words --grid`) over 500 records in ~/.cache/sleeve/word-truth;
       letters at 120 ms, pause 2 after punctuation, last word x1.5: median 248 -> 202 ms, p90 1221 -> 946, <=500 ms 71% -> 78%.
       Syllables (vowel groups) no better. Not tried: the line's end (estimated lines have none).
-- [ ] **A playlist of word-timed songs.** (p3) [chore] (added 2026-12-04) From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
+- [x] **A playlist of word-timed songs.** (p3) [chore] (added 2026-12-04) (done 2026-12-05 02:30) From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
       charon) and Musixmatch, write an MPD playlist of songs with word times (`sleeve review --words`, or a just
       recipe), for trying the display on real songs.
+      Done in 0.72.0 as `just words-playlist` over the scan (2,476 songs on charon once hidden directories are left out).
+      Musixmatch is left out: knowing which songs it has richsync for costs a call per song.
 - [ ] **What word fill costs.** (p3) [perf] (added 2026-12-04) Each word of the current line is drawn twice (a clipped full-color copy);
       add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
       the overlay against whole lines.

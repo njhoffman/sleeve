@@ -209,3 +209,9 @@ tag: check
 # by default in ~/.cache/sleeve/word-truth/records; lyrics, so never in the repository). --grid tries other shapes.
 bench-words *args:
     node src/bench/words.ts "$@"
+
+# An MPD playlist (m3u, paths from the music directory) of the songs the word-time scan found word-timed LRCLIB records
+# for, to try the display on real songs; hidden directories (.musicman/damaged), which MPD does not index, are left out.
+# E.g. just words-playlist > ~/.mpd/playlists/sleeve-words.m3u, then mpc load sleeve-words
+words-playlist scan=(env_var("HOME") / ".local/state/sleeve/wordsync-scan.jsonl"):
+    @jq -r 'select((.wordSynced // []) | length > 0) | .file | select(test("(^|/)\\.") | not)' "$1"
