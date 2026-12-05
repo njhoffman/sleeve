@@ -2,7 +2,7 @@ import type { LyricLine, LyricsResult, ReportKind, ScoredCandidate, TrackMark } 
 import { nextLineTime, wordFill, wordTexts, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
-import { pageTheme, parseHex, textTheme, themeVariables, validColors, type OverlayColors } from './contrast.ts';
+import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply } from '../protocol/messages.ts';
 import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
@@ -340,7 +340,8 @@ function applyLyricsLook(): void {
   for (const [name, value] of Object.entries(look)) lyricsArtBox.style.setProperty(name, value);
 }
 
-// The text's colors for what it stands on, and the colors a page fixes for it (--lyrics-color, --lyrics-color-coming).
+// The text's colors for what it stands on, and the colors a page fixes for it (--lyrics-color, --lyrics-color-coming,
+// --lyrics-sung-color).
 // A fixed color needs a theme even where nothing is known of what is behind (a window's plain --bg, the overlay
 // before backdrop's colors): it is worked out against --bg then. With a lyrics background the lyrics get colors of their
 // own, for it over the window's (on #lyrics-area, over the root's), and the panel keeps the window's.
@@ -349,8 +350,8 @@ const fixedColor = (name: string) => {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : null;
 };
 function applyTheme(): void {
-  const fixed = { text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming') };
-  const anyFixed = !!(fixed.text || fixed.coming);
+  const fixed = { text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming'), sung: fixedColor('--lyrics-sung-color') };
+  const anyFixed = !!(fixed.text || fixed.coming || fixed.sung);
   const backdrop = lyricsBackdropOn();
   const plain: OverlayColors = { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] };
   const windowColors = pageTheme(background, windowArt.colors, colorsBehind, plain.background);
@@ -433,8 +434,7 @@ function setTheme(element: HTMLElement, variables: Record<string, string> | null
   const shown = JSON.stringify(variables);
   if (themesShown.get(element) === shown) return;
   themesShown.set(element, shown);
-  const names = ['--overlay-text', '--overlay-coming', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha'];
-  for (const name of names) {
+  for (const name of THEME_VARIABLES) {
     if (variables?.[name]) element.style.setProperty(name, variables[name]);
     else element.style.removeProperty(name);
   }
@@ -802,7 +802,7 @@ function render(now: number): void {
     // Both asked, so each forgets the look it was drawn with
     if ([windowArt.lookChanged(), lyricsArt.lookChanged()].includes(true)) coverCheck = true;
     placeWholeCover();
-    // Also --lyrics-color and --lyrics-color-coming, which a display's style can change
+    // Also --lyrics-color, --lyrics-color-coming and --lyrics-sung-color, which a display's style can change
     applyTheme();
   }
   updateArt(state);

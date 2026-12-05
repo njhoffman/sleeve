@@ -47,7 +47,7 @@ older than 0.57.0 refuses a `display` holding it.
 names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--art-layer-opacity`, `--lyrics-scrim-alpha`, `--lyrics-veil` (since 0.57.0) or `--swirl-tint-color`, which the
 page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
-`--lyrics-current-glow`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
+`--lyrics-current-glow`, since 0.68.0 `--lyrics-sung-color` and `--lyrics-sung-glow`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
 but since 0.57.2 not `--lyrics-area`, `--lyrics-align`, `--lyrics-background` or `--lyrics-words`, the page's own options, given as `lyricsArea`,
 `align`, `lyricsBackground` and `words`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges

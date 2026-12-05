@@ -65,6 +65,9 @@
   --lyrics-color: auto;          /* the current line and the words sung (past lines too, fainter): auto (light or dark by what is
                                     behind) or #rrggbb, kept whatever its contrast; the shadow grows as that contrast falls */
   --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded) or #rrggbb, shown as given */
+  --lyrics-sung-color: auto;     /* the current line's words as they are sung (any --lyrics-words style): auto (--lyrics-color)
+                                    or #rrggbb, shown as given; the shadow follows the weakest of the three */
+  --lyrics-sung-glow: 0px;       /* a glow around the words sung in their color, this wide */
   --lyrics-weight: 700;          /* every line's font weight */
   --lyrics-current-weight: var(--lyrics-weight);
   --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
@@ -418,7 +421,7 @@ html.overlay #viewport .line { cursor: default; }
   right: 0;
   top: 0;
   color: var(--text);
-  text-shadow: none;
+  text-shadow: 0 0 var(--lyrics-sung-glow) currentColor;
   clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
   display: none;
 }
@@ -551,4 +554,8 @@ html.overlay .line.current, html.art .line.current, html.solid .line.current, ht
   text-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7)), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-text), 0.6);
 }
 html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded, html.themed .line.current.worded { color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha)); }
-html.overlay .word .fill, html.art .word .fill, html.solid .word .fill, html.themed .word .fill { color: rgb(var(--overlay-text)); }
+html.overlay .word .fill, html.art .word .fill, html.solid .word .fill, html.themed .word .fill { color: rgb(var(--overlay-sung, var(--overlay-text))); }
+html.overlay[data-lyrics-words="underline"] .line.current .word::after, html.art[data-lyrics-words="underline"] .line.current .word::after,
+html.solid[data-lyrics-words="underline"] .line.current .word::after, html.themed[data-lyrics-words="underline"] .line.current .word::after {
+  background: rgb(var(--overlay-sung, var(--overlay-text)));
+}

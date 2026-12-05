@@ -408,6 +408,36 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     for (const each of [fill, word, pop, underline, none]) expect(each.problems).to.deep.equal([]);
   });
 
+  it('colors the words sung with --lyrics-sung-color and its glow, filled or underlined', async () => {
+    type Painted = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown, pseudo?: string): { color: string; textShadow: string; backgroundColor: string } };
+    const style = encodeURIComponent('--lyrics-sung-color:#ff4000;--lyrics-sung-glow:6px');
+    const fill = await open(`?words=estimate&style=${style}`);
+    await wordsShown(fill.page);
+    await fill.page.waitForFunction(() => {
+      const root = globalThis as unknown as Painted;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current .word .fill')).color === 'rgb(255, 64, 0)';
+    });
+    const copy = await fill.page.evaluate(() => {
+      const root = globalThis as unknown as Painted;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current .word .fill')).textShadow;
+    });
+    expect(copy).to.include('rgb(255, 64, 0)').and.include('6px');
+    // The line itself keeps its own colors
+    const line = await fill.page.evaluate(() => {
+      const root = globalThis as unknown as Painted;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current')).color;
+    });
+    expect(line).to.not.equal('rgb(255, 64, 0)');
+
+    const underline = await open(`?words=estimate&lyrics-words=underline&style=${style}`);
+    await wordsShown(underline.page);
+    await underline.page.waitForFunction(() => {
+      const root = globalThis as unknown as Painted;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current .word'), '::after').backgroundColor === 'rgb(255, 64, 0)';
+    });
+    for (const each of [fill, underline]) expect(each.problems).to.deep.equal([]);
+  });
+
   it('tells sleeved the cover\'s own colors, though it draws no cover', async () => {
     const { page, problems } = await open('?background=transparent');
     await page.waitForSelector('#lines .line.current');

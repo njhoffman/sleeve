@@ -17,6 +17,8 @@ export interface TextTheme {
   // "r, g, b", for rgba() in CSS: the current line and the words sung (past lines too, fainter), then the lines and words to come
   text: string;
   coming: string;
+  // The part of the current line's words already sung (the fill, the word lit, the bar under it)
+  sung: string;
   shadow: string;
   shadowAlpha: number;
   // Opacity of lines still to come and of lines already sung
@@ -90,10 +92,12 @@ export function pageTheme(background: PageBackground | null, cover: OverlayColor
 const triplet = (rgb: [number, number, number]) => rgb.join(', ');
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-// Colors a page fixes for the text (--lyrics-color, --lyrics-color-coming), #rrggbb; null or absent: worked out here
+// Colors a page fixes for the text (--lyrics-color, --lyrics-color-coming, --lyrics-sung-color), #rrggbb; null or
+// absent: worked out here (the sung part: the text's color)
 export interface FixedText {
   text?: string | null;
   coming?: string | null;
+  sung?: string | null;
 }
 
 export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = {}): TextTheme {
@@ -107,20 +111,29 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   // A fixed color is kept whatever its contrast; the shadow, the one of light and dark further from it, makes up for it
   const fixedText = fixed.text ? parseHex(fixed.text) : null;
   const fixedComing = fixed.coming ? parseHex(fixed.coming) : null;
+  const fixedSung = fixed.sung ? parseHex(fixed.sung) : null;
   const text = fixedText ?? (useLight ? light : dark);
   const coming = fixedComing ?? text;
-  // The weaker of the two colors shown decides: its contrast, and the shadow furthest from it
+  const sung = fixedSung ?? text;
+  // The weakest of the colors shown decides: its contrast, and the shadow furthest from it
   const textContrast = fixedText ? worst(fixedText) : useLight ? lightContrast : darkContrast;
-  const comingContrast = fixedComing ? worst(fixedComing) : textContrast;
-  const weakest = comingContrast < textContrast ? coming : text;
-  const shadow = fixedText || fixedComing ? (contrastRatio(weakest, dark) >= contrastRatio(weakest, light) ? dark : light) : useLight ? dark : light;
-  const contrast = Math.min(textContrast, comingContrast);
+  const shown = [
+    { color: text, contrast: textContrast },
+    { color: coming, contrast: fixedComing ? worst(fixedComing) : textContrast },
+    { color: sung, contrast: fixedSung ? worst(fixedSung) : textContrast }
+  ];
+  const weakest = shown.reduce((weak, each) => each.contrast < weak.contrast ? each : weak);
+  const shadow = fixedText || fixedComing || fixedSung
+    ? (contrastRatio(weakest.color, dark) >= contrastRatio(weakest.color, light) ? dark : light)
+    : useLight ? dark : light;
+  const contrast = weakest.contrast;
   // 0 when contrast is good and the picture calm, 1 when either is as bad as it gets
   const weakness = Math.max(clamp((GOOD_CONTRAST - contrast) / (GOOD_CONTRAST - 1), 0, 1), clamp(detail, 0, 1));
   return {
     text: triplet(text),
     // A fixed color for what is to come is shown as given, not faded as the worked-out one is
     coming: triplet(coming),
+    sung: triplet(sung),
     shadow: triplet(shadow),
     shadowAlpha: Math.round((0.45 + 0.4 * weakness) * 100) / 100,
     upcomingAlpha: fixedComing ? 1 : Math.round((0.5 + 0.2 * weakness) * 100) / 100,
@@ -129,11 +142,15 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   };
 }
 
+// The names themeVariables gives, every one of them: what a page sets, and removes when there is no theme
+export const THEME_VARIABLES = ['--overlay-text', '--overlay-coming', '--overlay-sung', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha'] as const;
+
 // The CSS variables the overlay's style reads
 export function themeVariables(theme: TextTheme): Record<string, string> {
   return {
     '--overlay-text': theme.text,
     '--overlay-coming': theme.coming,
+    '--overlay-sung': theme.sung,
     '--overlay-shadow': theme.shadow,
     '--overlay-shadow-alpha': String(theme.shadowAlpha),
     '--overlay-upcoming-alpha': String(theme.upcomingAlpha),

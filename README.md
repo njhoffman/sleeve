@@ -214,13 +214,16 @@ across its area, along the top edge for a `top-*` position and the bottom one ot
   --lyrics-scale: 1;             /* the lyric text's size, over what the area's width gives it */
   --lyrics-color: auto;          /* the current line and the words sung: auto (light or dark by what is behind) or #rrggbb */
   --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded) or #rrggbb, as given */
+  --lyrics-sung-color: auto;     /* the current line's words as they are sung: auto (--lyrics-color) or #rrggbb, as given */
+  --lyrics-sung-glow: 0px;       /* a glow around the words sung in their color, this wide */
   --lyrics-weight: 700;          /* every line's weight; also --lyrics-current-weight for the current line alone */
   --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
 }
 ```
 
 A fixed `--lyrics-color` is kept whatever is behind it; the shadow takes the one of light and dark further from it, and
-grows as its contrast falls, as it does for the colors worked out.
+grows as its contrast falls, as it does for the colors worked out. With several fixed colors, the one that reads worst
+decides.
 
 `--lyrics-area` and `--now-area` (`WxH+X+Y`, in pixels or percent of the window, so `33%x100%+0+0` is the left third) put them in
 part of the window, with text wrapped and sized to its area. `--lyrics-area: none` leaves the lyrics out altogether, for a page that

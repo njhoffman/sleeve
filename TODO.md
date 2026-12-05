@@ -549,9 +549,11 @@ out of the words once they are there.
       A case for each in `page.browser.test.ts`.
       Done in 0.67.0: `WORD_STYLES` through the protocol (`display.words`), URL, stylesheet, shell and ctl; `styledFill` and
       `singingWord` in view.ts; a browser case for each style and a live change from none.
-- [ ] **A color for the words sung.** (p3) [feature] The sung part takes `--lyrics-color`, the line's own color. A
+- [x] **A color for the words sung.** (p3) [feature] The sung part takes `--lyrics-color`, the line's own color. A
       `--lyrics-sung-color` (default: the same) and `--lyrics-sung-glow` would let the fill stand out from the rest of
       the current line, with the same contrast check as the other colors (`textTheme`).
+      Done in 0.68.0: `--lyrics-sung-color` and `--lyrics-sung-glow` (the glow on the fill's copy; the underline bar takes
+      the color only).
 - [ ] **Ease the fill.** (p3) [feature] The fill moves at a steady rate through each word. Options: linear (now), a
       quick start and slow finish per word, or a step per letter group. Needs the line ends above to look right on the
       last word.

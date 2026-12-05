@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { pageTheme, contrastRatio, DARK, LIGHT, luminance, parseHex, textTheme, themeVariables, validColors } from '../../src/renderer/contrast.ts';
+import { pageTheme, contrastRatio, DARK, LIGHT, luminance, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors } from '../../src/renderer/contrast.ts';
 
 const rgb = (hex: string) => parseHex(hex)!;
 
@@ -53,7 +53,7 @@ describe('overlay contrast', () => {
     expect(textTheme({ background: '#000000', main: [] }, 0.5).shadowAlpha).to.be.greaterThan(calm.shadowAlpha).and.lessThan(0.85);
     expect(themeVariables(textTheme({ background: '#000000', main: [] }))).to.deep.equal({
       '--overlay-text': '244, 246, 251', '--overlay-coming': '244, 246, 251', '--overlay-shadow': '18, 21, 28', '--overlay-shadow-alpha': '0.45',
-      '--overlay-upcoming-alpha': '0.5', '--overlay-past-alpha': '0.32'
+      '--overlay-upcoming-alpha': '0.5', '--overlay-past-alpha': '0.32', '--overlay-sung': '244, 246, 251'
     });
   });
 
@@ -79,7 +79,20 @@ describe('overlay contrast', () => {
     expect(dim.shadowAlpha).to.be.above(0.8);
     expect(dim.contrast).to.be.below(1.5);
     // Anything but #rrggbb is ignored: worked out as without it
-    expect(textTheme(black, 0, { text: 'red', coming: 'auto' })).to.deep.equal(textTheme(black));
+    expect(textTheme(black, 0, { text: 'red', coming: 'auto', sung: 'auto' })).to.deep.equal(textTheme(black));
+  });
+
+  it('gives the words sung the text\'s color, or a fixed one that decides the shadow when it reads worst', () => {
+    const black = { background: '#000000', main: [] };
+    expect(textTheme(black)).to.deep.include({ sung: '244, 246, 251' });
+    expect(textTheme(black, 0, { text: '#ffffff' })).to.deep.include({ sung: '255, 255, 255' });
+    expect(textTheme(black, 0, { sung: '#ffd000' })).to.deep.include({ text: '244, 246, 251', sung: '255, 208, 0', shadow: '18, 21, 28', shadowAlpha: 0.45 });
+    const dark = textTheme(black, 0, { sung: '#200020' });
+    expect(dark).to.deep.include({ sung: '32, 0, 32', shadow: '244, 246, 251' });
+    expect(dark.contrast).to.be.below(1.5);
+    expect(themeVariables(dark)['--overlay-sung']).to.equal('32, 0, 32');
+    // Every name the page sets (and clears) is one themeVariables gives, and the other way round
+    expect(Object.keys(themeVariables(dark)).sort()).to.deep.equal([...THEME_VARIABLES].sort());
   });
 });
 
