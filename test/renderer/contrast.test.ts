@@ -82,6 +82,14 @@ describe('pageTheme', () => {
   const behind = { background: '#000000', main: [{ color: '#ffffff', share: 0.5 }] };
   const cover = { background: '#ff0000', main: [{ color: '#00ff00', share: 0.5 }] };
 
+  it('takes an opaque cover not drawn yet as the page\'s own color, not what is behind', () => {
+    expect(pageTheme({ kind: 'cover', alpha: null }, null, behind, '#0f1218')).to.deep.equal({ background: '#0f1218', main: [] });
+    expect(pageTheme({ kind: 'cover', alpha: null }, cover, behind, '#0f1218')).to.equal(cover);
+    // See-through, the cover not drawn shows what is behind; and with no base known, as before
+    expect(pageTheme({ kind: 'cover', alpha: 0.5 }, null, behind, '#0f1218')).to.equal(behind);
+    expect(pageTheme({ kind: 'cover', alpha: null }, null, behind)).to.equal(behind);
+  });
+
   it('goes by what is behind the window when the page itself is see-through', () => {
     expect(pageTheme({ kind: 'transparent' }, null, behind)).to.equal(behind);
     expect(pageTheme(null, null, behind)).to.equal(behind);

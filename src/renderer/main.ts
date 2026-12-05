@@ -69,7 +69,6 @@ window.sleeveShell?.onColors(value => {
 // --art-size: the side the cover is drawn at, for the still layer and the shader's texture; its colors are always
 // read from a 64 px copy, so the text's colors stay as cheap as they were
 const COLOR_SAMPLE_SIZE = 64;
-let artKey: string | null | undefined = undefined;
 
 const setting = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const number = (name: string, fallback: number) => {
@@ -112,6 +111,8 @@ class CoverLayer {
   private tintShown: string | null | undefined = undefined;
   // What the cover was drawn with (--art-size, --art-blur): an edit to either draws it again (lookChanged)
   private drawn = '';
+  // The track whose cover it shows (null: none), as updateArt last set it; undefined: to be drawn again
+  key: string | null | undefined = undefined;
 
   // The layer's element, whose own settings it reads; whether its place shows a cover; whether its classes (art, flow,
   // swirl-css) also go on the page's root, as the window's always have; what to do when its colors change
@@ -184,10 +185,11 @@ class CoverLayer {
     if (had) this.changed();
   }
 
-  // Whether an edit to --art-size or --art-blur asks for the cover to be drawn again
+  // Whether an edit to --art-size or --art-blur asks for the cover to be drawn again, on this layer alone
   lookChanged(): boolean {
     if (!this.drawn || this.look() === this.drawn) return false;
     this.drawn = '';
+    this.key = undefined;
     return true;
   }
 
@@ -326,7 +328,7 @@ function applyTheme(): void {
   const anyFixed = !!(fixed.text || fixed.coming);
   const backdrop = lyricsBackdropOn();
   const plain: OverlayColors = { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] };
-  const windowColors = pageTheme(background, windowArt.colors, colorsBehind);
+  const windowColors = pageTheme(background, windowArt.colors, colorsBehind, plain.background);
   const colors = windowColors ?? (anyFixed ? plain : null);
   document.documentElement.classList.toggle('themed', anyFixed || backdrop);
   setTheme(document.documentElement, colors ? themeVariables(textTheme(colors, windowArt.colors ? windowArt.detail : 0, fixed)) : null);
@@ -336,7 +338,7 @@ function applyTheme(): void {
     const behindLyrics = lyricsBackground!;
     // A veil lets through as much of the window's detail as it is see-through
     const detail = behindLyrics.kind === 'cover' ? lyricsArt.detail : (windowArt.colors ? windowArt.detail : 0) * (behindLyrics.kind === 'color' ? 1 - behindLyrics.alpha : 1);
-    const lyricsColors = pageTheme(behindLyrics, behindLyrics.kind === 'cover' ? lyricsArt.colors : null, under) ?? under;
+    const lyricsColors = pageTheme(behindLyrics, behindLyrics.kind === 'cover' ? lyricsArt.colors : null, under, plain.background) ?? under;
     lyricsVariables = themeVariables(textTheme(lyricsColors, detail, fixed));
   }
   setTheme(lyricsArea, lyricsVariables);
@@ -377,7 +379,7 @@ function applyBackground(text: string | null): void {
     art.style.removeProperty('--art-layer-opacity');
     art.style.removeProperty('--art-opacity');
   }
-  artKey = undefined;
+  coverCheck = true;
   applyTheme();
 }
 
@@ -391,7 +393,7 @@ function applyLyricsBackground(text: string | null): void {
   else lyricsBackdrop.style.removeProperty('--lyrics-veil');
   lyricsArtBox.classList.toggle('opaque', shown?.kind === 'cover' && shown.alpha === null);
   applyLyricsLook();
-  artKey = undefined;
+  coverCheck = true;
   applyTheme();
 }
 
@@ -425,27 +427,57 @@ function showWhole(image: HTMLImageElement): void {
 
 const clearWhole = () => windowArt.fade(null, artWhole.querySelectorAll('img'));
 
-// The track's cover, loaded once for every layer whose place shows one; the others are cleared
+// The track's cover, loaded once and kept while it plays (image null: it failed, or there is none), and the load under way
+let cover: { key: string; image: HTMLImageElement | null } | null = null;
+let coverLoad: { key: string; image: HTMLImageElement } | null = null;
+// Whether a layer may need another cover: set on a track change, a change to what a place shows, a stylesheet edit or a
+// load ending, so the layers' settings are not read every frame
+let coverCheck = true;
+let coverTrack: string | null | undefined = undefined;
+
+// Each layer gets the cover its place wants, or none, on its own: a change to one never draws the other again, and the
+// cover is fetched once per track whichever layers show it
 function updateArt(state: NowState): void {
   const key = state.playback?.track?.key ?? null;
-  if (key === artKey) return;
-  artKey = key;
-  const layers = [windowArt, lyricsArt];
-  const showing = key ? layers.filter(layer => layer.wanted()) : [];
-  for (const layer of layers) if (!showing.includes(layer)) layer.clear();
-  if (!showing.includes(windowArt)) clearWhole();
-  if (!key || !showing.length) return;
+  if (key !== coverTrack) {
+    coverTrack = key;
+    coverCheck = true;
+  }
+  if (!coverCheck) return;
+  coverCheck = false;
+  for (const layer of [windowArt, lyricsArt]) {
+    const wanted = key && layer.wanted() ? key : null;
+    if (layer.key === wanted) continue;
+    if (wanted && cover?.key !== wanted) {
+      // Shown once it loads (coverCheck again), the last cover staying until then
+      loadCover(wanted);
+      continue;
+    }
+    layer.key = wanted;
+    const image = wanted ? cover!.image : null;
+    if (image) layer.show(image);
+    else layer.clear();
+    if (layer === windowArt) {
+      if (image) showWhole(image);
+      else clearWhole();
+    }
+  }
+}
+
+// Only the newest load counts: one asked for before it (an earlier track) ends unseen
+function loadCover(key: string): void {
+  if (coverLoad?.key === key) return;
   const image = new Image();
-  image.onload = () => {
-    if (artKey !== key) return;
-    for (const layer of showing) layer.show(image);
-    if (showing.includes(windowArt)) showWhole(image);
+  const load = { key, image };
+  coverLoad = load;
+  const done = (loaded: HTMLImageElement | null) => {
+    if (coverLoad !== load) return;
+    coverLoad = null;
+    cover = { key, image: loaded };
+    coverCheck = true;
   };
-  image.onerror = () => {
-    if (artKey !== key) return;
-    for (const layer of showing) layer.clear();
-    clearWhole();
-  };
+  image.onload = () => done(image);
+  image.onerror = () => done(null);
   image.src = `/art/current?key=${encodeURIComponent(key)}`;
 }
 
@@ -475,7 +507,7 @@ function readDisplay(): void {
   applyStyle(rule);
   if (display && !display.visible && next.visible) snap = true;
   // The lyrics' own cover goes with them (--lyrics-area none)
-  if (display && lyricsShown(display) !== lyricsShown(next)) artKey = undefined;
+  if (display && lyricsShown(display) !== lyricsShown(next)) coverCheck = true;
   display = next;
   document.documentElement.classList.toggle('page-hidden', !next.visible);
   if (next.background !== backgroundShown) {
@@ -583,7 +615,7 @@ async function checkUserCss(): Promise<void> {
       }
       userStyle.textContent = text;
       settingsReadAt = -Infinity;
-      artKey = undefined;
+      coverCheck = true;
       reservePanel();
     }
     userCssText = text;
@@ -711,7 +743,7 @@ function render(now: number): void {
     windowArt.readFlow(now);
     lyricsArt.readFlow(now);
     // Both asked, so each forgets the look it was drawn with
-    if ([windowArt.lookChanged(), lyricsArt.lookChanged()].includes(true)) artKey = undefined;
+    if ([windowArt.lookChanged(), lyricsArt.lookChanged()].includes(true)) coverCheck = true;
     placeWholeCover();
     // Also --lyrics-color and --lyrics-color-coming, which a display's style can change
     applyTheme();

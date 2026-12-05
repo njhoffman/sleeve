@@ -6,6 +6,18 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-04
+
+### Fixed
+
+- Turning the lyrics background on or off, or changing its look, no longer draws the window's cover again (with a
+  visible dip in a whole cover as the copies cross-fade) nor fetches it again: each cover layer changes on its own, and
+  the cover is fetched once per track.
+- A cover that finishes loading after a display change is no longer drawn on a layer that stopped wanting it, where it
+  stayed until the next track.
+- Text over an opaque `cover` background, the window's or the lyrics', is colored for the page's own dark color while the
+  cover loads or when the track has none, no longer for what is behind the window.
+
 ## [0.57.0] - 2026-12-04
 
 ### Added

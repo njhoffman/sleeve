@@ -73,14 +73,15 @@ function over(top: string, alpha: number, under: string): string {
 
 // What the text stands on, given the page's background, the cover's colors as shown (when there is a cover), and the
 // colors behind the window (when told, on stdin or from backdrop); null when nothing is known. Opaque: its own. See-through:
-// blended over those behind, or itself when they are not known.
-export function pageTheme(background: PageBackground | null, cover: OverlayColors | null, behind: OverlayColors | null): OverlayColors | null {
+// blended over those behind, or itself when they are not known. An opaque cover not drawn yet (loading, failed, none for
+// the track) is the page's own color it lies on (base, #rrggbb), not what is behind.
+export function pageTheme(background: PageBackground | null, cover: OverlayColors | null, behind: OverlayColors | null, base: string | null = null): OverlayColors | null {
   if (background?.kind === 'color') {
     if (background.alpha >= 1 || !behind) return { background: background.color, main: [] };
     return { background: over(background.color, background.alpha, behind.background), main: behind.main.map(entry => ({ ...entry, color: over(background.color, background.alpha, entry.color) })) };
   }
   if (background?.kind === 'transparent') return behind;
-  if (!cover) return behind;
+  if (!cover) return background?.kind === 'cover' && background.alpha === null && base ? { background: base, main: [] } : behind;
   const alpha = background?.kind === 'cover' ? background.alpha : null;
   if (alpha === null || alpha >= 1 || !behind) return cover;
   return { background: over(cover.background, alpha, behind.background), main: cover.main.map(entry => ({ ...entry, color: over(entry.color, alpha, behind.background) })) };

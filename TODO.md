@@ -252,22 +252,25 @@ build items that depend on it, listed in the later projects.
 
 Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
 
-- [ ] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] `updateArt` (`src/renderer/main.ts`)
+- [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] `updateArt` (`src/renderer/main.ts`)
       captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
       display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first
       one's `onload` still passes and draws into the old list: say `?background=cover` then a stored `display --background
       transparent` arriving after the first playback (sleeved sends playback before displays), leaving the cover and
       `html.art` on until the next track, and running the cross-fade twice. Keep a load generation (or the pending `Image`)
       and drop any load but the newest; check `layer.wanted()` in `onload` too.
-- [ ] **One layer's change redraws the other's cover.** (p2) [perf] Both layers share `artKey`: turning the lyrics background on or
+      Done in 0.57.1: `loadCover` keeps only the newest load; each layer draws what `updateArt` decides on its own.
+- [x] **One layer's change redraws the other's cover.** (p2) [perf] Both layers share `artKey`: turning the lyrics background on or
       off, `--lyrics-area none`, or an edit to `--lyrics-art-size` reloads the cover and shows it again on the window's layer too,
       cross-fading it over itself (the `--art-fit: contain` image visibly dips to about 0.75), every time backdrop's lyrics menu
       toggles it. Mark layers stale one by one (`CoverLayer.stale`), redraw only those whose `wanted` or look changed, and keep
       the loaded image so the cover is not fetched again.
-- [ ] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] `pageTheme` (`contrast.ts`)
+      Done in 0.57.1: `CoverLayer.key` per layer, the loaded image kept for the track (`cover`), `coverCheck` for when to look.
+- [x] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] `pageTheme` (`contrast.ts`)
       returns the colors behind when the cover's are unknown, but `cover` without an alpha paints `--bg` at once
       (`html.cover-page`, and `#lyrics-art.opaque` since 0.57.0): over a light wallpaper, dark text on the dark `--bg` until the
       cover loads, or for good when the track has none. For an opaque cover with no colors, return `--bg`'s.
+      Done in 0.57.1: `pageTheme` takes the page's base color for an opaque cover with no colors yet.
 - [ ] **A fixed coming color skips the contrast check.** (p3) [bug] `textTheme` picks the shadow and its strength from the sung
       color only: `--lyrics-color: #ffffff` with `--lyrics-color-coming: #202020` over a dark cover leaves the coming lines
       near black with a dark shadow. Take the worse contrast of the two, and the shadow for the weaker one (0.56.0 promised
@@ -286,8 +289,9 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
 - [ ] **Shell options without a value.** (p3) [bug] `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
       `--style` throws `pair.trim is not a function`, a bare `--background` or `--lyrics-background` is dropped without a word,
       and `--title --managed` takes `--managed` as the title. Refuse a string option given as a flag or followed by another option.
-- [ ] **No test changes the lyrics background live.** (p3) [test] The page's browser cases set it only in the URL. Add one sending
+- [x] **No test changes the lyrics background live.** (p3) [test] The page's browser cases set it only in the URL. Add one sending
       `display` changes that turn it on and off, counting the canvases in `#art` and `#lyrics-art`, to hold the two above.
+      Done in 0.57.1: a browser case sends `display` changes and checks the window's canvas is the same one.
 - [ ] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] The refused style names in `docs/protocol.md` leave
       out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
       on `GET /art/current?key=` (the track playing only, raster types only). Document both.

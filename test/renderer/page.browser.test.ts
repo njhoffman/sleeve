@@ -310,6 +310,53 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  // A display change sent to sleeved, as sleeve ctl display does; scoped to an instance, so other cases never see it
+  async function display(change: Record<string, unknown>): Promise<void> {
+    const socket = new WebSocket(`${base.replace(/^http/, 'ws')}/ws`);
+    await new Promise((resolve, reject) => {
+      socket.onopen = resolve;
+      socket.onerror = reject;
+    });
+    const reply = new Promise<{ ok: boolean; error?: string }>(resolve => {
+      socket.onmessage = event => {
+        const message = JSON.parse(String(event.data));
+        if (message.type === 'reply' && message.id === 1) resolve(message);
+      };
+    });
+    socket.send(JSON.stringify({ type: 'display', id: 1, ...change }));
+    const answer = await reply;
+    socket.close();
+    if (!answer.ok) throw new Error(`display refused: ${answer.error}`);
+  }
+
+  it('turns the lyrics background on and off live, never drawing the window\'s cover again', async () => {
+    const { page, problems } = await open(`?instance=live&lyrics-area=${HALF}`);
+    let fetched = 0;
+    page.on('request', request => {
+      if (request.url().includes('/art/current')) fetched++;
+    });
+    await page.waitForSelector('#art canvas.shown');
+    fetched = 0;
+    type Marked = { document: { querySelector(selector: string): { dataset: Record<string, string> } | null; querySelectorAll(selector: string): { length: number } } };
+    // The window's canvas, marked, so a redraw (a new canvas cross-fading over it) shows
+    await page.evaluate(() => { (globalThis as unknown as Marked).document.querySelector('#art canvas.shown')!.dataset.first = 'yes'; });
+    const windowCanvases = () => page.evaluate(() => {
+      const root = (globalThis as unknown as Marked).document;
+      return [root.querySelectorAll('#art canvas').length, root.querySelector('#art canvas.shown')?.dataset.first ?? null];
+    });
+    await display({ instance: 'live', lyricsBackground: 'cover' });
+    await page.waitForSelector('#lyrics-art.art canvas.shown');
+    expect(await windowCanvases()).to.deep.equal([1, 'yes']);
+    await display({ instance: 'live', lyricsBackground: 'none' });
+    await page.waitForSelector('#lyrics-backdrop', { state: 'hidden' });
+    await page.waitForFunction(() => !(globalThis as unknown as { document: { querySelector(selector: string): { classList: { contains(name: string): boolean } } } }).document.querySelector('#lyrics-art')!.classList.contains('art'));
+    expect(await windowCanvases()).to.deep.equal([1, 'yes']);
+    // Fetched once for the window, and never again for the lyrics
+    expect(fetched).to.equal(0);
+    await display({ instance: 'live', reset: true });
+    expect(problems).to.deep.equal([]);
+  });
+
   it('draws the swirl as Sunamu did, in CSS', async () => {
     const { page, problems } = await open(`?style=${encodeURIComponent('--art-animation:sleeve-art-swirl-css')}`);
     await classes(page, ['swirl-css'], problems);
