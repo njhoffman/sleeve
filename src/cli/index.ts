@@ -114,11 +114,12 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   program.command('ctl')
-    .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms>, tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player], sync (how far the player is from the lyrics\' clock)')
-    .argument('<action>', 'nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency or sync')
-    .argument('[args...]', 'milliseconds for nudge and offset (+100, -250; offset 0 removes it), a candidate for pick, for latency milliseconds (200, +50) and a player')
+    .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; --shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player], sync (how far the player is from the lyrics\' clock)')
+    .argument('<action>', 'nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency or sync')
+    .argument('[args...]', 'for nudge and offset, milliseconds or seconds (+100, -250, 2.5s; offset reset forgets it, falling back to the shared one), a candidate for pick, for latency milliseconds (200, +50) and a player')
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
-    .option('--json', 'with candidates or sync, print the answer as JSON')
+    .option('--json', 'with candidates, sync, nudge, offset or offsets, print the answer as JSON')
+    .option('--shared', 'with nudge or offset: the offset shared by every player without its own, not the playing player\'s')
     .option('--instance <name>', 'with display: only the page of this instance (the shell\'s --instance); otherwise every page')
     .option('--preset <name>', 'with display: lyrics, minimal, full, card or strip')
     .option('--position <place>', 'with display: where the panel goes, e.g. bottom-left or center')
@@ -167,8 +168,9 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   trackOptions(program.command('offset'))
-    .description('Shift the lyrics shown for a track in time; without a value, show the offset')
-    .argument('[args...]', '[file] [ms]: milliseconds, positive for later lyrics, negative for sooner; 0 removes it')
+    .description('Shift the lyrics shown for a track in time, for every player or for one (--player); without a value, show the offsets')
+    .argument('[args...]', '[file] [offset]: milliseconds (250, -1200) or seconds (2.5s), positive for later lyrics, negative for sooner; 0 removes it')
+    .option('--player <name>', 'the offset of this player alone (mpd, spotify), which wins over the shared one; without it, the offset shared by every player without its own')
     .option('--reset', 'remove the offset')
     .action(async (args: string[], options: TrackCommandOptions) => {
       setExit(await offsetCommand(args, options, io));

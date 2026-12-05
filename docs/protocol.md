@@ -88,7 +88,7 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 | `hello`    | `protocol` (1), `version` (sleeve's), `now` (its wall clock, epoch ms; since 0.64.0)     | first                                  |
 | `playback` | `playback`: `{ player, state, track, positionMs, at, rate }` or `null`                    | on every playback change               |
 | `lyrics`   | `key`, `trackKey`, `query`, `loading`, `error`, `result`                                  | track change, lookup start and end, pick, refresh, a provider answering late |
-| `offset`   | `offsetMs`                                                                                | after a nudge or offset: the rest of the last `lyrics` stands |
+| `offset`   | `offsetMs`, `offsetScope`? (`player` or `shared`, since 0.75.0)                          | after a nudge or offset: the rest of the last `lyrics` stands |
 | `players`  | `problems`: `[{ player, problem }]`, players that cannot be reached                       | when that list changes                 |
 | `line`     | `key`, `trackKey`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)   | to subscribers, as the line changes    |
 | `display`  | `displays`: every display change in force, by instance                                    | when one is made                       |
@@ -100,7 +100,8 @@ key alone, `playback.track.key`: read that rather than cutting `key` at a colon,
 (an MPRIS bus name). `track` is
 `{ key, artist, title, album?, durationMs?, file?, spotifyId? }`. `result` is the lookup's `LyricsResult`
 (`src/core/types.ts`): `best` (the candidate shown, with `lyrics.lines[]` of `{ time, text, words? }`),
-`candidates`, `rejected`, `errors`, `pinned` and `offsetMs`. Times are ms from the start of the track, before
+`candidates`, `rejected`, `errors`, `pinned` and `offsetMs`, with `offsetScope` (since 0.75.0) when an offset is stored
+for `best`: `player` for the playing player's own, `shared` for the one every player without its own uses. Times are ms from the start of the track, before
 `offsetMs`. A line's `words` are `{ time, text }`, each word's text up to the next word (its space included), so joined
 they are the line's `text`; `end` (since 0.62.0) is when the line's singing ends, when the source says, and the last
 word ends there. A candidate whose word times came from another (laid over
@@ -127,8 +128,10 @@ back. Replies may come after the broadcasts the command caused.
 
 | type         | Fields              | Does                                                                                         | `data`                 |
 | ------------ | ------------------- | -------------------------------------------------------------------------------------------- | ---------------------- |
-| `nudge`      | `ms` (integer)      | moves the lyrics shown by `ms` (positive: later), saved for the track like `sleeve offset`   | `{ offsetMs }`         |
-| `offset`     | `ms` (integer)      | sets the offset; `0` removes it                                                              | `{ offsetMs }`         |
+| `nudge`      | `ms` (integer), `scope`? | moves the lyrics shown by `ms` (positive: later) from the offset applied, saved for the track like `sleeve offset`: for the playing player alone (`scope` `player`, the default since 0.75.0), or shared by every player without its own (`shared`) | `{ offsetMs, scope, player }` |
+| `offset`     | `ms` (integer), `scope`? | sets the offset, as `nudge` saves it; `0` removes a shared one, and a player's own unless a shared one applies, which it then stands against | `{ offsetMs, scope, player }` |
+| `unoffset`   | `scope`?            | forgets the playing player's own offset, which falls back to the shared one, or (`shared`) the shared one. Since 0.75.0 | `{ offsetMs, scope, player }` |
+| `offsets`    |                     | every offset stored for the track playing: `shared` and each player's own, as `{ ms, ref, applies }`, `applies` when set against the lyrics shown. Since 0.75.0 | `{ offsetMs, scope, player, track, shared, players }` (`track`: `{ artist, title }`) |
 | `candidates` |                     | asks every provider for the track (the cache still answers for online ones)                  | a `LyricsResult`       |
 | `pick`       | `ref` (`provider:id`)| shows that candidate for the track from now on, like `sleeve pick`, and reloads              | `{ ref }`              |
 | `mark`       | `mark` (`none`, `instrumental`) | shows nothing for the track from now on, like `sleeve pick --none`, and reloads  | `{ mark }`             |

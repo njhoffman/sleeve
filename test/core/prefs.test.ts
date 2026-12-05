@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { formatRef, parseRef, sameCandidate, TrackPrefs } from '../../src/core/prefs.ts';
+import { formatRef, offsetFor, parseRef, sameCandidate, TrackPrefs } from '../../src/core/prefs.ts';
 import type { Candidate, ScoredCandidate } from '../../src/core/types.ts';
 
 const lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'In the next world war' }] };
@@ -65,6 +65,28 @@ describe('TrackPrefs', () => {
     expect(prefs.get(query)).to.deep.include({ pick: null, offset: { ms: 250, provider: 'lrclib', id: '12' } });
     prefs.setOffset(query, 400, other);
     expect(prefs.get(query)?.offset).to.deep.equal({ ms: 400, provider: 'netease', id: '99' });
+  });
+
+  it('keeps an offset per player beside the shared one, a player\'s own first', () => {
+    prefs.setOffset(query, 250, candidate);
+    prefs.setOffset(query, 2500, candidate, 'mpd');
+    prefs.setOffset(query, -800, other, 'spotify');
+    const record = prefs.get(query);
+    expect(record).to.deep.include({
+      offset: { ms: 250, provider: 'lrclib', id: '12' },
+      players: { mpd: { ms: 2500, provider: 'lrclib', id: '12' }, spotify: { ms: -800, provider: 'netease', id: '99' } }
+    });
+    expect(offsetFor(record, 'mpd')).to.deep.equal({ ms: 2500, provider: 'lrclib', id: '12', shared: false });
+    expect(offsetFor(record, 'firefox')).to.deep.equal({ ms: 250, provider: 'lrclib', id: '12', shared: true });
+    expect(offsetFor(record, undefined)!.shared).to.equal(true);
+    expect(offsetFor(null, 'mpd')).to.equal(null);
+    expect(prefs.clearOffset(query, 'firefox')).to.equal(false);
+    expect(prefs.clearOffset(query, 'mpd')).to.equal(true);
+    expect(prefs.clearOffset(query)).to.equal(true);
+    expect(prefs.get(query)?.players).to.deep.equal({ spotify: { ms: -800, provider: 'netease', id: '99' } });
+    expect(prefs.clearOffset(query, 'spotify')).to.equal(true);
+    // Nothing left for the track
+    expect(prefs.get(query)).to.equal(null);
   });
 
   it('takes the stored track with the closest duration when several match', () => {

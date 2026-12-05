@@ -67,10 +67,12 @@ export class SessionMirror {
       case 'lyrics':
         this.state = { ...this.state, query: message.query, result: message.result, loading: message.loading, error: message.error };
         break;
-      case 'offset':
+      case 'offset': {
         if (!this.state.result) return false;
-        this.state = { ...this.state, result: { ...this.state.result, offsetMs: message.offsetMs } };
+        const { offsetScope: _scope, ...result } = this.state.result;
+        this.state = { ...this.state, result: { ...result, offsetMs: message.offsetMs, ...(message.offsetScope ? { offsetScope: message.offsetScope } : {}) } };
         break;
+      }
       case 'players':
         this.problemList = message.problems;
         return false;

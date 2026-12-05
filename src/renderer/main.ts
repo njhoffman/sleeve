@@ -5,7 +5,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -694,7 +694,7 @@ let anchorY = 0;
 let statusText = '';
 let entries: CandidateEntry[] = [];
 // The offset last seen for the lyrics shown, to say when it changes (from any client: this page, sleeve ctl)
-let seenOffset: { best: ScoredCandidate | null; offsetMs: number } = { best: null, offsetMs: 0 };
+let seenOffset: { best: ScoredCandidate | null; offsetMs: number; offsetScope: string | null } = { best: null, offsetMs: 0, offsetScope: null };
 
 function showToast(text: string): void {
   toast.textContent = text;
@@ -860,8 +860,9 @@ function render(now: number): void {
   const best = state.result?.best ?? null;
   if (best !== shownLyrics || view.message !== shownMessage) rebuild(best, view.message);
   const offsetMs = state.result?.offsetMs ?? 0;
-  if (best && best === seenOffset.best && offsetMs !== seenOffset.offsetMs) showToast(offsetMs ? `Offset ${formatOffset(offsetMs)}` : 'Offset removed');
-  seenOffset = { best, offsetMs };
+  const offsetScope = state.result?.offsetScope ?? null;
+  if (best && best === seenOffset.best && (offsetMs !== seenOffset.offsetMs || offsetScope !== seenOffset.offsetScope)) showToast(offsetToast(state));
+  seenOffset = { best, offsetMs, offsetScope };
 
   const anchor = viewport.clientHeight * (overlay ? 0.5 : 0.42);
   let target = 0;

@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks.
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -211,6 +211,11 @@ const MIGRATIONS: Record<number, string> = {
   // rest of the song: Musixmatch's answers with such a line are asked again.
   13: `
     DELETE FROM answers WHERE provider = 'musixmatch' AND candidates LIKE '%"synced":true%' AND candidates LIKE '%"time":null%';
+  `,
+  // 0.75.0: an offset per player for a track (prefs.ts), as JSON; the offset_* columns stay, as the offset shared by
+  // every player without one of its own
+  14: `
+    ALTER TABLE track_prefs ADD COLUMN player_offsets TEXT;
   `
 };
 

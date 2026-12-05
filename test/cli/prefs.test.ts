@@ -34,7 +34,14 @@ describe('sleeve pick and sleeve offset', function () {
     expect(parseOffset('250')).to.equal(250);
     expect(parseOffset('+250ms')).to.equal(250);
     expect(parseOffset('-1200')).to.equal(-1200);
-    expect(() => parseOffset('1.5s')).to.throw('Invalid offset: 1.5s');
+    expect(parseOffset('1.5s')).to.equal(1500);
+    expect(parseOffset('+2.5 s')).to.equal(2500);
+    expect(parseOffset('-0.25s')).to.equal(-250);
+    expect(parseOffset('-300ms')).to.equal(-300);
+    expect(parseOffset('1.2345s')).to.equal(1235);
+    expect(() => parseOffset('1.5')).to.throw('Invalid offset: 1.5');
+    expect(() => parseOffset('1.5ms')).to.throw('Invalid offset: 1.5ms');
+    expect(() => parseOffset('2m')).to.throw('Invalid offset: 2m');
   });
 
   it('marks a track, so sleeve lyrics finds nothing however much there is, and --reset undoes it', async () => {
@@ -102,7 +109,7 @@ describe('sleeve pick and sleeve offset', function () {
     expect(await main(['offset', file, ...local], io)).to.equal(0);
     expect(out.at(-1)).to.equal('No offset for A - T');
     expect(await main(['offset', file, '-500', ...local], io)).to.equal(0);
-    expect(out.at(-1)).to.equal(`Offset -500ms for sidecar:${dir}/song.lrc (A - T)`);
+    expect(out.at(-1)).to.equal(`Offset -500ms, shared, on sidecar:${dir}/song.lrc (A - T)`);
     expect(await main(['lyrics', file, ...local], io)).to.equal(0);
     expect(out.at(-1)).to.equal('[00:01.50]Sidecar\n[00:03.50]Two');
     expect(err.at(-1)).to.match(/score 1\.00, offset -500ms$/);
@@ -114,24 +121,42 @@ describe('sleeve pick and sleeve offset', function () {
     expect(json.best.lyrics.lines[0].time).to.equal(2000);
 
     expect(await main(['offset', file, ...local], io)).to.equal(0);
-    expect(out.at(-1)).to.equal(`Offset -500ms for sidecar:${dir}/song.lrc (A - T)`);
+    expect(out.at(-1)).to.equal(`Shared offset -500ms for sidecar:${dir}/song.lrc (A - T)`);
     await main(['pick', file, '2', ...local], io);
     expect(await main(['lyrics', file, ...local], io)).to.equal(0);
     expect(out.at(-1)).to.equal('[00:01.00]Embedded');
     expect(await main(['offset', file, ...local], io)).to.equal(0);
-    expect(out.at(-1)).to.equal(`Offset -500ms for sidecar:${dir}/song.lrc, which is not the lyrics shown now (${embeddedRef()}); not applied`);
+    expect(out.at(-1)).to.equal(`Shared offset -500ms for sidecar:${dir}/song.lrc, which is not the lyrics shown now (${embeddedRef()}); not applied`);
 
     expect(await main(['offset', file, '+250', ...local], io)).to.equal(0);
-    expect(out.at(-1)).to.equal(`Offset +250ms for ${embeddedRef()} (A - T)`);
+    expect(out.at(-1)).to.equal(`Offset +250ms, shared, on ${embeddedRef()} (A - T)`);
     expect(await main(['offset', file, '0', ...local], io)).to.equal(0);
-    expect(out.at(-1)).to.equal('Removed the offset for A - T');
+    expect(out.at(-1)).to.equal('Removed the shared offset for A - T');
     expect(await main(['offset', '--reset', file], io)).to.equal(0);
-    expect(out.at(-1)).to.equal('No offset for A - T');
+    expect(out.at(-1)).to.equal('No shared offset for A - T');
+  });
+
+  it('keeps an offset per player with --player, listed after the shared one', async () => {
+    expect(await main(['offset', file, '1.5s', ...local], io)).to.equal(0);
+    expect(await main(['offset', file, '2.5s', '--player', 'mpd', ...local], io)).to.equal(0);
+    expect(out.at(-1)).to.equal(`Offset +2500ms for mpd on sidecar:${dir}/song.lrc (A - T)`);
+    expect(await main(['offset', file, '-800', '--player', 'spotify', ...local], io)).to.equal(0);
+    out.length = 0;
+    expect(await main(['offset', file, ...local], io)).to.equal(0);
+    const ref = `sidecar:${dir}/song.lrc`;
+    expect(out).to.deep.equal([`Shared offset +1500ms for ${ref} (A - T)`, `mpd offset +2500ms for ${ref} (A - T)`, `spotify offset -800ms for ${ref} (A - T)`]);
+    // A player's 0 stands against the shared offset; --reset drops it, back to the shared one
+    expect(await main(['offset', file, '0', '--player', 'mpd', ...local], io)).to.equal(0);
+    expect(out.at(-1)).to.equal(`Offset 0ms for mpd on ${ref} (A - T)`);
+    expect(await main(['offset', file, '--reset', '--player', 'mpd'], io)).to.equal(0);
+    expect(out.at(-1)).to.equal('Removed mpd\'s offset for A - T');
+    const bad = await offsetCommand([file, '100'], { player: 'no way' }, io).catch(caught => caught);
+    expect(bad.message).to.equal('Invalid player: no way (a name like mpd or spotify)');
   });
 
   it('rejects offsets it cannot read and has nothing to offset without lyrics', async () => {
     const bad = await offsetCommand([file, 'soon'], {}, io).catch(caught => caught);
-    expect(bad.message).to.equal('Invalid offset: soon (use whole milliseconds, like 250 or -1200)');
+    expect(bad.message).to.equal('Invalid offset: soon (milliseconds like 250 or -1200, or seconds like 2.5s)');
     const both = await offsetCommand([file, '100'], { reset: true }, io).catch(caught => caught);
     expect(both.message).to.equal('Give an offset or --reset, not both');
     const bare = await writeTaggedMp3(path.join(dir, 'bare.mp3'), { artist: 'B', title: 'U' });

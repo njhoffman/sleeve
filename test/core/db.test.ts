@@ -49,7 +49,7 @@ describe('SleeveDatabase', () => {
     cache.put('musixmatch', query, [{ provider: 'musixmatch', id: '1', track, lyrics: words }]);
     cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
     cache.put('netease', query, [{ provider: 'netease', id: '3', track, lyrics: lines }]);
-    before.db.exec('PRAGMA user_version = 9');
+    before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; PRAGMA user_version = 9');
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);
@@ -68,7 +68,7 @@ describe('SleeveDatabase', () => {
     cache.put('musixmatch', query, []);
     cache.put('musixmatch', { ...query, title: 'Other' }, [{ provider: 'musixmatch', id: '1', track, lyrics: lines }]);
     cache.put('netease', query, []);
-    before.db.exec('PRAGMA user_version = 10');
+    before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; PRAGMA user_version = 10');
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);

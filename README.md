@@ -37,7 +37,8 @@ sleeve pick song.mp3 2                         # show candidate 2 of --all for t
 sleeve pick song.mp3 lrclib:321980             # the same by provider:id
 sleeve pick --reset song.mp3                   # let the ranking decide again
 sleeve offset song.mp3 -250                    # show this track's lyrics 250 ms sooner (+250: later)
-sleeve offset song.mp3                         # show the offset; 0 or --reset removes it
+sleeve offset song.mp3 2.5s --player spotify   # 2.5 s later, only when Spotify plays it
+sleeve offset song.mp3                         # show the offsets; 0 or --reset removes one
 sleeve now                                     # lyrics for what MPD or Spotify plays, line by line
 sleeve now --once                              # the track, where it is, and the current line
 sleeve now --once --json                       # the same with the lyrics, for scripts and status bars
@@ -329,10 +330,15 @@ command and prints the outcome, for i3 bindings:
 ```
 bindsym $mod+equal exec --no-startup-id sleeve ctl nudge +100
 bindsym $mod+minus exec --no-startup-id sleeve ctl nudge -100
-bindsym $mod+0     exec --no-startup-id sleeve ctl offset 0
+bindsym $mod+0     exec --no-startup-id sleeve ctl offset reset
 bindsym $mod+r     exec --no-startup-id sleeve ctl refresh
 bindsym $mod+space exec --no-startup-id sleeve ctl tap
 ```
+
+`sleeve ctl nudge`, `offset` and `tap` save the offset for the player playing (`mpd`, `spotify`) alone; `--shared`
+saves the one every player without its own uses instead. `sleeve ctl offset reset` forgets the player's own, falling
+back to the shared one, and `sleeve ctl offsets` lists every one stored for the track (`--json` for scripts). The rofi
+applet `lyrics` (in the dotfiles' rofi config, `rofi-menu lyrics`) does all of it from a menu.
 
 `sleeve ctl tap` (and Space in the window), pressed as a line or word starts in the song, moves the lyrics so the start
 shown nearest that moment lands on it, and saves the offset for the track: one press instead of many 100 ms nudges.
@@ -372,8 +378,12 @@ so a file holding what LRCLIB gave is passed over too. `sleeve reports` lists wh
 Reporting does not change files: `sleeve tag <paths> --fix-reported --write` replaces reported lyrics in the files that hold
 them, when something else fits, and leaves them otherwise. Nothing is sent to LRCLIB.
 
-When lyrics run ahead of or behind the music, `sleeve offset` shifts them, in milliseconds: positive shows
-them later, negative sooner. (LRC's own `[offset:]` tag runs the other way.) An offset belongs to the
+When lyrics run ahead of or behind the music, `sleeve offset` shifts them, in milliseconds (`250`, `-1200`) or seconds
+(`2.5s`): positive shows them later, negative sooner. (LRC's own `[offset:]` tag runs the other way.) The same song
+often plays from another master in MPD than in Spotify, a different length, so an offset is kept per player as well as
+shared: `--player mpd` sets MPD's own, which wins over the shared one; a player without its own uses the shared one
+(offsets set before 0.75.0 are shared). Offsets live in sleeve's database, not in the files' tags, so they cover
+Spotify too and survive the lyrics being looked up again. An offset belongs to the
 candidate it was set for, so picking other lyrics leaves it stored but unused. `sleeve lyrics` prints the
 shifted LRC and says `pinned` / `offset -250ms` on stderr; `--json` gives the lyrics unshifted with
 `offsetMs` and `pinned`, for displays that shift them live. `--no-prefs` ignores both. Picks and offsets

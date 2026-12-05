@@ -9,7 +9,7 @@ import { netease } from './providers/netease.ts';
 import { asUntimed, keepsOut, reportFor, withoutWords } from './reports.ts';
 import { overlayWords } from './words.ts';
 import { latinCandidate, latinCandidates } from './script.ts';
-import { formatRef, sameCandidate, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
+import { formatRef, offsetFor, sameCandidate, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
 import { networkDown, type Provider, type ProviderContext } from './providers/provider.ts';
 import { musicMetadataReader } from './tags/musicMetadata.ts';
 import type { FileTags, TagReader } from './tags/reader.ts';
@@ -70,6 +70,8 @@ export interface FetchOptions {
   onPartial?: (result: LyricsResult) => void;
   // Ask the providers with word times when the lyrics shown have none (default true; see above)
   words?: boolean;
+  // The player playing the track (mpd, spotify): its own offset wins over the shared one (prefs.ts)
+  player?: string;
 }
 
 export const USER_AGENT = `sleeve/${pkg.version} (https://github.com/njhoffman/sleeve)`;
@@ -133,15 +135,18 @@ function byTypicalDuration(query: TrackQuery, candidates: ScoredCandidate[]): Sc
 }
 
 // The candidates with the pinned one first, wherever the ranking put it, and the offset for whichever is shown
-function finish(candidates: ScoredCandidate[], rejected: ScoredCandidate[], pinned: ScoredCandidate | null, record: TrackPrefsRecord | null, errors: ProviderError[]): LyricsResult {
+function finish(candidates: ScoredCandidate[], rejected: ScoredCandidate[], pinned: ScoredCandidate | null, record: (TrackPrefsRecord & { offset: { shared?: boolean } | null }) | null, errors: ProviderError[]): LyricsResult {
   // The first of the rejected that passed but for its times, when nothing else is left to show
   const mistimed = candidates.length || pinned ? undefined : rejected.find(candidate => candidate.reported === 'mistimed' && candidate.score >= THRESHOLD);
   const ref = pinned ? { provider: pinned.provider, id: pinned.id ?? '' } : null;
   const others = (candidate: ScoredCandidate) => !ref || !sameCandidate(candidate, ref);
   const ranked = pinned ? [pinned, ...candidates.filter(others)] : candidates;
   const best = ranked[0] ?? (mistimed ? asUntimed(mistimed) : null);
-  const offset = record?.offset && best && sameCandidate(best, record.offset) ? record.offset.ms : 0;
-  return { best, candidates: ranked, rejected: rejected.filter(others), errors, pinned: Boolean(pinned), offsetMs: offset };
+  const applies = Boolean(record?.offset && best && sameCandidate(best, record.offset));
+  return {
+    best, candidates: ranked, rejected: rejected.filter(others), errors, pinned: Boolean(pinned), offsetMs: applies ? record!.offset!.ms : 0,
+    ...(applies ? { offsetScope: record!.offset!.shared === false ? 'player' as const : 'shared' as const } : {})
+  };
 }
 
 const hasWords = (candidate: ScoredCandidate) => candidate.lyrics.lines.some(line => line.words?.length);
@@ -237,7 +242,10 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     ...(options.refresh ? { refresh: true } : {})
   };
   const errors: ProviderError[] = [];
-  const record = readPrefs(options.prefs, query, errors);
+  const prefsRecord = readPrefs(options.prefs, query, errors);
+  // The offset that counts here: the player's own, else the shared one
+  const applied = offsetFor(prefsRecord, options.player);
+  const record = prefsRecord ? { ...prefsRecord, offset: applied } : null;
   const mark = record?.mark;
   if (mark && !options.all) return { best: null, candidates: [], rejected: [], errors, pinned: true, offsetMs: 0, marked: mark };
   const stored = record?.pick ?? null;

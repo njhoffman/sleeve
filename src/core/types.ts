@@ -107,6 +107,9 @@ export interface LyricsResult {
   // The user's timing offset for best, in milliseconds (positive: later); 0 when none. best's lyrics are as the
   // provider gave them, so a display applies this itself (shiftLyrics) and can change it live.
   offsetMs: number;
+  // Where offsetMs comes from, when one is stored for best: the playing player's own, or the one shared by every player
+  // without its own (prefs.ts)
+  offsetScope?: 'player' | 'shared';
   // The user marked the track as having no right lyrics, or as instrumental: best is null whatever was found
   marked?: TrackMark;
 }

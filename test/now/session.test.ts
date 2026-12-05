@@ -108,7 +108,9 @@ describe('NowPlaying', () => {
     await session.settled();
     expect(session.nudge(100)).to.equal(100);
     expect(session.nudge(100)).to.equal(200);
-    expect(prefs.get(spotifyTrack as unknown as TrackQuery)?.offset).to.deep.equal({ ms: 200, provider: 'lrclib', id: '1' });
+    // The playing player's own
+    expect(prefs.get(spotifyTrack as unknown as TrackQuery)).to.deep.include({ offset: null, players: { spotify: { ms: 200, provider: 'lrclib', id: '1' } } });
+    expect(session.current().result).to.deep.include({ offsetMs: 200, offsetScope: 'player' });
     expect(session.line(0).index).to.equal(-1);
     session.nudge(-200);
     expect(prefs.get(spotifyTrack as unknown as TrackQuery)).to.equal(null);
@@ -274,9 +276,48 @@ describe('NowPlaying commands', () => {
 
     const saved = await started();
     expect(saved.setOffset(-300)).to.equal(-300);
-    expect(prefs.get(spotifyTrack as unknown as TrackQuery)!.offset!.ms).to.equal(-300);
+    expect(prefs.get(spotifyTrack as unknown as TrackQuery)!.players!.spotify.ms).to.equal(-300);
     expect(saved.setOffset(0)).to.equal(0);
     expect(prefs.get(spotifyTrack as unknown as TrackQuery)).to.equal(null);
+  });
+
+  describe('offsets per player', () => {
+    const query = spotifyTrack as unknown as TrackQuery;
+
+    it('saves the shared offset with --shared, which a player\'s own outranks', async () => {
+      const session = await started();
+      expect(session.setOffset(500, 'shared')).to.equal(500);
+      expect(session.current().result).to.deep.include({ offsetMs: 500, offsetScope: 'shared' });
+      expect(session.nudge(100)).to.equal(600);
+      expect(session.offsetNow()).to.deep.equal({ offsetMs: 600, scope: 'player', player: 'spotify' });
+      // The shared one changes, and what shows does not: spotify has its own
+      expect(session.setOffset(900, 'shared')).to.equal(600);
+      expect(prefs.get(query)).to.deep.include({ offset: { ms: 900, provider: 'lrclib', id: '1' }, players: { spotify: { ms: 600, provider: 'lrclib', id: '1' } } });
+    });
+
+    it('keeps a player\'s 0 against a shared offset, and falls back to the shared one on unoffset', async () => {
+      const session = await started();
+      session.setOffset(500, 'shared');
+      expect(session.setOffset(0)).to.equal(0);
+      expect(session.current().result).to.deep.include({ offsetMs: 0, offsetScope: 'player' });
+      expect(prefs.get(query)!.players).to.deep.equal({ spotify: { ms: 0, provider: 'lrclib', id: '1' } });
+      expect(session.unoffset()).to.equal(500);
+      expect(session.current().result).to.deep.include({ offsetMs: 500, offsetScope: 'shared' });
+      expect(session.unoffset('shared')).to.equal(0);
+      expect(session.current().result!.offsetScope).to.equal(undefined);
+      expect(prefs.get(query)).to.equal(null);
+    });
+
+    it('lists every offset stored, saying which are set against the lyrics shown', async () => {
+      const session = await started();
+      expect(session.offsets()).to.deep.equal({ offsetMs: 0, scope: null, player: 'spotify', track: { artist: 'A', title: 'T' }, shared: null, players: {} });
+      session.setOffset(-250);
+      prefs.setOffset(query, 1200, { ...best, provider: 'netease', id: '7' }, 'mpd');
+      expect(session.offsets()).to.deep.equal({
+        offsetMs: -250, scope: 'player', player: 'spotify', track: { artist: 'A', title: 'T' }, shared: null,
+        players: { spotify: { ms: -250, ref: 'lrclib:1', applies: true }, mpd: { ms: 1200, ref: 'netease:7', applies: false } }
+      });
+    });
   });
 
   it('says nothing plays when there is no track', async () => {

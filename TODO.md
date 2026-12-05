@@ -234,6 +234,13 @@ build items that depend on it, listed in the later projects.
       cannot open the db. `BEGIN IMMEDIATE`, then read `user_version` again inside it. Reproduced by simulating the
       interleave.
       Done in 0.67.1: each step under `BEGIN IMMEDIATE`, the version read again inside; tested with four processes.
+- [x] **Offsets per player.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 04:34) The same song plays from another
+      master in MPD than in Spotify, so one offset per track does not fit both. Keep an offset per player beside a shared
+      one, set it from the command line and from a rofi menu. Stored in sleeve.db only: it covers Spotify, survives a new
+      lookup, and needs nothing from musicman's tag contract.
+      Done in 0.75.0: schema 14 (`player_offsets`); the player's own wins, else the shared one; `ctl nudge`/`offset`
+      save the playing player's (`--shared` for the other), `ctl offset reset`, `ctl offsets [--json]`, `sleeve offset
+      --player`, seconds (`2.5s`); the rofi applet `lyrics` in the dotfiles.
 
 ## 4. Tag writing
 

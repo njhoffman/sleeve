@@ -87,6 +87,23 @@ describe('fetchLyrics word times', () => {
     expect(result.candidates.map(candidate => candidate.provider)).to.deep.equal(['netease', 'lrclib']);
   });
 
+  it('applies the playing player\'s own offset, else the shared one, and says which', async () => {
+    const prefs = new TrackPrefs(':memory:');
+    const tuned = answer('netease', lines, { id: 'n' });
+    prefs.setOffset(query, 400, tuned);
+    prefs.setOffset(query, 2500, tuned, 'mpd');
+    const providers = [provider('netease', false, async () => [tuned])];
+    expect(await fetchLyrics(query, { prefs, providers, player: 'mpd' })).to.deep.include({ offsetMs: 2500, offsetScope: 'player' });
+    expect(await fetchLyrics(query, { prefs, providers, player: 'spotify' })).to.deep.include({ offsetMs: 400, offsetScope: 'shared' });
+    expect(await fetchLyrics(query, { prefs, providers })).to.deep.include({ offsetMs: 400, offsetScope: 'shared' });
+    // Set against other lyrics: kept, not applied
+    prefs.setOffset(query, 900, answer('lrclib', lines, { id: 'x' }), 'spotify');
+    const other = await fetchLyrics(query, { prefs, providers, player: 'spotify' });
+    expect(other.offsetMs).to.equal(0);
+    expect(other.offsetScope).to.equal(undefined);
+    prefs.close();
+  });
+
   it('gives a pick words too', async () => {
     const prefs = new TrackPrefs(':memory:');
     prefs.setPick(query, answer('netease', lines, { id: 'n' }));

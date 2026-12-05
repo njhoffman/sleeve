@@ -131,6 +131,10 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"jump","id":7}')).to.deep.equal({ error: 'Unknown command: jump', id: 7 });
     expect(parseCommand('{"type":"nudge","ms":1.5}')).to.deep.equal({ error: 'nudge needs ms, whole milliseconds' });
     expect(parseCommand('{"type":"offset"}')).to.deep.equal({ error: 'offset needs ms, whole milliseconds' });
+    expect(parseCommand('{"type":"nudge","ms":100,"scope":"everyone"}')).to.deep.equal({ error: 'nudge\'s scope must be player or shared' });
+    expect(parseCommand('{"type":"unoffset","scope":1}')).to.deep.equal({ error: 'unoffset\'s scope must be player or shared' });
+    expect(parseCommand('{"type":"offset","ms":-250,"scope":"shared"}')).to.deep.equal({ command: { type: 'offset', ms: -250, scope: 'shared' } });
+    expect(parseCommand('{"type":"offsets","id":3}')).to.deep.equal({ command: { type: 'offsets', id: 3 } });
     expect(parseCommand('{"type":"pick","ref":""}')).to.deep.equal({ error: 'pick needs ref, as provider:id' });
     expect(parseCommand('{"type":"subscribe"}')).to.deep.equal({ error: 'subscribe needs lines, true or false' });
     expect(parseCommand('{"type":"state","id":{}}')).to.deep.equal({ error: 'id must be a string or a number' });

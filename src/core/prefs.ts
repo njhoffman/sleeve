@@ -11,6 +11,11 @@ import type { Candidate, ReportKind, TrackMark, TrackQuery } from './types.ts';
 // id), since how far lyrics drift is a property of that candidate's timing against the audio; it applies
 // only while that candidate is the one shown, and is kept otherwise. Setting an offset does not pick.
 //
+// An offset is kept per player (mpd, spotify, an MPRIS name) as well as shared: the same song plays through MPD from a
+// file and through Spotify from another master, often of another length, so the two need different offsets. A
+// player's own offset wins; a player without one uses the shared one (the offsets set before 0.75.0 are shared).
+// Either kind applies only while the candidate it was set against is shown.
+//
 // A report says lyrics shown were wrong or mistimed (src/core/reports.ts); a track can have any number, kept with its row.
 // Reporting the lyrics picked removes the pick, and picking reported lyrics removes the report.
 //
@@ -29,7 +34,10 @@ export interface TrackOffset extends CandidateRef {
 export interface TrackPrefsRecord {
   // The picked candidate as it was when picked: unscored, without cachedAt
   pick: Candidate | null;
+  // The shared offset, for every player without its own
   offset: TrackOffset | null;
+  // Each player's own offset, by player name; absent with none
+  players?: Record<string, TrackOffset>;
   updatedAt: number;
   mark?: TrackMark;
   reports?: LyricsReport[];
@@ -43,6 +51,14 @@ interface Row extends TrackRow {
   offset_id: string | null;
   updated_at: number;
   reports: string | null;
+  player_offsets: string | null;
+}
+
+// The offset for this player: its own, else the shared one; and which it is. null with neither.
+export function offsetFor(record: TrackPrefsRecord | null | undefined, player: string | undefined): (TrackOffset & { shared: boolean }) | null {
+  const own = player ? record?.players?.[player] : undefined;
+  if (own) return { ...own, shared: false };
+  return record?.offset ? { ...record.offset, shared: true } : null;
 }
 
 // "provider:id", the form `sleeve pick` takes and `sleeve lyrics --all` prints
@@ -94,7 +110,7 @@ export class TrackPrefs {
   private row(query: TrackQuery): Row | null {
     const key = trackKey(query);
     const { where, params } = trackMatch(key);
-    const rows = this.db.prepare(`SELECT id, duration_ms, isrc, spotify_id, pick_candidate, mark, offset_ms, offset_provider, offset_id, updated_at, reports FROM track_prefs WHERE ${where}`)
+    const rows = this.db.prepare(`SELECT id, duration_ms, isrc, spotify_id, pick_candidate, mark, offset_ms, offset_provider, offset_id, updated_at, reports, player_offsets FROM track_prefs WHERE ${where}`)
       .all(...params) as unknown as Row[];
     const [row] = rankRows(rows, key);
     if (row) rememberIds(this.database, 'track_prefs', row, key);
@@ -110,6 +126,7 @@ export class TrackPrefs {
         ? { ms: row.offset_ms, provider: row.offset_provider, id: row.offset_id }
         : null,
       updatedAt: row.updated_at,
+      ...(row.player_offsets ? { players: JSON.parse(row.player_offsets) as Record<string, TrackOffset> } : {}),
       ...(row.mark ? { mark: row.mark } : {}),
       ...(row.reports ? { reports: JSON.parse(row.reports) as LyricsReport[] } : {})
     };
@@ -129,7 +146,7 @@ export class TrackPrefs {
       }
       const assignments = Object.keys(columns).map(name => `${name} = ?`).join(', ');
       this.db.prepare(`UPDATE track_prefs SET ${assignments}, updated_at = ? WHERE id = ?`).run(...Object.values(columns), this.now(), existing.id);
-      this.db.prepare('DELETE FROM track_prefs WHERE id = ? AND pick_candidate IS NULL AND mark IS NULL AND offset_ms IS NULL AND reports IS NULL').run(existing.id);
+      this.db.prepare('DELETE FROM track_prefs WHERE id = ? AND pick_candidate IS NULL AND mark IS NULL AND offset_ms IS NULL AND player_offsets IS NULL AND reports IS NULL').run(existing.id);
       return true;
     });
   }
@@ -196,22 +213,35 @@ export class TrackPrefs {
     const count = this.reportCount();
     this.database.transaction(() => {
       this.db.prepare('UPDATE track_prefs SET reports = NULL WHERE reports IS NOT NULL').run();
-      this.db.prepare('DELETE FROM track_prefs WHERE pick_candidate IS NULL AND mark IS NULL AND offset_ms IS NULL AND reports IS NULL').run();
+      this.db.prepare('DELETE FROM track_prefs WHERE pick_candidate IS NULL AND mark IS NULL AND offset_ms IS NULL AND player_offsets IS NULL AND reports IS NULL').run();
     });
     return count;
   }
 
-  // Shifts the candidate's lyrics by ms (positive: later) whenever it is the one shown for the track
-  setOffset(query: TrackQuery, ms: number, candidate: Candidate): void {
+  // Shifts the candidate's lyrics by ms (positive: later) whenever it is the one shown for the track: for this player
+  // alone, or shared by every player without its own when player is '' (or left out). 0 is kept for a player, since
+  // it may stand against a shared offset.
+  setOffset(query: TrackQuery, ms: number, candidate: Candidate, player = ''): void {
     if (!Number.isInteger(ms)) throw new Error(`Offset must be whole milliseconds: ${ms}`);
     const ref = refOf(candidate);
-    this.update(query, { offset_ms: ms, offset_provider: ref.provider, offset_id: ref.id });
+    if (!player) {
+      this.update(query, { offset_ms: ms, offset_provider: ref.provider, offset_id: ref.id });
+      return;
+    }
+    const players = { ...this.get(query)?.players, [player]: { ms, provider: ref.provider, id: ref.id } };
+    this.update(query, { player_offsets: JSON.stringify(players) });
   }
 
-  // Returns whether there was an offset
-  clearOffset(query: TrackQuery): boolean {
-    if (!this.get(query)?.offset) return false;
-    return this.update(query, { offset_ms: null, offset_provider: null, offset_id: null });
+  // Forgets the player's own offset (it falls back to the shared one), or the shared one for ''; whether there was one
+  clearOffset(query: TrackQuery, player = ''): boolean {
+    const record = this.get(query);
+    if (!player) {
+      if (!record?.offset) return false;
+      return this.update(query, { offset_ms: null, offset_provider: null, offset_id: null });
+    }
+    if (!record?.players?.[player]) return false;
+    const { [player]: _gone, ...rest } = record.players;
+    return this.update(query, { player_offsets: Object.keys(rest).length ? JSON.stringify(rest) : null });
   }
 
   close(): void {

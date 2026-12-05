@@ -220,6 +220,8 @@ export interface LyricsMessage {
 export interface OffsetMessage {
   type: 'offset';
   offsetMs: number;
+  // Whose offset it is: the playing player's own or the shared one (LyricsResult's offsetScope); absent with none stored
+  offsetScope?: OffsetScope;
 }
 
 export interface PlayersMessage {
@@ -292,8 +294,21 @@ interface Command {
   id?: string | number;
 }
 
-export interface NudgeCommand extends Command { type: 'nudge'; ms: number }
-export interface OffsetCommand extends Command { type: 'offset'; ms: number }
+// Offsets are kept for the playing player (scope 'player', the default) or shared by every player without its own
+// ('shared'). Both reply with OffsetReply.
+export type OffsetScope = 'player' | 'shared';
+export const OFFSET_SCOPES: readonly OffsetScope[] = ['player', 'shared'];
+export interface NudgeCommand extends Command { type: 'nudge'; ms: number; scope?: OffsetScope }
+export interface OffsetCommand extends Command { type: 'offset'; ms: number; scope?: OffsetScope }
+// Forgets the playing player's own offset (it falls back to the shared one), or the shared one
+export interface UnoffsetCommand extends Command { type: 'unoffset'; scope?: OffsetScope }
+// The offset applied now, whose it is and the player playing
+export interface OffsetReply { offsetMs: number; scope: OffsetScope | null; player: string | null }
+// Every offset stored for the track playing, for a menu: OffsetsReply
+export interface OffsetsCommand extends Command { type: 'offsets' }
+// applies: set against the lyrics shown, so in effect for its player(s); others are kept for when those lyrics come back
+export interface StoredOffset { ms: number; ref: string; applies: boolean }
+export interface OffsetsReply extends OffsetReply { track: { artist: string; title: string }; shared: StoredOffset | null; players: Record<string, StoredOffset> }
 export interface PickCommand extends Command { type: 'pick'; ref: string }
 export interface MarkCommand extends Command { type: 'mark'; mark: TrackMark }
 export interface UnpickCommand extends Command { type: 'unpick' }
@@ -335,10 +350,10 @@ export function describeSync({ player, errorMs, roundTripMs, latencyMs }: SyncRe
   return `${player}: off by ${errorMs > 0 ? '+' : ''}${errorMs} ms, round trip ${roundTripMs} ms${latency}`;
 }
 
-export type ClientCommand = NudgeCommand | OffsetCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
+export type ClientCommand = NudgeCommand | OffsetCommand | UnoffsetCommand | OffsetsCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
   | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found
@@ -372,6 +387,9 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   const type = record.type;
   if (typeof type !== 'string' || !(COMMANDS as string[]).includes(type)) return failed(`Unknown command: ${String(type)}`);
   if ((type === 'nudge' || type === 'offset') && !Number.isInteger(record.ms)) return failed(`${type} needs ms, whole milliseconds`);
+  if ((type === 'nudge' || type === 'offset' || type === 'unoffset') && record.scope !== undefined && !(OFFSET_SCOPES as readonly unknown[]).includes(record.scope)) {
+    return failed(`${type}'s scope must be ${OFFSET_SCOPES.join(' or ')}`);
+  }
   if (type === 'pick' && (typeof record.ref !== 'string' || !record.ref)) return failed('pick needs ref, as provider:id');
   if (type === 'mark' && record.mark !== 'none' && record.mark !== 'instrumental') return failed('mark needs mark, none or instrumental');
   if (type === 'report' && record.kind !== 'wrong' && record.kind !== 'mistimed' && record.kind !== 'words') return failed('report needs kind, wrong, mistimed or words');

@@ -6,6 +6,26 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.75.0] - 2026-12-05
+
+### Added
+
+- Offsets per player: the same song often plays from another master in MPD than in Spotify, so each player can have its
+  own offset for a track, which wins over the offset shared by every player without one (offsets set before are
+  shared). `sleeve ctl nudge`, `offset`, `tap`, the window's keys and Space save the playing player's own; `--shared`
+  saves the shared one. `sleeve ctl offset reset` forgets the player's own, falling back to the shared one, and `sleeve
+  ctl offsets` lists every offset stored for the track (`--json` for scripts). `sleeve offset --player NAME` does the
+  same for a file.
+- Offsets take seconds as well as milliseconds: `2.5s`, `-1.2s`, `+300ms`.
+- The window's status and toasts say whose offset shows: `+2.5 s shared`, `Offset +2.5 s (mpd)`.
+- Protocol: `nudge` and `offset` take `scope` (`player` or `shared`) and reply `{ offsetMs, scope, player }`; new
+  `unoffset` and `offsets` commands; `offsetScope` in the lyrics result and the `offset` message.
+
+### Changed
+
+- `sleeve ctl nudge` and `offset` now save for the playing player alone, not for every player; replies say whose
+  (`Offset +100ms (spotify)`). `sleeve offset` without a value lists the shared offset and each player's.
+
 ## [0.74.0] - 2026-12-05
 
 ### Added

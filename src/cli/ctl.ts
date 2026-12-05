@@ -2,7 +2,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
+import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type OffsetReply, type OffsetsReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 
@@ -29,6 +29,27 @@ export interface CtlOptions {
   hide?: boolean;
   show?: boolean;
   reset?: boolean;
+  // nudge, offset: the offset shared by every player without its own, not the playing player's
+  shared?: boolean;
+}
+
+// "Offset +250ms (mpd)": the offset applied now and whose it is
+export function describeOffset({ offsetMs, scope, player }: OffsetReply): string {
+  if (!scope) return 'No offset';
+  return `Offset ${formatOffset(offsetMs)} (${scope === 'player' ? player ?? 'player' : 'shared'})`;
+}
+
+// One line per stored offset, the one applied marked
+export function describeOffsets(reply: OffsetsReply): string[] {
+  const line = (who: string, offset: OffsetsReply['shared'] & object, used: boolean) =>
+    `${used ? '*' : ' '} ${who}: ${formatOffset(offset.ms)} for ${offset.ref}${offset.applies ? '' : ' (other lyrics; not applied)'}`;
+  const own = reply.player ? reply.players[reply.player] : undefined;
+  const lines = [
+    ...(reply.shared ? [line('shared', reply.shared, reply.scope === 'shared')] : []),
+    ...Object.entries(reply.players).sort(([a], [b]) => a.localeCompare(b)).map(([name, offset]) => line(name, offset, reply.scope === 'player' && name === reply.player))
+  ];
+  if (!lines.length) return [`No offsets${reply.player ? ` (playing in ${reply.player})` : ''}`];
+  return own || !reply.player ? lines : [...lines, `  ${reply.player}: none of its own`];
 }
 
 type Unsent = ClientCommand extends infer T ? T extends unknown ? Omit<T, 'id'> : never : never;
@@ -71,15 +92,20 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     if (args.length !== count) throw new Error(`Usage: sleeve ctl ${action}${usage ? ` ${usage}` : ''}`);
   };
   switch (action) {
-    case 'nudge': case 'offset': needs(1, '<ms>'); break;
+    case 'nudge': needs(1, '<ms | 2.5s>'); break;
+    case 'offset': needs(1, '<ms | 2.5s | reset>'); break;
+    case 'offsets': needs(0, ''); break;
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
     case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
-    default: throw new Error(`Unknown action: ${action} (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync)`);
+    default: throw new Error(`Unknown action: ${action} (nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync)`);
   }
   const latency = action === 'latency' ? parseLatencyArgs(args) : null;
-  const ms = action === 'nudge' || action === 'offset' ? parseOffset(args[0]) : 0;
+  const reset = action === 'offset' && args[0] === 'reset';
+  const ms = (action === 'nudge' || action === 'offset') && !reset ? parseOffset(args[0]) : 0;
+  if (options.shared && action !== 'nudge' && action !== 'offset') throw new Error('--shared goes with nudge and offset');
+  const scope = options.shared ? 'shared' as const : 'player' as const;
   const picked = action === 'pick' && !/^\d+$/.test(args[0]) ? parseRef(args[0]) : null;
   if (action === 'pick' && !picked && !/^\d+$/.test(args[0])) throw new Error(`Invalid candidate: ${args[0]} (provider:id, or a number from sleeve ctl candidates)`);
   if (action === 'mark' && args[0] !== 'none' && args[0] !== 'instrumental') throw new Error(`Invalid mark: ${args[0]} (none or instrumental)`);
@@ -88,9 +114,18 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     switch (action) {
       case 'nudge':
       case 'offset': {
-        const data = await send(client, { type: action, ms }, io) as { offsetMs: number } | undefined;
+        const command = reset ? { type: 'unoffset' as const, scope } : { type: action, ms, scope };
+        const data = await send(client, command, io) as OffsetReply | undefined;
         if (!data) return 1;
-        done(io, data.offsetMs ? `Offset ${formatOffset(data.offsetMs)}` : 'Offset removed');
+        if (options.json) io.out(JSON.stringify(data, null, 2));
+        else done(io, describeOffset(data));
+        return 0;
+      }
+      case 'offsets': {
+        const data = await send(client, { type: 'offsets' }, io) as OffsetsReply | undefined;
+        if (!data) return 1;
+        if (options.json) io.out(JSON.stringify(data, null, 2));
+        else for (const line of describeOffsets(data)) io.out(line);
         return 0;
       }
       case 'sync': {

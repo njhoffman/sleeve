@@ -21,6 +21,14 @@ export function formatOffset(ms: number): string {
   return size >= 1000 ? `${sign}${(size / 1000).toFixed(size % 1000 ? 1 : 0)} s` : `${sign}${size} ms`;
 }
 
+// The offset applied and whose: "Offset +2.5 s (mpd)", "(shared)" for the one every player without its own uses
+export function offsetToast(state: NowState): string {
+  const result = state.result;
+  if (!result?.offsetScope) return 'Offset removed';
+  const whose = result.offsetScope === 'shared' ? 'shared' : state.playback?.player ?? 'player';
+  return `Offset ${formatOffset(result.offsetMs)} (${whose})`;
+}
+
 export interface Status {
   // Artist - title, or why there is none
   title: string;
@@ -42,7 +50,7 @@ export function status(state: NowState, connected: boolean, estimate = false): S
   const result = state.result;
   const best = result?.best;
   const source = best
-    ? [best.provider, best.lyrics.synced ? null : 'unsynced', words(wordSource(best, estimate)), result!.pinned ? 'pinned' : null, result!.offsetMs ? formatOffset(result!.offsetMs) : null]
+    ? [best.provider, best.lyrics.synced ? null : 'unsynced', words(wordSource(best, estimate)), result!.pinned ? 'pinned' : null, result!.offsetMs ? `${formatOffset(result!.offsetMs)}${result!.offsetScope === 'shared' ? ' shared' : ''}` : null]
       .filter(Boolean).join(' · ')
     : result?.marked ? 'marked' : '';
   let message: string | null = null;

@@ -27,7 +27,7 @@ import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions 
 // hello, then the playback, lyrics and players messages, then every change as it happens; see
 // src/protocol/messages.ts and docs/protocol.md.
 
-export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'tap' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates' | 'probe'>
+export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'unoffset' | 'offsetNow' | 'offsets' | 'tap' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates' | 'probe'>
   & Partial<Pick<NowPlaying, 'prefetching'>>;
 
 export interface DaemonOptions {
@@ -226,7 +226,7 @@ export class SleeveDaemon {
       const before = last.result, after = state.result;
       const offsetOnly = sameLookup && before && after && before.best === after.best && before.candidates === after.candidates
         && before.rejected === after.rejected && before.errors === after.errors && before.pinned === after.pinned;
-      this.broadcast(offsetOnly ? { type: 'offset', offsetMs: after.offsetMs } : this.lyricsMessage(state));
+      this.broadcast(offsetOnly ? { type: 'offset', offsetMs: after.offsetMs, ...(after.offsetScope ? { offsetScope: after.offsetScope } : {}) } : this.lyricsMessage(state));
       if (!sameTrack) this.logTrack(state);
     }
     if (!state.loading && last.loading && sameTrack) this.logLookup(state);
@@ -298,11 +298,15 @@ export class SleeveDaemon {
   private async run(client: Client, command: ClientCommand): Promise<Omit<ReplyMessage, 'type' | 'id' | 'ok'>> {
     switch (command.type) {
       case 'nudge':
-      case 'offset': {
-        const offsetMs = command.type === 'nudge' ? this.session.nudge(command.ms) : this.session.setOffset(command.ms);
+      case 'offset':
+      case 'unoffset': {
+        const offsetMs = command.type === 'nudge' ? this.session.nudge(command.ms, command.scope)
+          : command.type === 'offset' ? this.session.setOffset(command.ms, command.scope) : this.session.unoffset(command.scope);
         if (offsetMs === null) throw new Error(this.session.current().loading ? 'Still looking up lyrics' : 'No lyrics to move');
-        return { data: { offsetMs } };
+        return { data: this.session.offsetNow() };
       }
+      case 'offsets':
+        return { data: this.session.offsets() };
       case 'pick': {
         const ref = parseRef(command.ref);
         if (!ref) throw new Error(`Invalid candidate: ${command.ref} (use provider:id)`);

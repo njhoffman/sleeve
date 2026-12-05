@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -407,6 +407,13 @@ describe('renderer view', () => {
     expect(follow(5, 100, 16, 0)).to.equal(100);
   });
 
+  it('says whose offset a toast shows', () => {
+    expect(offsetToast(state({ result: result({ offsetMs: 2500, offsetScope: 'player' }) }))).to.equal('Offset +2.5 s (mpd)');
+    expect(offsetToast(state({ result: result({ offsetMs: -300, offsetScope: 'shared' }) }))).to.equal('Offset -300 ms (shared)');
+    expect(offsetToast(state({ result: result({ offsetMs: 0, offsetScope: 'player' }) }))).to.equal('Offset 0 ms (mpd)');
+    expect(offsetToast(state())).to.equal('Offset removed');
+  });
+
   it('formats offsets and progress', () => {
     expect([formatOffset(100), formatOffset(-250), formatOffset(1500), formatOffset(-2000), formatOffset(0)]).to.deep.equal(['+100 ms', '-250 ms', '+1.5 s', '-2 s', '0 ms']);
     expect([progress(50, 100), progress(-5, 100), progress(500, 100), progress(50, undefined)]).to.deep.equal([0.5, 0, 1, 0]);
@@ -417,6 +424,7 @@ describe('renderer view', () => {
     expect(status(state({ playback: null }), true).message).to.equal('Nothing playing');
     expect(status(state(), true)).to.deep.equal({ title: 'A - T', source: 'lrclib', message: null });
     expect(status(state({ result: result({ pinned: true, offsetMs: -300 }) }), true).source).to.equal('lrclib · pinned · -300 ms');
+    expect(status(state({ result: result({ offsetMs: 2500, offsetScope: 'shared' }) }), true).source).to.equal('lrclib · +2.5 s shared');
     // Where the word times come from: the lyrics' own, lent, or estimated by the page
     const worded = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'one', words: [{ time: 1000, text: 'one' }] }] };
     expect(status(state({ result: result({ best: candidate('lrclib', '1', { lyrics: worded }) }) }), true).source).to.equal('lrclib · words: lrclib');
@@ -676,7 +684,7 @@ describe('renderer connection', () => {
       await until(() => connection.connected);
       expect(connection.mirror.current().result).to.deep.equal(result());
       expect(connection.mirror.position()).to.equal(4000);
-      expect(await connection.send({ type: 'nudge', ms: 200 })).to.deep.include({ ok: true, data: { offsetMs: 200 } });
+      expect(await connection.send({ type: 'nudge', ms: 200 })).to.deep.include({ ok: true, data: { offsetMs: 200, scope: 'player', player: 'mpd' } });
       await until(() => connection.mirror.current().result?.offsetMs === 200);
 
       await daemon.close();

@@ -145,7 +145,7 @@ describe('sleeved', () => {
     const data = (reply as { data: { offsetMs: number; line: string } }).data;
     expect(data.line).to.equal('line 1');
     expect(data.offsetMs).to.be.within(0, elapsed());
-    expect(prefs.get({ artist: 'A', title: 'T', durationMs: 200_000 })?.offset?.ms ?? 0).to.equal(data.offsetMs);
+    expect(prefs.get({ artist: 'A', title: 'T', durationMs: 200_000 })?.players?.spotify?.ms ?? 0).to.equal(data.offsetMs);
 
     client.send({ type: 'tap', at: Date.now() - 60_000, id: 2 });
     expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 2, ok: false, error: 'That tap is too old' });
@@ -162,10 +162,10 @@ describe('sleeved', () => {
     closers.push(() => client.close());
     await client.next(message => message.type === 'players');
     client.send({ type: 'nudge', ms: 100, id: 1 });
-    expect(await client.next()).to.deep.equal({ type: 'offset', offsetMs: 100 });
-    expect(await client.next()).to.deep.equal({ type: 'reply', id: 1, ok: true, data: { offsetMs: 100 } });
+    expect(await client.next()).to.deep.equal({ type: 'offset', offsetMs: 100, offsetScope: 'player' });
+    expect(await client.next()).to.deep.equal({ type: 'reply', id: 1, ok: true, data: { offsetMs: 100, scope: 'player', player: 'spotify' } });
     client.send({ type: 'offset', ms: 0, id: 2 });
-    expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 2, ok: true, data: { offsetMs: 0 } });
+    expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 2, ok: true, data: { offsetMs: 0, scope: null, player: 'spotify' } });
     client.send({ type: 'pick', ref: 'garbage', id: 3 });
     expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 3, ok: false, error: 'Invalid candidate: garbage (use provider:id)' });
     client.send('{"type":"teleport","id":4}');
@@ -426,7 +426,7 @@ describe('sleeved', () => {
     const client = (await DaemonClient.connect(daemon.socketPath!))!;
     expect(client.mirror.current().result).to.deep.equal(answer);
     expect(client.mirror.position()).to.be.within(150_000, 150_000 + elapsed());
-    expect(await client.send({ type: 'nudge', ms: -50 })).to.deep.include({ ok: true, data: { offsetMs: -50 } });
+    expect(await client.send({ type: 'nudge', ms: -50 })).to.deep.include({ ok: true, data: { offsetMs: -50, scope: 'player', player: 'spotify' } });
     expect(client.mirror.current().result!.offsetMs).to.equal(-50);
     let closed = false;
     client.onClose(() => { closed = true; });

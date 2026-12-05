@@ -1,7 +1,8 @@
 import { DURATION_WINDOW_MS } from '../core/db.ts';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from '../core/fetchLyrics.ts';
 import type { TagReader } from '../core/tags/reader.ts';
-import { formatRef, sameCandidate, type CandidateRef } from '../core/prefs.ts';
+import { formatRef, offsetFor, sameCandidate, type CandidateRef, type TrackOffset } from '../core/prefs.ts';
+import type { OffsetReply, OffsetScope, OffsetsReply, StoredOffset } from '../protocol/messages.ts';
 import type { LyricsResult, ReportKind, ScoredCandidate, TrackMark, TrackQuery } from '../core/types.ts';
 import { positionAt } from '../players/clock.ts';
 import type { PlaybackSource } from '../players/hub.ts';
@@ -185,9 +186,11 @@ export class NowPlaying {
 
   // Looks the track up. A new track (fresh) starts from nothing; a reload of the same track (refresh, a pick)
   // keeps showing what it had until the new answer is in.
+  // The playing player goes with every lookup, for its own offset
   private lookupOptions() {
-    const { library: _library, lookup = fetchLyrics, prefetch: _prefetch, ...fetchOptions } = this.options;
-    return { lookup, fetchOptions };
+    const { library: _library, lookup = fetchLyrics, prefetch: _prefetch, ...rest } = this.options;
+    const player = this.state.playback?.player;
+    return { lookup, fetchOptions: { ...rest, ...(player ? { player } : {}) } };
   }
 
   // Looks the track up. A new track (fresh) starts from nothing, from its prefetched lookup when there is one; a
@@ -420,11 +423,11 @@ export class NowPlaying {
     return target;
   }
 
-  // Moves the lyrics shown by deltaMs (positive: later) and remembers it for the track; the new offset, or null
-  // when there are no lyrics to move
-  nudge(deltaMs: number): number | null {
+  // Moves the lyrics shown by deltaMs (positive: later) from the offset applied now and remembers it for the track, for
+  // the playing player alone or shared (see setOffset); the new offset, or null when there are no lyrics to move
+  nudge(deltaMs: number, scope: OffsetScope = 'player'): number | null {
     const offsetMs = this.state.result?.best ? this.state.result.offsetMs + deltaMs : null;
-    return offsetMs === null ? null : this.setOffset(offsetMs);
+    return offsetMs === null ? null : this.setOffset(offsetMs, scope);
   }
 
   // Tap to sync (tapOffset): the offset that puts the line or word start nearest the position at `now` (monotonic) there,
@@ -435,20 +438,71 @@ export class NowPlaying {
     return tapped;
   }
 
-  // Sets the offset for the lyrics shown (0 removes it) and remembers it for the track; null when there are no
-  // lyrics to move
-  setOffset(offsetMs: number): number | null {
+  // The player playing, whose own offsets are kept; null with none
+  private playerName(): string | null {
+    return this.state.playback?.player ?? null;
+  }
+
+  // Sets the offset for the lyrics shown and remembers it for the track: the playing player's own (the default), or
+  // the one shared by every player without its own. 0 removes a shared one, and a player's own unless it has to stand
+  // against a shared one. The offset applied after, or null when there are no lyrics to move. Setting the shared
+  // offset changes nothing shown while the player has its own.
+  setOffset(offsetMs: number, scope: OffsetScope = 'player'): number | null {
     if (!Number.isInteger(offsetMs)) throw new Error(`Offset must be whole milliseconds: ${offsetMs}`);
     const { query, result } = this.state;
     if (!query || !result?.best) return null;
     const prefs = this.options.prefs;
+    const player = scope === 'player' ? this.playerName() ?? '' : '';
+    let applied: Pick<LyricsResult, 'offsetMs' | 'offsetScope'> = { offsetMs, ...(offsetMs ? { offsetScope: player ? 'player' as const : 'shared' as const } : {}) };
     if (prefs) {
-      if (offsetMs === 0) prefs.clearOffset(query);
-      else prefs.setOffset(query, offsetMs, result.best);
+      const shared = prefs.get(query)?.offset;
+      const against = shared && sameCandidate(result.best, shared);
+      if (offsetMs === 0 && !(player && against)) prefs.clearOffset(query, player);
+      else prefs.setOffset(query, offsetMs, result.best, player);
+      applied = this.applied(result.best);
     }
-    this.state = { ...this.state, result: { ...result, offsetMs } };
+    this.state = { ...this.state, result: { ...withoutScope(result), ...applied } };
     this.listeners.emit(this.state);
-    return offsetMs;
+    return applied.offsetMs;
+  }
+
+  // Forgets the playing player's own offset, which falls back to the shared one, or the shared one; the offset applied
+  // after, or null without lyrics
+  unoffset(scope: OffsetScope = 'player'): number | null {
+    const { query, result } = this.state;
+    if (!query || !result?.best) return null;
+    const prefs = this.requirePrefs();
+    const player = scope === 'player' ? this.playerName() ?? '' : '';
+    prefs.clearOffset(query, player);
+    const applied = this.applied(result.best);
+    this.state = { ...this.state, result: { ...withoutScope(result), ...applied } };
+    this.listeners.emit(this.state);
+    return applied.offsetMs;
+  }
+
+  // The stored offset that applies to these lyrics for the playing player, as fetchLyrics finds it
+  private applied(best: ScoredCandidate): Pick<LyricsResult, 'offsetMs' | 'offsetScope'> {
+    const query = this.state.query;
+    const found = query ? offsetFor(this.options.prefs?.get(query), this.playerName() ?? undefined) : null;
+    if (!found || !sameCandidate(best, found)) return { offsetMs: 0 };
+    return { offsetMs: found.ms, offsetScope: found.shared ? 'shared' : 'player' };
+  }
+
+  // The offset applied now, and whose
+  offsetNow(): OffsetReply {
+    const result = this.state.result;
+    return { offsetMs: result?.offsetMs ?? 0, scope: result?.offsetScope ?? null, player: this.playerName() };
+  }
+
+  // Every offset stored for the track playing, each saying whether it is set against the lyrics shown
+  offsets(): OffsetsReply {
+    const query = this.state.query;
+    if (!query) throw new Error(this.state.playback?.track ? 'The track has no artist and title to look up' : 'Nothing playing');
+    const record = this.requirePrefs().get(query);
+    const best = this.state.result?.best;
+    const stored = (offset: TrackOffset): StoredOffset => ({ ms: offset.ms, ref: formatRef(offset), applies: Boolean(best && sameCandidate(best, offset)) });
+    const players = Object.fromEntries(Object.entries(record?.players ?? {}).map(([name, offset]) => [name, stored(offset)]));
+    return { ...this.offsetNow(), track: { artist: query.artist, title: query.title }, shared: record?.offset ? stored(record.offset) : null, players };
   }
 
   private async reload(): Promise<void> {
@@ -471,4 +525,10 @@ export class NowPlaying {
     this.prefetched?.abort.abort();
     this.prefetched = null;
   }
+}
+
+// The result without its offset's scope, for one to be set again
+function withoutScope(result: LyricsResult): LyricsResult {
+  const { offsetScope: _scope, ...rest } = result;
+  return rest;
 }
