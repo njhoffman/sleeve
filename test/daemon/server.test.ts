@@ -116,7 +116,7 @@ describe('sleeved', () => {
     expect(wire).to.deep.include({ player: 'spotify', state: 'playing', rate: 1, track });
     expect(wire.positionMs).to.be.within(150_000, 150_000 + elapsed());
     expect(wire.at).to.be.within(before - 1, Date.now() + 1);
-    expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k1', loading: false, error: null, result: answer });
+    expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k1', trackKey: 'k1', loading: false, error: null, result: answer });
     expect(await client.next()).to.deep.equal({ type: 'players', problems: [] });
 
     player.set(playing(10_000, { state: 'paused' }));
@@ -130,7 +130,7 @@ describe('sleeved', () => {
     player.set(playing(0, { track: { ...track, key: 'k2', title: 'U' } }));
     await client.next(message => message.type === 'playback');
     expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', loading: true, result: null });
-    expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', loading: false, result: answer });
+    expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', trackKey: 'k2', loading: false, result: answer });
   });
 
   it('answers commands, sending only the offset after a nudge', async () => {
@@ -275,6 +275,7 @@ describe('sleeved', () => {
     client.send({ type: 'offset', ms: 1000, id: 2 });
     await until(() => client.messages.some(message => message.type === 'line'));
     expect((client.messages.find(message => message.type === 'line') as LineMessage).line).to.deep.equal({ index: -1, text: null, timeMs: null });
+    expect(client.messages.find(message => message.type === 'line')).to.deep.include({ key: 'spotify:k1', trackKey: 'k1' });
 
     client.send({ type: 'subscribe', lines: false, id: 3 });
     client.messages.length = 0;

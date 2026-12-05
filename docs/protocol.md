@@ -83,15 +83,17 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 | ---------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
 | `hello`    | `protocol` (1), `version` (sleeve's)                                                      | first                                  |
 | `playback` | `playback`: `{ player, state, track, positionMs, at, rate }` or `null`                    | on every playback change               |
-| `lyrics`   | `key`, `query`, `loading`, `error`, `result`                                              | track change, lookup start and end, pick, refresh, a provider answering late |
+| `lyrics`   | `key`, `trackKey`, `query`, `loading`, `error`, `result`                                  | track change, lookup start and end, pick, refresh, a provider answering late |
 | `offset`   | `offsetMs`                                                                                | after a nudge or offset: the rest of the last `lyrics` stands |
 | `players`  | `problems`: `[{ player, problem }]`, players that cannot be reached                       | when that list changes                 |
-| `line`     | `key`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)               | to subscribers, as the line changes    |
+| `line`     | `key`, `trackKey`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)   | to subscribers, as the line changes    |
 | `display`  | `displays`: every display change in force, by instance                                    | when one is made                       |
 | `cover`    | `key` (`playback.track.key`), `colors`: `{ background, main, darkVibrant }` (since 0.58.0) | once a page has sampled the cover of the track playing |
 | `reply`    | `id` (the command's), `ok`, `error` or `data`                                             | once per command                       |
 
-`key` names the track as `player:track key` (`null` when nothing plays). `track` is
+`key` names the track as `player:track key` (`null` when nothing plays), and `trackKey` (since 0.59.1) is the track
+key alone, `playback.track.key`: read that rather than cutting `key` at a colon, since a player's name may hold one
+(an MPRIS bus name). `track` is
 `{ key, artist, title, album?, durationMs?, file?, spotifyId? }`. `result` is the lookup's `LyricsResult`
 (`src/core/types.ts`): `best` (the candidate shown, with `lyrics.lines[]` of `{ time, text, words? }`),
 `candidates`, `rejected`, `errors`, `pinned` and `offsetMs`. Lyrics are as the provider gave them; apply

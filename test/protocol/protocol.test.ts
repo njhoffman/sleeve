@@ -169,7 +169,7 @@ describe('SessionMirror', () => {
     expect(mirror.version).to.equal('9.9.9');
     expect(mirror.apply({ type: 'offset', offsetMs: 100 })).to.equal(false);
     mirror.apply({ type: 'playback', playback: { player: 'mpd', state: 'playing', track, positionMs: 500, at: 10_000, rate: 1 } });
-    mirror.apply({ type: 'lyrics', key: 'mpd:k', query: { artist: 'A', title: 'T' }, loading: false, error: null, result });
+    mirror.apply({ type: 'lyrics', key: 'mpd:k', trackKey: 'k', query: { artist: 'A', title: 'T' }, loading: false, error: null, result });
     mirror.apply({ type: 'players', problems: [{ player: 'spotify', problem: 'not running' }] });
     expect(mirror.problems()).to.deep.equal([{ player: 'spotify', problem: 'not running' }]);
     expect(mirror.line(wall).index).to.equal(-1);

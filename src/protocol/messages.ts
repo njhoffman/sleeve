@@ -192,7 +192,10 @@ export interface PlaybackMessage {
 // pick or refresh. `key` names the track ("player:track key"), null when nothing plays.
 export interface LyricsMessage {
   type: 'lyrics';
+  // player:track key, the track this is for; null when nothing plays
   key: string | null;
+  // The track's own key, playback.track.key (since 0.59.1): key without the player, which a player name may hold colons in
+  trackKey: string | null;
   query: TrackQuery | null;
   loading: boolean;
   error: string | null;
@@ -214,6 +217,8 @@ export interface PlayersMessage {
 export interface LineMessage {
   type: 'line';
   key: string | null;
+  // As on lyrics (since 0.59.1)
+  trackKey: string | null;
   line: WireLine;
 }
 

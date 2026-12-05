@@ -82,7 +82,7 @@ build items that depend on it, listed in the later projects.
       providers again after 20 s, 1, 3 and 10 min (`takeLater` in `src/now/session.ts` decides whether the
       answer replaces what is shown). Batch tagging (0.14.0) defers such files in `tag_retries` (path,
       attempts, next attempt) and spaces online lookups with `--delay`, so a run skips and comes back.
-- [ ] **A source of word timings.** (p2) [feature] Word-by-word highlight (0.12.0) needs `words`, and almost no
+- [~] **A source of word timings.** (p2) [feature] Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`
       sidecar gives them; the rest falls back to `?words=estimate`. Candidates, best first:
@@ -312,9 +312,10 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       backdrop wants it: ask its session first.
       Done in 0.58.0: the page sends `coverColors`; sleeved keeps the first for the track, sends `cover` and serves
       `/art/colors?key=`. Only while a page is open, so backdrop keeps its ffmpeg path as the fallback.
-- [ ] **A track key of its own on `lyrics`.** (p3) [feature] backdrop cuts the track's key out of the `lyrics` message's
+- [x] **A track key of its own on `lyrics`.** (p3) [feature] backdrop cuts the track's key out of the `lyrics` message's
       `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
       could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.
+      Done in 0.59.1: `trackKey` on `lyrics` and `line`, in docs/protocol.md; backdrop told.
 - [x] **Electron 45.6 and the other updates.** (p2) [chore] The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
       fixes); x11 4.4.0, music-metadata 13 (a major: check the TagReader against its changelog), playwright-core 1.65.2 and
       @types/node also behind. `npm audit` finds nothing.

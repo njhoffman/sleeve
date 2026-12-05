@@ -152,7 +152,7 @@ export class SleeveDaemon {
   }
 
   private lyricsMessage(state: NowState): LyricsMessage {
-    return { type: 'lyrics', key: trackKey(state.playback), query: state.query, loading: state.loading, error: state.error, result: state.result };
+    return { type: 'lyrics', key: trackKey(state.playback), trackKey: state.playback?.track?.key ?? null, query: state.query, loading: state.loading, error: state.error, result: state.result };
   }
 
   private currentLine(now: number = this.monotonic()): WireLine {
@@ -226,11 +226,12 @@ export class SleeveDaemon {
 
   private sendLine(client: Client, always = false, now?: number): void {
     const line = this.currentLine(now);
-    const key = trackKey(this.session.current().playback);
+    const playback = this.session.current().playback;
+    const key = trackKey(playback);
     const id = `${key}#${line.index}#${line.timeMs}`;
     if (!always && id === client.lastLine) return;
     client.lastLine = id;
-    client.send({ type: 'line', key, line });
+    client.send({ type: 'line', key, trackKey: playback?.track?.key ?? null, line });
   }
 
   private scheduleLines(): void {

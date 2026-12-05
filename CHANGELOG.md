@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.59.1] - 2026-12-04
+
+### Added
+
+- The `lyrics` and `line` messages carry `trackKey`, the track's own key (`playback.track.key`), beside `key`
+  (`player:track key`), so a client need not cut `key` at a colon, which a player's name may hold.
+
 ## [0.59.0] - 2026-12-04
 
 ### Added
