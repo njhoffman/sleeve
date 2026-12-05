@@ -331,6 +331,87 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
       stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
 
+## 9. Timed words
+
+Ideas of 2026-12-04, once LRCLIB's lyricsfile (0.59.0) and Musixmatch's richsync (0.60.0) made word times common (about
+a quarter of the library). Sources stay under A source of word timings (section 3); these are about getting the most
+out of the words once they are there.
+
+### Getting and keeping them
+
+- [ ] **Synced lyrics in the file keep word times away.** (p1) [bug] A file whose tags hold synced lyrics (`sleeve tag`
+      wrote thousands) is answered locally and nothing goes online (`haveSynced`, `fetchLyrics.ts`), so it never gets
+      LRCLIB's or Musixmatch's word times, though they have them for its lines. When the local lyrics have no words, ask
+      the online providers anyway (or only those with word times, cached as usual) and lay their words over the
+      file's lines where the text matches; keep the file's lines and timing when it does not.
+- [ ] **Words over another source's lines.** (p2) [feature] The general case of the above: the lines shown come from one
+      source (the user's pick, an offset tuned to them) and the words from another. Match lines by normalized text,
+      shift the words by the difference in line start, and leave lines that do not match untimed. Say which source
+      gave the words (`wordsFrom` on the result).
+- [ ] **Tags drop the word times.** (p2) [feature] `sleeve tag` writes `formatLrc(..., { words: false })`, so word times
+      fetched once are lost for the file. Keep plain LRC in `USLT` for players, and put the words where sleeve reads
+      them back: a `SYLT` frame, a `TXXX:LYRICS_WORDS` field, or only sleeve.db. Any new frame goes into musicman's
+      contract first (its `docs/09-contract.md`).
+- [ ] **Line ends.** (p2) [feature] A word ends where the next begins, and a line's last word where the next line
+      starts, so a held last note fills too slowly and a line before a break fills across the whole silence. Richsync
+      (`te`) and the lyricsfile (`end_ms`) both give each line's end: carry it as `end` on `LyricLine` (protocol and
+      `docs/protocol.md` with it) and end the last word there; use it for when a line goes dim, too.
+- [ ] **Words a little wrong, lines right.** (p3) [feature] Reporting `mistimed` (`t`) drops the whole lyrics' timing.
+      A third kind, `words`, would keep the lines and their times and drop only the word times (back to whole lines
+      or `?words=estimate`), for sources whose words drift.
+- [ ] **Word times out of order.** (p3) [bug] `wordTimings` keeps each start at or after the one before, but a word past
+      the next line's start, or a line whose words begin long after the line, is kept as given. Check the data from
+      both providers (the scan's 1,800-odd songs) for such cases and clamp or drop them in the provider, with a test.
+- [ ] **Rank word times closer to the score.** (p3) [feature] `rankCandidates` puts score before words, so a line-only
+      answer at 0.98 beats a word-timed one at 0.95 for the same song. Treat scores within a small margin (0.05?) as
+      equal before preferring words; check with the cache which picks would change.
+- [ ] **Musixmatch's quota.** (p2) [chore] The Grow plan's daily or monthly limit is not known here. Count requests per
+      day in sleeve.db, show them in `sleeve cache`, and back off for the day on the quota's status (402, or 429)
+      instead of failing every lookup; `sleeve tag` over the library should stop early with a clear message.
+
+### Display
+
+- [ ] **Word highlight styles.** (p2) [feature] One style today: the sung part of each word filled in the current
+      color. Add `--lyrics-words: fill | word | pop | underline | none`: `fill` as now; `word` lights each word whole
+      when it starts (no sweep, easier to read at a glance); `pop` lifts and brightens the word being sung for a moment;
+      `underline` sweeps a bar under the line instead of recoloring it; `none` shows whole lines even with word times.
+      A case for each in `page.browser.test.ts`.
+- [ ] **A color for the words sung.** (p3) [feature] The sung part takes `--lyrics-color`, the line's own color. A
+      `--lyrics-sung-color` (default: the same) and `--lyrics-sung-glow` would let the fill stand out from the rest of
+      the current line, with the same contrast check as the other colors (`textTheme`).
+- [ ] **Ease the fill.** (p3) [feature] The fill moves at a steady rate through each word. Options: linear (now), a
+      quick start and slow finish per word, or a step per letter group. Needs the line ends above to look right on the
+      last word.
+- [ ] **A count-in after a break.** (p3) [feature] After a gap of several seconds (the blank lines at breaks), show
+      three dots that fill in turn over the last seconds before the next line, as karaoke does. `--lyrics-count-in:
+      3s | off`.
+- [ ] **Backing vocals.** (p3) [feature] Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
+      sung over or after the lead. Draw them smaller and dimmer, and check whether richsync or the lyricsfile marks
+      them, or the singer of a duet part, more precisely than the parentheses.
+- [ ] **Where the timing came from.** (p3) [feature] Nothing shows whether the words are timed by the source,
+      estimated, or not at all. A small mark in the pick panel and `sleeve now` (`words: musixmatch`, `estimated`), and
+      `wordsFrom` in `sleeve lyrics --json`.
+- [ ] **Words in the terminal and status bars.** (p3) [feature] `sleeve line` prints the current line; `--word` could
+      print the word being sung (or the line with the sung part marked), on each change, for a status bar or tmux.
+- [ ] **Click a word to seek.** (p3) [feature] A click on a line seeks to the line (0.28.0); with word times, a click
+      on a word could seek to that word instead, through the same `seek` command.
+
+### Measuring
+
+- [ ] **Tune `?words=estimate` on real word times.** (p2) [feature] The trial put the estimate's median error at
+      1.8 s on one song. With 1,800-odd word-timed songs, measure it properly (like `align_trial.py`, in Node over the
+      stored answers: no audio needed) and try better guesses: syllables instead of letters, a pause at commas, the
+      line's end where known, the last word held longer. Keep the best as the default and the measure as a script.
+- [ ] **A playlist of word-timed songs.** (p3) [chore] From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
+      charon) and Musixmatch, write an MPD playlist of songs with word times (`sleeve review --words`, or a just
+      recipe), for trying the display on real songs.
+- [ ] **What word fill costs.** (p3) [perf] Each word of the current line is drawn twice (a clipped full-color copy);
+      add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
+      the overlay against whole lines.
+- [ ] **Word times for harmonic.** (p3) [feature] harmonic will want words with start and end for its effects. Check
+      that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
+      shape; note what it needs in harmonic's docs first.
+
 ## Completed
 
 ### 1. Planning (completed 2026-11-04)
