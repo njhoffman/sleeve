@@ -207,11 +207,11 @@ html[data-now="strip"] #total { order: 2; }
 html[data-now="strip"] #elapsed, html[data-now="strip"] #total { opacity: 0.8; }
 
 #now-progress { grid-column: 1 / -1; font-size: calc(11px * var(--now-scale)); font-variant-numeric: tabular-nums; }
-/* A taller target than it looks; the overlay takes no mouse */
-#seek { position: relative; padding: 5px 0; cursor: pointer; pointer-events: auto; }
-#seek::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 3px; background: currentColor; opacity: 0.25; }
+/* A taller target than it looks, growing with the panel as the track does; the overlay takes no mouse */
+#seek { position: relative; padding: calc(5px * var(--now-scale)) 0; cursor: pointer; pointer-events: auto; }
+#seek::before { content: ''; position: absolute; left: 0; right: 0; top: calc(5px * var(--now-scale)); height: calc(3px * var(--now-scale)); background: currentColor; opacity: 0.25; }
 html.overlay #seek { pointer-events: none; cursor: default; }
-#seek-fill { height: 3px; background: currentColor; transform-origin: left center; transform: scaleX(0); }
+#seek-fill { height: calc(3px * var(--now-scale)); background: currentColor; transform-origin: left center; transform: scaleX(0); }
 #times { display: flex; justify-content: space-between; margin-top: 1px; opacity: 0.8; }
 
 /* The cover: a tiny blurred canvas stretched over the window, so the blur costs nothing per frame, and any

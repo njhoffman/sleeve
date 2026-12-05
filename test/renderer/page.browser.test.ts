@@ -171,6 +171,17 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('grows the seek bar with --now-scale, as the rest of the panel', async () => {
+    const { page, problems } = await open(`?now=card&now-position=center&style=${encodeURIComponent('--now-scale:2')}`);
+    await page.waitForSelector('#now-art:not([hidden])');
+    const [art, seek, fill] = await Promise.all(['#now-art', '#seek', '#seek-fill'].map(selector => page.locator(selector).boundingBox()));
+    expect(art!.width).to.be.closeTo(440, 1);
+    // 3 px of track between 5 px above and below, each doubled
+    expect(seek!.height).to.be.closeTo(26, 1);
+    expect(fill!.height).to.be.closeTo(6, 1);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('shows the strip along the bottom edge on one line, the lyrics kept above it', async () => {
     const { page, problems } = await open('?now=strip&now-position=center-left');
     await page.waitForSelector('#lines .line.current');

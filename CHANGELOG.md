@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.55.1] - 2026-12-04
+
+### Fixed
+
+- The seek bar grows with `--now-scale`, its track, fill and the area that takes a click with it, so at backdrop's scale
+  2 to 3 the card's bar is no longer a hairline under a large cover and title.
+- The shell's window-size test runs Electron in a temporary profile of its own, no longer in `~/.config/sleeve-shell`,
+  the profile the overlay itself uses.
+
 ## [0.55.0] - 2026-12-04
 
 ### Added

@@ -3,7 +3,7 @@
 Roadmap and open issues for sleeve, a synced-lyrics fetcher and viewer that starts over from Sunamu
 (`~/git/Sunamu`, the working fork) and lyricist. Items that depend on the stack wait until it is decided.
 
-Reviewed: 2026-11-22
+Reviewed: 2026-12-04
 
 ## 2. Plan gaps (address later)
 
@@ -293,10 +293,11 @@ build items that depend on it, listed in the later projects.
       Done in 0.48.0: `--art-fit: contain` with `--art-fit-position` (auto, left, center, right), `--art-fit-margin`,
       `--art-fit-radius` and `--art-fit-shadow`; placed by `wholeCoverRect` (`view.ts`), over the background as set.
       backdrop's `lyrics-cover` uses it (its 3.2.0).
-- [ ] **The shell test runs Electron in the real profile.** (p3) [test] `test/shell/exactSize.test.ts` starts the real
+- [x] **The shell test runs Electron in the real profile.** (p3) [test] `test/shell/exactSize.test.ts` starts the real
       shell under Xvfb, and `shell/main.ts` puts Electron's data in `appData/sleeve-shell`, so a test run writes into
       `~/.config/sleeve-shell`, the profile the overlay itself uses (seen 2026-11-22 running the suite with an empty HOME).
       Electron's `appData` follows `XDG_CONFIG_HOME` on Linux: start the test's Electron with it set to a temporary folder.
+      Done in 0.55.1: `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` in a temporary folder, removed after.
 - [x] **Leave the lyrics out.** (p2) [feature] Asked for by backdrop on 2026-11-28: its `cover-radials` preset is the
       cover with a `card` and two visualizer rings, for songs without lyrics, but a song with lyrics draws them across
       the rings. There is no way to drop them: `--lyrics-area` needs a size above zero, and every `--now` keeps them. A
@@ -314,16 +315,17 @@ build items that depend on it, listed in the later projects.
 
       Done in 0.53.0: `card` and `strip` (`panelPosition`, `nowShowsProgress`, `nowShowsCover` in `view.ts`), and a
       `center` position, which reserves nothing from the lyrics. backdrop's `docs/specs/sleeve.md` lists them.
-- [ ] **The seek bar does not grow with --now-scale.** (p3) [bug] `#seek` draws its track and fill 3px high at a fixed
+- [x] **The seek bar does not grow with --now-scale.** (p3) [bug] `#seek` draws its track and fill 3px high at a fixed
       offset (`style.css`), so at backdrop's scale 2 to 3 on 1440p the card's text and cover grow and the bar stays a hairline.
       Size both with `calc(3px * var(--now-scale))`, and the hit area with them in a window.
+      Done in 0.55.1: track, fill and padding scale; a browser case checks them at scale 2.
 - [x] **--swirl-tint in the shader swirl.** (p3) [feature] 0.50.0 tints only `sleeve-art-swirl-css`; the shader's
       `sleeve-art-swirl` (backdrop's swirl look) has no multiply. Pass the tint color as a uniform and multiply each layer's
       sample before brightness, as the CSS does with background-blend-mode, so both looks can match Sunamu.
       Done in 0.51.0: a `tint` uniform (white for none) multiplies each layer's sample before brightness and saturation;
       `applyTint` hands the color to the flow as well as `--swirl-tint-color`.
 
-- [ ] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
+- [~] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
       (phase 6, its lyrics submenu): the window's `--background` (a color, `auto`, `cover`, `cover@0.6`) covers the whole
       page, and the scrim (0.45.0) is only what `coverDetail` asks for. A page should be able to put a background behind
       the lyrics area only, over whatever the window shows: the cover (blurred, sharp, flow or swirl, as the window's
@@ -331,7 +333,7 @@ build items that depend on it, listed in the later projects.
       (hard, or faded like `--lyrics-scrim-edge`) and the corner radius. Settable on `sleeve shell`, live through
       `sleeve ctl display` and `?`-parameters, such as `--lyrics-background cover@0.5`, and added to the contract in
       backdrop's `docs/specs/sleeve.md`. backdrop then offers it under the lyrics slot beside the window's veil.
-- [ ] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
+- [~] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
       only `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*`, so a preset cannot change the text. Allow, through
       `--style` and live: the text size (a `--lyrics-scale` like `--now-scale`), the color of the sung and the coming
       lines (fixed `#rrggbb`, or `auto` for today's `textTheme`), the active line's emphasis (weight, glow), and the

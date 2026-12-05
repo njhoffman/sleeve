@@ -1,6 +1,8 @@
 import { expect } from 'chai';
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 
@@ -14,7 +16,7 @@ const installed = async (tool: string) => run('which', [tool]).then(() => true, 
 const SCRIPT = `
   "$ELECTRON" "$SHELL_ROOT" --no-sandbox --disable-gpu --managed --geometry "$GEOMETRY" --title sleeve-size-test --url http://127.0.0.1:9/ >/dev/null 2>&1 &
   shell=$!
-  trap 'kill $shell 2>/dev/null' EXIT
+  trap 'kill $shell 2>/dev/null; wait $shell' EXIT
   size() { xwininfo -name sleeve-size-test | awk '/Width:/ { w = $2 } /Height:/ { h = $2 } END { print w "x" h }'; }
   for attempt in $(seq 150); do
     xwininfo -name sleeve-size-test 2>/dev/null | grep -q IsViewable && break
@@ -28,12 +30,23 @@ const SCRIPT = `
   size
 `;
 
+// Electron's profile (appData follows XDG_CONFIG_HOME on Linux), its cache and the shell's state go to a folder of the
+// test's own, never into ~/.config/sleeve-shell, the profile the overlay itself uses
 async function sizes(geometry: string): Promise<string[]> {
-  const { stdout } = await run('xvfb-run', ['-a', '-s', '-screen 0 1280x720x24', 'sh', '-c', SCRIPT], {
-    env: { ...process.env, ELECTRON: electron, SHELL_ROOT: shell, GEOMETRY: geometry },
-    timeout: 30_000
-  });
-  return stdout.trim().split('\n');
+  const home = await mkdtemp(path.join(os.tmpdir(), 'sleeve-shell-test-'));
+  try {
+    const { stdout } = await run('xvfb-run', ['-a', '-s', '-screen 0 1280x720x24', 'sh', '-c', SCRIPT], {
+      env: {
+        ...process.env, ELECTRON: electron, SHELL_ROOT: shell, GEOMETRY: geometry,
+        XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_STATE_HOME: path.join(home, 'state')
+      },
+      timeout: 30_000
+    });
+    return stdout.trim().split('\n');
+  } finally {
+    // Its helper processes can still be writing as the shell goes
+    await rm(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
 }
 
 describe('the shell\'s window size', function () {
