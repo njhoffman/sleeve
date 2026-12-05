@@ -1,7 +1,7 @@
 import { Listeners, type Playback, type Player } from './types.ts';
 
 // Every player at once, and the one that counts: the one playing (Spotify when several are, as musicman
-// chooses), else the one paused most recently, else none. Every change of any player is passed on with the
+// chooses, else the one that started most recently), else the one paused most recently, else none. Every change of any player is passed on with the
 // active playback, since a paused player becoming active matters as much as a seek.
 
 export interface PlaybackSource {
@@ -13,7 +13,7 @@ export interface PlaybackSource {
 export function choosePlayback(playbacks: Array<Playback | null>): Playback | null {
   const known = playbacks.filter((playback): playback is Playback => playback !== null && playback.track !== null);
   const playing = known.filter(playback => playback.state === 'playing');
-  if (playing.length) return playing.find(playback => playback.player === 'spotify') ?? playing[0];
+  if (playing.length) return playing.find(playback => playback.player === 'spotify') ?? [...playing].sort((a, b) => b.changedAt - a.changedAt)[0];
   const paused = known.filter(playback => playback.state === 'paused').sort((a, b) => b.changedAt - a.changedAt);
   return paused[0] ?? null;
 }

@@ -12,6 +12,9 @@ describe('choosePlayback', () => {
   it('takes the one playing, Spotify when several are', () => {
     expect(choosePlayback([playback('mpd', 'playing'), playback('spotify', 'playing')])?.player).to.equal('spotify');
     expect(choosePlayback([playback('mpd', 'playing'), playback('spotify', 'paused', 9)])?.player).to.equal('mpd');
+    // Neither Spotify: the one started last, wherever it is listed
+    expect(choosePlayback([playback('mpd', 'playing', 1), playback('vlc', 'playing', 5)])?.player).to.equal('vlc');
+    expect(choosePlayback([playback('mpd', 'playing', 7), playback('vlc', 'playing', 5)])?.player).to.equal('mpd');
   });
 
   it('else the one paused most recently, never a stopped one or one without a track', () => {
