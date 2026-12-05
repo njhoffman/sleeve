@@ -3,7 +3,9 @@
 Roadmap and open issues for sleeve, a synced-lyrics fetcher and viewer that starts over from Sunamu
 (`~/git/Sunamu`, the working fork) and lyricist. Items that depend on the stack wait until it is decided.
 
-Reviewed: 2026-12-04
+Reviewed: 2026-12-05
+
+Categories: robustness cleanup security
 
 ## 2. Plan gaps (address later)
 
@@ -242,6 +244,40 @@ build items that depend on it, listed in the later projects.
       save the playing player's (`--shared` for the other), `ctl offset reset`, `ctl offsets [--json]`, `sleeve offset
       --player`, seconds (`2.5s`); the rofi applet `lyrics` in the dotfiles.
 
+- [ ] **Cached answers matched by Spotify id or ISRC at any length.** (p2) [bug] (added 2026-12-05) `trackMatch`
+      (`src/core/db.ts:61`) ORs in `spotify_id = ?` and `isrc = ?` with no duration window, but an answer depends on
+      the length it was asked with (LRCLIB `/get` sends it, NetEase keeps the songs scored against it). A file tagged
+      at 245 s hands its record to Spotify playing the same id at 239 s, undoing `queryForPlayback`'s 2 s rule; the
+      other way, a Spotify answer reaches `sleeve tag` and `doubts()` calls it N s longer without the right length
+      being asked, which may explain some of the doubtful files 5 to 10 s off. The two lookups also keep replacing
+      each other's row. Match ID rows within `DURATION_WINDOW_MS` for `answers` (picks and offsets in `track_prefs`
+      keep matching by ID alone), with a test past the window.
+- [ ] **`shiftLyrics` leaves the lines' end where it was.** (p2) [bug] (added 2026-12-05) `src/core/timing.ts:8`
+      shifts each line's time and words but not `end`, so `sleeve lyrics` with an offset prints the closing `<mm:ss>`
+      unshifted: `[00:10.00]<00:10.00>One <00:11.00>two<00:12.00>` at +3 s gives `...<00:14.00>two<00:12.00>`, an end
+      before its last word that parsing drops. The page is right only because `src/now/lines.ts` adds the offset
+      itself. Shift `end` too, clamped, with a case in `test/core/timing.test.ts`.
+- [ ] **`parseLrc` takes a bracketed time in the text for a timestamp.** (p3) [bug] (added 2026-12-05)
+      `src/core/lrc.ts:61` uses every `[m:ss]` match on a line, the text being what follows the last: `[00:12.00]Meet
+      me at [10:30] tonight` becomes two lines of "tonight", one at 10:30. Take only the run of timestamps at the
+      start of the line; a test.
+- [ ] **Exact online candidates skip every check.** (p3) [robustness] (added 2026-12-05) `match.ts:106` scores exact
+      at 1 with no veto and `doubts()` (`tagger.ts:221`) passes it, so Musixmatch's match by ISRC (exact) is written
+      to tags with no length or span check, though its catalog can map an ISRC to another edition. Keep the skip for
+      sidecar and embedded lyrics only.
+- [ ] **`transaction()` begins deferred.** (p3) [robustness] (added 2026-12-05) `src/core/db.ts:259` runs `BEGIN`, so
+      read-then-write transactions (`quota.take`, prefs' lookup then insert) can fail at once with
+      SQLITE_BUSY_SNAPSHOT when another process commits in between, which `busy_timeout` does not retry: sleeved and
+      `sleeve tag` both taking Musixmatch quota could defer a file. Unconfirmed, reasoned from SQLite's locking.
+      `BEGIN IMMEDIATE`, as `migrate()` does.
+- [ ] **Expired answers never pruned.** (p3) [perf] (added 2026-12-05) `answers` rows past their TTL are ignored but
+      never deleted (`cache.ts:72`): the live db is 9.2 MB with a 4 MB WAL, about 1,770 answers, 53 of them expired
+      NetEase misses. Delete expired rows at sleeved's start or with `sleeve cache clear --expired`, then checkpoint.
+- [ ] **NetEase scores in its provider.** (p3) [cleanup] (added 2026-12-05) `netease.ts:71` calls `scoreCandidate` and
+      `THRESHOLD` to keep its two best songs, against AGENTS.md's rule that providers return unscored candidates, and
+      it is why NetEase's answer depends on the query's length. Move the pre-filter into `match.ts` as a helper, or
+      name the exception in AGENTS.md.
+
 ## 4. Tag writing
 
 - [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] (done 2026-11-02 19:04) `sleeve tag DIR [--missing-only] [--dry-run]` over the
@@ -317,6 +353,17 @@ build items that depend on it, listed in the later projects.
       library run needs several passes. Watch how many stay deferred after a full run before tuning the backoff
       or adding a `--until-done` that loops over deferred files.
       Watched, and no change needed: 1611 deferred or waiting, then 271, then none on 2026-11-05 with `--retry-now`. The backoff does its job, and `--retry-now` is the loop.
+
+- [ ] **A mis-sized ID3 frame drops every frame after it.** (p2) [robustness] (added 2026-12-05) `parseId3`
+      (`src/core/tags/id3.ts:62`) stops at the first 0 byte, taking it for padding, without checking that only zeros
+      follow; `withUslt` then rebuilds the tag from the frames it read. A v2.4 tag with plain 32-bit frame sizes (a
+      known tagger bug) parsed as `['APIC:182']` and lost its `TXXX:sp_track_id` on write: musicman's contract broken.
+      Throw `Id3Error` unless every byte to the tag's end is 0; tests for a cut-short frame list and for bytes past
+      the last frame.
+- [ ] **Retries and fallbacks keyed by different path forms.** (p3) [bug] (added 2026-12-05) Retries store the real
+      path (`tagger.ts:410`) but `pruneRetries` compares them with `path.resolve(root)`, so under a symlinked library
+      root nothing is pruned; fallbacks store `path.resolve(file)` (`tagger.ts:480`), so `--recheck-fallbacks` through
+      another path to the file finds none. Use real paths for both stores and the roots; a test with a symlinked root.
 
 ## 8. Renderer and backdrop integration
 
@@ -480,6 +527,38 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       the cut).
       Done in 0.81.0: the panel dips (a filter: opacity animation, over --now-opacity) and swaps at the bottom, the
       new lyrics fade in, the panel's colors transition; the window's cover already crossfaded over `--art-fade`.
+
+- [ ] **The same lyrics sent again are rebuilt and faded in.** (p2) [bug] (added 2026-12-05) The page tells other
+      lyrics by object identity (`best !== shownLyrics`, `main.ts:815` and `:1184`), but each `lyrics` message is
+      parsed afresh: a refresh (`r`, `sleeve ctl refresh`) and a lookup's partial then final answer with the same best
+      each rebuild the lines, fade them in from 0, snap the scroll and restart the word effects. Compare a content key
+      (provider and id, synced, word source, line count); a browser case sending the same lyrics twice.
+- [ ] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) The keydown handler (`main.ts:1307`)
+      ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
+      now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
+      for `+` and `-`.
+- [ ] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) The page stores `{ key, image:
+      null }` on a failed load (`main.ts:555`, the thumbnail's error handler at `:691`) and never asks again for that
+      track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
+      thumbnail and colors sent to backdrop stay missing until the song changes. Retry after a few seconds.
+- [ ] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) `phase` (`view.ts:322`)
+      grows from page load and goes to the shader as a float32 (`flow.ts:199`): past 2^19, about 6 days at speed 1, it
+      steps by 0.0625 and the flow moves in jumps. Wrap it modulo 200π, seamless as every shader frequency is a
+      multiple of 0.01.
+- [ ] **No liveness check on the page's WebSocket.** (p3) [robustness] (added 2026-12-05) A browser answers sleeved's
+      pings without telling the page, so a half-open connection (another machine, a dropped network, a suspend) never
+      closes and the page plays on from its last playback instead of showing "Waiting for sleeved". A heartbeat
+      message from sleeved, the page reconnecting after some seconds without one.
+- [ ] **One exception ends the frame loop.** (p3) [robustness] (added 2026-12-05) `render()` (`main.ts:1128`) asks for
+      its next frame as its last statement, so anything that throws leaves the page frozen, and the shell's
+      unresponsive watchdog never sees it. No trigger found. Schedule the next frame in a `finally` and log the error
+      once.
+- [ ] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) `shell/main.ts:236` reads
+      stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
+      stdin ends after a first line was read, so a launch with stdin at /dev/null still works.
+- [ ] **Browser cases for the page's interaction.** (p3) [test] (added 2026-12-05) No case presses keys, opens the
+      picker, clicks a line to seek, scrolls back with the wheel, or loses sleeved and reconnects ("Waiting for
+      sleeved"); `clickStart` and `wheel` are tested in Node only.
 
 ## 9. Timed words
 
@@ -771,6 +850,70 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       round trip in `sleeve now --once`, `ctl` JSON and the page's status, so late words can be diagnosed.
       Done in 0.72.0 as a probe on demand, not the last resync (MPD never resyncs while playing): `Player.probe`,
       `PlayerHub.probe`, protocol `sync`, `sleeve ctl sync`, `now --once`, the page's `s`.
+
+## 10. Players, daemon and CLI upkeep
+
+From the review of 2026-12-05: sleeved, the players it follows and the commands that talk to it.
+
+- [ ] **A malformed request target crashes sleeved.** (p1) [security] (added 2026-12-05) `new URL(request.url, ...)`
+      runs unguarded in the upgrade handler (`server.ts:487`, before the Host check), `serveCoverColors` (`:453`),
+      `static.ts:100` and `art.ts:70`; Node's parser accepts targets like `//[/` that `new URL` throws on. `GET //[/`
+      to a scratch daemon killed it (exit 1): any local user, or the LAN with `--host`, can, and every page's display
+      settings (backdrop's presets) go with the restart. Parse once per request in a try (400), and catch the async
+      handler (500); tests for both.
+- [ ] **`sleeve line` subscribers stop while a lookup runs.** (p2) [bug] (added 2026-12-05) `scheduleLines`
+      (`server.ts:288`) sets no timer while `state.loading`, yet lyrics are shown while loading: partial answers while
+      word or slower providers answer (up to 10 s, more with LRCLIB's retries), and `pick`, `refresh` and reports,
+      which reload with the old result shown. `sleeve line` and polybar hold one line until the lookup ends. Drop
+      `state.loading` from the condition; a test.
+- [ ] **A dropped MPD connection goes unnoticed.** (p2) [robustness] (added 2026-12-05) `MpdConnection.open`
+      (`src/players/mpd.ts:58`) sets no keepalive and no timeout: with a remote MPD a dead link (host off, VPN or
+      Wi-Fi change) leaves `idle` waiting forever and the clock running through the track; a connect to an unreachable
+      host waits for the OS's SYN timeout (about 2 minutes) before sleeved opens its sockets, and `close()` awaits it,
+      so a stop can outlast systemd's. `setKeepAlive(true, 10_000)`, a 5 s connect timeout, and destroy the socket on
+      close; a test with a stalled fake MPD.
+- [ ] **MPRIS players with a constant track id never change track.** (p2) [bug] (added 2026-12-05) The track key is
+      `mpris:trackid` alone (`src/players/mpris.ts:103`), so a player sending
+      `/org/mpris/MediaPlayer2/TrackList/NoTrack` or a fixed path keeps one key, and neither the lookup nor the cover
+      follows the next track. Unconfirmed for real players: Firefox (the `firefox*` wildcard) is the one to check. Key
+      on the id with the url, title and artist, or ignore NoTrack.
+- [ ] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) After `q`, Ctrl-C or SIGTERM,
+      `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
+      sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
+      checks; a test quitting while following.
+- [ ] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) `src/players/settings.ts:30` splits at the
+      last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
+      address with several colons as having no port; tests.
+- [ ] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) If the name's owner leaves while `await
+      proxy.properties()` is pending (`mpris.ts:209`), detach runs first, then attach goes on: a resync timer no
+      detach clears, and the problem shown is the raw D-Bus error instead of "not running". Check `this.proxy ===
+      proxy` after each await.
+- [ ] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) A Volume or CanSeek change
+      (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
+      the lines. Emit only when state, track, rate or position changed.
+- [ ] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) `tap` uses `Date.now()` and the
+      imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
+      uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
+      injected ones throughout.
+- [ ] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) `answerClose`
+      (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
+      not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB
+      `maxBufferedBytes` drop and the Unix socket's line-too-long path too.
+- [ ] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) With `--host 0.0.0.0`, a page
+      loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
+      origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the
+      request's Host (`hostAllowed` already refuses rebound names).
+- [ ] **`sleeve line` keeps an abort listener per sleeved restart.** (p3) [cleanup] (added 2026-12-05)
+      `src/cli/line.ts:94` adds one per connection and removes it only on abort, keeping each closed client and its
+      mirror for the life of the status bar. Remove it once the connection ends.
+- [ ] **Protocol doc behind the code.** (p3) [docs] (added 2026-12-05) `docs/protocol.md` lists `track` without
+      `artUrl` (line 108) and says `state` resends playback, lyrics and players where `snapshot()` sends `display` and
+      `cover` too (line 154); the `WirePlayback` comment in `messages.ts` still says daemon and clients share one
+      machine.
+- [ ] **Manpage: exit status and environment.** (p3) [docs] (added 2026-12-05) The generated manpage has no EXIT
+      STATUS section (lyrics 0/1/2, ctl 0/1/2 with display refusals 1, `now --once` 1 when nothing plays, shell 2 on
+      bad options), and ENVIRONMENT leaves out `NO_COLOR`, `FORCE_COLOR` and `XDG_STATE_HOME` (`src/cli/docs.ts:135`).
+      style.css's header list of what user.css can set lacks `--lyrics-word-ease`.
 
 ## Completed
 
