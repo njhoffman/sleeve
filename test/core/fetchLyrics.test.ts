@@ -108,6 +108,19 @@ describe('fetchLyrics', () => {
     expect(cache.get('online', query)).to.not.equal(null);
   });
 
+  it('does not store an answer a provider gave in part because word times were not wanted', async () => {
+    const cache = new LyricsCache(':memory:');
+    const thrifty = provider('thrifty', false, async (_query, context) => {
+      if (context.words === false) context.partial?.();
+      return [answer('thrifty', synced)];
+    });
+    await fetchLyrics(query, { cache, providers: [thrifty], words: false });
+    expect(cache.get('thrifty', query)).to.equal(null);
+    await fetchLyrics(query, { cache, providers: [thrifty] });
+    expect(cache.get('thrifty', query)).to.not.equal(null);
+    cache.close();
+  });
+
   it('leaves out a provider whose daily limit is used up, as a failure neither to report nor to store', async () => {
     const cache = new LyricsCache(':memory:');
     let asked = 0;

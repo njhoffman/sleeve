@@ -12,6 +12,10 @@ export interface ProviderContext {
   tags: TagReader;
   // Counts the calls sent and keeps daily limits (sleeve.db's, through the cache), when the lookup has a cache
   quota?: ProviderQuota;
+  // false when the lookup does not want word times (sleeve tag): a provider may skip requests made only for them, and
+  // then calls partial(), so its answer is not stored for lookups that do want them
+  words?: boolean;
+  partial?: () => void;
 }
 
 // A source of lyrics. search() returns every candidate it has for the query, unscored, and [] when it has

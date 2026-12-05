@@ -91,7 +91,7 @@ function message(error: unknown, signal: AbortSignal): string {
 }
 
 type RunOptions = Required<Pick<FetchOptions, 'timeoutMs' | 'fetch' | 'userAgent'>> & {
-  tags: TagReader; signal?: AbortSignal; cache?: LyricsCache; refresh?: boolean; quota?: ProviderQuota;
+  tags: TagReader; signal?: AbortSignal; cache?: LyricsCache; refresh?: boolean; quota?: ProviderQuota; words?: boolean;
 };
 
 // A cache that cannot be read or written is reported once per lookup and otherwise ignored
@@ -178,14 +178,18 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
     if (stored) return latinCandidates(stored);
     const timeout = AbortSignal.timeout(options.timeoutMs);
     const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
-    const context: ProviderContext = { fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags, ...(options.quota ? { quota: options.quota } : {}) };
+    let partial = false;
+    const context: ProviderContext = {
+      fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags, ...(options.quota ? { quota: options.quota } : {}),
+      ...(options.words === false ? { words: false, partial: () => { partial = true; } } : {})
+    };
     try {
       const candidates = await Promise.race([
         provider.search(query, context),
         // A provider that ignores its signal still ends its turn at the timeout
         new Promise<never>((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }))
       ]);
-      store(provider, query, candidates, options, errors);
+      if (!partial) store(provider, query, candidates, options, errors);
       return latinCandidates(candidates);
     } catch (error) {
       // A daily limit reached in this lookup: left out from here on as below, not a failure to ask about again
@@ -228,6 +232,7 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.cache ? { cache: options.cache } : {}),
     ...(quota ? { quota } : {}),
+    ...(options.words === false ? { words: false } : {}),
     ...(options.refresh ? { refresh: true } : {})
   };
   const errors: ProviderError[] = [];

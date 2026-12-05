@@ -239,7 +239,13 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
           duration: String(Math.round(query.durationMs / 1000))
         }, context, retry, clock, hold, application()) as LrclibRecord | null;
         const candidate = record && toCandidate(record);
-        if (candidate && record.hasWordSync) return [candidate];
+        // Its own words parsed (not just flagged): nothing to search for
+        if (candidate && candidate.lyrics.lines.some(line => line.words?.length)) return [candidate];
+        // Word times not wanted (sleeve tag): no search, and the answer is not kept for lookups that want them
+        if (candidate && context.words === false) {
+          context.partial?.();
+          return [candidate];
+        }
         if (candidate) {
           try {
             const records = await request('/search', { artist_name: query.artist, track_name: query.title }, context, retry, clock, hold, application()) as LrclibRecord[] | null;

@@ -11,9 +11,8 @@ const search = fixture('lrclib/search-radiohead-right-place.json') as LrclibReco
 const overloaded = fixture('lrclib/overloaded.json');
 // A word-synced record (The Scientist's, 2026-12-04), its first eight lines with every word replaced by wordN
 const wordSynced = fixture('lrclib/get-word-synced.json') as LrclibRecord;
-// What get answers in the tests of holds and retries: flagged word-synced, so no search follows it and the requests
-// counted are get's alone
-const answered: LrclibRecord = { ...deathCab, hasWordSync: true };
+// A record the retry tests get back; their lookups do not want word times (words: false), so no search follows it
+const answered: LrclibRecord = { ...deathCab };
 
 describe('LRCLIB provider', () => {
   const provider = createLrclib({ retryDelayMs: 1, appId: () => null });
@@ -100,6 +99,7 @@ describe('LRCLIB provider', () => {
     it('sends nothing until it has run out, with jitter, after a 429 that says how long', async () => {
       const { lrclib, advance } = clocked(0);
       const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 429, body: limited, headers: { 'Retry-After': '20' } }, { status: 200, body: answered }] }]);
+      busy.context.words = false;
       expect((await lrclib.search(query, busy.context).catch(caught => caught)).status).to.equal(429);
       // 20 s and 15% of it (random 0.5 of the 30%): nothing is sent before 23 s, and 5.1 s before is too long to wait
       advance(17_900);
@@ -114,6 +114,7 @@ describe('LRCLIB provider', () => {
     it('waits out a short hold instead of failing, as after a 503 that asks for a second', async () => {
       const { lrclib, slept } = clocked(0);
       const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '1' } }, { status: 200, body: answered }] }]);
+      busy.context.words = false;
       expect((await lrclib.search(query, busy.context).catch(caught => caught)).status).to.equal(503);
       // 1 s and 15% of it
       expect(await lrclib.search(query, busy.context)).to.have.length(1);
@@ -166,6 +167,7 @@ describe('LRCLIB provider', () => {
 
   it('retries an overloaded service, then gives up with its message', async () => {
     const recovering = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded }, { status: 200, body: answered }] }]);
+    recovering.context.words = false;
     expect(await provider.search(query, recovering.context)).to.have.length(1);
     expect(recovering.calls).to.have.length(2);
 
@@ -227,6 +229,17 @@ describe('LRCLIB provider', () => {
       const direct = context([{ match: /\/api\/get\?/, body: wordSynced }]);
       expect(await provider.search({ ...query, durationMs: 310_000 }, direct.context)).to.have.length(1);
       expect(direct.calls).to.have.length(1);
+      // Flagged as word-synced but without words that parse: searched all the same
+      const flagged = context([{ match: /\/api\/get\?/, body: { ...old, hasWordSync: true, lyricsfile: 'not: [yaml' } }, { match: /\/api\/search\?/, body: [] }]);
+      await provider.search({ ...query, durationMs: 310_000 }, flagged.context);
+      expect(flagged.calls).to.have.length(2);
+      // Word times not wanted (sleeve tag): no search, and the answer says it is partial
+      let partial = 0;
+      const tagging = context([{ match: /\/api\/get\?/, body: old }]);
+      const plain = await provider.search({ ...query, durationMs: 310_000 }, { ...tagging.context, words: false, partial: () => { partial++; } });
+      expect(plain.map(candidate => candidate.id)).to.deep.equal(['16056']);
+      expect(tagging.calls).to.have.length(1);
+      expect(partial).to.equal(1);
     });
 
     it('keeps get\'s answer when the search for word times fails, and fails when cancelled', async () => {
