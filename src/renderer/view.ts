@@ -742,20 +742,16 @@ export function backingWords(texts: string[]): boolean[] {
   });
 }
 
-// Word effects (WORD_EFFECTS), worked out from the playback each frame rather than run as CSS animations, so they follow
-// pausing and seeking. Each is timed from the word's own start and length: a slow held word animates slowly, a quick run
-// snaps. A page sets one variable per effect on each word of the current line (style.css), only when it moves.
-export interface WordLook {
-  // 0 before the word, its progress while sung, 1 after: wave runs through its letters by it
-  wave: number;
-  // The pulse's strength: up within a moment of the word starting, then settling as it goes on
-  pulse: number;
-  // How far its echo has spread out, 0 to 1 (0 and 1 both unseen)
-  ripple: number;
-  // How much a held word has grown: up to 1 for a word held 1.75 s or more, nothing for a quick one; 0 once over
-  swell: number;
-  // Its afterglow: 1 while sung, fading once over
-  trail: number;
+// Word effects (WORD_EFFECTS) as Web Animations, which the compositor runs on opacity and transforms without the page's
+// script each frame (main.ts keeps them in step with the playback, as the sweeps). Each is timed from the word's own
+// start and length: a slow held word animates slowly, a quick run snaps. These give each animation's keyframes and
+// timing, anchored at the word's start (delay: how long after it the animation begins).
+// A keyframe as Element.animate takes it, without the DOM's types (the Node tests have none)
+export type EffectFrame = { offset: number } & Record<string, string | number>;
+export interface EffectAnimation {
+  keyframes: EffectFrame[];
+  duration: number;
+  delay: number;
 }
 
 // Pulse: up in PULSE_ATTACK_MS (or a quarter of a short word), down with a time constant of half the word, kept within
@@ -764,54 +760,100 @@ export const PULSE_ATTACK_MS = 80;
 export const PULSE_DECAY_MS: readonly [number, number] = [90, 700];
 // Ripple: spreads over the word's length, kept within these
 export const RIPPLE_MS: readonly [number, number] = [280, 900];
-// Swell: a word held SWELL_FROM_MS or less does not grow; one held SWELL_FROM_MS + SWELL_OVER_MS or more grows fully
+// Swell: a word held SWELL_FROM_MS or less does not grow; one held SWELL_FROM_MS + SWELL_OVER_MS or more grows fully;
+// it goes back over SWELL_BACK_MS after the word
 export const SWELL_FROM_MS = 250;
 export const SWELL_OVER_MS = 1500;
+export const SWELL_BACK_MS = 160;
 // Trail: the afterglow's time constant
 export const TRAIL_MS = 1200;
+// Wave: how far a letter rises, and over how many letters' share of the word each rise and fall lasts
+export const WAVE_LIFT_EM = 0.16;
+export const WAVE_SPAN = 3;
+// Bounce: a hop as long as this or longer is a full one
+export const BOUNCE_FULL_MS = 600;
+// Exponential fades are drawn through these many time constants, then end at nothing
+const FADE_STEPS = [0.5, 1, 1.5, 2, 3];
+const FADE_END = 4.6;
 
 const clampTo = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-// Hundredths, and nothing under one: the variables move only when the look does
-const hundredths = (value: number) => value < 0.01 ? 0 : Math.round(value * 100) / 100;
+const third = (value: number) => Math.round(value * 1000) / 1000;
+const lengthOf = (word: { start: number; end: number }) => Math.max(1, word.end - word.start);
 
-export function wordLooks(timings: readonly WordTiming[], positionMs: number): WordLook[] {
-  return timings.map(({ start, end }) => {
-    const since = positionMs - start;
-    const length = Math.max(1, end - start);
-    if (since < 0) return { wave: 0, pulse: 0, ripple: 0, swell: 0, trail: 0 };
-    const attack = Math.min(PULSE_ATTACK_MS, length / 4);
-    const decay = clampTo(length / 2, PULSE_DECAY_MS[0], PULSE_DECAY_MS[1]);
-    const pulse = since < attack ? since / attack : Math.exp(-(since - attack) / decay);
-    const ripple = Math.min(1, since / clampTo(length, RIPPLE_MS[0], RIPPLE_MS[1]));
-    const over = positionMs >= end;
-    return {
-      wave: over ? 1 : hundredths(since / length),
-      pulse: hundredths(pulse),
-      ripple: ripple >= 1 ? 1 : hundredths(ripple),
-      swell: over ? 0 : hundredths(clampTo((length - SWELL_FROM_MS) / SWELL_OVER_MS, 0, 1) * since / length),
-      trail: over ? hundredths(Math.exp(-(positionMs - end) / TRAIL_MS)) : 1
-    };
-  });
+// pulse: the word-color copy (style.css .flash) up as the word starts, then settling as fast as the word goes
+export function pulseAnimation(word: { start: number; end: number }): EffectAnimation {
+  const length = lengthOf(word);
+  const attack = Math.min(PULSE_ATTACK_MS, length / 4);
+  const decay = clampTo(length / 2, PULSE_DECAY_MS[0], PULSE_DECAY_MS[1]);
+  const duration = Math.round(attack + FADE_END * decay);
+  return {
+    duration, delay: 0,
+    keyframes: [
+      { offset: 0, opacity: 0 }, { offset: third(attack / duration), opacity: 1 },
+      ...FADE_STEPS.map(step => ({ offset: third((attack + step * decay) / duration), opacity: third(Math.exp(-step)) })),
+      { offset: 1, opacity: 0 }
+    ]
+  };
 }
 
-// The bounce ball over a line: where it is (a word's middle and top, in the line's own pixels) and how high it is in
-// the air (0 landed, 1 its highest). It lands on each word as the word starts and hops to the next in the time between,
-// a hop as high as that time is long (full from BOUNCE_FULL_MS); it waits on the first word before the line and rests
-// on the last after. null without words.
-export const BOUNCE_FULL_MS = 600;
-export function bounceAt(starts: readonly number[], places: ReadonlyArray<{ x: number; y: number }>, positionMs: number): { x: number; y: number; lift: number } | null {
-  const count = Math.min(starts.length, places.length);
-  if (!count) return null;
-  if (positionMs <= starts[0]) return { ...places[0], lift: 0 };
-  let at = 0;
-  while (at + 1 < count && starts[at + 1] <= positionMs) at++;
-  if (at + 1 >= count) return { ...places[at], lift: 0 };
-  const gap = Math.max(1, starts[at + 1] - starts[at]);
-  const f = (positionMs - starts[at]) / gap;
-  const from = places[at], to = places[at + 1];
+// ripple: the echo (style.css .word::before) spreading out and fading over the word's length, kept within RIPPLE_MS
+export function rippleAnimation(word: { start: number; end: number }): EffectAnimation {
+  const duration = clampTo(lengthOf(word), RIPPLE_MS[0], RIPPLE_MS[1]);
   return {
-    x: from.x + (to.x - from.x) * f,
-    y: from.y + (to.y - from.y) * f,
-    lift: Math.round(4 * f * (1 - f) * clampTo(gap / BOUNCE_FULL_MS, 0.3, 1) * 1000) / 1000
+    duration, delay: 0,
+    keyframes: [0, 1 / 12, 0.25, 0.5, 0.75, 1].map(spread => ({
+      offset: third(spread), opacity: third((1 - spread) * Math.min(1, spread * 12) * 0.75), transform: `scale(${third(1 + 0.7 * spread)})`
+    }))
+  };
+}
+
+// swell: the word growing by up to size over its length (more for a longer one), back after it; null for a quick word
+export function swellAnimation(word: { start: number; end: number }, size: number): EffectAnimation | null {
+  const length = lengthOf(word);
+  const grown = clampTo((length - SWELL_FROM_MS) / SWELL_OVER_MS, 0, 1) * size;
+  if (grown <= 0) return null;
+  const duration = length + SWELL_BACK_MS;
+  return { duration, delay: 0, keyframes: [{ offset: 0, scale: '1' }, { offset: third(length / duration), scale: String(third(1 + grown)) }, { offset: 1, scale: '1' }] };
+}
+
+// trail: the afterglow (style.css .afterglow) full while the word is sung, fading after it
+export function trailAnimation(word: { start: number; end: number }): EffectAnimation {
+  const length = lengthOf(word);
+  const duration = Math.round(length + FADE_END * TRAIL_MS);
+  return {
+    duration, delay: 0,
+    keyframes: [
+      { offset: 0, opacity: 1 }, { offset: third(length / duration), opacity: 1 },
+      ...FADE_STEPS.map(step => ({ offset: third((length + step * TRAIL_MS) / duration), opacity: third(Math.exp(-step)) })),
+      { offset: 1, opacity: 0 }
+    ]
+  };
+}
+
+// wave: letter `place` of `letters` rising and falling in its turn, the rise at its share of the word; by top with
+// gradients (a transform takes a letter out of its word's clipped gradient)
+export function waveAnimation(word: { start: number; end: number }, place: number, letters: number, byTop = false): EffectAnimation {
+  const length = lengthOf(word);
+  const share = length / (letters + 1);
+  const duration = WAVE_SPAN * share;
+  const at = (lift: number): Record<string, string> => ({ [byTop ? 'top' : 'transform']: byTop ? `${third(-lift)}em` : `translateY(${third(-lift)}em)` });
+  return { duration, delay: (place + 1) * share - duration / 2, keyframes: [{ offset: 0, ...at(0) }, { offset: 0.5, ...at(WAVE_LIFT_EM) }, { offset: 1, ...at(0) }] };
+}
+
+// bounce: the ball's hop from one word to the next, starting as the first starts and landing as the next does, in the
+// line's own pixels (each place the middle and top of a word), as high as the hop is long; the place it rests on, a
+// transform, for before the first hop and after the last
+export function ballAt(place: { x: number; y: number }, lift = 0): string {
+  return `translate(calc(${third(place.x)}px - 50%), calc(${third(place.y)}px - 100% - 0.08em - ${third(lift * 0.55)}em))`;
+}
+export function hopAnimation(from: { x: number; y: number }, to: { x: number; y: number }, gap: number): EffectAnimation {
+  const duration = Math.max(1, gap);
+  const height = clampTo(duration / BOUNCE_FULL_MS, 0.3, 1);
+  return {
+    duration, delay: 0,
+    keyframes: Array.from({ length: 9 }, (_, step) => {
+      const f = step / 8;
+      return { offset: f, transform: ballAt({ x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f }, 4 * f * (1 - f) * height) };
+    })
   };
 }

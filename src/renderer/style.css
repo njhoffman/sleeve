@@ -668,14 +668,13 @@ html.gradients[data-lyrics-words="underline"] .line.current .word::after {
 .line { --word-rgb: var(--overlay-word, 232, 236, 244); --sung-rgb: var(--overlay-sung, 232, 236, 244); --line-shadow: 0 0 0 transparent; }
 .word { transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 160ms ease, opacity 220ms ease; }
 .line.current .word {
-  --glow-radius: calc(var(--lyrics-word-glow) * var(--i-word, 0) * var(--word-glow-on, 0) + var(--lyrics-pulse-glow) * var(--i-pulse, 0) + max(var(--lyrics-word-glow), 10px) * var(--i-trail, 0));
-  --glow-alpha: min(1, var(--i-word, 0) * var(--word-glow-on, 0) + var(--i-pulse, 0) + var(--i-trail, 0));
+  --glow-radius: calc(var(--lyrics-word-glow) * var(--i-word, 0) * var(--word-glow-on, 0));
+  --glow-alpha: calc(var(--i-word, 0) * var(--word-glow-on, 0));
   text-shadow: var(--line-shadow), 0 0 var(--glow-radius) rgba(var(--word-rgb), var(--glow-alpha));
 }
 .line.current .word.singing {
   --i-word: 1;
-  transform: translateY(calc(-1 * (var(--lyrics-word-lift) + var(--pop-lift, 0em))))
-    scale(calc(var(--lyrics-word-scale) * var(--pop-scale, 1) * (1 + var(--lyrics-swell-size) * var(--swell, 0))));
+  transform: translateY(calc(-1 * (var(--lyrics-word-lift) + var(--pop-lift, 0em)))) scale(calc(var(--lyrics-word-scale) * var(--pop-scale, 1)));
 }
 html.word-color .line.current .word.singing .fill { color: rgb(var(--word-rgb)); }
 html.word-color[data-lyrics-words="underline"] .line.current .word.singing { color: rgb(var(--word-rgb)); }
@@ -684,22 +683,37 @@ html.gradients.word-color .line.current .word.singing .fill > .sweep { backgroun
 html.gradients.word-color[data-lyrics-words="underline"] .line.current .word.singing { color: transparent; --role: var(--overlay-word-gradient); }
 /* Gradients have no text-shadow (above): the word's glow is a drop-shadow of what it draws, its sung part */
 html.gradients .line.current .word { text-shadow: none; }
-html.gradients:is(.word-glow, [data-word-effects~="pulse"], [data-word-effects~="trail"]) .line.current .word {
+html.gradients.word-glow .line.current .word {
   filter: drop-shadow(0 0 var(--glow-radius) rgba(var(--word-rgb), var(--glow-alpha)));
 }
 
-/* --lyrics-word-effects (html[data-word-effects], a list): each reads the variables fillWords sets on the current
-   line's words from view.ts wordLooks (--wv, --wpulse, --wr, --ws, --wt) or bounceAt (the ball's --lift) */
-/* pulse: the word flashes to the word color and its glow as it starts, then settles back to the sung color, quicker for
-   a quick word */
-html[data-word-effects~="pulse"] .line.current .word { --i-pulse: var(--wpulse, 0); }
-html[data-word-effects~="pulse"] .line.current .word .fill {
-  color: color-mix(in srgb, rgb(var(--word-rgb)) calc(var(--wpulse, 0) * 100%), rgb(var(--sung-rgb)));
-  filter: brightness(calc(1 + 0.3 * var(--wpulse, 0)));
+/* --lyrics-word-effects (html[data-word-effects], a list): pulse, ripple, swell, trail, wave and bounce are Web
+   Animations on opacity and transforms (main.ts runEffects, their keyframes from view.ts), which the compositor runs;
+   these rules are where each starts and ends (swell animates the scale property, so it grows over the word's own
+   transform). spotlight and rise are classes. */
+/* pulse: a copy of the word in the word color, with a glow, flashes up as the word starts and settles as fast as it goes */
+.word .flash, .word .afterglow { position: absolute; left: 0; right: 0; top: 0; white-space: pre; pointer-events: none; opacity: 0; display: none; }
+html[data-word-effects~="pulse"] .line.current .word .flash {
+  display: block;
+  color: rgb(var(--word-rgb));
+  text-shadow: 0 0 var(--lyrics-pulse-glow) rgb(var(--word-rgb));
 }
-html.gradients[data-word-effects~="pulse"] .line.current .word .fill {
+html.gradients[data-word-effects~="pulse"] .line.current .word .flash {
   color: transparent;
-  filter: brightness(calc(1 + 0.3 * var(--wpulse, 0))) drop-shadow(0 0 var(--lyrics-sung-glow) rgb(var(--overlay-sung)));
+  text-shadow: none;
+  background-image: var(--overlay-word-gradient);
+  background-size: var(--gw, 100%) var(--gh, 100%);
+  background-position: calc(-1 * var(--gx, 0px)) calc(-1 * var(--gy, 0px));
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 var(--lyrics-pulse-glow) rgb(var(--overlay-word)));
+}
+/* trail: the word's glow alone, full while it is sung and fading after it */
+html[data-word-effects~="trail"] .line.current .word .afterglow {
+  display: block;
+  color: transparent;
+  text-shadow: 0 0 max(var(--lyrics-word-glow), 10px) rgb(var(--word-rgb));
 }
 /* ripple: an echo of the word in the word color spreads out from it and fades as it starts */
 html[data-word-effects~="ripple"] .line.current .word::before {
@@ -711,22 +725,12 @@ html[data-word-effects~="ripple"] .line.current .word::before {
   pointer-events: none;
   color: rgb(var(--word-rgb));
   text-shadow: none;
-  opacity: calc((1 - var(--wr, 0)) * min(1, var(--wr, 0) * 12) * 0.75);
-  transform: scale(calc(1 + 0.7 * var(--wr, 0)));
+  opacity: 0;
 }
-/* wave: the word's letters (main.ts splits them, --i each one's place, --n how many) rise and settle in turn */
+/* wave: the word's letters (main.ts splits them in the word and its copies) rise and settle in turn; with gradients
+   by top, since a transform would take a letter out of its word's clipped gradient */
 html[data-word-effects~="wave"] .word .letter { display: inline-block; white-space: pre; }
-html[data-word-effects~="wave"] .line.current .word .letter {
-  transform: translateY(calc(-0.16em * max(0, 1 - max(var(--wv, 0) * (var(--n) + 1) - var(--i) - 1, var(--i) + 1 - var(--wv, 0) * (var(--n) + 1)) / 1.5)));
-}
-/* With gradients a letter is moved by top: a transform would take it out of its word's clipped gradient */
-html.gradients[data-word-effects~="wave"] .line.current .word .letter {
-  position: relative;
-  top: calc(-0.16em * max(0, 1 - max(var(--wv, 0) * (var(--n) + 1) - var(--i) - 1, var(--i) + 1 - var(--wv, 0) * (var(--n) + 1)) / 1.5));
-  transform: none;
-}
-/* swell: a word held long grows while it is held, and goes back when it ends */
-html[data-word-effects~="swell"] .line.current .word.singing { --swell: var(--ws, 0); }
+html.gradients[data-word-effects~="wave"] .word .letter { position: relative; }
 /* spotlight: every other line dims and blurs, and the current line's other words dim while one is being sung */
 html[data-word-effects~="spotlight"] .line { transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 300ms ease, filter 300ms ease; }
 html[data-word-effects~="spotlight"] .line:not(.current) { opacity: 0.4; filter: blur(1.5px); }
@@ -736,16 +740,15 @@ html.gradients[data-word-effects~="spotlight"] .line:not(.current) {
 html[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) { opacity: 0.5; }
 /* rise: words still to come sit lower and fainter, and rise into place as each starts */
 html[data-word-effects~="rise"] .line.current .word.ahead { transform: translateY(0.35em); opacity: 0.35; }
-/* trail: the words sung keep a glow that fades after them */
-html[data-word-effects~="trail"] .line.current .word { --i-trail: var(--wt, 0); }
-/* bounce: a ball (main.ts placeBall) hops over the line, landing on each word as it starts */
+/* bounce: a ball hops over the line, landing on each word as it starts (its place and hops: main.ts, view.ts hopAnimation) */
 .bounce-ball {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 0.22em;
   height: 0.22em;
   border-radius: 50%;
   pointer-events: none;
   background: rgb(var(--word-rgb));
   box-shadow: 0 0 0.3em rgba(var(--word-rgb), 0.8);
-  transform: translate(-50%, calc(-100% - 0.08em - var(--lift, 0) * 0.55em));
 }

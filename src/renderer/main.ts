@@ -1,12 +1,12 @@
 import type { LyricLine, Lyrics, LyricsResult, ReportKind, ScoredCandidate, TrackMark } from '../core/types.ts';
-import { nextLineTime, wordFill, wordTexts, wordTimings } from '../now/lines.ts';
+import { nextLineTime, wordFill, wordTexts, wordTimings, type WordTiming } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import type { Playback } from '../players/types.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordLooks, bounceAt, wordEasing, sweepAt, SWEEP_DRIFT_MS, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, type WordLook } from './view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -353,6 +353,10 @@ const fixedColor = (name: string) => {
 };
 // Whether a fixed color is a gradient: the lines are then painted with gradients (style.css, html.gradients)
 let gradients = false;
+let effectsLookShown = '';
+// Bumped by what the word effects are built from besides the times: the theme (gradients, --lyrics-swell-size) and the
+// layout (measure)
+let effectsVersion = 0;
 function applyTheme(): void {
   const fixed = {
     text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming'), sung: fixedColor('--lyrics-sung-color'),
@@ -369,6 +373,12 @@ function applyTheme(): void {
     gradients = wanted;
     document.documentElement.classList.toggle('gradients', gradients);
     alignGradients();
+  }
+  // The effects are built from these: made again when they change
+  const effectsLook = `${gradients} ${number('--lyrics-swell-size', 0.2)}`;
+  if (effectsLook !== effectsLookShown) {
+    effectsLookShown = effectsLook;
+    effectsVersion++;
   }
   const backdrop = lyricsBackdropOn();
   const plain: OverlayColors = { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] };
@@ -570,7 +580,7 @@ function readDisplay(): void {
   if (display && lyricsShown(display) !== lyricsShown(next)) coverCheck = true;
   // Word spans come and go with none: the lines are built again
   const rewords = display !== null && ((display.words === 'none') !== (next.words === 'none')
-    || display.wordEffects.includes('wave') !== next.wordEffects.includes('wave') || display.wordEffects.includes('bounce') !== next.wordEffects.includes('bounce'));
+    || ['wave', 'bounce', 'pulse', 'trail'].some(effect => display!.wordEffects.includes(effect as WordEffect) !== next.wordEffects.includes(effect as WordEffect)));
   display = next;
   if (rewords) rebuild(shownLyrics ?? null, shownMessage);
   document.documentElement.classList.toggle('page-hidden', !next.visible);
@@ -724,6 +734,7 @@ function showToast(text: string): void {
 
 function measure(): void {
   centers = lineElements.map(line => line.offsetTop + line.offsetHeight / 2);
+  effectsVersion++;
   wordPlaces = display?.wordEffects.includes('bounce')
     ? wordElements.map(words => words.map(word => ({ x: word.offsetLeft + word.offsetWidth / 2, y: word.offsetTop })))
     : [];
@@ -815,42 +826,44 @@ function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
     const sweepText = document.createElement('span');
     sweepText.className = 'sweep';
     fill.append(sweepText);
-    if (display?.wordEffects.includes('wave')) {
-      // wave moves each letter, the word and its copy alike: --i its place, --n the word's letters
+    const effects = display?.wordEffects ?? [];
+    // pulse's word-color copy and trail's glow (style.css .flash, .afterglow), over the word as its sung copy is
+    const extras = (['pulse', 'trail'] as const).filter(effect => effects.includes(effect)).map(effect => {
+      const extra = document.createElement('span');
+      extra.className = effect === 'pulse' ? 'flash' : 'afterglow';
+      extra.setAttribute('aria-hidden', 'true');
+      return extra;
+    });
+    if (effects.includes('wave')) {
+      // wave moves each letter, the word and its copies alike: data-i its place, --n the word's letters
       const letters = Array.from(word);
       element.style.setProperty('--n', String(letters.length));
       const split = () => letters.map((letter, place) => {
         const span = document.createElement('span');
         span.className = 'letter';
-        span.style.setProperty('--i', String(place));
+        span.dataset.i = String(place);
         span.textContent = letter;
         return span;
       });
       sweepText.append(...split());
-      element.append(...split(), fill);
+      for (const extra of extras) extra.append(...split());
+      element.append(...split(), fill, ...extras);
     } else {
       sweepText.textContent = word;
-      element.append(word, fill);
+      for (const extra of extras) extra.textContent = word;
+      element.append(word, fill, ...extras);
     }
     return text.length > word.length ? [element, document.createTextNode(' ')] : [element];
   });
 }
 
-// The variable each word effect draws on (style.css) and the WordLook field it takes (spotlight, bounce and rise take
-// none: classes and the ball do them). Only the effects shown are set, since each change restyles the word and its copy.
-const EFFECT_VARIABLES: Partial<Record<WordEffect, [keyof WordLook, string]>> = {
-  wave: ['wave', '--wv'], pulse: ['pulse', '--wpulse'], ripple: ['ripple', '--wr'], swell: ['swell', '--ws'], trail: ['trail', '--wt']
-};
-// What each word's effect variables were last set to
-const lookShown = new WeakMap<HTMLElement, Record<string, number>>();
-
 // Each word of the current line filled as far as it is sung at positionMs: its fill, whether it is the one being sung
-// (.singing: the --lyrics-word-* look, and pop's lift) or still to come (.ahead), and its effects' variables
+// (.singing: the --lyrics-word-* look, and pop's lift) or still to come (.ahead), its sweep and the line's effects
 function fillWords(state: NowState, index: number, positionMs: number): void {
   const line = state.result?.best?.lyrics.lines[index];
   const elements = wordElements[index];
   if (!line || !elements?.length) {
-    placeBall(null, -1, 0);
+    stopEffects();
     return;
   }
   const timings = wordTimings(line, state.result!.offsetMs, nextLineTime(state.result, positionMs));
@@ -858,24 +871,11 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
   const style = display?.words ?? 'fill';
   const singing = singingWord(sung);
   lineElements[index]?.classList.toggle('has-singing', singing >= 0);
-  const effects = display?.wordEffects ?? [];
-  const variables = effects.map(effect => EFFECT_VARIABLES[effect]).filter((pair): pair is [keyof WordLook, string] => !!pair);
-  const looks = variables.length ? wordLooks(timings, positionMs) : [];
   sung.forEach((raw, at) => {
     const element = elements[at];
     if (!element) return;
     element.classList.toggle('singing', at === singing);
     element.classList.toggle('ahead', raw === 0 && positionMs < timings[at].start);
-    if (looks[at]) {
-      const shown = lookShown.get(element) ?? {};
-      for (const [field, name] of variables) {
-        const value = looks[at][field];
-        if (shown[name] === value) continue;
-        shown[name] = value;
-        element.style.setProperty(name, String(value));
-      }
-      lookShown.set(element, shown);
-    }
     const swept = style === 'fill' || style === 'underline';
     sweep(element, swept ? style : null, timings[at], positionMs, state.playback);
     // A sweep is drawn by its animation: --fill only opens the word as it starts
@@ -884,7 +884,7 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
     wordFills[at] = fill;
     element.style.setProperty('--fill', String(fill));
   });
-  placeBall(effects.includes('bounce') ? timings.map(timing => timing.start) : null, index, positionMs);
+  runEffects(index, timings, positionMs, state.playback);
 }
 
 // fill and underline sweep through each word as Web Animations on transforms, which the compositor runs without this
@@ -918,36 +918,118 @@ function sweep(element: HTMLElement, style: 'fill' | 'underline' | null, timing:
     entry = { style, start: timing.start, end: timing.end, ease, animations };
     sweeps.set(element, entry);
   }
-  const rate = playback?.rate || 1;
-  for (const animation of entry.animations) {
-    if (animation.playbackRate !== rate) animation.playbackRate = rate;
-    if (Math.abs(Number(animation.currentTime ?? 0) - at) > SWEEP_DRIFT_MS) animation.currentTime = at;
-    if (running && animation.playState !== 'running') animation.play();
-    if (!running && animation.playState === 'running') {
-      animation.pause();
-      animation.currentTime = at;
-    }
+  for (const animation of entry.animations) keepInStep(animation, at, running, playback?.rate || 1);
+}
+
+// An animation moved to `at` (ms into it) where it has drifted, running or paused as asked, at the player's speed
+function keepInStep(animation: Animation, at: number, running: boolean, rate: number): void {
+  if (animation.playbackRate !== rate) animation.playbackRate = rate;
+  if (Math.abs(Number(animation.currentTime ?? 0) - at) > SWEEP_DRIFT_MS) animation.currentTime = at;
+  if (running && animation.playState !== 'running') animation.play();
+  if (!running && animation.playState === 'running') {
+    animation.pause();
+    animation.currentTime = at;
   }
 }
 
-// The bounce ball (view.ts bounceAt): one element, moved onto the current line, over the word it last landed on or
-// between two; hidden without bounce or words
+// The word effects that move (view.ts: pulse, ripple, swell, trail, wave and bounce; spotlight and rise are classes) as
+// Web Animations over the current line, made when the line, its word times, the effects or the page's look or layout
+// change (effectsVersion), and kept in step with the playback each frame as the sweeps are. All of a line's are anchored
+// at one moment well before it (EFFECTS_LEAD_MS), each word's start a delay from there: before it an animation waits,
+// after it it is done. (An animation can not wait at a time before its start: play() takes it back to its start.)
+const EFFECTS_LEAD_MS = 60_000;
+const MOVING_EFFECTS = ['pulse', 'ripple', 'swell', 'trail', 'wave', 'bounce'];
+// A word's animations are made this long before it starts, and dropped once its last is over (trail's afterglow the
+// longest), so only the few words about the one being sung have any: a line's worth waiting cost more than they ran
+const EFFECTS_AHEAD_MS = 1000;
+const EFFECTS_AFTER_MS = 6000;
+type MadeAnimation = { animation: Animation; end: number };
+let effectsShown: { key: string; anchor: number; words: Map<number, MadeAnimation[]> } | null = null;
+// The bounce ball: one element, on the current line, hopping from word to word
 const ball = document.createElement('div');
 ball.className = 'bounce-ball';
 ball.setAttribute('aria-hidden', 'true');
 // Per line, its words' middles and tops in its own pixels (measure, with bounce on)
 let wordPlaces: Array<Array<{ x: number; y: number }>> = [];
-function placeBall(starts: number[] | null, index: number, positionMs: number): void {
-  const at = starts ? bounceAt(starts, wordPlaces[index] ?? [], positionMs) : null;
-  if (!at) {
-    ball.remove();
-    return;
+
+function stopEffects(): void {
+  if (!effectsShown) return;
+  for (const made of effectsShown.words.values()) for (const { animation } of made) animation.cancel();
+  effectsShown = null;
+  ball.remove();
+}
+
+function runEffects(index: number, timings: WordTiming[], positionMs: number, playback: Playback | null | undefined): void {
+  const effects = (display?.wordEffects ?? []).filter(effect => MOVING_EFFECTS.includes(effect));
+  const key = effects.length && timings.length
+    ? [index, effects.join(), timings[0].start, timings[timings.length - 1].end, timings.length, effectsVersion].join('|')
+    : '';
+  if (effectsShown?.key !== key) {
+    stopEffects();
+    if (!key) return;
+    effectsShown = { key, anchor: timings[0].start - EFFECTS_LEAD_MS, words: new Map() };
+    if (effects.includes('bounce') && wordPlaces[index]?.length === timings.length) lineElements[index].append(ball);
   }
-  const line = lineElements[index];
-  if (ball.parentElement !== line) line.append(ball);
-  ball.style.left = `${at.x.toFixed(1)}px`;
-  ball.style.top = `${at.y.toFixed(1)}px`;
-  ball.style.setProperty('--lift', String(at.lift));
+  const shown = effectsShown!;
+  // Made as each word nears, dropped once over; the ball rests on the last word started (its hops cover it while they last)
+  let changed = false;
+  timings.forEach((timing, at) => {
+    const near = positionMs > timing.start - EFFECTS_AHEAD_MS && positionMs < timing.end + EFFECTS_AFTER_MS;
+    const made = shown.words.get(at);
+    if (near && !made) {
+      shown.words.set(at, wordEffects(index, at, effects, timings, shown.anchor));
+      changed = true;
+    } else if (!near && made) {
+      for (const { animation } of made) animation.cancel();
+      shown.words.delete(at);
+      changed = true;
+    }
+  });
+  const places = wordPlaces[index];
+  if (changed && ball.parentElement && places) {
+    const landed = timings.reduce((last, timing, at) => (timing.start <= positionMs ? at : last), 0);
+    ball.style.transform = ballAt(places[landed]);
+  }
+  const playing = playback?.state === 'playing';
+  const rate = playback?.rate || 1;
+  const at = positionMs - shown.anchor;
+  for (const made of shown.words.values()) {
+    for (const { animation, end } of made) {
+      // Done with: left where it ended (play would start it again)
+      if (at >= end && animation.playState !== 'running') continue;
+      keepInStep(animation, at, playing && at < end, rate);
+    }
+  }
+}
+
+// One word's animations, each delayed from the line's anchor to its word's start
+function wordEffects(index: number, at: number, effects: string[], timings: WordTiming[], anchor: number): MadeAnimation[] {
+  const made: MadeAnimation[] = [];
+  const add = (target: Element | null, effect: EffectAnimation | null, start: number, pseudoElement?: string, fill: FillMode = 'none') => {
+    if (!target || !effect) return;
+    const delay = start - anchor + effect.delay;
+    const animation = target.animate(effect.keyframes as Keyframe[], { duration: effect.duration, delay, fill, easing: 'linear', ...(pseudoElement ? { pseudoElement } : {}) });
+    animation.pause();
+    made.push({ animation, end: delay + effect.duration });
+  };
+  const timing = timings[at];
+  const word = wordElements[index]?.[at];
+  if (!word) return made;
+  if (effects.includes('pulse')) add(word.querySelector(':scope > .flash'), pulseAnimation(timing), timing.start);
+  if (effects.includes('ripple')) add(word, rippleAnimation(timing), timing.start, '::before');
+  if (effects.includes('swell')) add(word, swellAnimation(timing, number('--lyrics-swell-size', 0.2)), timing.start);
+  if (effects.includes('trail')) add(word.querySelector(':scope > .afterglow'), trailAnimation(timing), timing.start);
+  if (effects.includes('wave')) {
+    const letters = Number(word.style.getPropertyValue('--n')) || 1;
+    for (const letter of word.querySelectorAll<HTMLElement>('.letter')) add(letter, waveAnimation(timing, Number(letter.dataset.i), letters, gradients), timing.start);
+  }
+  // The hop from this word to the next, staying where it lands (a later hop, made later, goes over it); once it is
+  // dropped the ball rests there by its own transform (runEffects)
+  const places = wordPlaces[index];
+  if (effects.includes('bounce') && ball.parentElement && places && at + 1 < timings.length) {
+    add(ball, hopAnimation(places[at], places[at + 1], timings[at + 1].start - timing.start), timing.start, undefined, 'forwards');
+  }
+  return made;
 }
 
 // The count-in's dots (view.ts countIn): one element, moved onto the line counted in, hidden otherwise
@@ -1041,7 +1123,7 @@ function render(now: number): void {
     const index = connection.mirror.line(now).index;
     mark(index);
     if (index >= 0) fillWords(state, index, position);
-    else placeBall(null, -1, 0);
+    else stopEffects();
     showCountIn(lyrics, offsetMs, position);
     target = anchor - centers[Math.max(0, index)];
   } else if (lyrics && centers.length) {

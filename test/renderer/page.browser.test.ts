@@ -609,43 +609,57 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     for (const each of [fill, underline, whole, plain]) expect(each.problems).to.deep.equal([]);
   });
 
-  it('runs every word effect at once, and takes them off live', async () => {
+  it('runs every word effect at once as animations, and takes them off live', async () => {
+    type Node = { getAnimations(options?: { subtree: boolean }): Array<{ playState: string }>; querySelectorAll(selector: string): ArrayLike<Node> };
     type Effects = {
-      document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(selector: string): unknown; querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; classList: { contains(name: string): boolean }; querySelectorAll(selector: string): ArrayLike<unknown>; offsetWidth: number }> };
+      document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(selector: string): Node | null; querySelectorAll(selector: string): ArrayLike<Node> };
       getComputedStyle(element: unknown, pseudo?: string): { opacity: string; content: string; transform: string; filter: string };
     };
     const { page, problems } = await open('?words=estimate&instance=fx&lyrics-word-effects=trail,pulse,ripple,wave,swell,spotlight,bounce,rise');
     await wordsShown(page);
     await page.waitForSelector('#lines .line.current .bounce-ball');
-    // A word sung and over (its afterglow fading), and one still to come (lowered and faint)
-    await page.waitForFunction(() => Array.from((globalThis as unknown as Effects).document.querySelectorAll('#lines .line.current .word'))
-      .some(word => { const trail = Number(word.style.getPropertyValue('--wt')); return trail > 0 && trail < 1; }));
+    // A word sung and over (its afterglow part way faded), and one still to come
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as Effects;
+      return root.document.querySelectorAll('#lines .line.current .word.ahead').length > 0
+        && Array.from(root.document.querySelectorAll('#lines .line.current .word .afterglow')).some(glow => { const opacity = Number(root.getComputedStyle(glow).opacity); return opacity > 0 && opacity < 1; });
+    });
     const seen = await page.evaluate(() => {
       const root = globalThis as unknown as Effects;
       const words = Array.from(root.document.querySelectorAll('#lines .line.current .word'));
       const singing = root.document.querySelector('#lines .line.current .word.singing');
+      const count = (word: Node, selector: string) => word.querySelectorAll(selector).length;
       return {
         effects: root.document.documentElement.dataset.wordEffects,
-        letters: words.map(word => word.querySelectorAll(':scope > .letter').length),
-        copies: words.map(word => word.querySelectorAll('.fill > .sweep > .letter').length),
-        variables: words.map(word => ['--wv', '--wpulse', '--wr', '--ws', '--wt'].every(name => word.style.getPropertyValue(name) !== '')),
+        letters: words.map(word => count(word, ':scope > .letter')),
+        copies: words.map(word => [count(word, '.fill > .sweep > .letter'), count(word, '.flash > .letter'), count(word, '.afterglow > .letter')]),
+        animated: words.map(word => word.getAnimations({ subtree: true }).length),
+        singingAt: words.findIndex(word => word === singing),
+        hops: root.document.querySelector('#lines .line.current .bounce-ball')!.getAnimations().length,
+        // Words still to come show neither their pulse nor their afterglow yet
+        waiting: Array.from(root.document.querySelectorAll('#lines .line.current .word.ahead .flash, #lines .line.current .word.ahead .afterglow')).map(copy => root.getComputedStyle(copy).opacity),
         echo: singing ? root.getComputedStyle(singing, '::before').content : null,
-        other: root.getComputedStyle(root.document.querySelector('#lines .line:not(.current)')).opacity,
-        ball: root.getComputedStyle(root.document.querySelector('#lines .line.current .bounce-ball')).transform
+        other: root.getComputedStyle(root.document.querySelector('#lines .line:not(.current)')).opacity
       };
     });
     expect(seen.effects).to.equal('pulse ripple wave swell spotlight bounce rise trail');
     expect(seen.letters.every(count => count > 0)).to.equal(true);
-    expect(seen.copies).to.deep.equal(seen.letters);
-    expect(seen.variables.every(Boolean)).to.equal(true);
+    // The letters in the sung copy, pulse's and trail's alike
+    expect(seen.copies).to.deep.equal(seen.letters.map(count => [count, count, count]));
+    // The word being sung: its sweep (2), pulse, ripple, trail and a wave per letter in each of its four copies, swell
+    // when held (made as a word nears, gone once done with)
+    if (seen.singingAt >= 0) expect(seen.animated[seen.singingAt], JSON.stringify(seen)).to.be.at.least(2 + 3 + 4 * seen.letters[seen.singingAt]);
+    // A hop between each two words, those still to come
+    expect(seen.hops).to.be.within(1, seen.letters.length - 1);
+    expect(seen.waiting.length, JSON.stringify(seen)).to.be.above(0);
+    expect(seen.waiting.every(opacity => opacity === '0'), JSON.stringify(seen)).to.equal(true);
     if (seen.echo !== null) expect(seen.echo).to.match(/^".+"$/);
     expect(seen.other).to.equal('0.4');
-    expect(seen.ball).to.match(/^matrix/);
     // Off live: the letters joined again, the ball gone, the other lines as they were
     await display({ instance: 'fx', wordEffects: 'none' });
     await page.waitForFunction(() => (globalThis as unknown as Effects).document.documentElement.dataset.wordEffects === '');
     await wordsShown(page);
-    expect(await page.locator('#lines .letter').count()).to.equal(0);
+    expect(await page.locator('#lines .letter, #lines .flash, #lines .afterglow').count()).to.equal(0);
     expect(await page.locator('.bounce-ball').count()).to.equal(0);
     await page.waitForFunction(() => {
       const root = globalThis as unknown as Effects;

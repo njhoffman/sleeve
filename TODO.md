@@ -670,13 +670,22 @@ out of the words once they are there.
       underline is uncovered by clip-path, which would squeeze its colors as a transform. Overlay, 60 lines, two
       rounds each: script 44.5/43.6%, clip-path animation 39.2/47.6% (no gain), transforms 21.8/22.7%. The bench now
       plays 60 lines from the start of each scene. Left per frame: the word effects' variables (next item).
-- [ ] **What the word effects cost in memory.** (p2) [perf] (added 2026-12-05) Every effect at once takes the overlay
+- [x] **What the word effects cost in memory.** (p2) [perf] (added 2026-12-05) (done 2026-12-05 06:40) Every effect at once takes the overlay
       from 429 MB to 1110 MB and adds 65% CPU; spotlight alone adds 150 MB and 15%. Find which: wave's letter spans
       (on every line, not only the current one), the transitions on transforms (each a layer while it runs), ripple's
       echo, or spotlight's blur on every other line. Build letters only on the current line if wave is the cause.
       Found 2026-12-05: most of the memory was the bench's 900-line song (60 lines: 543 MB against 421 for word fill
       alone). For CPU, each effect set all five variables on every word whatever was on; fixed in 0.77.2. Each still
       adds main-thread time over fill alone (60 lines): wave 17%, trail 9%, pulse 8%, ripple 4%, swell 4%.
+      Done in 0.77.4: the moving effects are Web Animations, made per word near the playback; every effect at once
+      127% to 112% CPU and 543 to 464 MB (word fill alone 38%, spotlight alone 59%). Left: see the two items below.
+- [ ] **Spotlight's blur.** (p3) [perf] (added 2026-12-05) spotlight alone adds about 20% CPU over word fill on the
+      overlay, though nothing of it changes per frame: every other line's blur filter is drawn again each frame the
+      word fill moves. Try the blur on one layer holding the other lines, or dimming without a blur as an option.
+- [ ] **Wave's letters.** (p3) [perf] (added 2026-12-05) wave is still the dearest effect (about 10% main-thread
+      time over fill in headless Chrome): an animation per letter in each of a word's four copies. Try animating the
+      copies' letters from one animation per letter (the copies following by inheritance), or fewer copies when pulse
+      and trail are off. A layer per letter (will-change) made no difference.
 - [ ] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.

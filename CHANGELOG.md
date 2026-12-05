@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.77.4] - 2026-12-05
+
+### Changed
+
+- The word effects pulse, ripple, swell, trail, wave and bounce run as animations the browser plays on its own
+  (opacity and transforms), kept in step with the playback like the word fill, rather than being set from script every
+  frame; each word's are made just before it is sung and dropped once over. On a 2560x1440 overlay with a 60-line song,
+  every effect at once went from about 127% to 112% CPU, and its memory from 543 MB to 464 MB. They look as they did;
+  a seek, a pause or a speed change moves them with the song.
+
 ## [0.77.3] - 2026-12-05
 
 ### Changed

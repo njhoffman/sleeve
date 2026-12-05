@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, wordLooks, bounceAt, BOUNCE_FULL_MS, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -598,37 +598,50 @@ describe('renderer view', () => {
   });
 
   it('times each word effect by the word\'s own start and length', () => {
-    const quick = { text: 'oh ', start: 1000, end: 1200 };
-    const held = { text: 'stay ', start: 2000, end: 4000 };
-    const none = { wave: 0, pulse: 0, ripple: 0, swell: 0, trail: 0 };
-    expect(wordLooks([quick, held], 900)).to.deep.equal([none, none]);
-    // A quick word: the pulse up within a quarter of it, the echo half way out, no swell
-    expect(wordLooks([quick], 1050)[0]).to.deep.equal({ wave: 0.25, pulse: 1, ripple: 0.18, swell: 0, trail: 1 });
-    // A held word half way: the pulse settling, the echo gone, half grown
-    expect(wordLooks([held], 3000)[0]).to.deep.equal({ wave: 0.5, pulse: 0.27, ripple: 1, swell: 0.5, trail: 1 });
-    // The pulse settles as fast as the word goes: a quick one is nearly over 200 ms in, a held one still strong
-    const [early, late] = wordLooks([quick, { ...held, start: 1000, end: 3000 }], 1200);
-    expect(early.pulse).to.equal(0.22);
-    expect(late.pulse).to.equal(0.84);
-    // Over: no growth, the wave done, the afterglow fading
-    expect(wordLooks([quick], 1200 + TRAIL_MS)[0]).to.deep.include({ wave: 1, swell: 0, trail: 0.37 });
-    expect(wordLooks([quick], 1200 + 10 * TRAIL_MS)[0].trail).to.equal(0);
+    const quick = { start: 1000, end: 1200 };
+    const held = { start: 2000, end: 4000 };
+    // pulse: up in a quarter of a quick word, then down with a time constant of half of it, through to nothing
+    expect(pulseAnimation(quick)).to.deep.equal({
+      duration: 510, delay: 0,
+      keyframes: [{ offset: 0, opacity: 0 }, { offset: 0.098, opacity: 1 }, { offset: 0.196, opacity: 0.607 }, { offset: 0.294, opacity: 0.368 },
+        { offset: 0.392, opacity: 0.223 }, { offset: 0.49, opacity: 0.135 }, { offset: 0.686, opacity: 0.05 }, { offset: 1, opacity: 0 }]
+    });
+    // A held word's pulse settles far slower
+    expect(pulseAnimation(held).duration).to.equal(3300);
+    // ripple: over the word's length, at least 280 ms; seen from the start, gone at the end
+    const ripple = rippleAnimation(quick);
+    expect(ripple.duration).to.equal(280);
+    expect(ripple.keyframes.map(frame => [frame.opacity, frame.transform])).to.deep.equal([
+      [0, 'scale(1)'], [0.688, 'scale(1.058)'], [0.563, 'scale(1.175)'], [0.375, 'scale(1.35)'], [0.188, 'scale(1.525)'], [0, 'scale(1.7)']
+    ]);
+    // swell: nothing for a quick word; a held one grows by the size over its length, then goes back
+    expect(swellAnimation(quick, 0.2)).to.equal(null);
+    expect(swellAnimation(held, 0.2)).to.deep.equal({ duration: 2160, delay: 0, keyframes: [{ offset: 0, scale: '1' }, { offset: 0.926, scale: '1.2' }, { offset: 1, scale: '1' }] });
+    // trail: full while sung, fading after
+    const trail = trailAnimation(quick);
+    expect(trail.duration).to.equal(Math.round(200 + 4.6 * TRAIL_MS));
+    expect(trail.keyframes.slice(0, 3)).to.deep.equal([{ offset: 0, opacity: 1 }, { offset: 0.035, opacity: 1 }, { offset: 0.14, opacity: 0.607 }]);
+    expect(trail.keyframes.at(-1)).to.deep.equal({ offset: 1, opacity: 0 });
   });
 
-  it('hops the bounce ball from word to word, landing on each as it starts', () => {
-    const starts = [0, 1000, 1600];
-    const places = [{ x: 10, y: 0 }, { x: 50, y: 0 }, { x: 90, y: 40 }];
-    expect(bounceAt(starts, places, -5)).to.deep.equal({ x: 10, y: 0, lift: 0 });
-    expect(bounceAt(starts, places, 500)).to.deep.equal({ x: 30, y: 0, lift: 1 });
-    expect(bounceAt(starts, places, 1000)).to.deep.equal({ x: 50, y: 0, lift: 0 });
-    // Onto the next row: down as well as along
-    expect(bounceAt(starts, places, 1300)).to.deep.equal({ x: 70, y: 20, lift: 1 });
-    expect(bounceAt(starts, places, 2000)).to.deep.equal({ x: 90, y: 40, lift: 0 });
-    // A quick hop is a low one, never lower than three tenths
-    expect(bounceAt([0, BOUNCE_FULL_MS / 2], places, BOUNCE_FULL_MS / 4)!.lift).to.equal(0.5);
-    expect(bounceAt([0, 120], places, 60)!.lift).to.equal(0.3);
-    expect(bounceAt([], [], 0)).to.equal(null);
-    expect(bounceAt(starts, [], 0)).to.equal(null);
+  it('waves each letter in its turn, and hops the ball from word to word', () => {
+    const word = { start: 1000, end: 1400 };
+    // Three letters: each rises at its quarter of the word, over three quarters' share
+    expect(waveAnimation(word, 0, 3)).to.deep.equal({
+      duration: 300, delay: -50,
+      keyframes: [{ offset: 0, transform: 'translateY(0em)' }, { offset: 0.5, transform: 'translateY(-0.16em)' }, { offset: 1, transform: 'translateY(0em)' }]
+    });
+    expect(waveAnimation(word, 2, 3).delay).to.equal(150);
+    expect(waveAnimation(word, 1, 3, true).keyframes[1]).to.deep.equal({ offset: 0.5, top: '-0.16em' });
+    // The ball sits on a word's middle and top; a hop's height follows its length, never lower than three tenths
+    expect(ballAt({ x: 10, y: 0 })).to.equal('translate(calc(10px - 50%), calc(0px - 100% - 0.08em - 0em))');
+    const hop = hopAnimation({ x: 10, y: 0 }, { x: 50, y: 20 }, 1000);
+    expect(hop.duration).to.equal(1000);
+    expect(hop.keyframes).to.have.length(9);
+    expect(hop.keyframes[0]).to.deep.equal({ offset: 0, transform: ballAt({ x: 10, y: 0 }) });
+    expect(hop.keyframes[4]).to.deep.equal({ offset: 0.5, transform: ballAt({ x: 30, y: 10 }, 1) });
+    expect(hop.keyframes[8]).to.deep.equal({ offset: 1, transform: ballAt({ x: 50, y: 20 }) });
+    expect(hopAnimation({ x: 0, y: 0 }, { x: 0, y: 0 }, 120).keyframes[4].transform).to.equal(ballAt({ x: 0, y: 0 }, 0.3));
   });
 
   it('backs off reconnecting up to five seconds', () => {
