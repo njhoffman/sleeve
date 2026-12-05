@@ -558,6 +558,16 @@ describe('renderer connection', () => {
       await daemon.listen();
       await until(() => connection.connected, 3000);
       expect(changes).to.deep.equal([true, false, true]);
+
+      // A reconnect to another version says so (the reconnect above, to the same version, could not have)
+      const upgrades: string[] = [];
+      connection.onUpgrade(version => upgrades.push(version));
+      await daemon.close();
+      await until(() => !connection.connected);
+      daemon = new SleeveDaemon(session, { port, socketPath: null, version: '99.0.0' });
+      await daemon.listen();
+      await until(() => connection.connected, 3000);
+      expect(upgrades).to.deep.equal(['99.0.0']);
     } finally {
       connection.close();
       await daemon.close();

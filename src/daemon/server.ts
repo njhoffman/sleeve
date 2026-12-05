@@ -30,6 +30,8 @@ export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | '
   & Partial<Pick<NowPlaying, 'prefetching'>>;
 
 export interface DaemonOptions {
+  // The version hello gives (package.json's); tests stand in an upgrade with another
+  version?: string;
   host?: string;
   // 0 picks a free port; null leaves the WebSocket out
   port?: number | null;
@@ -361,7 +363,7 @@ export class SleeveDaemon {
     };
     this.clients.add(client);
     this.log(`client ${client.id} connected: ${label}`);
-    client.send({ type: 'hello', protocol: PROTOCOL_VERSION, version: pkg.version });
+    client.send({ type: 'hello', protocol: PROTOCOL_VERSION, version: this.options.version ?? pkg.version, now: Date.now() });
     this.snapshot(client);
     return client;
   }

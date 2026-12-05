@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
-  backdropRunning, backdropStatePath, chooseMonitor, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
+  backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
   parseShellArgs, readBackdropState, rendererUrl, waitForBackdrop, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
@@ -45,6 +45,34 @@ function load(window: BrowserWindow, url: string): void {
   window.webContents.on('did-finish-load', () => {
     if (reported) log('renderer loaded');
     reported = false;
+  });
+  // A page whose process goes away (a crash, the kernel's OOM killer, a GPU process taking it down) leaves the window
+  // blank while the shell lives on, unseen by systemd or backdrop: reload it, waiting longer each time in a row
+  let crashes = 0;
+  let steady: ReturnType<typeof setTimeout> | null = null;
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (window.isDestroyed()) return;
+    const wait = crashDelay(crashes++);
+    log(`renderer gone (${details.reason}, exit ${details.exitCode}); reloading in ${wait / 1000} s`);
+    if (steady) clearTimeout(steady);
+    setTimeout(() => {
+      if (window.isDestroyed()) return;
+      void window.loadURL(url);
+      steady = setTimeout(() => { crashes = 0; }, CRASH_RESET_MS);
+    }, wait);
+  });
+  // A page that hangs is ended after HUNG_MS, and reloaded as above
+  let hung: ReturnType<typeof setTimeout> | null = null;
+  window.webContents.on('unresponsive', () => {
+    log(`renderer not responding; ending it in ${HUNG_MS / 1000} s unless it recovers`);
+    hung ??= setTimeout(() => {
+      hung = null;
+      if (!window.isDestroyed()) window.webContents.forcefullyCrashRenderer();
+    }, HUNG_MS);
+  });
+  window.webContents.on('responsive', () => {
+    if (hung) clearTimeout(hung);
+    hung = null;
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, target) => {

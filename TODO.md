@@ -382,20 +382,25 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       is accepted and hide wins, exit 0. Map validation errors to 1 and refuse the conflicting flags. Reproduced against
       a scratch sleeved. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
       Done in 0.63.1: a refused `--style` and `--hide` with `--show` exit 1 with the reason.
-- [ ] **An open page never picks up a new sleeved.** (p2) [bug] `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
+- [x] **An open page never picks up a new sleeved.** (p2) [bug] `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
       The mirror records `version` and `protocol` from hello but nothing acts on them: after `just install` and a
       restart of sleeved the long-running overlay reconnects with the old renderer code (new options missing, old code
       kept, an old protocol after a PROTOCOL_VERSION bump). Reload the page when a reconnect brings another version.
-- [ ] **A crashed renderer leaves the window blank.** (p2) [bug] `shell/main.ts:36-54`
+      Done in 0.64.0: `Connection.onUpgrade` hears a reconnect's hello with another version or protocol; main.ts reloads.
+- [x] **A crashed renderer leaves the window blank.** (p2) [bug] `shell/main.ts:36-54`
       Only `did-fail-load` is handled; no `render-process-gone` or `unresponsive`, so a page process that dies (memory
       after days of covers and WebGL, a GPU process crash) leaves the overlay empty while the shell process lives on,
       unseen by systemd or backdrop. Reload with a backoff and log it. No handler verified; the blank window is
       Electron's default, not reproduced.
-- [ ] **Pages on another machine run on their own wall clock.** (p2) [bug] `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
+      Done in 0.64.0: `render-process-gone` reloads after `crashDelay` (2 s doubling to 60 s, reset after 5 minutes
+      steady); `unresponsive` for `HUNG_MS` (10 s) ends the renderer so it reloads. Not tried on a real crash.
+- [x] **Pages on another machine run on their own wall clock.** (p2) [bug] `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
       `fromWire` takes `playback.at` as the page's own wall time; backdrop's audio relay (`audio_relay.lyrics`) points
       pages at the other machine's sleeved over SSH, so any clock offset between the two shifts lines and word fills one
       for one. Send the daemon's `Date.now()` in hello and a periodic ping, and let the mirror estimate the offset from
       round trips.
+      Done in 0.64.0: hello's `now`; `SessionMirror.skew` from it, applied in `fromWire`. Measured once per connection
+      (off by the one-way latency); a periodic ping was not needed for the offset alone.
 - [ ] **Any website can test whether a track is playing.** (p3) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
       `<img src="http://127.0.0.1:6620/art/current?key=...">` loads only for the playing track, and Spotify ids and MPD
       paths are guessable, so a site can probe a list (Firefox allows it; Chrome's local network access may prompt).

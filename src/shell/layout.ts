@@ -315,3 +315,14 @@ export function gpuReport(status: Partial<Record<string, string>> | null | undef
     line: software ? `drawing without the GPU (gpu_compositing: ${status?.gpu_compositing})` : 'drawing with the GPU again'
   };
 }
+
+// How long the shell waits to reload a page whose process went away (crashed, killed, out of memory), by how many times in
+// a row it has: 2 s, doubling to a minute, so a page that dies at once does not spin. A page that loads and keeps
+// running for CRASH_RESET_MS starts the count over.
+export const CRASH_RESET_MS = 5 * 60_000;
+export function crashDelay(attempt: number): number {
+  return Math.min(60_000, 2000 * 2 ** Math.max(0, attempt));
+}
+
+// How long a page may hang (Electron's unresponsive) before the shell ends its process, to reload it as a crash
+export const HUNG_MS = 10_000;

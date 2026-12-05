@@ -18,6 +18,7 @@ export class Connection {
   private nextId = 1;
   private waiting = new Map<number, (reply: ReplyMessage) => void>();
   private connectedListeners = new Listeners<boolean>();
+  private upgradeListeners = new Listeners<string>();
   connected = false;
 
   constructor(url: string, clocks: MirrorClocks = {}) {
@@ -32,6 +33,12 @@ export class Connection {
 
   onConnected(listener: (connected: boolean) => void): () => void {
     return this.connectedListeners.add(listener);
+  }
+
+  // Hears a reconnect's greeting from another sleeved than the one before (another version or protocol): the page's own
+  // code may be out of date then, so it reloads
+  onUpgrade(listener: (version: string) => void): () => void {
+    return this.upgradeListeners.add(listener);
   }
 
   private open(): void {
@@ -59,7 +66,11 @@ export class Connection {
     } catch {
       return;
     }
+    const before = { version: this.mirror.version, protocol: this.mirror.protocol };
     this.mirror.apply(message);
+    if (message.type === 'hello' && before.version !== null && (message.version !== before.version || message.protocol !== before.protocol)) {
+      this.upgradeListeners.emit(message.version);
+    }
     // players ends the greeting: from here on the mirror holds the daemon's whole state
     if (message.type === 'players' && !this.connected) {
       this.connected = true;

@@ -6,6 +6,21 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-04
+
+### Added
+
+- `hello` carries sleeved's clock (`now`), and pages correct for the difference: a page on another machine (reached over
+  SSH or the network, as backdrop's audio relay does) no longer shows lines and words early or late by however far
+  apart the two clocks are.
+
+### Fixed
+
+- An open page reloads when it reconnects to a new sleeved (another version or protocol), so it runs the new renderer
+  rather than the old code against the new daemon.
+- The shell reloads a page whose process crashed or was killed (waiting 2 s, doubling to a minute when it keeps
+  happening), and ends and reloads one that hangs for 10 s; before, the overlay stayed blank.
+
 ## [0.63.1] - 2026-12-04
 
 ### Fixed

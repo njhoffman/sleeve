@@ -667,6 +667,8 @@ async function checkUserCss(): Promise<void> {
 }
 
 const connection = new Connection(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+// A new sleeved serves new renderer code: load it rather than run the old against it
+connection.onUpgrade(() => location.reload());
 
 let lineElements: HTMLDivElement[] = [];
 // Per line, its word elements when it is filled word by word (empty otherwise), and the fill last set on each

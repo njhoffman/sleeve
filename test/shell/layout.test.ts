@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  backdropRunning, backdropStatePath, chooseMonitor, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
+  backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
   readBackdropState, rendererUrl, gpuReport, softwareDrawn, type BackdropMonitor
 } from '../../src/shell/layout.ts';
 
@@ -196,5 +196,11 @@ describe('the shell\'s report of drawing without the GPU', () => {
     expect(gpuReport({ gpu_compositing: 'disabled_software' }, true).line).to.equal(null);
     expect(gpuReport({ gpu_compositing: 'enabled' }, true)).to.deep.equal({ software: false, line: 'drawing with the GPU again' });
     expect(gpuReport({ gpu_compositing: 'unavailable_software' }, false).line).to.match(/^drawing without the GPU/);
+  });
+});
+
+describe('the shell\'s reload of a page that went away', () => {
+  it('waits 2 s, doubling each time in a row, up to a minute', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 20].map(crashDelay)).to.deep.equal([2000, 4000, 8000, 16_000, 32_000, 60_000, 60_000, 60_000]);
   });
 });

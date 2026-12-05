@@ -160,6 +160,19 @@ describe('SessionMirror', () => {
     expect(playback).to.deep.include({ at: 750, changedAt: 750, positionMs: 5000 });
   });
 
+  it('corrects for a daemon on another machine whose clock is off, as hello gives it', () => {
+    // The daemon's clock is 3 s ahead: its stamp 2 s before its now is 2 s ago here, not 5
+    const mirror = new SessionMirror({ wall: () => 50_000, monotonic: () => 10_000 });
+    mirror.apply({ type: 'hello', protocol: 1, version: '9.9.9', now: 53_000 });
+    expect(mirror.skew).to.equal(3000);
+    mirror.apply({ type: 'playback', playback: { player: 'mpd', state: 'playing', track, positionMs: 5000, at: 51_000, rate: 1 } });
+    expect(mirror.current().playback).to.deep.include({ at: 8000 });
+    expect(mirror.position(10_000)).to.equal(7000);
+    // An older daemon sends no clock: taken as this one
+    mirror.apply({ type: 'hello', protocol: 1, version: '9.9.8' });
+    expect(mirror.skew).to.equal(0);
+  });
+
   it('rebuilds the session state from messages and finds the line playing', () => {
     let wall = 10_000;
     const mirror = new SessionMirror({ wall: () => wall, monotonic: () => wall });

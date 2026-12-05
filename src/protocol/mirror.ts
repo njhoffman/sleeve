@@ -15,9 +15,10 @@ export interface MirrorClocks {
   monotonic?: () => number;
 }
 
-// A wire playback on the local monotonic clock
-export function fromWire(playback: WirePlayback, { wall = Date.now, monotonic: local = monotonic }: MirrorClocks = {}): Playback {
-  const at = local() - (wall() - playback.at);
+// A wire playback on the local monotonic clock. skew is how far the daemon's wall clock is ahead of this one (0 on the
+// same machine), so a daemon elsewhere with its clock off still puts lines and words where they are sung.
+export function fromWire(playback: WirePlayback, { wall = Date.now, monotonic: local = monotonic }: MirrorClocks = {}, skew = 0): Playback {
+  const at = local() - (wall() + skew - playback.at);
   return { ...playback, at, changedAt: at };
 }
 
@@ -31,6 +32,8 @@ export class SessionMirror {
   displaysSeen = 0;
   version: string | null = null;
   protocol: number | null = null;
+  // The daemon's wall clock less this one's, from hello (its own latency aside, a few ms on a network)
+  skew = 0;
 
   constructor(clocks: MirrorClocks = {}) {
     this.clocks = clocks;
@@ -56,9 +59,10 @@ export class SessionMirror {
           this.displaysSeen++;
         }
         this.protocol = message.protocol;
+        this.skew = typeof message.now === 'number' ? message.now - (this.clocks.wall ?? Date.now)() : 0;
         return false;
       case 'playback':
-        this.state = { ...this.state, playback: message.playback ? fromWire(message.playback, this.clocks) : null };
+        this.state = { ...this.state, playback: message.playback ? fromWire(message.playback, this.clocks, this.skew) : null };
         break;
       case 'lyrics':
         this.state = { ...this.state, query: message.query, result: message.result, loading: message.loading, error: message.error };

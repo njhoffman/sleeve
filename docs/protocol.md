@@ -60,12 +60,16 @@ playback whenever it changes (play, pause, seek, track, a resync from the player
 current line itself. That keeps line changes exact to the frame in the renderer, whatever the socket's delay.
 
 A playback carries `positionMs` at `at`, a **wall-clock** time in epoch milliseconds (`Date.now()`), and `rate`.
-Daemon and clients run on one machine and share its wall clock, so the position now is
+On the daemon's machine clients share its wall clock, so the position now is
 
 ```
 positionMs + (Date.now() - at) * rate      while state is "playing"
 positionMs                                  otherwise
 ```
+
+A client on another machine (a page reached over SSH or the network) corrects for its clock: `hello`'s `now` is the
+daemon's `Date.now()` as it greeted, so `skew = now - Date.now()` on receipt (off by the one-way latency) and
+`Date.now() + skew` stands in for `Date.now()` above. `SessionMirror` does this.
 
 kept within `track.durationMs`. A client that times animations on `performance.now()` converts once on receipt
 (`fromWire` in `mirror.ts`). The line playing is the last synced line whose `time + offsetMs` is at or before
@@ -81,7 +85,7 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 
 | type       | Fields                                                                                    | Sent                                   |
 | ---------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
-| `hello`    | `protocol` (1), `version` (sleeve's)                                                      | first                                  |
+| `hello`    | `protocol` (1), `version` (sleeve's), `now` (its wall clock, epoch ms; since 0.64.0)     | first                                  |
 | `playback` | `playback`: `{ player, state, track, positionMs, at, rate }` or `null`                    | on every playback change               |
 | `lyrics`   | `key`, `trackKey`, `query`, `loading`, `error`, `result`                                  | track change, lookup start and end, pick, refresh, a provider answering late |
 | `offset`   | `offsetMs`                                                                                | after a nudge or offset: the rest of the last `lyrics` stands |

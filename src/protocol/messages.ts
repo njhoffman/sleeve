@@ -181,6 +181,9 @@ export interface HelloMessage {
   type: 'hello';
   protocol: number;
   version: string;
+  // The daemon's wall clock as it sends hello (epoch ms; since 0.64.0): a client on another machine measures its own
+  // clock against it, so playback times stamped by the daemon mean the same there
+  now?: number;
 }
 
 export interface PlaybackMessage {
