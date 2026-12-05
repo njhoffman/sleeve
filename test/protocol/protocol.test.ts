@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
-import { describeReport, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
+import { describeReport, describeSync, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
 import { fromWire, SessionMirror } from '../../src/protocol/mirror.ts';
 
 const best: ScoredCandidate = {
@@ -15,6 +15,8 @@ describe('describeReport', () => {
     expect(describeReport({ kind: 'wrong', ref: 'lrclib:1', next: 'netease:2', untimed: false })).to.equal('Wrong lyrics: lrclib:1; showing netease:2');
     expect(describeReport({ kind: 'wrong', ref: 'lrclib:1', next: null, untimed: false })).to.equal('Wrong lyrics: lrclib:1; no lyrics left');
     expect(describeReport({ kind: 'mistimed', ref: 'lrclib:1', next: 'lrclib:1', untimed: true })).to.equal('Wrong times: lrclib:1; showing the words without times');
+    expect(describeSync({ player: 'mpd', errorMs: 12, roundTripMs: 3, latencyMs: 0 })).to.equal('mpd: off by +12 ms, round trip 3 ms');
+    expect(describeSync({ player: 'spotify', errorMs: -40, roundTripMs: 1, latencyMs: 150 })).to.equal('spotify: off by -40 ms, round trip 1 ms, latency 150 ms');
     expect(describeReport({ kind: 'words', ref: 'lrclib:1', next: 'lrclib:1', untimed: false })).to.equal('Wrong word times: lrclib:1; showing its lines without them');
   });
 });
@@ -36,6 +38,7 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"tap","at":"now"}')).to.deep.equal({ error: 'tap\'s at must be whole milliseconds of the wall clock' });
     expect(parseCommand('{"type":"report","kind":"bad"}')).to.deep.equal({ error: 'report needs kind, wrong, mistimed or words' });
     expect(parseCommand('{"type":"report","kind":"words"}')).to.deep.equal({ command: { type: 'report', kind: 'words' } });
+    expect(parseCommand('{"type":"sync"}')).to.deep.equal({ command: { type: 'sync' } });
   });
 
   it('takes every command with what it needs', () => {

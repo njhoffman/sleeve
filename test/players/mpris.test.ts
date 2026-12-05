@@ -77,6 +77,24 @@ describe('MprisPlayer', () => {
     await until(() => player.current() !== null);
   };
 
+  it('reads the position once against the running clock, leaving the clock alone, only while playing', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 10_000_000 });
+    await open(fake.bus);
+    // 2 s on the player is at 12.050 s; the answer takes 10 ms, so the clock's 12.005 s at its middle
+    time = 2100;
+    fake.setPosition(12_050_000);
+    fake.answer('late');
+    const probed = player.probe();
+    await Promise.resolve();
+    time = 2110;
+    fake.release();
+    expect(await probed).to.deep.equal({ errorMs: 45, roundTripMs: 10 });
+    expect(player.current()).to.include({ positionMs: 10_000, at: 100 });
+    fake.answer('now');
+    fake.change({ PlaybackStatus: 'Paused' });
+    expect(await player.probe()).to.equal(null);
+  });
+
   it('reads the track, state and position of a running player', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 121_644_000 });
     await open(fake.bus);

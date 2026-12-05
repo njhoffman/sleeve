@@ -390,6 +390,12 @@ sleeve ctl latency 200 mpd    # set MPD's, playing or not
 { "latency": { "mpd": 200, "spotify": 0 } }
 ```
 
+When words come late on one player and not the other, see whether the position itself is off before setting a
+latency: `sleeve ctl sync` (or `s` in the window) reads the playing player's position again and says how far it is from
+the clock sleeve runs the lyrics on (`mpd: off by +12 ms, round trip 3 ms`; ahead means lyrics late). A few tens of ms
+is jitter; more that stays means the player's position is drifting. `sleeve now --once` adds the same reading (stderr,
+or `sync` in `--json`).
+
 LRCLIB answers "server busy" (503) under load, mostly for lookups it has not cached, and stays busy for those
 for minutes; sleeve retries once after a second and then reports it (`sleeve tag` does not retry, see below).
 When LRCLIB says how long to wait (`Retry-After`, on a 503 or a 429 "Too many requests"), sleeve sends it nothing

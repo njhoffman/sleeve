@@ -89,6 +89,34 @@ describe('MpdPlayer', () => {
     await server.idling();
   });
 
+  it('reads the position again on a connection of its own, against the running clock, only for the song playing', async () => {
+    await server.close();
+    // status takes 4 ms to answer while probing
+    let probing = false;
+    server = await fakeMpd(structuredClone(playing), { password: 'pw', onCommand: command => { if (probing && command === 'status') time += 4; } });
+    await open({ password: 'pw' });
+    // 2 s on, MPD 53 ms ahead of the clock as of the middle of the round trip (12.345 s at 1000, so 14.347 at 3002)
+    time = 3000;
+    server.state.status.elapsed = '14.400';
+    server.commands.length = 0;
+    probing = true;
+    expect(await player.probe()).to.deep.equal({ errorMs: 53, roundTripMs: 4 });
+    expect(server.commands).to.deep.equal(['password "pw"', 'status', 'currentsong']);
+    // The clock is left as it was
+    expect(player.current()).to.include({ positionMs: 12_345, at: 1000 });
+    // Another song under the clock's: nothing to compare
+    server.state.song = { ...server.state.song, file: 'Rock/B - U.mp3' };
+    expect(await player.probe()).to.equal(null);
+  });
+
+  it('reads nothing when MPD is not playing', async () => {
+    server.state.status.state = 'pause';
+    await open();
+    server.commands.length = 0;
+    expect(await player.probe()).to.equal(null);
+    expect(server.commands).to.not.include('status');
+  });
+
   it('sends the password before seeking, and rejects when MPD refuses', async () => {
     await server.close();
     server = await fakeMpd(structuredClone(playing), { password: 'pw' });

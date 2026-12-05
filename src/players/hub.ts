@@ -1,4 +1,4 @@
-import { Listeners, type Playback, type Player } from './types.ts';
+import { Listeners, type Playback, type Player, type SyncReading } from './types.ts';
 
 // Every player at once, and the one that counts: the one playing (Spotify when several are, as musicman
 // chooses, else the one that started most recently), else the one paused most recently, else none. Every change of any player is passed on with the
@@ -8,6 +8,7 @@ export interface PlaybackSource {
   active(): Playback | null;
   onChange(listener: (active: Playback | null) => void): () => void;
   seek?(positionMs: number): Promise<void>;
+  probe?(): Promise<SyncReading>;
 }
 
 export function choosePlayback(playbacks: Array<Playback | null>): Playback | null {
@@ -81,6 +82,17 @@ export class PlayerHub implements PlaybackSource, LatencyControl {
     if (!player) throw new Error('Nothing playing');
     // To be heard there, as the position shown is
     await player.seek(Math.max(0, positionMs + this.latency(player.name)));
+  }
+
+  // The active player's position read now against the running clock (types.ts SyncSample)
+  async probe(): Promise<SyncReading> {
+    const name = this.active()?.player;
+    const player = this.players.find(candidate => candidate.name === name);
+    if (!player) throw new Error('Nothing playing');
+    if (!player.probe) throw new Error(`${player.name} cannot be read again`);
+    const sample = await player.probe();
+    if (!sample) throw new Error(`${player.name} is not playing`);
+    return { player: player.name, ...sample, latencyMs: this.latency(player.name) };
   }
 
   // Players that cannot be reached, with why

@@ -4,7 +4,7 @@ import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
-import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type TapReply } from '../protocol/messages.ts';
+import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
 import { candidateEntries, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
@@ -954,6 +954,12 @@ async function reportShown(kind: ReportKind): Promise<void> {
   showToast(reply.ok ? describeReport(reply.data as ReportReply) : reply.error ?? 'Failed');
 }
 
+// How far the player is from the lyrics' clock, read now
+async function readSync(): Promise<void> {
+  const reply = await connection.send({ type: 'sync' });
+  showToast(reply.ok ? describeSync(reply.data as SyncReply) : reply.error ?? 'Failed');
+}
+
 async function simple(type: 'refresh' | 'unpick', done: (data: unknown) => string): Promise<void> {
   if (type === 'refresh') showToast('Looking it up again');
   const reply = await connection.send({ type });
@@ -993,6 +999,7 @@ document.addEventListener('keydown', event => {
   else if (key === 't') void reportShown('mistimed');
   else if (key === 'w') void reportShown('words');
   else if (key === 'r') void simple('refresh', () => 'Looked up again');
+  else if (key === 's') void readSync();
   else if (key === '?') help.hidden = !help.hidden;
   else if (key === 'Escape') help.hidden = true;
   else return;

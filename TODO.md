@@ -653,8 +653,10 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       (`org.mpris.MediaPlayer2.firefox.instance_1_88`) that change every run; goes with the newest-playing choice.
       Done in 0.69.0: one player per pattern, following the newest matching name (`watchNames` on the bus), named
       without its wildcards. Not done: preferring a playing instance over the newest when several run.
-- [ ] **A sync readout.** (p3) [feature] (added 2026-12-04) Each player's last resync error (sampled against interpolated position) and
+- [x] **A sync readout.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 02:29) Each player's last resync error (sampled against interpolated position) and
       round trip in `sleeve now --once`, `ctl` JSON and the page's status, so late words can be diagnosed.
+      Done in 0.72.0 as a probe on demand, not the last resync (MPD never resyncs while playing): `Player.probe`,
+      `PlayerHub.probe`, protocol `sync`, `sleeve ctl sync`, `now --once`, the page's `s`.
 
 ## Completed
 

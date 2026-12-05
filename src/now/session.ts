@@ -6,7 +6,7 @@ import type { LyricsResult, ReportKind, ScoredCandidate, TrackMark, TrackQuery }
 import { positionAt } from '../players/clock.ts';
 import type { PlaybackSource } from '../players/hub.ts';
 import type { MusicmanLibrary } from '../players/musicman.ts';
-import { Listeners, type Playback, type PlayingTrack } from '../players/types.ts';
+import { Listeners, type Playback, type PlayingTrack, type SyncReading } from '../players/types.ts';
 import { lineAt, tapOffset, type CurrentLine, type Tapped } from './lines.ts';
 import type { NowState } from './state.ts';
 
@@ -401,6 +401,12 @@ export class NowPlaying {
     const had = prefs.clearPick(query);
     if (had) await this.reload();
     return had;
+  }
+
+  // The active player's position read now against the running clock, for `sleeve ctl sync`
+  async probe(): Promise<SyncReading> {
+    if (!this.source.probe) throw new Error('These players cannot be read again');
+    return this.source.probe();
   }
 
   // Moves playback to positionMs in the track playing, kept within the track; where it asked to go. The position

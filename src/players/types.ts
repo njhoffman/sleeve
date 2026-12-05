@@ -33,6 +33,20 @@ export interface Playback {
   next?: PlayingTrack | null;
 }
 
+// The player's own position read once and set against where sleeve runs it on (clock.ts): errorMs is positive when the
+// player is ahead, so lyrics show late by that much; roundTripMs is how long the reading took, the position taken as of
+// its middle
+export interface SyncSample {
+  errorMs: number;
+  roundTripMs: number;
+}
+
+// A sample from the active player, with its name and the output latency set for it (config.json)
+export interface SyncReading extends SyncSample {
+  player: string;
+  latencyMs: number;
+}
+
 export interface Player {
   readonly name: string;
   // Connects and keeps reconnecting until closed
@@ -44,6 +58,8 @@ export interface Player {
   onChange(listener: (playback: Playback | null) => void): () => void;
   // Moves playback within the track playing; rejects when the player refuses. The new position comes as a change.
   seek(positionMs: number): Promise<void>;
+  // Reads the position now, for `sleeve ctl sync`; null when the player is not playing
+  probe?(): Promise<SyncSample | null>;
   // Why the player is unreachable, when it is
   problem(): string | null;
   close(): Promise<void>;

@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { monotonic, positionAt } from './clock.ts';
-import { Listeners, settle, type Playback, type PlaybackState, type Player, type PlayingTrack } from './types.ts';
+import { Listeners, settle, type Playback, type PlaybackState, type Player, type PlayingTrack, type SyncSample } from './types.ts';
 
 // A resync this close to the running clock is jitter, not a change: the clock is left as it is
 const SNAP_MS = 30;
@@ -356,6 +356,18 @@ export class MprisPlayer implements Player {
     if (this.props.CanSeek === false) throw new Error(`${this.name} cannot seek in this track`);
     await this.proxy.setPosition(trackId, Math.round(positionMs * 1000));
     await this.resync();
+  }
+
+  // Position read once, against the running clock; the clock is left as it is (the next resync moves it)
+  async probe(): Promise<SyncSample | null> {
+    const proxy = this.proxy;
+    if (!proxy || this.playback?.state !== 'playing') return null;
+    const asked = this.now();
+    const positionUs = await proxy.position();
+    const answered = this.now();
+    const playback = this.playback;
+    if (proxy !== this.proxy || playback?.state !== 'playing' || playback.track?.key !== trackFromMetadata(this.props.Metadata)?.key) return null;
+    return { errorMs: Math.round(positionUs / 1000 - positionAt(playback, (asked + answered) / 2)), roundTripMs: Math.round(answered - asked) };
   }
 
   async close(): Promise<void> {

@@ -2,7 +2,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
+import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 
@@ -74,9 +74,9 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'nudge': case 'offset': needs(1, '<ms>'); break;
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
-    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': needs(0, ''); break;
+    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
-    default: throw new Error(`Unknown action: ${action} (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency)`);
+    default: throw new Error(`Unknown action: ${action} (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync)`);
   }
   const latency = action === 'latency' ? parseLatencyArgs(args) : null;
   const ms = action === 'nudge' || action === 'offset' ? parseOffset(args[0]) : 0;
@@ -91,6 +91,13 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         const data = await send(client, { type: action, ms }, io) as { offsetMs: number } | undefined;
         if (!data) return 1;
         done(io, data.offsetMs ? `Offset ${formatOffset(data.offsetMs)}` : 'Offset removed');
+        return 0;
+      }
+      case 'sync': {
+        const data = await send(client, { type: 'sync' }, io) as SyncReply | undefined;
+        if (!data) return 1;
+        if (options.json) io.out(JSON.stringify(data, null, 2));
+        else done(io, describeSync(data));
         return 0;
       }
       case 'tap': {

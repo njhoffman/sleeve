@@ -1,7 +1,7 @@
 import net from 'node:net';
 import path from 'node:path';
-import { monotonic } from './clock.ts';
-import { Listeners, settle, type Playback, type PlaybackState, type Player, type PlayingTrack } from './types.ts';
+import { monotonic, positionAt } from './clock.ts';
+import { Listeners, settle, type Playback, type PlaybackState, type Player, type PlayingTrack, type SyncSample } from './types.ts';
 
 // MPD through its own protocol: one connection that reads `status`, `currentsong` and the next song, then waits
 // in `idle` for the next change (play, pause, seek, a new song). MPD reports elapsed time exactly, so the
@@ -265,6 +265,25 @@ export class MpdPlayer implements Player {
     try {
       if (this.options.password) await connection.command(`password ${quoteArgument(this.options.password)}`);
       await connection.command(`seekcur ${(positionMs / 1000).toFixed(3)}`);
+    } finally {
+      connection.close();
+    }
+  }
+
+  // On a connection of its own, as seek: status timed, then the song checked to be the one the clock runs for
+  async probe(): Promise<SyncSample | null> {
+    if (this.playback?.state !== 'playing') return null;
+    const connection = await MpdConnection.open(this.options);
+    try {
+      if (this.options.password) await connection.command(`password ${quoteArgument(this.options.password)}`);
+      const asked = this.now();
+      const status = await connection.fields('status');
+      const answered = this.now();
+      const playback = this.playback;
+      if (status.get('state') !== 'play' || playback?.state !== 'playing') return null;
+      if (trackOf(await connection.fields('currentsong'), this.options.musicDirectory)?.key !== playback.track?.key) return null;
+      const at = (asked + answered) / 2;
+      return { errorMs: Math.round(Number(status.get('elapsed') ?? 0) * 1000 - positionAt(playback, at)), roundTripMs: Math.round(answered - asked) };
     } finally {
       connection.close();
     }

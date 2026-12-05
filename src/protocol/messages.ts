@@ -1,5 +1,5 @@
 import type { LyricsResult, ReportKind, TrackMark, TrackQuery } from '../core/types.ts';
-import type { PlaybackState, PlayingTrack } from '../players/types.ts';
+import type { PlaybackState, PlayingTrack, SyncReading } from '../players/types.ts';
 
 // The messages between sleeved and its clients, the same over the WebSocket (one per text frame) and the Unix
 // socket (one JSON object per line). docs/protocol.md describes them. Free of Node imports, so a browser
@@ -324,11 +324,21 @@ export interface TapCommand extends Command { type: 'tap'; at?: number }
 export interface TapReply { offsetMs: number; line: string; word?: string }
 // How far back a tap's `at` may be; older ones are refused
 export const TAP_MAX_AGE_MS = 10_000;
+// The active player's position read now against where sleeved runs it on, to diagnose late lyrics. Replies with SyncReply:
+// errorMs positive when the player is ahead (lyrics shown late), the reading's round trip, and the latency set for it.
+export interface SyncCommand extends Command { type: 'sync' }
+export type SyncReply = SyncReading;
+
+// The reply in a sentence, for a key's toast and for sleeve ctl
+export function describeSync({ player, errorMs, roundTripMs, latencyMs }: SyncReply): string {
+  const latency = latencyMs ? `, latency ${latencyMs} ms` : '';
+  return `${player}: off by ${errorMs > 0 ? '+' : ''}${errorMs} ms, round trip ${roundTripMs} ms${latency}`;
+}
 
 export type ClientCommand = NudgeCommand | OffsetCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand;
+  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found

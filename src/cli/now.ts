@@ -4,6 +4,7 @@ import { defaultSocketPath } from '../daemon/paths.ts';
 import { nextLineTime, wordTimings, type CurrentLine } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { clockTime } from '../players/clock.ts';
+import type { SyncReading } from '../players/types.ts';
 import type { PlayerProblem } from '../protocol/messages.ts';
 import { describeCandidate, errStyle, formatOffset, outStyle, warn, type Io } from './lyrics.ts';
 import { openSession, shapesSession, type SessionCliOptions, type SessionDeps } from './session.ts';
@@ -47,6 +48,8 @@ export interface NowView {
   nudge(deltaMs: number): Promise<{ offsetMs: number } | { error: string }>;
   // Resolves once the current track's lookup has finished
   settled(): Promise<void>;
+  // The active player's position read now against the running clock (sleeve ctl sync); null when it cannot be read
+  probe(): Promise<SyncReading | null>;
   // Resolves when the session goes away underneath (the daemon stopped); never for one in-process
   lost: Promise<void>;
 }
@@ -173,7 +176,12 @@ export class LivePrinter {
 }
 
 
-function snapshot(view: NowView, now?: number) {
+// "mpd +12 ms (round trip 3 ms)": how far the player is ahead of the lyrics' clock
+function syncLine({ player, errorMs, roundTripMs, latencyMs }: SyncReading): string {
+  return `sync: ${player} ${errorMs > 0 ? '+' : ''}${errorMs} ms (round trip ${roundTripMs} ms${latencyMs ? `, latency ${latencyMs} ms` : ''})`;
+}
+
+function snapshot(view: NowView, sync: SyncReading | null, now?: number) {
   const state = view.current();
   const playback = state.playback;
   const line = view.line(now);
@@ -185,12 +193,14 @@ function snapshot(view: NowView, now?: number) {
     query: state.query,
     lyrics: state.result,
     line: line.line ? { index: line.index, timeMs: line.time, text: line.line.text } : null,
+    sync,
     problems: view.problems()
   };
 }
 
-function printOnce(view: NowView, options: NowOptions, io: Io, now?: number): number {
-  const shot = snapshot(view, now);
+async function printOnce(view: NowView, options: NowOptions, io: Io, now?: number): Promise<number> {
+  const sync = view.current().playback?.state === 'playing' ? await view.probe() : null;
+  const shot = snapshot(view, sync, now);
   if (options.json) {
     io.out(JSON.stringify(shot, null, 2));
     return shot.track ? 0 : 1;
@@ -212,12 +222,15 @@ function printOnce(view: NowView, options: NowOptions, io: Io, now?: number): nu
     io.out(state.query ? sourceLine(state.result, paints) : 'no artist or title to look up');
     for (const failure of failures(state.result)) warn(io, failure);
     if (shot.line) io.out(`${paints.cyan('>')} ${shot.line.text}`);
+    if (sync) io.out(paints.dim(syncLine(sync)));
     return 0;
   }
   io.out(`${shot.player} ${shot.state} ${clockTime(shot.positionMs!)}${length} ${trackLine(state)}`);
   io.out(state.query ? sourceLine(state.result) : 'no artist or title to look up');
   for (const failure of failures(state.result)) io.err(`  ${failure}`);
   if (shot.line) io.out(`> ${shot.line.text}`);
+  // On stderr, so scripts reading the lines above find them as they were
+  if (sync) io.err(`  ${syncLine(sync)}`);
   return 0;
 }
 
@@ -290,12 +303,13 @@ async function local(options: NowOptions, io: Io, deps: NowDeps): Promise<number
       return { error: session.current().loading ? 'Still looking up lyrics' : 'No lyrics to move' };
     },
     settled: async () => { await session.settled(); },
+    probe: () => session.probe().catch(() => null),
     lost: new Promise(() => {})
   };
   try {
     if (options.once) {
       await view.settled();
-      return printOnce(view, options, io, deps.now?.());
+      return await printOnce(view, options, io, deps.now?.());
     }
     return await follow(view, listener => session.onChange(listener), io, deps, options);
   } finally {
@@ -323,12 +337,16 @@ async function remote(client: DaemonClient, options: NowOptions, io: Io, deps: N
       });
       client.onClose(() => resolve());
     }),
+    probe: async () => {
+      const reply = await client.send({ type: 'sync' });
+      return reply.ok ? reply.data as SyncReading : null;
+    },
     lost: new Promise(resolve => client.onClose(resolve))
   };
   try {
     if (options.once) {
       await view.settled();
-      return printOnce(view, options, io, deps.now?.());
+      return await printOnce(view, options, io, deps.now?.());
     }
     io.err(paint(errStyle(io)).dim(`-- following sleeved (${client.socketPath})`));
     return await follow(view, listener => mirror.onChange(listener), io, deps, options);

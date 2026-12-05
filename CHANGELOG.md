@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sleeve ctl sync` (or `s` in the window) reads the playing player's position again, MPD on a connection of its
+  own and MPRIS through `Position`, and says how far it is from the clock the lyrics run on, with the round trip and
+  the player's latency: `mpd: off by +12 ms, round trip 3 ms`. `sleeve now --once` adds it too (`sync` in `--json`),
+  and `--json` gives it whole. A new protocol command, `sync`.
+
 ## [0.71.0] - 2026-12-05
 
 ### Fixed

@@ -134,6 +134,19 @@ describe('sleeve daemon', () => {
       expect(parseLatencyArgs(['200', 'mpd'])).to.deep.equal({ ms: 200, player: 'mpd' });
     });
 
+    it('reads how far the player is from the lyrics\' clock, as text or JSON, and says why it cannot', async () => {
+      const spotify = fakePlayer('spotify', { playback: { ...deathCab, state: 'playing' } });
+      spotify.probe = async () => ({ errorMs: -8, roundTripMs: 2 });
+      await startDaemon({}, { players: [spotify], config: { config: { latency: { spotify: 150 } }, problems: [] } });
+      expect(await ctlCommand('sync', [], { socket }, io)).to.equal(0);
+      expect(await ctlCommand('sync', [], { socket, json: true }, io)).to.equal(0);
+      expect(out[0]).to.equal('spotify: off by -8 ms, round trip 2 ms, latency 150 ms');
+      expect(JSON.parse(out.slice(1).join('\n'))).to.deep.equal({ player: 'spotify', errorMs: -8, roundTripMs: 2, latencyMs: 150 });
+      spotify.probe = async () => null;
+      expect(await ctlCommand('sync', [], { socket }, io)).to.equal(1);
+      expect(err.at(-1)).to.include('spotify is not playing');
+    });
+
     it('nudges, sets and removes the offset, and lists and picks candidates', async () => {
       await startDaemon();
       expect(await ctlCommand('nudge', ['+100'], { socket }, io)).to.equal(0);
@@ -201,7 +214,7 @@ describe('sleeve daemon', () => {
     it('says when there is nothing to move, and refuses bad usage and a missing daemon', async () => {
       const failure = async (action: string, args: string[]) => (await ctlCommand(action, args, { socket }, io).catch(error => error)).message;
       expect(await failure('nudge', ['+100'])).to.equal(`sleeved is not running (nothing answers at ${socket})`);
-      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency)');
+      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync)');
       expect(await failure('wrong', ['x'])).to.equal('Usage: sleeve ctl wrong');
       expect(await failure('nudge', [])).to.equal('Usage: sleeve ctl nudge <ms>');
       expect(await failure('refresh', ['x'])).to.equal('Usage: sleeve ctl refresh');

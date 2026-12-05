@@ -43,6 +43,21 @@ describe('sleeve now', () => {
     expect(json).to.deep.include({ player: 'spotify', state: 'playing', positionMs: 21_000, problems: [] });
     expect(json.line).to.deep.equal({ index: 0, timeMs: 18_730, text: 'You were the mother of three girls so sweet' });
     expect(json.lyrics.best.provider).to.equal('lrclib');
+    // The player cannot be read again: no sync line, and null in the JSON
+    expect(err).to.deep.equal([]);
+    expect(json.sync).to.equal(null);
+  });
+
+  it('reads how far the player is from the lyrics\' clock with --once, on stderr when plain', async () => {
+    const fake = fakeFetch([{ match: /\/api\/get\?/, body: fixture('lrclib/get-death-cab-interior-decorator.json') }]);
+    const spotify = fakePlayer('spotify', { playback: deathCab });
+    spotify.probe = async () => ({ errorMs: 12, roundTripMs: 3 });
+    const deps = { players: [spotify], musicman: () => null, now: () => 1000, fetch: fake.fetch };
+    expect(await nowCommand({ once: true, providers: 'lrclib' }, io, deps)).to.equal(0);
+    expect(out).to.have.length(3);
+    expect(err).to.deep.equal(['  sync: spotify +12 ms (round trip 3 ms)']);
+    expect(await nowCommand({ once: true, json: true, providers: 'lrclib' }, io, deps)).to.equal(0);
+    expect(JSON.parse(out.at(-1)!).sync).to.deep.equal({ player: 'spotify', errorMs: 12, roundTripMs: 3, latencyMs: 0 });
   });
 
   it('says nothing plays, with why the players cannot be reached', async () => {

@@ -27,7 +27,7 @@ import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions 
 // hello, then the playback, lyrics and players messages, then every change as it happens; see
 // src/protocol/messages.ts and docs/protocol.md.
 
-export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'tap' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates'>
+export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'tap' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates' | 'probe'>
   & Partial<Pick<NowPlaying, 'prefetching'>>;
 
 export interface DaemonOptions {
@@ -335,6 +335,8 @@ export class SleeveDaemon {
       }
       case 'seek':
         return { data: { positionMs: await this.session.seek(command.ms) } };
+      case 'sync':
+        return { data: await this.session.probe() };
       case 'tap': {
         // The press as a monotonic time: a client's at (its clock moved to ours) stands for when it was pressed, before
         // a command took its time to start and connect

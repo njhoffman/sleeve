@@ -58,6 +58,24 @@ describe('PlayerHub', () => {
     expect(hub.latency('spotify')).to.equal(100);
     await hub.close();
   });
+
+  it('reads the active player\'s position again, with its latency, and refuses with none to read', async () => {
+    const mpd = fakePlayer('mpd');
+    const vlc = fakePlayer('vlc');
+    const hub = new PlayerHub([mpd, vlc], { latency: { mpd: 150 } });
+    hub.start();
+    await hub.probe().then(() => expect.fail('read'), error => expect(error.message).to.equal('Nothing playing'));
+    mpd.set(playback('mpd', 'playing'));
+    let sample: { errorMs: number; roundTripMs: number } | null = { errorMs: 12, roundTripMs: 3 };
+    mpd.probe = async () => sample;
+    expect(await hub.probe()).to.deep.equal({ player: 'mpd', errorMs: 12, roundTripMs: 3, latencyMs: 150 });
+    sample = null;
+    await hub.probe().then(() => expect.fail('read'), error => expect(error.message).to.equal('mpd is not playing'));
+    mpd.set(null);
+    vlc.set(playback('vlc', 'playing'));
+    await hub.probe().then(() => expect.fail('read'), error => expect(error.message).to.equal('vlc cannot be read again'));
+    await hub.close();
+  });
 });
 
 describe('positionAt', () => {
