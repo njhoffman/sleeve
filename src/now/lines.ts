@@ -124,6 +124,17 @@ export function wordTimings(line: LyricLine, offsetMs: number, nextLineTime: num
   });
 }
 
+// The word being sung at positionMs, from the line's own word times (never estimated): the last one started, kept
+// through the gap after it until the next word or line, trimmed. null when the line playing has no word times; '' before
+// its first word.
+export function wordAt(result: LyricsResult | null, positionMs: number): string | null {
+  const current = lineAt(result, positionMs);
+  if (!current.line?.words?.length) return null;
+  const timings = wordTimings(current.line, result!.offsetMs, nextLineTime(result, positionMs));
+  const started = timings.filter(timing => timing.start <= positionMs);
+  return started.length ? started.at(-1)!.text.trim() : '';
+}
+
 // How much of a word is sung at positionMs: 0 before it starts, 1 once it ends
 export function wordFill(word: WordTiming, positionMs: number): number {
   if (positionMs >= word.end) return 1;

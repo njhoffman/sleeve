@@ -566,8 +566,10 @@ out of the words once they are there.
 - [ ] **Where the timing came from.** (p3) [feature] Nothing shows whether the words are timed by the source,
       estimated, or not at all. A small mark in the pick panel and `sleeve now` (`words: musixmatch`, `estimated`), and
       `wordsFrom` in `sleeve lyrics --json`.
-- [ ] **Words in the terminal and status bars.** (p3) [feature] `sleeve line` prints the current line; `--word` could
+- [x] **Words in the terminal and status bars.** (p3) [feature] `sleeve line` prints the current line; `--word` could
       print the word being sung (or the line with the sung part marked), on each change, for a status bar or tmux.
+      Done in 0.68.0: `sleeve line --word` (`wordAt` in lines.ts, every 50 ms; the line worked out locally too). Not done:
+      the line with the sung part marked, and estimated words.
 - [x] **Click a word to seek.** (p3) [feature] A click on a line seeks to the line (0.28.0); with word times, a click
       on a word could seek to that word instead, through the same `seek` command.
       Done in 0.68.0: `clickStart` (view.ts), from the word's start as the fill has it; estimated words play from the line.

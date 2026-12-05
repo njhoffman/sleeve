@@ -117,6 +117,23 @@ describe('sleeve line', () => {
     });
   });
 
+  it('prints the word being sung with --word, and the line for lines without word times', async function () {
+    this.timeout(5000);
+    const lines = [
+      // Each 400 ms, eight ticks: a busy machine still sees every one
+      { time: 0, text: 'one two', words: [{ time: 0, text: 'one ' }, { time: 400, text: 'two' }] },
+      { time: 800, text: 'plain line' },
+      { time: 1200, text: 'three', words: [{ time: 1200, text: 'three' }] }
+    ];
+    const best = { ...candidate, lyrics: { synced: true, instrumental: false, lines } };
+    await startDaemon(0, { ...result, best, candidates: [best] });
+    running = lineCommand({ socket: socketPath, word: true }, { out: text => out.push(text), err: text => err.push(text) }, { signal: stopped.signal, reconnectMs: 10 });
+    await until(() => out.includes('one'));
+    player.set(playing(0));
+    await until(() => out.includes('three'), 3000);
+    expect(out).to.deep.equal(['one', 'two', 'plain line', 'three']);
+  });
+
   it('waits for sleeved, saying so once, and clears the line when it goes away and follows it back', async () => {
     start();
     await until(() => err.length > 0);

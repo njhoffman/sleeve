@@ -13,6 +13,8 @@ All notable changes to sleeve are recorded here. The format follows
   `--lyrics-color`, as before; with several fixed colors, the one that reads worst sets the shadow.
 - A click on a word plays from that word when the lyrics have word times (a click elsewhere on the line, or on
   estimated words, plays from the line as before).
+- `sleeve line --word` prints the word being sung, for status bars and tmux, when the lyrics have word times of their
+  own (the whole line for lines without them).
 
 ## [0.67.2] - 2026-12-05
 

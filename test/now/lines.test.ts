@@ -1,6 +1,6 @@
 import { expect } from 'chai';
-import type { LyricLine } from '../../src/core/types.ts';
-import { ESTIMATE, MAX_MS_PER_CHAR, wordFill, wordTexts, wordTimings } from '../../src/now/lines.ts';
+import type { LyricLine, LyricsResult } from '../../src/core/types.ts';
+import { ESTIMATE, MAX_MS_PER_CHAR, wordAt, wordFill, wordTexts, wordTimings } from '../../src/now/lines.ts';
 
 const worded: LyricLine = {
   time: 1000, text: 'Hello big world',
@@ -72,5 +72,20 @@ describe('word timing', () => {
     const word = { text: 'a', start: 1000, end: 1400 };
     expect([900, 1000, 1100, 1400, 2000].map(at => wordFill(word, at))).to.deep.equal([0, 0, 0.25, 1, 1]);
     expect(wordFill({ text: 'a', start: 1000, end: 1000 }, 1000)).to.equal(1);
+  });
+
+  it('names the word being sung from the line\'s own word times, kept through the gap after it', () => {
+    const lines: LyricLine[] = [
+      { time: 1000, text: 'hello there world', words: [{ time: 1200, text: 'hello ' }, { time: 1500, text: 'there ' }, { time: 2500, text: 'world' }] },
+      { time: 4000, text: 'no words here' }
+    ];
+    const best = { provider: 'p', id: '1', track: { artist: 'A', title: 'T' }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null }, lyrics: { synced: true, instrumental: false, lines } };
+    const result: LyricsResult = { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 };
+    expect([500, 1100, 1200, 1499, 1500, 2400, 2600, 3900].map(at => wordAt(result, at))).to.deep.equal([null, '', 'hello', 'hello', 'there', 'there', 'world', 'world']);
+    // A line without word times, and no lyrics: null (never estimated)
+    expect(wordAt(result, 4500)).to.equal(null);
+    expect(wordAt(null, 1500)).to.equal(null);
+    // The offset applies
+    expect(wordAt({ ...result, offsetMs: 300 }, 1700)).to.equal('hello');
   });
 });
