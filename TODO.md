@@ -248,103 +248,59 @@ build items that depend on it, listed in the later projects.
       or adding a `--until-done` that loops over deferred files.
       Watched, and no change needed: 1611 deferred or waiting, then 271, then none on 2026-11-05 with `--retry-now`. The backoff does its job, and `--retry-now` is the loop.
 
-## 7. Daemon, display and upkeep
+## 8. Renderer and backdrop integration
 
-- [x] **The cover is served as whatever type it claims.** (p2) [bug] `CoverArt.serve` (`src/daemon/art.ts`) answers
-      `/art/current` with the type the cover came with: any `image/*` from the URL the player names (a CDN, or for
-      another MPRIS player any https URL, browsers passing on a page's Media Session artwork) or from a tag's picture,
-      `image/svg+xml` included, with no `X-Content-Type-Options` or CSP. An `<img>` runs no script, but the URL opened
-      directly would run an SVG's script on sleeved's own origin, which may open the control WebSocket. Serve only
-      JPEG, PNG, WebP and GIF (checked by their first bytes), with `nosniff` and `Content-Security-Policy: sandbox`.
-      Done in 0.47.1: `rasterFormat` takes the format from the first bytes (JPEG, PNG, GIF, WebP) for every source, and
-      the cover goes out with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. SVG refused from a URL, a
-      tag and a file beside the track (tests); the live Spotify cover still served.
-- [x] **A cover download is read whole before its size is checked.** (p3) [perf] `download` in `src/daemon/art.ts` calls
-      `arrayBuffer()` and only then compares with `MAX_BYTES` (8 MB), so a huge or endless response is buffered first.
-      Refuse on `Content-Length` over the cap, and read the body in chunks, stopping past it.
-      Done in 0.47.1: refused by a `Content-Length` over 8 MB without reading the body, otherwise read in chunks and
-      cancelled once past it (tested with an endless stream: stopped between 8 and 10 MB).
-- [x] **Dependencies behind.** (p3) [chore] Found 2026-11-22 (`npm outdated`, `npm audit`): music-metadata 12.3.4 (12.8.0
-      out), whose fast-xml-parser has a low advisory (quadratic CPU on unterminated stop-node tags; `npm audit fix` has
-      it); commander 15.0.0 (15.1.0); in `shell/`, electron 45.2.1 (45.4.1) and x11 4.3.3 (4.4.0). Update, `just check`,
-      and run the shell once (`just shell-install`).
-      Done in 0.47.1: music-metadata 12.8.0 (its fast-xml-parser advisory gone), commander 15.1.0, electron 45.4.1 and
-      x11 4.4.0, floors raised in both package.json files. Left: mocha 12.0.3, the latest, pulls glob and minimatch with
-      two moderate advisories that npm would fix only by going back to mocha 11; dev-only, globbing our own test paths.
-- [x] **No CI.** (p3) [chore] `just check` runs only by hand before a commit; backdrop has `.github/workflows/test.yml`.
-      A workflow on push: Node 24, `npm ci`, `npm run test:brief`, `npm run typecheck` (the shell's typecheck skips itself
-      without `shell/node_modules`). The tests are offline already.
-      Done in 0.48.1: `.github/workflows/test.yml`, Node 24 and latest, `npm ci`, `npm run test:brief`, `npm run typecheck`;
-      the browser test uses the runner's Chrome. The suite passes with an empty HOME and no display (432 tests).
-- [x] **The page itself is never loaded by a test.** (p3) [test] `src/renderer/main.ts` and `flow.ts` (DOM and WebGL)
-      are checked by hand: in 0.44.0 to 0.47.0 the swirl, the scrim, `style`, long words and the shader warning were all
-      looked at in Chrome. A headless-Chrome smoke test like backdrop's `test/web/pages.browser.test.js` (playwright-core,
-      skipped without Chrome): sleeved on a fake session, `/` with and without `?style=`, failing on a script error, a
-      CSP violation or a failed request.
-      Done in 0.48.1: `test/renderer/page.browser.test.ts` (playwright-core, headless Chrome with SwiftShader, so the
-      shaders compile): sleeved on a fake player with synced lyrics and a real PNG; the lyrics, the whole cover's place, the
-      flow and swirl shaders and the CSS swirl, failing on a page error, a console error (CSP), a `sleeve:` warning or a
-      failed request. Checked against a deliberate GLSL error: it fails naming it.
-- [x] **The whole cover, not a crop of it.** (p3) [feature] A sharp cover fills the window as a square `--art-scale`
-      vmax wide, so a 16:9 window cuts about 44% of its height, often where its title is (backdrop's `lyrics-stage` and
-      `lyrics-cover`). An `--art-fit: contain` would place it whole, beside the lyrics, over a blurred copy filling the
-      rest, as players' now-playing screens do; backdrop's presets could then pick it through `style`.
+Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
 
-      Done in 0.48.0: `--art-fit: contain` with `--art-fit-position` (auto, left, center, right), `--art-fit-margin`,
-      `--art-fit-radius` and `--art-fit-shadow`; placed by `wholeCoverRect` (`view.ts`), over the background as set.
-      backdrop's `lyrics-cover` uses it (its 3.2.0).
-- [x] **The shell test runs Electron in the real profile.** (p3) [test] `test/shell/exactSize.test.ts` starts the real
-      shell under Xvfb, and `shell/main.ts` puts Electron's data in `appData/sleeve-shell`, so a test run writes into
-      `~/.config/sleeve-shell`, the profile the overlay itself uses (seen 2026-11-22 running the suite with an empty HOME).
-      Electron's `appData` follows `XDG_CONFIG_HOME` on Linux: start the test's Electron with it set to a temporary folder.
-      Done in 0.55.1: `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` in a temporary folder, removed after.
-- [x] **Leave the lyrics out.** (p2) [feature] Asked for by backdrop on 2026-11-28: its `cover-radials` preset is the
-      cover with a `card` and two visualizer rings, for songs without lyrics, but a song with lyrics draws them across
-      the rings. There is no way to drop them: `--lyrics-area` needs a size above zero, and every `--now` keeps them. A
-      `--lyrics-area none` (and `display --lyrics-area none`) or `--no-lyrics` would let a preset show only the panel.
-
-      Done in 0.54.0: `--lyrics-area none` (`isLyricsArea` in `messages.ts`, `lyricsShown` in `view.ts`), live through
-      `display` too; `nowArea` never takes it.
-- [x] **More now-playing layouts.** (p3) [feature] The panel has two forms besides none: `minimal` (one line) and `full`
-      (a row: small cover beside title, artist and album, then the seek bar). backdrop's lyrics presets would use more:
-      a card with a large cover and the text beneath it (the panel as the centrepiece, where backdrop's lyrics-now puts
-      it), and a strip across the window's bottom edge (title, artist and seek bar on one line, for a preset whose
-      lyrics fill the rest). Add them as `--now` values beside `minimal` and `full`, scaling with `--now-scale` as these do,
-      and tell backdrop's `SLEEVE_NOW` (backdrop asked on 2026-11-28 while laying out its presets with 0.49.0's
-      `--now-scale`).
-
-      Done in 0.53.0: `card` and `strip` (`panelPosition`, `nowShowsProgress`, `nowShowsCover` in `view.ts`), and a
-      `center` position, which reserves nothing from the lyrics. backdrop's `docs/specs/sleeve.md` lists them.
-- [x] **The seek bar does not grow with --now-scale.** (p3) [bug] `#seek` draws its track and fill 3px high at a fixed
-      offset (`style.css`), so at backdrop's scale 2 to 3 on 1440p the card's text and cover grow and the bar stays a hairline.
-      Size both with `calc(3px * var(--now-scale))`, and the hit area with them in a window.
-      Done in 0.55.1: track, fill and padding scale; a browser case checks them at scale 2.
-- [x] **--swirl-tint in the shader swirl.** (p3) [feature] 0.50.0 tints only `sleeve-art-swirl-css`; the shader's
-      `sleeve-art-swirl` (backdrop's swirl look) has no multiply. Pass the tint color as a uniform and multiply each layer's
-      sample before brightness, as the CSS does with background-blend-mode, so both looks can match Sunamu.
-      Done in 0.51.0: a `tint` uniform (white for none) multiplies each layer's sample before brightness and saturation;
-      `applyTint` hands the color to the flow as well as `--swirl-tint-color`.
-
-- [x] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
-      (phase 6, its lyrics submenu): the window's `--background` (a color, `auto`, `cover`, `cover@0.6`) covers the whole
-      page, and the scrim (0.45.0) is only what `coverDetail` asks for. A page should be able to put a background behind
-      the lyrics area only, over whatever the window shows: the cover (blurred, sharp, flow or swirl, as the window's
-      `--art-*`/`--flow-*`/`--swirl-*` give it), a color veil (`#rrggbbaa`), or none; with its own opacity, the edge
-      (hard, or faded like `--lyrics-scrim-edge`) and the corner radius. Settable on `sleeve shell`, live through
-      `sleeve ctl display` and `?`-parameters, such as `--lyrics-background cover@0.5`, and added to the contract in
-      backdrop's `docs/specs/sleeve.md`. backdrop then offers it under the lyrics slot beside the window's veil.
-      Done in 0.57.0: `--lyrics-background` (`parseLyricsBackground`), a `CoverLayer` per place in `main.ts` (`#art`,
-      `#lyrics-art`), the lyrics layer's look from `--lyrics-art-*`/`--lyrics-flow-*`/`--lyrics-swirl-*` over the window's,
-      `--lyrics-background-edge` and `-radius`; the lyrics' text theme on `#lyrics-area`.
-- [x] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
-      only `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*`, so a preset cannot change the text. Allow, through
-      `--style` and live: the text size (a `--lyrics-scale` like `--now-scale`), the color of the sung and the coming
-      lines (fixed `#rrggbb`, or `auto` for today's `textTheme`), the active line's emphasis (weight, glow), and the
-      edge fades that are only in `style.css` today (`--lyrics-fade-top`/`-bottom`, `--lyrics-clear-top`/`-bottom`,
-      0.38.0). Keep the value check that stops a value leaving its declaration; a fixed color still goes through the
-      contrast check (shadow as contrast falls).
-      Done in 0.56.0: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`,
-      `--lyrics-current-weight`, `--lyrics-current-glow`; `--style` takes any `--lyrics-*` (`textTheme`'s `FixedText`).
+- [ ] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] `updateArt` (`src/renderer/main.ts`)
+      captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
+      display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first
+      one's `onload` still passes and draws into the old list: say `?background=cover` then a stored `display --background
+      transparent` arriving after the first playback (sleeved sends playback before displays), leaving the cover and
+      `html.art` on until the next track, and running the cross-fade twice. Keep a load generation (or the pending `Image`)
+      and drop any load but the newest; check `layer.wanted()` in `onload` too.
+- [ ] **One layer's change redraws the other's cover.** (p2) [perf] Both layers share `artKey`: turning the lyrics background on or
+      off, `--lyrics-area none`, or an edit to `--lyrics-art-size` reloads the cover and shows it again on the window's layer too,
+      cross-fading it over itself (the `--art-fit: contain` image visibly dips to about 0.75), every time backdrop's lyrics menu
+      toggles it. Mark layers stale one by one (`CoverLayer.stale`), redraw only those whose `wanted` or look changed, and keep
+      the loaded image so the cover is not fetched again.
+- [ ] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] `pageTheme` (`contrast.ts`)
+      returns the colors behind when the cover's are unknown, but `cover` without an alpha paints `--bg` at once
+      (`html.cover-page`, and `#lyrics-art.opaque` since 0.57.0): over a light wallpaper, dark text on the dark `--bg` until the
+      cover loads, or for good when the track has none. For an opaque cover with no colors, return `--bg`'s.
+- [ ] **A fixed coming color skips the contrast check.** (p3) [bug] `textTheme` picks the shadow and its strength from the sung
+      color only: `--lyrics-color: #ffffff` with `--lyrics-color-coming: #202020` over a dark cover leaves the coming lines
+      near black with a dark shadow. Take the worse contrast of the two, and the shadow for the weaker one (0.56.0 promised
+      a fixed color still goes through the check).
+- [ ] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
+      `--lyrics-area`, `--lyrics-align` and `--lyrics-background` among them, which `displaySettings` reads as fallbacks: a
+      second way to set what their options set, past their own checks, and a second late since `readDisplay` reads before
+      `applyStyle`. Refuse the three in `styleNameError` (a list of option names beside `STYLE_COMPUTED`).
+- [ ] **The lyrics layer's WebGL context is never let go.** (p3) [perf] Once the lyrics cover ran a shader, its `CoverFlow`, textures
+      and canvas live as long as the page, the CSS swirl's box too, though the lyrics background is off: a managed shell
+      running all day under backdrop's preset changes keeps a second context. Add `CoverFlow.dispose()` (`WEBGL_lose_context`,
+      remove the canvas) and call it from `readFlow` once a layer has been unwanted for a while.
+- [ ] **A display for instance `__proto__` is lost.** (p3) [bug] `displays[instance] = ...` (`server.ts`) on a plain object sets
+      the prototype for `__proto__`: the command answers ok, and nothing is kept or sent. Refuse the name in `parseCommand`,
+      or keep the displays in a `Map` (`mirror.ts` too).
+- [ ] **Shell options without a value.** (p3) [bug] `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
+      `--style` throws `pair.trim is not a function`, a bare `--background` or `--lyrics-background` is dropped without a word,
+      and `--title --managed` takes `--managed` as the title. Refuse a string option given as a flag or followed by another option.
+- [ ] **No test changes the lyrics background live.** (p3) [test] The page's browser cases set it only in the URL. Add one sending
+      `display` changes that turn it on and off, counting the canvases in `#art` and `#lyrics-art`, to hold the two above.
+- [ ] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] The refused style names in `docs/protocol.md` leave
+      out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
+      on `GET /art/current?key=` (the track playing only, raster types only). Document both.
+- [ ] **Cover colors for backdrop.** (p3) [feature] backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
+      and k-means on it (`palette.js`), where sleeve's page already samples the cover. A `GET /art/colors?key=` (or a `cover`
+      message with a few main colors) would save the ffmpeg run per song and keep both sides' colors the same. Only if
+      backdrop wants it: ask its session first.
+- [ ] **A track key of its own on `lyrics`.** (p3) [feature] backdrop cuts the track's key out of the `lyrics` message's
+      `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
+      could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.
+- [ ] **Electron 45.6 and the other updates.** (p2) [chore] The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
+      fixes); x11 4.4.0, music-metadata 13 (a major: check the TagReader against its changelog), playwright-core 1.65.2 and
+      @types/node also behind. `npm audit` finds nothing.
 
 ## Completed
 
@@ -576,3 +532,101 @@ build items that depend on it, listed in the later projects.
       shows only when the cover changes. Read them with the flow's settings (`readFlow`) and draw the cover again on a change.
       Done in 0.47.0: the settings read compares both with what the cover was drawn at and draws it again on a change; this
       replaces the display style's own check from 0.46.0.
+
+### 7. Daemon, display and upkeep (completed 2026-12-04)
+
+- [x] **The cover is served as whatever type it claims.** (p2) [bug] `CoverArt.serve` (`src/daemon/art.ts`) answers
+      `/art/current` with the type the cover came with: any `image/*` from the URL the player names (a CDN, or for
+      another MPRIS player any https URL, browsers passing on a page's Media Session artwork) or from a tag's picture,
+      `image/svg+xml` included, with no `X-Content-Type-Options` or CSP. An `<img>` runs no script, but the URL opened
+      directly would run an SVG's script on sleeved's own origin, which may open the control WebSocket. Serve only
+      JPEG, PNG, WebP and GIF (checked by their first bytes), with `nosniff` and `Content-Security-Policy: sandbox`.
+      Done in 0.47.1: `rasterFormat` takes the format from the first bytes (JPEG, PNG, GIF, WebP) for every source, and
+      the cover goes out with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. SVG refused from a URL, a
+      tag and a file beside the track (tests); the live Spotify cover still served.
+- [x] **A cover download is read whole before its size is checked.** (p3) [perf] `download` in `src/daemon/art.ts` calls
+      `arrayBuffer()` and only then compares with `MAX_BYTES` (8 MB), so a huge or endless response is buffered first.
+      Refuse on `Content-Length` over the cap, and read the body in chunks, stopping past it.
+      Done in 0.47.1: refused by a `Content-Length` over 8 MB without reading the body, otherwise read in chunks and
+      cancelled once past it (tested with an endless stream: stopped between 8 and 10 MB).
+- [x] **Dependencies behind.** (p3) [chore] Found 2026-11-22 (`npm outdated`, `npm audit`): music-metadata 12.3.4 (12.8.0
+      out), whose fast-xml-parser has a low advisory (quadratic CPU on unterminated stop-node tags; `npm audit fix` has
+      it); commander 15.0.0 (15.1.0); in `shell/`, electron 45.2.1 (45.4.1) and x11 4.3.3 (4.4.0). Update, `just check`,
+      and run the shell once (`just shell-install`).
+      Done in 0.47.1: music-metadata 12.8.0 (its fast-xml-parser advisory gone), commander 15.1.0, electron 45.4.1 and
+      x11 4.4.0, floors raised in both package.json files. Left: mocha 12.0.3, the latest, pulls glob and minimatch with
+      two moderate advisories that npm would fix only by going back to mocha 11; dev-only, globbing our own test paths.
+- [x] **No CI.** (p3) [chore] `just check` runs only by hand before a commit; backdrop has `.github/workflows/test.yml`.
+      A workflow on push: Node 24, `npm ci`, `npm run test:brief`, `npm run typecheck` (the shell's typecheck skips itself
+      without `shell/node_modules`). The tests are offline already.
+      Done in 0.48.1: `.github/workflows/test.yml`, Node 24 and latest, `npm ci`, `npm run test:brief`, `npm run typecheck`;
+      the browser test uses the runner's Chrome. The suite passes with an empty HOME and no display (432 tests).
+- [x] **The page itself is never loaded by a test.** (p3) [test] `src/renderer/main.ts` and `flow.ts` (DOM and WebGL)
+      are checked by hand: in 0.44.0 to 0.47.0 the swirl, the scrim, `style`, long words and the shader warning were all
+      looked at in Chrome. A headless-Chrome smoke test like backdrop's `test/web/pages.browser.test.js` (playwright-core,
+      skipped without Chrome): sleeved on a fake session, `/` with and without `?style=`, failing on a script error, a
+      CSP violation or a failed request.
+      Done in 0.48.1: `test/renderer/page.browser.test.ts` (playwright-core, headless Chrome with SwiftShader, so the
+      shaders compile): sleeved on a fake player with synced lyrics and a real PNG; the lyrics, the whole cover's place, the
+      flow and swirl shaders and the CSS swirl, failing on a page error, a console error (CSP), a `sleeve:` warning or a
+      failed request. Checked against a deliberate GLSL error: it fails naming it.
+- [x] **The whole cover, not a crop of it.** (p3) [feature] A sharp cover fills the window as a square `--art-scale`
+      vmax wide, so a 16:9 window cuts about 44% of its height, often where its title is (backdrop's `lyrics-stage` and
+      `lyrics-cover`). An `--art-fit: contain` would place it whole, beside the lyrics, over a blurred copy filling the
+      rest, as players' now-playing screens do; backdrop's presets could then pick it through `style`.
+
+      Done in 0.48.0: `--art-fit: contain` with `--art-fit-position` (auto, left, center, right), `--art-fit-margin`,
+      `--art-fit-radius` and `--art-fit-shadow`; placed by `wholeCoverRect` (`view.ts`), over the background as set.
+      backdrop's `lyrics-cover` uses it (its 3.2.0).
+- [x] **The shell test runs Electron in the real profile.** (p3) [test] `test/shell/exactSize.test.ts` starts the real
+      shell under Xvfb, and `shell/main.ts` puts Electron's data in `appData/sleeve-shell`, so a test run writes into
+      `~/.config/sleeve-shell`, the profile the overlay itself uses (seen 2026-11-22 running the suite with an empty HOME).
+      Electron's `appData` follows `XDG_CONFIG_HOME` on Linux: start the test's Electron with it set to a temporary folder.
+      Done in 0.55.1: `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` in a temporary folder, removed after.
+- [x] **Leave the lyrics out.** (p2) [feature] Asked for by backdrop on 2026-11-28: its `cover-radials` preset is the
+      cover with a `card` and two visualizer rings, for songs without lyrics, but a song with lyrics draws them across
+      the rings. There is no way to drop them: `--lyrics-area` needs a size above zero, and every `--now` keeps them. A
+      `--lyrics-area none` (and `display --lyrics-area none`) or `--no-lyrics` would let a preset show only the panel.
+
+      Done in 0.54.0: `--lyrics-area none` (`isLyricsArea` in `messages.ts`, `lyricsShown` in `view.ts`), live through
+      `display` too; `nowArea` never takes it.
+- [x] **More now-playing layouts.** (p3) [feature] The panel has two forms besides none: `minimal` (one line) and `full`
+      (a row: small cover beside title, artist and album, then the seek bar). backdrop's lyrics presets would use more:
+      a card with a large cover and the text beneath it (the panel as the centrepiece, where backdrop's lyrics-now puts
+      it), and a strip across the window's bottom edge (title, artist and seek bar on one line, for a preset whose
+      lyrics fill the rest). Add them as `--now` values beside `minimal` and `full`, scaling with `--now-scale` as these do,
+      and tell backdrop's `SLEEVE_NOW` (backdrop asked on 2026-11-28 while laying out its presets with 0.49.0's
+      `--now-scale`).
+
+      Done in 0.53.0: `card` and `strip` (`panelPosition`, `nowShowsProgress`, `nowShowsCover` in `view.ts`), and a
+      `center` position, which reserves nothing from the lyrics. backdrop's `docs/specs/sleeve.md` lists them.
+- [x] **The seek bar does not grow with --now-scale.** (p3) [bug] `#seek` draws its track and fill 3px high at a fixed
+      offset (`style.css`), so at backdrop's scale 2 to 3 on 1440p the card's text and cover grow and the bar stays a hairline.
+      Size both with `calc(3px * var(--now-scale))`, and the hit area with them in a window.
+      Done in 0.55.1: track, fill and padding scale; a browser case checks them at scale 2.
+- [x] **--swirl-tint in the shader swirl.** (p3) [feature] 0.50.0 tints only `sleeve-art-swirl-css`; the shader's
+      `sleeve-art-swirl` (backdrop's swirl look) has no multiply. Pass the tint color as a uniform and multiply each layer's
+      sample before brightness, as the CSS does with background-blend-mode, so both looks can match Sunamu.
+      Done in 0.51.0: a `tint` uniform (white for none) multiplies each layer's sample before brightness and saturation;
+      `applyTint` hands the color to the flow as well as `--swirl-tint-color`.
+
+- [x] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
+      (phase 6, its lyrics submenu): the window's `--background` (a color, `auto`, `cover`, `cover@0.6`) covers the whole
+      page, and the scrim (0.45.0) is only what `coverDetail` asks for. A page should be able to put a background behind
+      the lyrics area only, over whatever the window shows: the cover (blurred, sharp, flow or swirl, as the window's
+      `--art-*`/`--flow-*`/`--swirl-*` give it), a color veil (`#rrggbbaa`), or none; with its own opacity, the edge
+      (hard, or faded like `--lyrics-scrim-edge`) and the corner radius. Settable on `sleeve shell`, live through
+      `sleeve ctl display` and `?`-parameters, such as `--lyrics-background cover@0.5`, and added to the contract in
+      backdrop's `docs/specs/sleeve.md`. backdrop then offers it under the lyrics slot beside the window's veil.
+      Done in 0.57.0: `--lyrics-background` (`parseLyricsBackground`), a `CoverLayer` per place in `main.ts` (`#art`,
+      `#lyrics-art`), the lyrics layer's look from `--lyrics-art-*`/`--lyrics-flow-*`/`--lyrics-swirl-*` over the window's,
+      `--lyrics-background-edge` and `-radius`; the lyrics' text theme on `#lyrics-area`.
+- [x] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
+      only `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*`, so a preset cannot change the text. Allow, through
+      `--style` and live: the text size (a `--lyrics-scale` like `--now-scale`), the color of the sung and the coming
+      lines (fixed `#rrggbb`, or `auto` for today's `textTheme`), the active line's emphasis (weight, glow), and the
+      edge fades that are only in `style.css` today (`--lyrics-fade-top`/`-bottom`, `--lyrics-clear-top`/`-bottom`,
+      0.38.0). Keep the value check that stops a value leaving its declaration; a fixed color still goes through the
+      contrast check (shadow as contrast falls).
+      Done in 0.56.0: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`,
+      `--lyrics-current-weight`, `--lyrics-current-glow`; `--style` takes any `--lyrics-*` (`textTheme`'s `FixedText`).
