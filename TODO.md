@@ -484,9 +484,13 @@ out of the words once they are there.
       Checked 2026-12-05 on 500 LRCLIB records (23,778 word-timed lines): none run past the next line, 2 start more than
       1 s after their line (the fill waits for them, as it should). Richsync offsets are relative to the line. No clamp
       needed; closed without code.
-- [ ] **Rank word times closer to the score.** (p3) [feature] (added 2026-12-04) `rankCandidates` puts score before words, so a line-only
+- [x] **Rank word times closer to the score.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 01:44) `rankCandidates` puts score before words, so a line-only
       answer at 0.98 beats a word-timed one at 0.95 for the same song. Treat scores within a small margin (0.05?) as
       equal before preferring words; check with the cache which picks would change.
+      Measured 2026-12-05, no change made: of the 2,596 library tracks with word-timed LRCLIB records (charon's scan),
+      2,582 already show word times, 10 have no word-timed candidate passing at all, and a 0.05 margin would change 2
+      (Death Cab for Cutie "Title and Registration" NetEase 1.00 to LRCLIB 0.987; Pink Floyd "Speak to Me"). The exact
+      LRCLIB match is the word-timed record almost always; the margin gains one track.
 - [x] **Musixmatch's quota.** (p2) [chore] (done 2026-12-04 23:56) The Grow plan's daily or monthly limit is not known here. Count requests per
       day in sleeve.db, show them in `sleeve cache`, and back off for the day on the quota's status (402, or 429)
       instead of failing every lookup; `sleeve tag` over the library should stop early with a clear message.
