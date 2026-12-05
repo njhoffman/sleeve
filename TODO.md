@@ -45,9 +45,8 @@ build items that depend on it, listed in the later projects.
       officially unsynced; SYLT is synced but poorly supported. Proposed default: USLT with LRC text,
       SYLT as an option. Check what mpd, ncmpcpp and the phone player read.
       Decided 2026-11-02: USLT with LRC text (0.14.0). MPD serves no lyrics and ncmpcpp fetches its own; the phone
-      (Android) plays Spotify so far, not the library. SYLT stays a possible option (see Write SYLT too).
-- [ ] **Write SYLT too.** (p3) [feature] (added 2026-11-02) `sleeve tag --sylt`: a SYLT frame next to the USLT, for players that read
-      only synced frames. musicman's contract already allows it (node-id3 keeps several). Wait for a player that needs it.
+      (Android) plays Spotify so far, not the library. Writing SYLT was dropped 2026-12-05: no player here needs it;
+      musicman's contract still allows one, should a player ever want it. Reading it stays (embedded).
 - [x] **MPL-2.0 obligations from Sunamu.** (p3) [docs] (done 2026-11-04 01:18) Files ported closely from Sunamu stay MPL-2.0 with their
       notice. Decide sleeve's license and mark ported files.
       Done 2026-11-04 in 0.29.2, with the item above.
