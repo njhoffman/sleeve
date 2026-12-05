@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { createLrclib, lrclibAppIdFile, LrclibHeldError, MAX_HOLD_WAIT_MS, readLrclibAppId, retryAfterMs, toCandidate, type LrclibRecord } from '../../src/core/providers/lrclib.ts';
+import { createLrclib, lrclibAppIdFile, LrclibHeldError, MAX_HOLD_WAIT_MS, readLrclibAppId, retryAfterMs, toCandidate, wordSyncedLines, type LrclibRecord } from '../../src/core/providers/lrclib.ts';
 import type { ProviderContext } from '../../src/core/providers/provider.ts';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -9,6 +9,11 @@ import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
 const deathCab = fixture('lrclib/get-death-cab-interior-decorator.json') as LrclibRecord;
 const search = fixture('lrclib/search-radiohead-right-place.json') as LrclibRecord[];
 const overloaded = fixture('lrclib/overloaded.json');
+// A word-synced record (The Scientist's, 2026-12-04), its first eight lines with every word replaced by wordN
+const wordSynced = fixture('lrclib/get-word-synced.json') as LrclibRecord;
+// What get answers in the tests of holds and retries: flagged word-synced, so no search follows it and the requests
+// counted are get's alone
+const answered: LrclibRecord = { ...deathCab, hasWordSync: true };
 
 describe('LRCLIB provider', () => {
   const provider = createLrclib({ retryDelayMs: 1, appId: () => null });
@@ -94,7 +99,7 @@ describe('LRCLIB provider', () => {
 
     it('sends nothing until it has run out, with jitter, after a 429 that says how long', async () => {
       const { lrclib, advance } = clocked(0);
-      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 429, body: limited, headers: { 'Retry-After': '20' } }, { status: 200, body: deathCab }] }]);
+      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 429, body: limited, headers: { 'Retry-After': '20' } }, { status: 200, body: answered }] }]);
       expect((await lrclib.search(query, busy.context).catch(caught => caught)).status).to.equal(429);
       // 20 s and 15% of it (random 0.5 of the 30%): nothing is sent before 23 s, and 5.1 s before is too long to wait
       advance(17_900);
@@ -108,7 +113,7 @@ describe('LRCLIB provider', () => {
 
     it('waits out a short hold instead of failing, as after a 503 that asks for a second', async () => {
       const { lrclib, slept } = clocked(0);
-      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '1' } }, { status: 200, body: deathCab }] }]);
+      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '1' } }, { status: 200, body: answered }] }]);
       expect((await lrclib.search(query, busy.context).catch(caught => caught)).status).to.equal(503);
       // 1 s and 15% of it
       expect(await lrclib.search(query, busy.context)).to.have.length(1);
@@ -118,7 +123,7 @@ describe('LRCLIB provider', () => {
 
     it('fails without asking when a hold has more than MAX_HOLD_WAIT_MS left, and waits once it has less', async () => {
       const { lrclib, slept, advance } = clocked(0);
-      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 429, body: limited, headers: { 'Retry-After': '10' } }, { status: 200, body: deathCab }] }]);
+      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 429, body: limited, headers: { 'Retry-After': '10' } }, { status: 200, body: answered }] }]);
       await lrclib.search(query, busy.context).catch(() => undefined);
       // Held until 11.5 s: 6.5 s left, then 5 s
       advance(5000);
@@ -130,7 +135,7 @@ describe('LRCLIB provider', () => {
 
     it('stops waiting for a hold when the lookup is cancelled', async () => {
       const lrclib = createLrclib({ retries: 0 });
-      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '3' } }, { status: 200, body: deathCab }] }]);
+      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '3' } }, { status: 200, body: answered }] }]);
       await lrclib.search(query, busy.context).catch(() => undefined);
       const controller = new AbortController();
       const waiting = lrclib.search(query, { ...busy.context, signal: controller.signal }).catch(caught => caught);
@@ -141,12 +146,12 @@ describe('LRCLIB provider', () => {
 
     it('retries no sooner than it says, and as before when it does not say', async () => {
       const told = clocked(1);
-      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '4' } }, { status: 200, body: deathCab }] }]);
+      const busy = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded, headers: { 'Retry-After': '4' } }, { status: 200, body: answered }] }]);
       expect(await told.lrclib.search(query, busy.context)).to.have.length(1);
       expect(told.slept).to.deep.equal([4600]);
 
       const untold = clocked(1);
-      const quiet = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded }, { status: 200, body: deathCab }] }]);
+      const quiet = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded }, { status: 200, body: answered }] }]);
       expect(await untold.lrclib.search(query, quiet.context)).to.have.length(1);
       expect(untold.slept).to.deep.equal([1000]);
     });
@@ -160,7 +165,7 @@ describe('LRCLIB provider', () => {
   });
 
   it('retries an overloaded service, then gives up with its message', async () => {
-    const recovering = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded }, { status: 200, body: deathCab }] }]);
+    const recovering = context([{ match: /\/api\/get\?/, sequence: [{ status: 503, body: overloaded }, { status: 200, body: answered }] }]);
     expect(await provider.search(query, recovering.context)).to.have.length(1);
     expect(recovering.calls).to.have.length(2);
 
@@ -176,6 +181,81 @@ describe('LRCLIB provider', () => {
     const broken = context([{ match: /\/api\/get\?/, status: 500, body: 'Internal error' }]);
     expect((await provider.search(query, broken.context).catch(caught => caught)).message).to.equal('LRCLIB answered 500: Internal error');
     expect(broken.calls).to.have.length(1);
+  });
+
+  describe('word times (lyricsfile)', () => {
+    it('reads each word\'s start from a word-synced record, the line\'s text made of its words', async () => {
+      const { context: ctx } = context([{ match: /\/api\/get\?/, body: wordSynced }]);
+      const [candidate] = await provider.search({ ...query, durationMs: 310_000 }, ctx);
+      const { lines, synced } = candidate.lyrics;
+      expect(synced).to.equal(true);
+      expect(lines).to.have.length(8);
+      // The lyricsfile's own line times, not the LRC's 28.20 s: its words are timed against them
+      expect(lines[0]).to.deep.include({ time: 28130, text: 'word1 word2 word3 word4 word5, word6 word7 word8 word9' });
+      expect(lines[0].words!.slice(0, 3)).to.deep.equal([{ time: 28130, text: 'word1 ' }, { time: 28690, text: 'word2 ' }, { time: 29090, text: 'word3 ' }]);
+      expect(lines[0].words!.at(-1)).to.deep.equal({ time: 32810, text: 'word9' });
+      for (const line of lines) expect(line.words!.map(word => word.text).join('')).to.equal(line.text);
+      expect(lines.flatMap(line => line.words!).length).to.equal(60);
+    });
+
+    it('searches when get\'s record has none, adding the word-synced records found; not when it has them', async () => {
+      const old = { ...wordSynced, id: 16056, hasWordSync: false, lyricsfile: null };
+      const { context: ctx, calls } = context([{ match: /\/api\/get\?/, body: old }, { match: /\/api\/search\?/, body: [old, { ...deathCab, id: 7 }, wordSynced] }]);
+      const found = await provider.search({ ...query, durationMs: 310_000 }, ctx);
+      expect(calls.map(call => new URL(call.url).pathname)).to.deep.equal(['/api/get', '/api/search']);
+      // get's record first, then only the word-synced others: the rest of search's records add nothing get has not
+      expect(found.map(candidate => [candidate.id, candidate.lyrics.lines.some(line => line.words)])).to.deep.equal([['16056', false], ['8151357', true]]);
+      const direct = context([{ match: /\/api\/get\?/, body: wordSynced }]);
+      expect(await provider.search({ ...query, durationMs: 310_000 }, direct.context)).to.have.length(1);
+      expect(direct.calls).to.have.length(1);
+    });
+
+    it('keeps get\'s answer when the search for word times fails, and fails when cancelled', async () => {
+      const { context: ctx } = context([{ match: /\/api\/get\?/, body: deathCab }, { match: /\/api\/search\?/, status: 500, body: { message: 'broken' } }]);
+      expect((await provider.search(query, ctx)).map(candidate => candidate.id)).to.deep.equal(['321980']);
+      const controller = new AbortController();
+      const fake = fakeFetch([{ match: /\/api\/get\?/, body: deathCab }]);
+      const cancelling: ProviderContext = {
+        fetch: async (url, init) => {
+          if (String(url).includes('/api/search')) {
+            controller.abort(new Error('cancelled'));
+            throw new Error('cancelled');
+          }
+          return fake.fetch(url, init);
+        },
+        signal: controller.signal, userAgent: 'sleeve-test', tags: { read: async () => { throw new Error('not used'); } }
+      };
+      await provider.search(query, cancelling).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('cancelled'));
+    });
+
+    it('falls back to the LRC without the flag, or when the lyricsfile is broken or has no words', () => {
+      const lrc = (record: LrclibRecord) => toCandidate(record)!.lyrics.lines;
+      const plain = lrc({ ...wordSynced, lyricsfile: null });
+      expect(plain[0]).to.deep.equal({ time: 28200, text: 'word1 word2 word3 word4 word5, word6 word7 word8 word9' });
+      expect(lrc({ ...wordSynced, hasWordSync: false })).to.deep.equal(plain);
+      expect(lrc({ ...wordSynced, lyricsfile: 'lines: [unclosed' })).to.deep.equal(plain);
+      expect(lrc({ ...wordSynced, lyricsfile: "version: '1.0'\nlines:\n- text: One\n  start_ms: 1000\n  words: []\n" })).to.deep.equal(plain);
+      expect(lrc({ ...wordSynced, lyricsfile: "lines:\n- text: One\n  start_ms: soon\n" })).to.deep.equal(plain);
+    });
+
+    it('keeps the LRC\'s blank lines that fall after a line is sung, and a line without words as it is', () => {
+      const lyricsfile = [
+        'lines:', '- text: One two', '  start_ms: 1000', '  end_ms: 1500', '  words:', "  - text: 'One '", '    start_ms: 1000', '  - text: two', '    start_ms: 1500',
+        '- text: (spoken)', '  start_ms: 9000', '  end_ms: 9500',
+        "- text: It''s three", '  start_ms: 12000', '  end_ms: 12400', '  words:', "  - text: 'It''s '", '    start_ms: 12000', '  - text: three', '    start_ms: 12400'
+      ].join('\n');
+      const blank = (time: number) => ({ time, text: '' });
+      const lines = wordSyncedLines(lyricsfile, [blank(0), { time: 1000, text: 'One two' }, blank(1200), blank(3000), blank(3100), { time: 9000, text: '(spoken)' }, blank(20000)]);
+      expect(lines).to.deep.equal([
+        blank(0),
+        { time: 1000, text: 'One two', words: [{ time: 1000, text: 'One ' }, { time: 1500, text: 'two' }] },
+        // 1.2 s is before the line's last word: left out; one blank is enough
+        blank(3000),
+        { time: 9000, text: '(spoken)' },
+        { time: 12000, text: "It's three", words: [{ time: 12000, text: "It's " }, { time: 12400, text: 'three' }] },
+        blank(20000)
+      ]);
+    });
   });
 
   it('turns records into candidates: plain lyrics unsynced, instrumentals empty, empty records dropped', () => {

@@ -80,16 +80,18 @@ describe('sleeve lyrics', () => {
   });
 
   it('stores online answers in the user\'s database, and skips it with --no-cache or asks again with --refresh', async () => {
-    const fake = lrclib([{ match: /\/api\/get\?/, body: deathCab }]);
+    // Each lookup asks get, then searches for word times (the record has none): count the lookups by get
+    const fake = lrclib([{ match: /\/api\/get\?/, body: deathCab }, { match: /\/api\/search\?/, body: [] }]);
+    const lookups = () => fake.calls.filter(call => call.url.includes('/api/get?')).length;
     const options = { artist: 'Death Cab for Cutie', title: 'Death of an Interior Decorator', duration: '177', providers: 'lrclib' };
     await lyricsCommand(undefined, options, io, { fetch: fake.fetch });
     await lyricsCommand(undefined, options, io, { fetch: fake.fetch });
-    expect(fake.calls).to.have.length(1);
+    expect(lookups()).to.equal(1);
     expect(err.at(-1)).to.match(/score 1\.00, cached$/);
 
     await lyricsCommand(undefined, { ...options, cache: false }, io, { fetch: fake.fetch });
     await lyricsCommand(undefined, { ...options, refresh: true }, io, { fetch: fake.fetch });
-    expect(fake.calls).to.have.length(3);
+    expect(lookups()).to.equal(3);
     expect(err.at(-1)).to.match(/score 1\.00$/);
 
     expect(await main(['cache'], io)).to.equal(0);

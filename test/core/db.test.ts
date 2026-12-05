@@ -15,14 +15,14 @@ describe('SleeveDatabase', () => {
 
   const query = { artist: 'Radiohead', title: 'Airbag', durationMs: 284_000 };
 
-  it('upgrades a schema 1 database in place, keeping its answers', () => {
+  it('upgrades a schema 1 database in place, keeping its answers but LRCLIB\'s (stored before its word times)', () => {
     const file = path.join(dir, 'sleeve.db');
     const old = new DatabaseSync(file);
     old.exec(`
       CREATE TABLE answers (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, artist_key TEXT NOT NULL, title_key TEXT NOT NULL,
         duration_ms INTEGER, found INTEGER NOT NULL, candidates TEXT NOT NULL, fetched_at INTEGER NOT NULL);
       INSERT INTO answers (provider, artist_key, title_key, duration_ms, found, candidates, fetched_at)
-        VALUES ('lrclib', 'radiohead', 'airbag', 284000, 0, '[]', ${Date.now()});
+        VALUES ('lrclib', 'radiohead', 'airbag', 284000, 0, '[]', ${Date.now()}), ('netease', 'radiohead', 'airbag', 284000, 0, '[]', ${Date.now()});
       PRAGMA user_version = 1;
     `);
     old.close();
@@ -30,7 +30,8 @@ describe('SleeveDatabase', () => {
     const database = new SleeveDatabase(file);
     const version = database.db.prepare('PRAGMA user_version').get() as { user_version: number };
     expect(version.user_version).to.equal(SCHEMA_VERSION);
-    expect(new LyricsCache(database).get('lrclib', query)).to.deep.include({ candidates: [] });
+    expect(new LyricsCache(database).get('netease', query)).to.deep.include({ candidates: [] });
+    expect(new LyricsCache(database).get('lrclib', query)).to.equal(null);
     const prefs = new TrackPrefs(database);
     prefs.setOffset(query, 100, { provider: 'lrclib', id: '1', track: { artist: 'Radiohead', title: 'Airbag' }, lyrics: { synced: true, instrumental: false, lines: [] } });
     expect(prefs.get(query)?.offset?.ms).to.equal(100);
@@ -44,6 +45,7 @@ describe('SleeveDatabase', () => {
       CREATE TABLE tag_retries (path TEXT PRIMARY KEY, attempts INTEGER NOT NULL, next_at INTEGER NOT NULL, error TEXT NOT NULL);
       INSERT INTO tag_retries VALUES ('/a.mp3', 4, 5, 'lrclib: 503');
       CREATE TABLE track_prefs (id INTEGER PRIMARY KEY);
+      CREATE TABLE answers (id INTEGER PRIMARY KEY, provider TEXT NOT NULL);
       PRAGMA user_version = 4;
     `);
     old.close();

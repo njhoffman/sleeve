@@ -6,6 +6,22 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-04
+
+### Added
+
+- Word times from LRCLIB: its word-synced records (`hasWordSync`, the times in its `lyricsfile`) now give each word
+  its start, so they fill word by word as they are sung, as enhanced LRC does. Lines take the record's word-synced
+  times, and its blank lines still end a line before a break. Records without word times, or with a lyricsfile that
+  cannot be read, show as before. LRCLIB's exact match (`/api/get`) usually answers with an older record without
+  them, so when it does, sleeve also searches LRCLIB and adds the word-synced records of the right length: one more
+  request for most tracks, so a `sleeve tag` run over a library takes up to twice as long at LRCLIB's pace.
+
+### Changed
+
+- The first start after upgrading forgets LRCLIB's stored answers (picks, offsets and reports stay), since they were
+  kept without word times: each track asks LRCLIB once more as it comes up.
+
 ## [0.58.1] - 2026-12-04
 
 ### Changed

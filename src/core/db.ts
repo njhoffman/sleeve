@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports.
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -176,6 +176,11 @@ const MIGRATIONS: Record<number, string> = {
   `,
   8: `
     ALTER TABLE track_prefs ADD COLUMN reports TEXT;
+  `,
+  // 0.59.0 reads LRCLIB's word times (its lyricsfile): its answers stored before have none, and would be kept for
+  // months, so they are asked for again as each track comes up. Picks, offsets and reports are kept.
+  9: `
+    DELETE FROM answers WHERE provider = 'lrclib';
   `
 };
 

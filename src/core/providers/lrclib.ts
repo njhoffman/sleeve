@@ -1,14 +1,17 @@
 import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import { parseLrc } from '../lrc.ts';
-import type { Candidate, Lyrics, TrackQuery } from '../types.ts';
+import type { Candidate, LyricLine, Lyrics, TrackQuery } from '../types.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
 
 // LRCLIB (https://lrclib.net): free, keyless, synced LRC. /api/get matches artist, title, album and a
 // duration within about 2 seconds, and answers 404 when it has nothing; /api/search returns up to 20 records
-// by artist and title. A get hit is the best candidate, so search only runs when get misses or when no
-// duration is known (get needs one). The service answers 503 "ServerOverloaded" under load, mostly for
+// by artist and title. A get hit is the best candidate, so search runs when get misses or when no duration is known
+// (get needs one), and, since get answers with one record (often an old one) and word-synced records come only from
+// search, when get's record has no word times: search's word-synced records join it, and scoring (match.ts) keeps
+// those of the wrong length out. That extra search failing leaves get's answer as it was. The service answers 503 "ServerOverloaded" under load, mostly for
 // lookups it has not cached, so a 503 or 429 is retried once after a short pause, or after its Retry-After, which
 // also keeps every other request back until it has run out. Overloads often last minutes;
 // sleeved asks again later (src/now/session.ts) rather than holding the lookup up here.
@@ -53,10 +56,58 @@ export interface LrclibRecord {
   hasWordSync?: boolean;
   plainLyrics?: string | null;
   syncedLyrics?: string | null;
+  // YAML (version '1.0'): metadata, then lines of text, start_ms and end_ms, each with words of text (its space after
+  // it kept) and start_ms, in ms from the start of the song. Words only when hasWordSync
+  lyricsfile?: string | null;
+}
+
+const isMs = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+// The lines of a word-synced lyricsfile, each with its words and its text made of them; null when it has no words or is
+// not that shape. synced (the record's LRC) gives the blank lines that end a line before a break: kept where they fall
+// after the last word of the line before them.
+export function wordSyncedLines(lyricsfile: string, synced: LyricLine[] = []): LyricLine[] | null {
+  let document: unknown;
+  try {
+    document = parseYaml(lyricsfile);
+  } catch {
+    return null;
+  }
+  const items = (document as { lines?: unknown } | null)?.lines;
+  if (!Array.isArray(items)) return null;
+  const lines: LyricLine[] = [];
+  for (const item of items) {
+    const { text, start_ms: start, words } = (item ?? {}) as Record<string, unknown>;
+    if (!isMs(start)) return null;
+    const timed = Array.isArray(words)
+      ? words.map(word => (word ?? {}) as Record<string, unknown>)
+        .filter(word => word.text !== undefined && word.text !== null && isMs(word.start_ms))
+        .map(word => ({ time: word.start_ms as number, text: String(word.text) }))
+      : [];
+    if (timed.length) {
+      timed[timed.length - 1].text = timed[timed.length - 1].text.trimEnd();
+      lines.push({ time: start, text: timed.map(word => word.text).join(''), words: timed });
+    } else {
+      lines.push({ time: start, text: typeof text === 'string' ? text : String(text ?? '') });
+    }
+  }
+  if (!lines.some(line => line.words)) return null;
+  const sungUntil = (line: LyricLine) => line.words?.at(-1)?.time ?? line.time!;
+  for (const blank of synced.filter(line => line.time !== null && !line.text.trim())) {
+    const at = lines.findIndex(line => line.time! > blank.time!);
+    const before = at === -1 ? lines.at(-1) : lines[at - 1];
+    if (before && (before.text === '' || blank.time! <= sungUntil(before))) continue;
+    lines.splice(at === -1 ? lines.length : at, 0, { time: blank.time, text: '' });
+  }
+  return lines;
 }
 
 function lyricsOf(record: LrclibRecord): Lyrics | null {
-  if (record.syncedLyrics?.trim()) return { ...parseLrc(record.syncedLyrics), instrumental: false };
+  if (record.syncedLyrics?.trim()) {
+    const lyrics = parseLrc(record.syncedLyrics);
+    const worded = record.hasWordSync && record.lyricsfile ? wordSyncedLines(record.lyricsfile, lyrics.lines) : null;
+    return worded ? { synced: true, instrumental: false, lines: worded } : { ...lyrics, instrumental: false };
+  }
   if (record.plainLyrics?.trim()) {
     return { synced: false, instrumental: false, lines: record.plainLyrics.split(/\r?\n/).map(text => ({ time: null, text: text.trim() })) };
   }
@@ -182,7 +233,18 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
           duration: String(Math.round(query.durationMs / 1000))
         }, context, retry, clock, hold, application()) as LrclibRecord | null;
         const candidate = record && toCandidate(record);
-        if (candidate) return [candidate];
+        if (candidate && record.hasWordSync) return [candidate];
+        if (candidate) {
+          try {
+            const records = await request('/search', { artist_name: query.artist, track_name: query.title }, context, retry, clock, hold, application()) as LrclibRecord[] | null;
+            const worded = (records ?? []).filter(other => other.hasWordSync && other.id !== record.id).map(toCandidate)
+              .filter((other): other is Candidate => other !== null && other.lyrics.lines.some(line => line.words?.length));
+            return [candidate, ...worded];
+          } catch (error) {
+            if (context.signal.aborted) throw error;
+            return [candidate];
+          }
+        }
       }
       const records = await request('/search', { artist_name: query.artist, track_name: query.title }, context, retry, clock, hold, application()) as LrclibRecord[] | null;
       return (records ?? []).map(toCandidate).filter((candidate): candidate is Candidate => candidate !== null);

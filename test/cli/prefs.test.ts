@@ -88,13 +88,14 @@ describe('sleeve pick and sleeve offset', function () {
   });
 
   it('pins an online candidate by its id, using the stored answer', async () => {
-    const fake = fakeFetch([{ match: /\/api\/get\?/, body: fixture('lrclib/get-death-cab-interior-decorator.json') }]);
+    const fake = fakeFetch([{ match: /\/api\/get\?/, body: fixture('lrclib/get-death-cab-interior-decorator.json') }, { match: /\/api\/search\?/, body: [] }]);
     const track = { artist: 'Death Cab for Cutie', title: 'Death of an Interior Decorator', duration: '177', providers: 'lrclib' };
     expect(await pickCommand(['lrclib:321980'], track, io, { fetch: fake.fetch })).to.equal(0);
     expect(out.at(-1)).to.match(/^Picked lrclib:321980 for Death Cab for Cutie - Death of an Interior Decorator: lrclib: /);
     expect(await main(['lyrics', '-a', track.artist, '-t', track.title, '-d', '177', '-p', 'lrclib'], io)).to.equal(0);
     expect(err.at(-1)).to.match(/, pinned$/);
-    expect(fake.calls).to.have.length(1);
+    // One lookup (get, and its search for word times), stored and used again
+    expect(fake.calls.filter(call => call.url.includes('/api/get?'))).to.have.length(1);
   });
 
   it('shifts the lyrics shown by an offset, for the candidate it was set against only', async () => {

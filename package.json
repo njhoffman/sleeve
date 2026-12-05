@@ -1,6 +1,6 @@
 {
   "name": "sleeve",
-  "version": "0.58.1",
+  "version": "0.59.0",
   "description": "Synced lyrics from several sources for what MPD or Spotify plays, shown in a window or as a desktop overlay",
   "type": "module",
   "license": "MPL-2.0",
@@ -25,7 +25,8 @@
   "dependencies": {
     "@jellybrick/dbus-next": "^0.11.4",
     "commander": "^15.1.0",
-    "music-metadata": "^13.0.5"
+    "music-metadata": "^13.0.5",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/chai": "^5.2.3",
