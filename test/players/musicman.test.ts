@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { musicmanPathsFile, MusicmanLibrary, readMusicmanPaths, spotifyNext } from '../../src/players/musicman.ts';
+import { socketPath } from '../../src/players/mpd.ts';
 import { mpdSettings } from '../../src/players/settings.ts';
 
 const paths = { mpd: { host: 'mpdhost', port: 6601, baseDirectory: '/music' }, db: { path: '/music/musicman.sqlite' } };
@@ -85,5 +86,12 @@ describe('mpdSettings', () => {
     expect(mpdSettings({ env: { MPD_HOST: 'pw@other', MPD_PORT: '7000' }, musicman: paths })).to.deep.equal({ host: 'other', port: 7000, password: 'pw', musicDirectory: '/music' });
     expect(mpdSettings({ mpd: 'box:6602', musicDirectory: '/m', env: { MPD_HOST: 'other' }, musicman: paths })).to.deep.equal({ host: 'box', port: 6602, musicDirectory: '/m' });
     expect(mpdSettings({ env: { MPD_HOST: '/run/mpd/socket' } })).to.deep.equal({ host: 'localhost', socket: '/run/mpd/socket', port: 6600 });
+    expect(mpdSettings({ env: { MPD_HOST: '@mpd' } })).to.deep.equal({ host: 'localhost', socket: '@mpd', port: 6600 });
+    expect(mpdSettings({ env: { MPD_HOST: 'pw@@mpd' } })).to.deep.equal({ host: 'localhost', socket: '@mpd', password: 'pw', port: 6600 });
+  });
+
+  it('connects to an abstract socket, @name, as Node names it', () => {
+    expect(socketPath('@mpd')).to.equal('\0mpd');
+    expect(socketPath('/run/mpd/socket')).to.equal('/run/mpd/socket');
   });
 });

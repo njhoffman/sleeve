@@ -18,6 +18,9 @@ export interface SettingsInput {
 
 // MPD_HOST's forms: host, password@host, /socket, @abstract-socket
 function parseHost(text: string): Pick<MpdAddress, 'host' | 'password' | 'socket'> & { port?: number } {
+  // password@@abstract: the password, then an abstract socket
+  const abstract = /^([^@]+)@(@.+)$/.exec(text);
+  if (abstract) return { host: 'localhost', socket: abstract[2], password: abstract[1] };
   const at = text.lastIndexOf('@');
   const password = at > 0 ? text.slice(0, at) : undefined;
   let host = at > 0 ? text.slice(at + 1) : text;

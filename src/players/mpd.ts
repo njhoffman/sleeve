@@ -28,6 +28,11 @@ export const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
 type Fields = Map<string, string>;
 
 // One protocol connection: commands answered in order, each reply ending in OK or ACK
+// The path Node connects to: MPD's "@name" (an abstract socket, Linux) is "\0name" to Node
+export function socketPath(socket: string): string {
+  return socket.startsWith('@') ? `\0${socket.slice(1)}` : socket;
+}
+
 export class MpdConnection {
   readonly version: Promise<string>;
   readonly closed: Promise<void>;
@@ -53,7 +58,7 @@ export class MpdConnection {
   }
 
   static open(address: MpdAddress): Promise<MpdConnection> {
-    const socket = address.socket ? net.connect({ path: address.socket }) : net.connect({ host: address.host, port: address.port });
+    const socket = address.socket ? net.connect({ path: socketPath(address.socket) }) : net.connect({ host: address.host, port: address.port });
     const connection = new MpdConnection(socket);
     return connection.version.then(() => connection);
   }
