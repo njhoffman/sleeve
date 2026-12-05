@@ -1,4 +1,5 @@
-import type { LyricsResult, ScoredCandidate } from '../core/types.ts';
+import type { LyricLine, LyricsResult, ScoredCandidate } from '../core/types.ts';
+import { wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { isLyricsArea, LYRICS_ALIGNS, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
@@ -394,6 +395,13 @@ export function wholeCoverRect(window: { width: number; height: number }, lyrics
 // Where a click on a line plays from (ms into the track, offset applied); null for a line without a time
 export function lineStart(line: { time: number | null } | undefined, offsetMs: number): number | null {
   return typeof line?.time === 'number' ? Math.max(0, line.time + offsetMs) : null;
+}
+
+// Where a click on a line plays from: the word clicked (its index in wordTexts(line), -1 for none) when the line has
+// word times of its own, as the fill starts it; estimated words, and the rest of the line, play from the line
+export function clickStart(line: LyricLine | undefined, word: number, offsetMs: number): number | null {
+  const start = line && word >= 0 && line.words?.length ? wordTimings(line, offsetMs, null)[word]?.start : undefined;
+  return start !== undefined ? Math.max(0, start) : lineStart(line, offsetMs);
 }
 
 // Scrolling back through the lyrics by wheel: the wheel moves the view by offset pixels from where playback

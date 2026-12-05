@@ -5,7 +5,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply } from '../protocol/messages.ts';
-import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -970,11 +970,14 @@ seekBar.addEventListener('click', event => {
   });
 });
 
-// A click on a line plays from it, and the view returns to playback. Dragging over text to select it does not count.
+// A click on a line plays from it (from the word clicked, with word times), and the view returns to playback.
+// Dragging over text to select it does not count.
 linesBox.addEventListener('click', event => {
   if (overlay || !picker.hidden || !getSelection()?.isCollapsed) return;
   const line = (event.target as Element).closest('.line');
-  const ms = lineStart(shownMessage ? undefined : shownLyrics?.lyrics.lines[lineElements.indexOf(line as HTMLDivElement)], connection.mirror.current().result?.offsetMs ?? 0);
+  const index = lineElements.indexOf(line as HTMLDivElement);
+  const word = (wordElements[index] ?? []).indexOf((event.target as Element).closest('.word') as HTMLSpanElement);
+  const ms = clickStart(shownMessage ? undefined : shownLyrics?.lyrics.lines[index], word, connection.mirror.current().result?.offsetMs ?? 0);
   if (ms === null) return;
   back = NO_SCROLL_BACK;
   void connection.send({ type: 'seek', ms }).then(reply => {

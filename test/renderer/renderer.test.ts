@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -341,6 +341,20 @@ describe('renderer view', () => {
     expect(lineStart({ time: 100 }, -250)).to.equal(0);
     expect(lineStart({ time: null }, 0)).to.equal(null);
     expect(lineStart(undefined, 0)).to.equal(null);
+  });
+
+  it('plays from a word clicked when the line has word times, else from the line', () => {
+    const timed = { time: 5000, text: 'one two three', words: [{ time: 5000, text: 'one ' }, { time: 5600, text: 'two ' }, { time: 6400, text: 'three' }] };
+    expect(clickStart(timed, 1, 0)).to.equal(5600);
+    expect(clickStart(timed, 2, -250)).to.equal(6150);
+    // Off the words (a gap, the translation): the line
+    expect(clickStart(timed, -1, 0)).to.equal(5000);
+    // A word time before its line's is filled from the line, and played from there too
+    expect(clickStart({ ...timed, words: [{ time: 5000, text: 'one ' }, { time: 4000, text: 'two ' }, { time: 6400, text: 'three' }] }, 1, 0)).to.equal(5000);
+    // Estimated words: the line
+    expect(clickStart({ time: 5000, text: 'one two three' }, 2, 0)).to.equal(5000);
+    expect(clickStart({ time: null, text: 'one', words: [{ time: 1, text: 'one' }] }, 0, 0)).to.equal(null);
+    expect(clickStart(undefined, 0, 0)).to.equal(null);
   });
 
   it('follows a target the same at any frame rate, and settles on it', () => {

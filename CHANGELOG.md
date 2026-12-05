@@ -11,6 +11,8 @@ All notable changes to sleeve are recorded here. The format follows
 - `--lyrics-sung-color` and `--lyrics-sung-glow` color the current line's words as they are sung, apart from the rest of
   the line, in every `--lyrics-words` style (the fill, the word lit, the bar under it). By default the sung part keeps
   `--lyrics-color`, as before; with several fixed colors, the one that reads worst sets the shadow.
+- A click on a word plays from that word when the lyrics have word times (a click elsewhere on the line, or on
+  estimated words, plays from the line as before).
 
 ## [0.67.2] - 2026-12-05
 

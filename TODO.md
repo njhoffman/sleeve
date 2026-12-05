@@ -568,8 +568,9 @@ out of the words once they are there.
       `wordsFrom` in `sleeve lyrics --json`.
 - [ ] **Words in the terminal and status bars.** (p3) [feature] `sleeve line` prints the current line; `--word` could
       print the word being sung (or the line with the sung part marked), on each change, for a status bar or tmux.
-- [ ] **Click a word to seek.** (p3) [feature] A click on a line seeks to the line (0.28.0); with word times, a click
+- [x] **Click a word to seek.** (p3) [feature] A click on a line seeks to the line (0.28.0); with word times, a click
       on a word could seek to that word instead, through the same `seek` command.
+      Done in 0.68.0: `clickStart` (view.ts), from the word's start as the fill has it; estimated words play from the line.
 
 ### Measuring
 
