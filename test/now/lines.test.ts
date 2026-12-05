@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricLine } from '../../src/core/types.ts';
-import { MAX_MS_PER_CHAR, wordFill, wordTexts, wordTimings } from '../../src/now/lines.ts';
+import { ESTIMATE, MAX_MS_PER_CHAR, wordFill, wordTexts, wordTimings } from '../../src/now/lines.ts';
 
 const worded: LyricLine = {
   time: 1000, text: 'Hello big world',
@@ -43,19 +43,29 @@ describe('word timing', () => {
     expect(wordTimings(odd, 0, 3000).map(word => [word.start, word.end])).to.deep.equal([[1000, 2000], [2000, 2000], [2000, 2250]]);
   });
 
+  // Letters alone, no pause or hold: the mechanics without the measured default's touches
+  const lettersOnly = { ...ESTIMATE, msPerChar: MAX_MS_PER_CHAR, pause: 0, lastHold: 0 };
+
   it('estimates words by their length over the time to the next line', () => {
     // 8 letters over 1600 ms: 200 ms each
-    expect(wordTimings(plain, 0, 2600)).to.deep.equal([
+    expect(wordTimings(plain, 0, 2600, lettersOnly)).to.deep.equal([
       { text: 'ab  ', start: 1000, end: 1400 }, { text: 'cd ', start: 1400, end: 1800 }, { text: 'efgh', start: 1800, end: 2600 }
     ]);
   });
 
   it('caps the estimate, and paces the last line on its own', () => {
-    expect(wordTimings(plain, 0, 60_000).at(-1)!.end).to.equal(1000 + 8 * MAX_MS_PER_CHAR);
+    expect(wordTimings(plain, 0, 60_000, lettersOnly).at(-1)!.end).to.equal(1000 + 8 * MAX_MS_PER_CHAR);
+    expect(wordTimings(plain, 0, 60_000).at(-1)!.end).to.equal(1000 + 8 * ESTIMATE.msPerChar);
     const last = wordTimings(plain, 0, null);
     expect(last[0].start).to.equal(1000);
     expect(last.at(-1)!.end).to.be.greaterThan(1000).and.below(1000 + 8 * MAX_MS_PER_CHAR);
     expect(wordTimings({ time: null, text: 'unsynced' }, 0, null)).to.deep.equal([]);
+  });
+
+  it('gives a word before punctuation a pause, and the last word a longer hold, by default', () => {
+    // "ab, cd efgh": weights 3 ("ab,") + pause 2, 2, 4 x 1.5: 13 over 1300 ms
+    const timed = wordTimings({ time: 0, text: 'ab, cd efgh' }, 0, 1300, { ...ESTIMATE, msPerChar: 1000 });
+    expect(timed.map(word => [word.start, word.end])).to.deep.equal([[0, 500], [500, 700], [700, 1300]]);
   });
 
   it('fills a word from 0 to 1 as it plays', () => {

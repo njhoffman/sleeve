@@ -532,10 +532,13 @@ out of the words once they are there.
 
 ### Measuring
 
-- [ ] **Tune `?words=estimate` on real word times.** (p2) [feature] The trial put the estimate's median error at
+- [x] **Tune `?words=estimate` on real word times.** (p2) [feature] The trial put the estimate's median error at
       1.8 s on one song. With 1,800-odd word-timed songs, measure it properly (like `align_trial.py`, in Node over the
       stored answers: no audio needed) and try better guesses: syllables instead of letters, a pause at commas, the
       line's end where known, the last word held longer. Keep the best as the default and the measure as a script.
+      Done in 0.63.0: `src/bench/words.ts` (`just bench-words --grid`) over 500 records in ~/.cache/sleeve/word-truth;
+      letters at 120 ms, pause 2 after punctuation, last word x1.5: median 248 -> 202 ms, p90 1221 -> 946, <=500 ms 71% -> 78%.
+      Syllables (vowel groups) no better. Not tried: the line's end (estimated lines have none).
 - [ ] **A playlist of word-timed songs.** (p3) [chore] From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
       charon) and Musixmatch, write an MPD playlist of songs with word times (`sleeve review --words`, or a just
       recipe), for trying the display on real songs.

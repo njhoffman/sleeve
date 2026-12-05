@@ -43,6 +43,37 @@ export const MAX_MS_PER_CHAR = 250;
 // A line's pace when nothing comes after it to time it by
 const LAST_LINE_MS_PER_CHAR = 90;
 
+// How an estimate spreads a line's time over its words (src/bench/words.ts measures shapes against real word times):
+// at most msPerChar a letter for the whole line; each word's share by its letters or its syllables, plus `pause` (in
+// the same units) after a word ending in punctuation, and the last word `lastHold` times its own share more.
+export interface EstimateShape {
+  msPerChar: number;
+  weight: 'letters' | 'syllables';
+  pause: number;
+  lastHold: number;
+}
+
+// Measured 2026-12-04 on 500 LRCLIB records with word times (23,736 lines, `just bench-words`): the median error of a word's
+// start fell from 248 ms (250 ms a letter, letters alone) to 202, p90 from 1221 to 946, words within 500 ms from 71% to 78%.
+// Syllables did no better than letters.
+export const ESTIMATE: EstimateShape = { msPerChar: 120, weight: 'letters', pause: 2, lastHold: 0.5 };
+
+// Vowel groups, a silent final "e" left out: "yellow" 2, "time" 1 (a rough count: "lovely" is 3)
+export function syllables(text: string): number {
+  const word = text.toLowerCase().replace(/[^a-z]/g, '');
+  const groups = word.replace(/(?<=[^aeiouy].*[^aeiouy])e$/, '').match(/[aeiouy]+/g)?.length ?? 0;
+  return Math.max(1, groups);
+}
+
+// Each piece's share of the line, and the line's letters
+function shares(texts: string[], shape: EstimateShape): number[] {
+  return texts.map((text, at) => {
+    const base = shape.weight === 'syllables' ? syllables(text) : letters(text);
+    const paused = /[,;:.!?)\u2014-]\s*$/.test(text) ? shape.pause : 0;
+    return base * (at === texts.length - 1 ? 1 + shape.lastHold : 1) + paused;
+  });
+}
+
 export interface WordTiming {
   // The word with the space after it; the texts concatenated are the line's text
   text: string;
@@ -61,7 +92,7 @@ const letters = (text: string) => Math.max(1, text.replace(/\s/g, '').length);
 
 // When each piece of wordTexts(line) starts and ends, with the offset applied; nextLineTime is where the line after it
 // starts (offset applied, as nextLineTime() gives it), or null after the last line. [] for a line without a time.
-export function wordTimings(line: LyricLine, offsetMs: number, nextLineTime: number | null): WordTiming[] {
+export function wordTimings(line: LyricLine, offsetMs: number, nextLineTime: number | null, shape: EstimateShape = ESTIMATE): WordTiming[] {
   if (line.time === null) return [];
   const lineStart = line.time + offsetMs;
   const texts = wordTexts(line);
@@ -77,16 +108,18 @@ export function wordTimings(line: LyricLine, offsetMs: number, nextLineTime: num
       return { text, start, end: Math.max(start, end) };
     });
   }
-  const total = texts.reduce((sum, text) => sum + letters(text), 0);
+  const count = texts.reduce((sum, text) => sum + letters(text), 0);
   const span = lineEnd !== undefined
     ? Math.max(0, lineEnd - lineStart)
     : nextLineTime === null
-      ? total * LAST_LINE_MS_PER_CHAR
-      : Math.min(Math.max(0, nextLineTime - lineStart), total * MAX_MS_PER_CHAR);
+      ? count * LAST_LINE_MS_PER_CHAR
+      : Math.min(Math.max(0, nextLineTime - lineStart), count * shape.msPerChar);
+  const weights = shares(texts, shape);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
   let done = 0;
-  return texts.map(text => {
+  return texts.map((text, at) => {
     const start = lineStart + span * done / total;
-    done += letters(text);
+    done += weights[at];
     return { text, start, end: lineStart + span * done / total };
   });
 }

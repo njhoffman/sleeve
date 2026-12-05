@@ -6,6 +6,18 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-04
+
+### Changed
+
+- `?words=estimate` (`--estimate-words`) is closer to the singing: a slower pace a letter, a pause after punctuation and a
+  longer last word. Measured on 500 songs with real word times, a word's start is off by 0.20 s at the median (was 0.25)
+  and by under a second for 90% of words (was 1.2 s).
+
+### Added
+
+- `just bench-words` measures the estimate against LRCLIB records with word times (`--grid` tries other shapes).
+
 ## [0.62.1] - 2026-12-04
 
 ### Fixed

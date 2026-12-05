@@ -204,3 +204,8 @@ tag: check
     if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then echo "v$version is already tagged" >&2; exit 1; fi
     git tag -a "v$version" -m "v$version"
     echo "Tagged v$version"
+
+# How far ?words=estimate puts each word from where it is sung, against LRCLIB records with word times (one JSON each,
+# by default in ~/.cache/sleeve/word-truth/records; lyrics, so never in the repository). --grid tries other shapes.
+bench-words *args:
+    node src/bench/words.ts "$@"

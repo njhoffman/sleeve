@@ -253,8 +253,10 @@ Musixmatch are asked for words too, and theirs are laid over the lines shown, wh
 lines are matched word by word, so a source that writes "Pullin' your" for "Pulling the", or adds a backing "(ooh)",
 still lends its times, and a word only one side has is timed between its neighbours. The lyrics show at once and fill
 word by word when the words arrive. `sleeve lyrics --json` names the lender as `wordsFrom`. For the rest,
-`http://127.0.0.1:6620/?words=estimate` fills every line that way, spreading the line's time over its words by their length: it reads well on most lines, but runs ahead of
-held notes.
+`http://127.0.0.1:6620/?words=estimate` fills every line that way, spreading the line's time over its words by their
+length, with a pause after punctuation and the last word held longer. Measured against 500 songs with real word times
+(`just bench-words`), half the words start within 0.2 s of where they are sung and 78% within 0.5 s; it still runs ahead
+of long held notes.
 
 ### The overlay
 
