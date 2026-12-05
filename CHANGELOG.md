@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.1] - 2026-12-05
+
+### Changed
+
+- The spotlight effect takes about 16% less CPU on the overlay: the current line's other words dim by their color
+  rather than by opacity, which looks the same.
+
 ## [0.83.0] - 2026-12-05
 
 ### Added

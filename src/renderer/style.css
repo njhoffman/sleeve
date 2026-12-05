@@ -849,7 +849,16 @@ html[data-word-effects~="spotlight"] .line.past { opacity: calc(0.4 * var(--lyri
 html.gradients[data-word-effects~="spotlight"] .line:not(.current) {
   filter: blur(1.5px) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)));
 }
-html[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) { opacity: 0.5; }
+/* The other words dim by their glyphs' color, not by opacity: a word under 1, holding its running sweep, would be drawn
+   into a surface of its own every frame (about 20% CPU on the overlay). Set on each copy too, since currentColor is
+   taken where it is set: the sung copy dims in its own color. Gradients, whose glyphs are their background, dim by
+   opacity still. */
+html[data-word-effects~="spotlight"] .line.current .word { transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 160ms ease, opacity 220ms ease, -webkit-text-fill-color 220ms ease; }
+html[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing),
+html[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) :is(.fill, .flash) { -webkit-text-fill-color: color-mix(in srgb, currentColor 50%, transparent); }
+html.gradients[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing),
+html.gradients[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) :is(.fill, .flash) { -webkit-text-fill-color: unset; }
+html.gradients[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) { opacity: 0.5; }
 /* rise: words still to come sit lower and fainter, and rise into place as each starts */
 html[data-word-effects~="rise"] .line.current .word.ahead { transform: translateY(0.35em); opacity: 0.35; }
 /* bounce: a ball hops over the line, landing on each word as it starts (its place and hops: main.ts, view.ts hopAnimation) */

@@ -309,6 +309,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const titled = (text: string) => page.waitForFunction(text => (globalThis as unknown as Faded).document.getElementById('title').textContent === text, text);
     await titled('Title');
     await page.waitForSelector('#lines .line.current');
+    // The first song's cover in, so the change does not cut its request short (sleeved serves only the current one's)
+    await page.waitForSelector('#now-art:not([hidden])');
     const lines = Array.from({ length: 12 }, (_, at) => ({ time: at * 2000, text: `another song, line ${at + 1}` }));
     answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
     const changed = Date.now();
@@ -328,6 +330,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     type Faded = { document: { getElementById(id: string): { textContent: string; getAnimations(): unknown[] } } };
     const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:0')}`);
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Title');
+    await page.waitForSelector('#now-art:not([hidden])');
     const changed = Date.now();
     player.set({ ...player.current()!, at: changed, changedAt: changed, track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Other');
@@ -724,10 +727,10 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   });
 
   it('runs every word effect at once as animations, and takes them off live', async () => {
-    type Node = { getAnimations(options?: { subtree: boolean }): Array<{ playState: string }>; querySelectorAll(selector: string): ArrayLike<Node> };
+    type Node = { getAnimations(options?: { subtree: boolean }): Array<{ playState: string }>; querySelectorAll(selector: string): ArrayLike<Node>; classList: { contains(name: string): boolean } };
     type Effects = {
       document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(selector: string): Node | null; querySelectorAll(selector: string): ArrayLike<Node> };
-      getComputedStyle(element: unknown, pseudo?: string): { opacity: string; content: string; transform: string; filter: string };
+      getComputedStyle(element: unknown, pseudo?: string): { opacity: string; content: string; transform: string; filter: string; color: string; webkitTextFillColor: string };
     };
     const { page, problems } = await open('?words=estimate&instance=fx&lyrics-word-effects=trail,pulse,ripple,wave,swell,spotlight,bounce,rise');
     await wordsShown(page);
@@ -753,7 +756,14 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
         // Words still to come show neither their pulse nor their afterglow yet
         waiting: Array.from(root.document.querySelectorAll('#lines .line.current .word.ahead .flash, #lines .line.current .word.ahead .afterglow')).map(copy => root.getComputedStyle(copy).opacity),
         echo: singing ? root.getComputedStyle(singing, '::before').content : null,
-        other: root.getComputedStyle(root.document.querySelector('#lines .line:not(.current)')).opacity
+        // The line after the current one: dimmed since the page opened, where the one before may still be on its way
+        other: root.getComputedStyle(root.document.querySelector('#lines .line.current + .line')).opacity,
+        // spotlight: the current line's other words, while one is sung
+        dimmed: Array.from(root.document.querySelectorAll('#lines .line.current.has-singing .word')).flatMap((word, at, all) => {
+          if (word.classList.contains('singing')) return [];
+          const look = root.getComputedStyle(word);
+          return [{ opacity: look.opacity, fill: look.webkitTextFillColor, sung: at < all.findIndex(each => each.classList.contains('singing')) }];
+        })
       };
     });
     expect(seen.effects).to.equal('pulse ripple wave swell spotlight bounce rise trail');
@@ -769,6 +779,12 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(seen.waiting.every(opacity => opacity === '0'), JSON.stringify(seen)).to.equal(true);
     if (seen.echo !== null) expect(seen.echo).to.match(/^".+"$/);
     expect(seen.other).to.equal('0.4');
+    // Dimmed by their glyphs' color, at half its alpha (settled or on the way), never by opacity: a word under 1 with
+    // its sweep running is drawn offscreen every frame
+    expect(seen.dimmed.length, JSON.stringify(seen)).to.be.above(0);
+    // (those still to come are fainter by opacity for rise, and rise back to 1 as they start, so the sung ones tell)
+    expect(seen.dimmed.every(word => !word.sung || word.opacity === '1'), JSON.stringify(seen)).to.equal(true);
+    expect(seen.dimmed.every(word => / \/ 0\.\d+\)$/.test(word.fill)), JSON.stringify(seen)).to.equal(true);
     // Off live: the letters joined again, the ball gone, the other lines as they were
     await display({ instance: 'fx', wordEffects: 'none' });
     await page.waitForFunction(() => (globalThis as unknown as Effects).document.documentElement.dataset.wordEffects === '');

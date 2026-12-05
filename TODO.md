@@ -697,10 +697,13 @@ out of the words once they are there.
       adds main-thread time over fill alone (60 lines): wave 17%, trail 9%, pulse 8%, ripple 4%, swell 4%.
       Done in 0.77.4: the moving effects are Web Animations, made per word near the playback; every effect at once
       127% to 112% CPU and 543 to 464 MB (word fill alone 38%, spotlight alone 59%). Left: see the two items below.
-- [ ] **Spotlight's blur.** (p3) [perf] (added 2026-12-05) spotlight alone adds about 20% CPU over word fill on the
+- [x] **Spotlight's blur.** (p3) [perf] (added 2026-12-05) (done 2026-12-05 08:21) spotlight alone adds about 20% CPU over word fill on the
       overlay, though nothing of it changes per frame: every other line's blur filter is drawn again each frame the
       word fill moves. Try the blur on one layer holding the other lines, or dimming without a blur as an option.
-- [ ] **Wave's letters.** (p3) [perf] (added 2026-12-05) wave is still the dearest effect (about 10% main-thread
+      Done in 0.83.1: the blur cost nothing measurable (the other lines as a text shadow instead: the same); the cost
+      was dimming the current line's other words by opacity, each with its sweep running. They dim by their glyphs'
+      color now: spotlight alone 58% to 42% CPU on the overlay (word fill alone 34 to 36%).
+- [~] **Wave's letters.** (p3) [perf] (added 2026-12-05) wave is still the dearest effect (about 10% main-thread
       time over fill in headless Chrome): an animation per letter in each of a word's four copies. Try animating the
       copies' letters from one animation per letter (the copies following by inheritance), or fewer copies when pulse
       and trail are off. A layer per letter (will-change) made no difference.
