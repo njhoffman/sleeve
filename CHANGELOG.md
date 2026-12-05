@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-05
+
 ### Fixed
 
 - Several sleeve processes opening a new `sleeve.db` at once could still fail with "database is locked": the wait for
