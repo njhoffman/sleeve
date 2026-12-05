@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-05
+
 ### Added
 
 - `sleeve ctl sync` (or `s` in the window) reads the playing player's position again, MPD on a connection of its
