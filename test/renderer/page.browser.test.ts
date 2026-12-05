@@ -294,6 +294,38 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('dips the panel on a change of song, swapping it at the bottom, and fades the new lyrics in', async () => {
+    type Faded = { document: { getElementById(id: string): { textContent: string; getAnimations(): Array<{ playState: string }> } } };
+    const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:1200ms')}`);
+    const titled = (text: string) => page.waitForFunction(text => (globalThis as unknown as Faded).document.getElementById('title').textContent === text, text);
+    await titled('Title');
+    await page.waitForSelector('#lines .line.current');
+    const lines = Array.from({ length: 12 }, (_, at) => ({ time: at * 2000, text: `another song, line ${at + 1}` }));
+    answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
+    const changed = Date.now();
+    player.set({ ...player.current()!, positionMs: 0, at: changed, changedAt: changed, track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
+    // The panel dips, still showing the old song
+    await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('status').getAnimations().some(animation => animation.playState === 'running'), undefined, { polling: 16 });
+    expect(await page.locator('#title').textContent()).to.equal('Title');
+    // The new lyrics fade in
+    await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('lines').getAnimations().some(animation => animation.playState === 'running'), undefined, { polling: 16 });
+    // Swapped at the bottom of the dip, about half way
+    await titled('Other');
+    expect(Date.now() - changed).to.be.within(450, 1500);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('cuts from one song to the next with --song-fade 0', async () => {
+    type Faded = { document: { getElementById(id: string): { textContent: string; getAnimations(): unknown[] } } };
+    const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:0')}`);
+    await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Title');
+    const changed = Date.now();
+    player.set({ ...player.current()!, at: changed, changedAt: changed, track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
+    await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Other');
+    expect(await page.evaluate(() => (globalThis as unknown as Faded).document.getElementById('status').getAnimations().length)).to.equal(0);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('lays a veil behind the lyrics area alone, colors the lyrics for it and drops the scrim', async () => {
     const { page, problems } = await open(`?lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#f0f0f0e6')}&style=${encodeURIComponent('--lyrics-background-radius:12px;--lyrics-art-size:512;--lyrics-art-blur:0')}`);
     await page.waitForSelector('#lyrics-backdrop', { state: 'visible' });

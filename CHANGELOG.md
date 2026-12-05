@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.81.0] - 2026-12-05
+
+### Added
+
+- `--song-fade` (`800ms` by default, `0` for the cut) eases a change of song: the now panel dips out and back, its
+  text and cover swapped at the bottom of the dip, its colors ease over the same time, and the new song's lyrics fade
+  in over half of it. The window's cover still crossfades over `--art-fade`.
+
 ## [0.80.0] - 2026-12-05
 
 ### Added

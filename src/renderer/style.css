@@ -119,6 +119,9 @@
   --now-background-radius: 8px;
   --now-background-edge: 0px;    /* how far in from each side it fades in (a length or a percentage): 0 a hard edge */
   --now-background-shape: rect;  /* rect, or ellipse: the largest in its box, fading over the edge */
+  --song-fade: 800ms;            /* on a change of song: the panel dips out and back over this, its text and cover swapped
+                                    at the bottom, its colors ease over it, and the new lyrics fade in over half; 0 for the
+                                    cut (since 0.81.0; the window's cover crossfades over --art-fade) */
   --now-margin: 24px;            /* its distance from the window's edge */
 
   /* With sleeve-art-flow (the opacity, dim, saturation, blur and fade above apply too; --art-duration and the like do not) */
@@ -246,6 +249,7 @@ html[data-now-position="center"] #status { left: 50%; translate: -50% -50%; text
 
 #status { opacity: var(--now-opacity); }
 #now-text, #now-progress { opacity: var(--now-text-opacity); }
+#status, #source { transition: color var(--song-fade) ease; }
 #title { font-weight: var(--now-title-weight); }
 #source { color: var(--dim); font-size: calc(12px * var(--now-text)); }
 #artist:empty, #album:empty, #source:empty { display: none; }

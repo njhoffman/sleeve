@@ -572,6 +572,13 @@ let backgroundShown: string | null | undefined = undefined;
 let lyricsBackgroundShown: string | null | undefined = undefined;
 let displaysSeen = 0;
 let thumbnailKey: string | null | undefined = undefined;
+// --song-fade: on a change of song the panel dips out and back over it, its text and cover swapped at the bottom of
+// the dip (held until then), and the new song's lyrics fade in over half of it
+const SONG_FADE_MS = 800;
+let songKey: string | null | undefined = undefined;
+let songFadeMs = SONG_FADE_MS;
+let panelHeldUntil = 0;
+let panelDip: Animation | null = null;
 let shownTimes = '';
 
 // The display's stylesheet variables, in a rule of their own after the stylesheets
@@ -790,6 +797,8 @@ function alignGradients(): void {
 
 // The lines for what is shown now; nothing when a message stands in for them
 function rebuild(best: ScoredCandidate | null, text: string | null): void {
+  // Other lyrics than those shown (a new song's, or another pick) fade in over half of --song-fade
+  const fresh = !text && !!best && shownLyrics !== undefined && best !== shownLyrics;
   shownLyrics = best;
   shownMessage = text;
   currentIndex = -2;
@@ -829,6 +838,7 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
   linesBox.replaceChildren(...lineElements);
   message.textContent = text ?? '';
   measure();
+  if (fresh && songFadeMs > 0) linesBox.animate([{ opacity: 0 }, { opacity: 1 }], { duration: songFadeMs / 2, easing: 'ease-out' });
 }
 
 // A word drawn twice: the line's color underneath, and a full-color copy over it clipped to how much is sung
@@ -1116,16 +1126,28 @@ function render(now: number): void {
     return;
   }
   const view = status(state, connection.connected, estimateWords);
+  const key = state.playback?.track?.key ?? null;
+  if (key !== songKey) {
+    songFadeMs = parseCountIn(setting('--song-fade'), SONG_FADE_MS);
+    // From one song to another, not the first one shown, nor from or to nothing
+    if (songKey && key && songFadeMs > 0 && display!.preset !== 'lyrics') {
+      panelDip?.cancel();
+      panelDip = statusPanel.animate([{ filter: 'opacity(1)' }, { filter: 'opacity(0)', offset: 0.5 }, { filter: 'opacity(1)' }], { duration: songFadeMs, easing: 'ease-in-out' });
+      panelHeldUntil = now + songFadeMs / 2;
+    }
+    songKey = key;
+  }
+  const held = now < panelHeldUntil;
   const shown = nowText(state, display!.preset, view.title);
   const text = `${shown.title}\n${shown.artist}\n${shown.album}\n${view.source}`;
-  if (text !== statusText) {
+  if (text !== statusText && !held) {
     statusText = text;
     title.textContent = shown.title;
     artistLine.textContent = shown.artist;
     albumLine.textContent = shown.album;
     source.textContent = view.source;
   }
-  if (nowShowsCover(display!.preset)) updateThumbnail(state.playback?.track?.key ?? null);
+  if (nowShowsCover(display!.preset) && !held) updateThumbnail(key);
   if (nowShowsProgress(display!.preset)) {
     updateProgress(state, now);
     const badge = syncBadge(state, estimateWords);

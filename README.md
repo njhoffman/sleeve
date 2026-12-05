@@ -265,6 +265,10 @@ The panel has a look of its own, since 0.80.0: `--now-text-scale` and `--now-cov
 (`0.75em`), `--now-background-radius` (`8px`), `--now-background-edge` (`0px`, a hard edge) and
 `--now-background-shape` (`rect` or `ellipse`).
 
+`--song-fade` (`800ms`; `0` for the cut, since 0.81.0) eases a change of song: the panel dips out and back, its text
+and cover swapped at the bottom of the dip, its colors ease over the same time, and the new song's lyrics fade in over
+half of it. The window's cover crossfades on its own, over `--art-fade`.
+
 `--lyrics-word-effects` (`?lyrics-word-effects=`, `sleeve ctl display --word-effects`) stacks effects on any word
 style, spaces or commas between. Each is timed by the word's own start and length, so a slow held word moves slowly and a
 quick run snaps, and each follows pausing and seeking:
