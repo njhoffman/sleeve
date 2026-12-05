@@ -1,7 +1,7 @@
 import type { LyricLine, LyricsResult, ScoredCandidate } from '../core/types.ts';
 import { wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
-import { isLyricsArea, LYRICS_ALIGNS, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
 
 // What the renderer shows, worked out without the DOM, so it is tested in Node.
@@ -92,6 +92,8 @@ export interface DisplaySettings {
   align: LyricsAlign;
   // How the current line shows its words being sung (WORD_STYLES)
   words: WordStyle;
+  // How fill and underline move through a word (WORD_EASES)
+  wordEase: WordEase;
   // As given, whole window when null; see resolveArea. none: no lyrics (lyricsShown)
   lyricsArea: string | null;
   nowArea: string | null;
@@ -139,6 +141,7 @@ export function displaySettings(read: (name: string) => string, params: { get(na
     position: choose(NOW_POSITIONS, 'top-left', given.position, params.get('now-position'), read('--now-position')),
     align: choose(LYRICS_ALIGNS, 'left', given.align, params.get('lyrics-align'), read('--lyrics-align')),
     words: choose(WORD_STYLES, 'fill', given.words, params.get('lyrics-words'), read('--lyrics-words')),
+    wordEase: choose(WORD_EASES, 'linear', given.wordEase, params.get('lyrics-word-ease'), read('--lyrics-word-ease')),
     style: pageStyle(params.get('style'), given.style),
     visible: given.visible ?? true
   };
@@ -578,9 +581,26 @@ export function reconnectDelay(attempt: number): number {
   return Math.min(5000, 250 * 2 ** Math.max(0, attempt));
 }
 
-// A word's fill as the style draws it: fill and underline sweep (as sung), word and pop light it whole once it starts
-export function styledFill(style: WordStyle, fill: number): number {
-  return style === 'word' || style === 'pop' ? (fill > 0 ? 1 : 0) : fill;
+// A word's fill as the style draws it: fill and underline sweep (as sung, eased), word and pop light it whole once it
+// starts. letters: the word's, for steps (a jump per LETTERS_PER_STEP).
+export const LETTERS_PER_STEP = 2;
+
+export function easedFill(ease: WordEase, fill: number, letters: number): number {
+  const t = Math.min(1, Math.max(0, fill));
+  if (t === 0 || t === 1) return t;
+  switch (ease) {
+    case 'ease-out': return 1 - (1 - t) ** 3;
+    case 'ease-in-out': return t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    case 'steps': {
+      const steps = Math.max(1, Math.ceil(letters / LETTERS_PER_STEP));
+      return Math.ceil(t * steps) / steps;
+    }
+    default: return t;
+  }
+}
+
+export function styledFill(style: WordStyle, fill: number, ease: WordEase = 'linear', letters = 1): number {
+  return style === 'word' || style === 'pop' ? (fill > 0 ? 1 : 0) : easedFill(ease, fill, letters);
 }
 
 // The word being sung, for pop: the last one started that is not yet over (-1 for none)

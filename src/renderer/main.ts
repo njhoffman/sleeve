@@ -771,7 +771,7 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
     const element = elements[at];
     if (!element) return;
     element.classList.toggle('singing', at === singing);
-    const fill = styledFill(style, raw);
+    const fill = Math.round(styledFill(style, raw, display?.wordEase ?? 'linear', timings[at].text.trim().length) * 1000) / 1000;
     if (wordFills[at] === fill) return;
     wordFills[at] = fill;
     element.style.setProperty('--fill', String(fill));

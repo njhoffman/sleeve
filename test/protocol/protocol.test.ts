@@ -24,6 +24,8 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"unreport"}')).to.deep.equal({ command: { type: 'unreport' } });
     expect(parseCommand('{"type":"display","words":"pop"}')).to.deep.equal({ command: { type: 'display', words: 'pop' } });
     expect(parseCommand('{"type":"display","words":"loud"}')).to.deep.equal({ error: 'display needs words to be fill, word, pop, underline, none' });
+    expect(parseCommand('{"type":"display","wordEase":"steps"}')).to.deep.equal({ command: { type: 'display', wordEase: 'steps' } });
+    expect(parseCommand('{"type":"display","wordEase":"bounce"}')).to.deep.equal({ error: 'display needs wordEase to be linear, ease-out, ease-in-out, steps' });
     expect(parseCommand('{"type":"latency","nudge":-50}')).to.deep.equal({ command: { type: 'latency', nudge: -50 } });
     expect(parseCommand('{"type":"latency","player":"mpd","ms":200}')).to.deep.equal({ command: { type: 'latency', player: 'mpd', ms: 200 } });
     expect(parseCommand('{"type":"latency","ms":-1}')).to.deep.equal({ error: 'latency\'s ms must be whole milliseconds, not negative' });

@@ -408,6 +408,21 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     for (const each of [fill, word, pop, underline, none]) expect(each.problems).to.deep.equal([]);
   });
 
+  it('moves the fill through each word in steps of two letters with --lyrics-word-ease steps', async () => {
+    type Stepped = { document: { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; firstChild: { textContent: string } | null }> } };
+    const { page, problems } = await open('?words=estimate&lyrics-word-ease=steps');
+    // A word part way through: its fill a whole number of steps
+    await page.waitForFunction(() => Array.from((globalThis as unknown as Stepped).document.querySelectorAll('#lines .line.current .word'))
+      .some(word => { const fill = Number(word.style.getPropertyValue('--fill') || 0); return fill > 0 && fill < 1; }));
+    const words = await page.evaluate(() => Array.from((globalThis as unknown as Stepped).document.querySelectorAll('#lines .line.current .word'))
+      .map(word => ({ fill: Number(word.style.getPropertyValue('--fill') || 0), letters: (word.firstChild?.textContent ?? '').trim().length })));
+    for (const word of words) {
+      const steps = Math.ceil(word.letters / 2);
+      expect(Math.abs(word.fill * steps - Math.round(word.fill * steps)), JSON.stringify(word)).to.be.below(0.01);
+    }
+    expect(problems).to.deep.equal([]);
+  });
+
   it('colors the words sung with --lyrics-sung-color and its glow, filled or underlined', async () => {
     type Painted = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown, pseudo?: string): { color: string; textShadow: string; backgroundColor: string } };
     const style = encodeURIComponent('--lyrics-sung-color:#ff4000;--lyrics-sung-glow:6px');

@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -65,6 +65,9 @@ describe('renderer view', () => {
       expect(displaySettings(reading(), params(), true).words).to.equal('fill');
       expect(displaySettings(reading({ '--lyrics-words': 'pop' }), params('lyrics-words=loud'), true).words).to.equal('pop');
       expect(displaySettings(reading({ '--lyrics-words': 'pop' }), params('lyrics-words=underline'), true, { words: 'none' }).words).to.equal('none');
+      expect(displaySettings(reading({}), params(''), true).wordEase).to.equal('linear');
+      expect(displaySettings(reading({ '--lyrics-word-ease': 'steps' }), params('lyrics-word-ease=wobble'), true).wordEase).to.equal('steps');
+      expect(displaySettings(reading({ '--lyrics-word-ease': 'steps' }), params('lyrics-word-ease=ease-out'), true, { wordEase: 'ease-in-out' }).wordEase).to.equal('ease-in-out');
       expect(displaySettings(css, params('now=minimal'), true, { preset: 'lyrics', visible: false })).to.deep.include({ preset: 'lyrics', visible: false });
     });
 
@@ -458,11 +461,32 @@ describe('renderer view', () => {
     ]);
   });
 
+  it('eases a word\'s fill: steady, quick then slow, slow at both ends, or in steps of two letters', () => {
+    for (const ease of ['linear', 'ease-out', 'ease-in-out', 'steps'] as const) {
+      expect([easedFill(ease, 0, 5), easedFill(ease, 1, 5), easedFill(ease, -1, 5), easedFill(ease, 2, 5)], ease).to.deep.equal([0, 1, 0, 1]);
+      // Never moving back as the word is sung
+      const samples = Array.from({ length: 51 }, (_, at) => easedFill(ease, at / 50, 7));
+      expect(samples.every((value, at) => !at || value >= samples[at - 1]), ease).to.equal(true);
+    }
+    expect(easedFill('linear', 0.3, 5)).to.equal(0.3);
+    expect(easedFill('ease-out', 0.25, 5)).to.be.above(0.5);
+    expect(easedFill('ease-in-out', 0.25, 5)).to.be.below(0.25);
+    expect(easedFill('ease-in-out', 0.5, 5)).to.equal(0.5);
+    expect(easedFill('ease-in-out', 0.75, 5)).to.be.above(0.75);
+    // 7 letters: 4 steps; a one-letter word fills at once
+    expect([0.1, 0.3, 0.5, 0.8].map(t => easedFill('steps', t, 7))).to.deep.equal([0.25, 0.5, 0.5, 1]);
+    expect(easedFill('steps', 0.1, 1)).to.equal(1);
+  });
+
   it('lights words whole for word and pop, and finds the word being sung', () => {
     expect([0, 0.3, 1].map(fill => styledFill('fill', fill))).to.deep.equal([0, 0.3, 1]);
     expect([0, 0.3, 1].map(fill => styledFill('underline', fill))).to.deep.equal([0, 0.3, 1]);
     expect([0, 0.01, 1].map(fill => styledFill('word', fill))).to.deep.equal([0, 1, 1]);
     expect([0, 0.5, 1].map(fill => styledFill('pop', fill))).to.deep.equal([0, 1, 1]);
+    // Eased: the sweeping styles only
+    expect(styledFill('fill', 0.5, 'ease-out')).to.equal(0.875);
+    expect(styledFill('word', 0.5, 'ease-out')).to.equal(1);
+    expect(styledFill('underline', 0.3, 'steps', 6)).to.be.closeTo(1 / 3, 1e-9);
     expect(singingWord([1, 1, 0.4, 0])).to.equal(2);
     expect(singingWord([1, 1, 1])).to.equal(-1);
     expect(singingWord([0, 0])).to.equal(-1);

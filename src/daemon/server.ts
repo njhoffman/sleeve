@@ -365,8 +365,8 @@ export class SleeveDaemon {
         return { data };
       }
       case 'display': {
-        const { instance = ALL_INSTANCES, preset, position, align, words, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset } = command;
-        const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(words ? { words } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }) };
+        const { instance = ALL_INSTANCES, preset, position, align, words, wordEase, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset } = command;
+        const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(words ? { words } : {}), ...(wordEase ? { wordEase } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }) };
         const displays = { ...this.displays };
         // Without an instance, a reset forgets every page's changes
         if (reset && instance === ALL_INSTANCES) for (const name of Object.keys(displays)) delete displays[name];

@@ -19,6 +19,10 @@ export const LYRICS_ALIGNS = ['left', 'center', 'right'] as const;
 // under the line, none shows whole lines (since 0.67.0)
 export const WORD_STYLES = ['fill', 'word', 'pop', 'underline', 'none'] as const;
 export type WordStyle = typeof WORD_STYLES[number];
+// How the sweeping styles (fill, underline) move through each word: linear at a steady rate, ease-out quick then
+// slowing, ease-in-out slow at both ends, steps a jump per two letters (since 0.69.0)
+export const WORD_EASES = ['linear', 'ease-out', 'ease-in-out', 'steps'] as const;
+export type WordEase = typeof WORD_EASES[number];
 export type NowPreset = typeof NOW_PRESETS[number];
 export type NowPosition = typeof NOW_POSITIONS[number];
 export type LyricsAlign = typeof LYRICS_ALIGNS[number];
@@ -94,7 +98,7 @@ export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale
 
 // The page's own options, which it also reads from its stylesheet: set through their options (lyricsArea, align,
 // lyricsBackground), which check them, never through style
-const STYLE_OPTIONS = ['--lyrics-area', '--lyrics-align', '--lyrics-background', '--lyrics-words'];
+const STYLE_OPTIONS = ['--lyrics-area', '--lyrics-align', '--lyrics-background', '--lyrics-words', '--lyrics-word-ease'];
 
 export function styleNameError(name: string): string | null {
   if (STYLE_OPTIONS.includes(name)) return `${name} is the page's own option, not a stylesheet variable a page takes: give it as one (${name.slice(2)})`;
@@ -140,6 +144,7 @@ export interface DisplayChange {
   position?: NowPosition;
   align?: LyricsAlign;
   words?: WordStyle;
+  wordEase?: WordEase;
   // Where the lyrics lay out, and where the now-playing panel stands, inside the window (see parseArea)
   lyricsArea?: string;
   nowArea?: string;
@@ -372,6 +377,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.position !== undefined && !(NOW_POSITIONS as readonly unknown[]).includes(record.position)) return failed(`display needs position to be ${NOW_POSITIONS.join(', ')}`);
     if (record.align !== undefined && !(LYRICS_ALIGNS as readonly unknown[]).includes(record.align)) return failed(`display needs align to be ${LYRICS_ALIGNS.join(', ')}`);
     if (record.words !== undefined && !(WORD_STYLES as readonly unknown[]).includes(record.words)) return failed(`display needs words to be ${WORD_STYLES.join(', ')}`);
+    if (record.wordEase !== undefined && !(WORD_EASES as readonly unknown[]).includes(record.wordEase)) return failed(`display needs wordEase to be ${WORD_EASES.join(', ')}`);
     if (record.lyricsArea !== undefined && (typeof record.lyricsArea !== 'string' || !isLyricsArea(record.lyricsArea))) return failed(`display needs lyricsArea to be WxH+X+Y, in pixels or percent, or none, not ${String(record.lyricsArea)}`);
     if (record.nowArea !== undefined && (typeof record.nowArea !== 'string' || !parseArea(record.nowArea))) return failed(`display needs nowArea to be WxH+X+Y, in pixels or percent, not ${String(record.nowArea)}`);
     if (record.background !== undefined && (typeof record.background !== 'string' || !parseBackground(record.background))) return failed(`display needs background to be transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, not ${String(record.background)}`);
@@ -382,7 +388,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     }
     if (record.visible !== undefined && typeof record.visible !== 'boolean') return failed('display needs visible to be true or false');
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
-    if (['preset', 'position', 'align', 'words', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
+    if (['preset', 'position', 'align', 'words', 'wordEase', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
   }
   if (type === 'subscribe' && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
   if (type === 'coverColors') {

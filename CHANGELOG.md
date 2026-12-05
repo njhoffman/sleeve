@@ -10,6 +10,9 @@ All notable changes to sleeve are recorded here. The format follows
 
 - `--mpris` takes names with `*` and `?` (`firefox*`, `chromium*`) for players whose bus name changes every run:
   the newest one running is followed, then the next newest when it goes. The player is named without the wildcard.
+- `--lyrics-word-ease` sets how the fill (and the underline bar) moves through each word: `linear` (as before),
+  `ease-out` (quick, then slowing), `ease-in-out` (slow at both ends) or `steps` (a jump per two letters). Set it in
+  the stylesheet, `?lyrics-word-ease=`, `sleeve shell --lyrics-word-ease` or live with `sleeve ctl display --word-ease`.
 
 ## [0.68.0] - 2026-12-05
 

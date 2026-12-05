@@ -554,9 +554,11 @@ out of the words once they are there.
       the current line, with the same contrast check as the other colors (`textTheme`).
       Done in 0.68.0: `--lyrics-sung-color` and `--lyrics-sung-glow` (the glow on the fill's copy; the underline bar takes
       the color only).
-- [ ] **Ease the fill.** (p3) [feature] The fill moves at a steady rate through each word. Options: linear (now), a
+- [x] **Ease the fill.** (p3) [feature] The fill moves at a steady rate through each word. Options: linear (now), a
       quick start and slow finish per word, or a step per letter group. Needs the line ends above to look right on the
       last word.
+      Done in 0.69.0: `--lyrics-word-ease` (`linear`, `ease-out`, `ease-in-out`, `steps`; `easedFill` in view.ts), as
+      `wordEase` in `display`.
 - [ ] **A count-in after a break.** (p3) [feature] After a gap of several seconds (the blank lines at breaks), show
       three dots that fill in turn over the last seconds before the next line, as karaoke does. `--lyrics-count-in:
       3s | off`.
