@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -93,6 +94,23 @@ describe('SleeveDatabase', () => {
     const retry = new TagRetries(database).get('/a.mp3')!;
     expect(retry).to.include({ attempts: 4, nextAt: 5, error: 'lrclib: 503' });
     expect(retry.firstAt).to.be.within(before, Date.now() + 1000);
+    database.close();
+  });
+
+  it('migrates once when several processes open a new file together', async () => {
+    const file = path.join(dir, 'race.db');
+    const source = new URL('../../src/core/db.ts', import.meta.url).href;
+    const script = `import { SleeveDatabase } from ${JSON.stringify(source)}; new SleeveDatabase(${JSON.stringify(file)}).close();`;
+    const run = () => new Promise<{ code: number | null; stderr: string }>(resolve => {
+      const child = spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', script], { stdio: ['ignore', 'ignore', 'pipe'] });
+      let stderr = '';
+      child.stderr.on('data', chunk => { stderr += chunk; });
+      child.on('close', code => resolve({ code, stderr }));
+    });
+    const results = await Promise.all([run(), run(), run(), run()]);
+    expect(results).to.deep.equal(results.map(() => ({ code: 0, stderr: '' })));
+    const database = new SleeveDatabase(file);
+    expect((database.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).to.equal(SCHEMA_VERSION);
     database.close();
   });
 

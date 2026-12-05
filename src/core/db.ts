@@ -228,11 +228,26 @@ export class SleeveDatabase {
     this.migrate();
   }
 
+  private version(): number {
+    return (this.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  }
+
+  // Another process may be migrating the same file (sleeved restarting while `sleeve tag` starts): each step takes the
+  // write lock first (BEGIN IMMEDIATE, waiting up to busy_timeout) and reads the version again inside it, so a step the
+  // other process already made is not made twice
   private migrate(): void {
-    const { user_version: version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
-    if (version > SCHEMA_VERSION) throw new Error(`${this.file} is from a newer sleeve (schema ${version}); upgrade sleeve`);
-    for (let next = version + 1; next <= SCHEMA_VERSION; next++) {
-      this.transaction(() => this.db.exec(`${MIGRATIONS[next]}\nPRAGMA user_version = ${next};`));
+    const seen = this.version();
+    if (seen > SCHEMA_VERSION) throw new Error(`${this.file} is from a newer sleeve (schema ${seen}); upgrade sleeve`);
+    while (this.version() < SCHEMA_VERSION) {
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        const version = this.version();
+        if (version < SCHEMA_VERSION) this.db.exec(`${MIGRATIONS[version + 1]}\nPRAGMA user_version = ${version + 1};`);
+        this.db.exec('COMMIT');
+      } catch (error) {
+        this.db.exec('ROLLBACK');
+        throw error;
+      }
     }
   }
 
