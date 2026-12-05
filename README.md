@@ -30,6 +30,7 @@ sleeve lyrics -a "Radiohead" -t "Everything In Its Right Place" -d 4:11
 sleeve lyrics song.mp3 --format plain          # text without timestamps
 sleeve lyrics song.mp3 --all                   # every candidate, numbered, with its ref and score, rejected ones too
 sleeve lyrics song.mp3 --json                  # the query and every candidate, for scripts
+sleeve lyrics song.mp3 --words                 # one row per word: start, end (ms), line, source or estimate, word (TSV; JSON with --json)
 sleeve lyrics song.mp3 -p sidecar,embedded     # only the providers named
 sleeve lyrics song.mp3 --refresh               # ask online providers again instead of using stored answers
 sleeve pick song.mp3 2                         # show candidate 2 of --all for this track from now on

@@ -135,6 +135,31 @@ export function wordAt(result: LyricsResult | null, positionMs: number): string 
   return started.length ? started.at(-1)!.text.trim() : '';
 }
 
+// Every word of synced lyrics as the page fills it: start and end (ms, the offset applied), its line (an index into
+// the lyrics' lines), whether its times are the source's own or estimated, and the word itself, trimmed. Lines with no
+// text have no words. [] without synced lyrics.
+export interface WordRow {
+  start: number;
+  end: number;
+  line: number;
+  timing: 'source' | 'estimate';
+  text: string;
+}
+
+export function wordRows(result: LyricsResult | null, shape: EstimateShape = ESTIMATE): WordRow[] {
+  const lyrics = result?.best?.lyrics;
+  if (!lyrics?.synced) return [];
+  const offset = result!.offsetMs;
+  return lyrics.lines.flatMap((line, index) => {
+    if (line.time === null || !line.text.trim()) return [];
+    const next = lyrics.lines.slice(index + 1).find(other => other.time !== null);
+    const timing = line.words?.length ? 'source' as const : 'estimate' as const;
+    return wordTimings(line, offset, next ? next.time! + offset : null, shape)
+      .filter(word => word.text.trim())
+      .map(word => ({ start: Math.round(word.start), end: Math.round(word.end), line: index, timing, text: word.text.trim() }));
+  });
+}
+
 // How much of a word is sung at positionMs: 0 before it starts, 1 once it ends
 export function wordFill(word: WordTiming, positionMs: number): number {
   if (positionMs >= word.end) return 1;

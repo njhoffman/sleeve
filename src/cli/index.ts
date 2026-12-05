@@ -81,6 +81,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('-f, --format <format>', `output format: ${FORMATS.join(' or ')}`, 'lrc')
     .option('--all', 'list every candidate with its score instead of printing lyrics')
     .option('--json', 'print the query and every candidate as JSON')
+    .option('--words', 'print one row per word instead: start and end (ms, offset applied), line, source or estimate, the word; TSV, or JSON with --json')
     .option('--no-cache', 'neither read nor store online answers')
     .option('--refresh', 'ask online providers again even when their answer is stored, and store the new one')
     .option('--no-prefs', 'ignore your picks and offsets (sleeve pick, sleeve offset)')

@@ -592,9 +592,10 @@ out of the words once they are there.
 - [ ] **Word times for harmonic.** (p3) [feature] harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
-- [ ] **`sleeve lyrics --words`.** (p3) [feature] One TSV or JSON row per word (start, end, line, text, offset applied)
+- [x] **`sleeve lyrics --words`.** (p3) [feature] One TSV or JSON row per word (start, end, line, text, offset applied)
       from `wordTimings`, for checking timing against the audio, for tuning `?words=estimate`, and as harmonic's input,
       without changing `--json`'s shape.
+      Done in 0.68.0: `wordRows` (lines.ts) and `sleeve lyrics --words` (TSV, or a JSON array with `--json`).
 
 ### The clock under the words
 

@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricLine, LyricsResult } from '../../src/core/types.ts';
-import { ESTIMATE, MAX_MS_PER_CHAR, wordAt, wordFill, wordTexts, wordTimings } from '../../src/now/lines.ts';
+import { ESTIMATE, MAX_MS_PER_CHAR, wordAt, wordFill, wordRows, wordTexts, wordTimings } from '../../src/now/lines.ts';
 
 const worded: LyricLine = {
   time: 1000, text: 'Hello big world',
@@ -72,6 +72,25 @@ describe('word timing', () => {
     const word = { text: 'a', start: 1000, end: 1400 };
     expect([900, 1000, 1100, 1400, 2000].map(at => wordFill(word, at))).to.deep.equal([0, 0, 0.25, 1, 1]);
     expect(wordFill({ text: 'a', start: 1000, end: 1000 }, 1000)).to.equal(1);
+  });
+
+  it('lists every word with its line, times (offset applied) and where they came from, blank lines left out', () => {
+    const lines: LyricLine[] = [
+      { time: 1000, text: 'hi there', words: [{ time: 1000, text: 'hi ' }, { time: 1400, text: 'there' }], end: 2000 },
+      { time: 2500, text: ' ' },
+      { time: 3000, text: 'go now' }
+    ];
+    const best = { provider: 'p', id: '1', track: { artist: 'A', title: 'T' }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null }, lyrics: { synced: true, instrumental: false, lines } };
+    const result: LyricsResult = { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 100 };
+    const rows = wordRows(result);
+    expect(rows.slice(0, 2)).to.deep.equal([
+      { start: 1100, end: 1500, line: 0, timing: 'source', text: 'hi' },
+      { start: 1500, end: 2100, line: 0, timing: 'source', text: 'there' }
+    ]);
+    expect(rows.slice(2).map(row => [row.line, row.timing, row.text])).to.deep.equal([[2, 'estimate', 'go'], [2, 'estimate', 'now']]);
+    expect(rows[2].start).to.equal(3100);
+    expect(wordRows({ ...result, best: { ...best, lyrics: { ...best.lyrics, synced: false } } })).to.deep.equal([]);
+    expect(wordRows(null)).to.deep.equal([]);
   });
 
   it('names the word being sung from the line\'s own word times, kept through the gap after it', () => {

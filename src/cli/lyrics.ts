@@ -3,6 +3,7 @@ import { formatLrc, plainText } from '../core/lrc.ts';
 import { THRESHOLD } from '../core/match.ts';
 import { formatRef } from '../core/prefs.ts';
 import { shiftLyrics } from '../core/timing.ts';
+import { wordRows } from '../now/lines.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../core/types.ts';
 import type { TagReader } from '../core/tags/reader.ts';
 import { openStores } from './stores.ts';
@@ -19,6 +20,8 @@ export interface LyricsOptions {
   timeout?: string;
   all?: boolean;
   json?: boolean;
+  // One row per word (TSV, or JSON with --json) instead of the lyrics
+  words?: boolean;
   format?: string;
   // commander's --no-cache sets this false
   cache?: boolean;
@@ -203,7 +206,18 @@ export async function lyricsCommand(file: string | undefined, options: LyricsOpt
   } finally {
     stores.close();
   }
-  if (options.json) {
+  // Without lyrics (or marked), as without --words below
+  if (options.words && !options.all && result.best) {
+    if (!result.best.lyrics.synced) {
+      problem(io, `The lyrics for ${query.artist} - ${query.title} are not synced: no word times`);
+      return 1;
+    }
+    const rows = wordRows(result);
+    if (options.json) io.out(JSON.stringify(rows, null, 2));
+    else for (const row of rows) io.out([row.start, row.end, row.line, row.timing, row.text].join('\t'));
+    return 0;
+  }
+  if (options.json && !options.words) {
     io.out(JSON.stringify({ query, ...result }, null, 2));
     return result.best ? 0 : 1;
   }

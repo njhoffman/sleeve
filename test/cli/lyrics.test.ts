@@ -54,6 +54,28 @@ describe('sleeve lyrics', () => {
     expect(json.best.provider).to.equal('lrclib');
   });
 
+  it('prints one row per word with --words, TSV or JSON, the source\'s own times or estimated', async () => {
+    const wordSynced = fixture('lrclib/get-word-synced.json');
+    const timed = lrclib([{ match: /\/api\/get\?/, body: wordSynced }]);
+    const options = { artist: 'Placeholder Artist', title: 'Placeholder Title', duration: '310', words: true, cache: false };
+    expect(await lyricsCommand(undefined, options, io, { fetch: timed.fetch })).to.equal(0);
+    const [start, end, line, timing, text] = out[0].split('\t');
+    expect({ line, timing, text }).to.deep.equal({ line: '0', timing: 'source', text: 'word1' });
+    expect(Number(start)).to.be.closeTo(28_200, 1000);
+    expect(Number(end)).to.be.greaterThan(Number(start));
+    out = [];
+    await lyricsCommand(undefined, { ...options, json: true }, io, { fetch: timed.fetch });
+    const rows = JSON.parse(out.at(-1)!);
+    expect(rows[0]).to.include({ line: 0, timing: 'source', text: 'word1' });
+    expect(rows.every((row: { start: number; end: number }) => row.end >= row.start)).to.equal(true);
+
+    // A record without word times: estimated, from its line times
+    out = [];
+    const plain = lrclib([{ match: /\/api\/get\?/, body: deathCab }]);
+    await lyricsCommand(undefined, { artist: 'Death Cab for Cutie', title: 'Death of an Interior Decorator', duration: '177', words: true, cache: false }, io, { fetch: plain.fetch });
+    expect(out[0].split('\t')).to.deep.equal(['18730', out[0].split('\t')[1], '0', 'estimate', 'You']);
+  });
+
   it('uses a file\'s tags and prefers its own synced lyrics, going online only to ask for word times', async () => {
     const file = await writeTaggedMp3(path.join(dir, 'song.mp3'), { artist: 'A', title: 'T', synced: [{ time: 1000, text: 'Mine' }] });
     const fake = lrclib([]);

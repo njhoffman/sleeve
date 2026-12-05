@@ -15,6 +15,9 @@ All notable changes to sleeve are recorded here. The format follows
   estimated words, plays from the line as before).
 - `sleeve line --word` prints the word being sung, for status bars and tmux, when the lyrics have word times of their
   own (the whole line for lines without them).
+- `sleeve lyrics --words` prints one row per word (start and end in ms with the offset applied, the line, whether the
+  times are the source's own or estimated, the word), as TSV or, with `--json`, a JSON array, for checking timing
+  against the audio.
 
 ## [0.67.2] - 2026-12-05
 
