@@ -1,3 +1,4 @@
+import { saveLatency } from '../core/config.ts';
 import { SleeveDaemon } from '../daemon/server.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath } from '../daemon/paths.ts';
 import { warn, type Io } from './lyrics.ts';
@@ -20,6 +21,8 @@ export interface DaemonDeps extends SessionDeps {
   stop?: Promise<void>;
   // Called once it listens, with where
   listening?: (daemon: SleeveDaemon) => void;
+  // Where a latency set over the socket is kept (config.json by default)
+  saveLatency?: (player: string, ms: number) => void;
 }
 
 function parsePort(text: string): number {
@@ -53,6 +56,8 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
     socketPath,
     allowOrigins: options.allowOrigin ?? [],
     problems: () => hub.problems(),
+    latency: hub,
+    saveLatency: deps.saveLatency ?? ((player, ms) => saveLatency(player, ms)),
     log: text => io.err(text)
   });
   try {

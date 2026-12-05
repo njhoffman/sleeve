@@ -8,10 +8,11 @@ import type { NowPlaying } from '../now/session.ts';
 import type { NowState } from '../now/state.ts';
 import { nextLineTime } from '../now/lines.ts';
 import { monotonic, positionAt } from '../players/clock.ts';
+import type { LatencyControl } from '../players/hub.ts';
 import type { Playback } from '../players/types.ts';
 import {
   ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, type ClientCommand, type CoverMessage, type DisplayChange, type Displays, type LyricsMessage,
-  type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type WireLine, type WirePlayback
+  type LatencyReply, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type WireLine, type WirePlayback
 } from '../protocol/messages.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from './paths.ts';
 
@@ -46,6 +47,9 @@ export interface DaemonOptions {
   art?: CoverArt;
   // Where player problems are read from, checked on every change and every few seconds
   problems?: () => PlayerProblem[];
+  // The players' output latency (the hub), and where a change to it is kept (config.json); without one, latency is refused
+  latency?: LatencyControl;
+  saveLatency?: (player: string, ms: number) => void;
   log?: (text: string) => void;
   wall?: () => number;
   monotonic?: () => number;
@@ -297,6 +301,21 @@ export class SleeveDaemon {
       }
       case 'seek':
         return { data: { positionMs: await this.session.seek(command.ms) } };
+      case 'latency': {
+        const control = this.options.latency;
+        if (!control) throw new Error('This sleeved has no players to set a latency for');
+        const player = command.player ?? control.activePlayer();
+        if (!player) throw new Error('Nothing playing: name a player');
+        const before = control.latency(player);
+        const latencyMs = command.ms ?? (command.nudge !== undefined ? Math.max(0, before + command.nudge) : before);
+        if (latencyMs !== before) {
+          this.options.saveLatency?.(player, latencyMs);
+          control.setLatency(player, latencyMs);
+          this.log(`latency: ${player} ${latencyMs} ms`);
+        }
+        const data: LatencyReply = { player, latencyMs };
+        return { data };
+      }
       case 'display': {
         const { instance = ALL_INSTANCES, preset, position, align, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset } = command;
         const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }) };

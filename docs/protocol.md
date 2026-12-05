@@ -135,6 +135,7 @@ back. Replies may come after the broadcasts the command caused.
 | `report`     | `kind` (`wrong`, `mistimed`) | the lyrics shown are not this song's, or are timed wrong: kept for the track, and the next best shown (the words without times if only those are left). Files are untouched | `{ kind, ref, next, untimed }` |
 | `unreport`   |                     | forgets what was reported about the track and reloads                                        | `{ removed }`          |
 | `seek`       | `ms`                | plays from `ms` into the track, kept within it, in the player playing it                     | `{ positionMs }`       |
+| `latency`    | `player`?, `ms`? or `nudge`? | a player's output latency (the active player's without `player`): given, set to `ms`, or moved by `nudge`; saved in config.json. Playback positions are sent moved back by it. Since 0.66.0 | `{ player, latencyMs }` |
 | `display`    | any of `instance`, `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
 | `unpick`     |                     | forgets the pick or mark and reloads                                                         | `{ removed }`          |
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |

@@ -18,13 +18,38 @@ export function choosePlayback(playbacks: Array<Playback | null>): Playback | nu
   return paused[0] ?? null;
 }
 
-export class PlayerHub implements PlaybackSource {
+// How late each player's sound reaches the ears (Bluetooth, MPD's httpd, a relay): the active playback's position is
+// moved back by its player's latency, so lines and words follow what is heard, on top of each track's own offset
+export interface LatencyControl {
+  // The active player's name, or null
+  activePlayer(): string | null;
+  latency(player: string): number;
+  setLatency(player: string, ms: number): void;
+}
+
+export class PlayerHub implements PlaybackSource, LatencyControl {
   readonly players: Player[];
   private listeners = new Listeners<Playback | null>();
   private unsubscribe: Array<() => void> = [];
+  private latencies: Record<string, number>;
 
-  constructor(players: Player[]) {
+  constructor(players: Player[], { latency = {} }: { latency?: Record<string, number> } = {}) {
     this.players = players;
+    this.latencies = { ...latency };
+  }
+
+  latency(player: string): number {
+    return this.latencies[player] ?? 0;
+  }
+
+  setLatency(player: string, ms: number): void {
+    if (this.latency(player) === ms) return;
+    this.latencies[player] = ms;
+    if (this.activePlayer() === player) this.listeners.emit(this.active());
+  }
+
+  activePlayer(): string | null {
+    return choosePlayback(this.players.map(player => player.current()))?.player ?? null;
   }
 
   start(): void {
@@ -40,7 +65,9 @@ export class PlayerHub implements PlaybackSource {
   }
 
   active(): Playback | null {
-    return choosePlayback(this.players.map(player => player.current()));
+    const playback = choosePlayback(this.players.map(player => player.current()));
+    const late = playback ? this.latency(playback.player) : 0;
+    return playback && late ? { ...playback, positionMs: playback.positionMs - late } : playback;
   }
 
   onChange(listener: (active: Playback | null) => void): () => void {
@@ -52,7 +79,8 @@ export class PlayerHub implements PlaybackSource {
     const name = this.active()?.player;
     const player = this.players.find(candidate => candidate.name === name);
     if (!player) throw new Error('Nothing playing');
-    await player.seek(positionMs);
+    // To be heard there, as the position shown is
+    await player.seek(Math.max(0, positionMs + this.latency(player.name)));
   }
 
   // Players that cannot be reached, with why

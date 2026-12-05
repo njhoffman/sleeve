@@ -2,7 +2,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type NowPosition, type NowPreset, type ReportReply } from '../protocol/messages.ts';
+import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type NowPosition, type NowPreset, type LatencyReply, type ReportReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 
@@ -52,6 +52,18 @@ function numbered(result: LyricsResult): ScoredCandidate[] {
   return [...result.candidates, ...result.rejected].filter(candidate => candidate.id);
 }
 
+// `latency [ms | +ms | -ms] [player]`, in either order: a number sets it, a signed one moves it, a name picks the player
+export function parseLatencyArgs(args: string[]): { player?: string; ms?: number; nudge?: number } {
+  const out: { player?: string; ms?: number; nudge?: number } = {};
+  for (const arg of args) {
+    if (/^[+-]\d+$/.test(arg) && out.ms === undefined && out.nudge === undefined) out.nudge = Number(arg);
+    else if (/^\d+$/.test(arg) && out.ms === undefined && out.nudge === undefined) out.ms = Number(arg);
+    else if (/^[A-Za-z][\w.-]*$/.test(arg) && out.player === undefined) out.player = arg;
+    else throw new Error(`Invalid latency: ${arg} (milliseconds, +ms or -ms, and a player name)`);
+  }
+  return out;
+}
+
 export async function ctlCommand(action: string, args: string[], options: CtlOptions, io: Io): Promise<number> {
   const needs = (count: number, usage: string) => {
     if (args.length !== count) throw new Error(`Usage: sleeve ctl ${action}${usage ? ` ${usage}` : ''}`);
@@ -61,8 +73,10 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
     case 'unpick': case 'wrong': case 'mistimed': case 'unreport': case 'refresh': case 'candidates': case 'display': needs(0, ''); break;
-    default: throw new Error(`Unknown action: ${action} (nudge, offset, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display)`);
+    case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
+    default: throw new Error(`Unknown action: ${action} (nudge, offset, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)`);
   }
+  const latency = action === 'latency' ? parseLatencyArgs(args) : null;
   const ms = action === 'nudge' || action === 'offset' ? parseOffset(args[0]) : 0;
   const picked = action === 'pick' && !/^\d+$/.test(args[0]) ? parseRef(args[0]) : null;
   if (action === 'pick' && !picked && !/^\d+$/.test(args[0])) throw new Error(`Invalid candidate: ${args[0]} (provider:id, or a number from sleeve ctl candidates)`);
@@ -75,6 +89,12 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         const data = await send(client, { type: action, ms }, io) as { offsetMs: number } | undefined;
         if (!data) return 1;
         done(io, data.offsetMs ? `Offset ${formatOffset(data.offsetMs)}` : 'Offset removed');
+        return 0;
+      }
+      case 'latency': {
+        const data = await send(client, { type: 'latency', ...latency }, io) as LatencyReply | undefined;
+        if (!data) return 1;
+        done(io, `${data.player}: latency ${data.latencyMs} ms`);
         return 0;
       }
       case 'refresh': {

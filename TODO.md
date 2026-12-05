@@ -597,9 +597,11 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 - [ ] **`MPD_HOST=@name` never connects.** (p3) [bug] `src/players/settings.ts:24`
       An abstract socket needs a leading NUL (`'\0name'`) for Node; `@name` is passed as a path and fails with ENOENT.
       Reproduced. No test parses `@`.
-- [ ] **A fixed output latency.** (p2) [feature] Offsets are per track, but Bluetooth (150-250 ms), MPD's httpd or
+- [x] **A fixed output latency.** (p2) [feature] Offsets are per track, but Bluetooth (150-250 ms), MPD's httpd or
       snapcast and backdrop's relay (parec into pacat) delay every track alike, which word fills make visible:
       `--latency MS` per player or overall, or read the sink's latency from PulseAudio or PipeWire.
+      Done in 0.66.0: per player in config.json, `PlayerHub` moves the active position back by it, `sleeve ctl latency`
+      (protocol `latency`) tunes and saves it. Not done: reading the sink's latency from PulseAudio or PipeWire.
 - [ ] **Tap to sync.** (p3) [feature] A key in the window and `sleeve ctl tap`, pressed when the current line or word
       starts, sets the track's offset from the difference: quicker than 100 ms nudges, and precise with word times.
 - [ ] **Wildcard MPRIS names.** (p3) [feature] `--mpris firefox*` or `chromium*` for instance-suffixed bus names

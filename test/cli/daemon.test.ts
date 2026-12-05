@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { daemonCommand } from '../../src/cli/daemon.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
-import { ctlCommand } from '../../src/cli/ctl.ts';
+import { ctlCommand, parseLatencyArgs } from '../../src/cli/ctl.ts';
+import { DaemonClient } from '../../src/daemon/client.ts';
 import { nowCommand } from '../../src/cli/now.ts';
 import { shapesSession } from '../../src/cli/session.ts';
 import type { SleeveDaemon } from '../../src/daemon/server.ts';
@@ -24,12 +25,12 @@ describe('sleeve daemon', () => {
   let out: string[], err: string[], io: Io, dir: string, socket: string;
   let stop: () => void, running: Promise<number>, daemon: SleeveDaemon | null, savedData: string | undefined;
 
-  async function startDaemon(options: Parameters<typeof daemonCommand>[0] = {}) {
+  async function startDaemon(options: Parameters<typeof daemonCommand>[0] = {}, extra: Partial<Parameters<typeof daemonCommand>[2]> = {}) {
     const fake = fakeFetch([{ match: /\/api\/get\?/, body: fixture('lrclib/get-death-cab-interior-decorator.json') }]);
     const stopped = new Promise<void>(resolve => { stop = resolve; });
     running = daemonCommand({ socket, port: '0', providers: 'lrclib', ...options }, io, {
       players: [fakePlayer('spotify', { playback: deathCab })], musicman: () => null, fetch: fake.fetch,
-      stop: stopped, listening: started => { daemon = started; }
+      stop: stopped, listening: started => { daemon = started; }, ...extra
     });
     await until(() => daemon !== null || err.some(line => line.startsWith('Error')));
   }
@@ -111,6 +112,28 @@ describe('sleeve daemon', () => {
   });
 
   describe('sleeve ctl', () => {
+    it('gives and sets a player\'s latency, which moves the position shown, and keeps it', async () => {
+      const saved: Array<[string, number]> = [];
+      await startDaemon({}, { config: { config: { latency: { spotify: 150 } }, problems: [] }, saveLatency: (player, ms) => saved.push([player, ms]) });
+      const client = (await DaemonClient.connect(socket))!;
+      try {
+        await until(() => client.mirror.current().playback !== null);
+        // Paused at 20 s, heard 150 ms late
+        expect(client.mirror.current().playback?.positionMs).to.equal(19_850);
+        expect(await ctlCommand('latency', [], { socket }, io)).to.equal(0);
+        expect(await ctlCommand('latency', ['+50'], { socket }, io)).to.equal(0);
+        expect(await ctlCommand('latency', ['mpd', '300'], { socket }, io)).to.equal(0);
+        expect(await ctlCommand('latency', ['-500'], { socket }, io)).to.equal(0);
+        expect(out).to.deep.equal(['spotify: latency 150 ms', 'spotify: latency 200 ms', 'mpd: latency 300 ms', 'spotify: latency 0 ms']);
+        expect(saved).to.deep.equal([['spotify', 200], ['mpd', 300], ['spotify', 0]]);
+        await until(() => client.mirror.current().playback?.positionMs === 20_000);
+      } finally {
+        client.close();
+      }
+      expect(() => parseLatencyArgs(['fast!'])).to.throw('Invalid latency: fast!');
+      expect(parseLatencyArgs(['200', 'mpd'])).to.deep.equal({ ms: 200, player: 'mpd' });
+    });
+
     it('nudges, sets and removes the offset, and lists and picks candidates', async () => {
       await startDaemon();
       expect(await ctlCommand('nudge', ['+100'], { socket }, io)).to.equal(0);
@@ -178,7 +201,7 @@ describe('sleeve daemon', () => {
     it('says when there is nothing to move, and refuses bad usage and a missing daemon', async () => {
       const failure = async (action: string, args: string[]) => (await ctlCommand(action, args, { socket }, io).catch(error => error)).message;
       expect(await failure('nudge', ['+100'])).to.equal(`sleeved is not running (nothing answers at ${socket})`);
-      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display)');
+      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)');
       expect(await failure('wrong', ['x'])).to.equal('Usage: sleeve ctl wrong');
       expect(await failure('nudge', [])).to.equal('Usage: sleeve ctl nudge <ms>');
       expect(await failure('refresh', ['x'])).to.equal('Usage: sleeve ctl refresh');

@@ -357,6 +357,21 @@ shifted LRC and says `pinned` / `offset -250ms` on stderr; `--json` gives the ly
 live in the same database as the stored answers, match tracks the same way, and are kept until reset;
 `sleeve cache clear` leaves them alone.
 
+When every track runs late on one player alike (Bluetooth, 150-250 ms; MPD's httpd or snapcast; a relay), set that
+player's output latency rather than offsetting each track: lines and words are shown that much later on top of the
+track's offset. It is kept per player (`mpd`, or an MPRIS name such as `spotify`) in
+`~/.config/sleeve/config.json`, read when sleeved starts, and tuned live:
+
+```sh
+sleeve ctl latency            # the playing player's: spotify: latency 0 ms
+sleeve ctl latency +50        # 50 ms later (-50: sooner), saved in config.json
+sleeve ctl latency 200 mpd    # set MPD's, playing or not
+```
+
+```json
+{ "latency": { "mpd": 200, "spotify": 0 } }
+```
+
 LRCLIB answers "server busy" (503) under load, mostly for lookups it has not cached, and stays busy for those
 for minutes; sleeve retries once after a second and then reports it (`sleeve tag` does not retry, see below).
 When LRCLIB says how long to wait (`Retry-After`, on a 503 or a 429 "Too many requests"), sleeve sends it nothing

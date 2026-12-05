@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.66.0] - 2026-12-05
+
+### Added
+
+- A fixed output latency per player (`mpd`, `spotify`, ...), for sound that reaches you late on every track alike
+  (Bluetooth, MPD's httpd, a relay): set in `config.json` (`"latency": {"mpd": 200}`) or live with `sleeve ctl latency
+  [ms | +ms | -ms] [player]`, which saves it there. Lines and words follow it on top of each track's offset; seeking
+  allows for it.
+- The `latency` command in the protocol.
+- sleeved and `sleeve now` warn about a config.json they cannot use, and go on without the bad fields.
+
 ## [0.65.0] - 2026-12-04
 
 ### Added

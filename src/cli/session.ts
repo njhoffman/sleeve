@@ -1,3 +1,4 @@
+import { readConfig, type SleeveConfig } from '../core/config.ts';
 import { PlayerHub } from '../players/hub.ts';
 import { MpdPlayer } from '../players/mpd.ts';
 import { MprisPlayer, NOT_PLAYERS, type MprisBus } from '../players/mpris.ts';
@@ -32,6 +33,8 @@ export interface SessionDeps {
   mprisBus?: () => Promise<MprisBus>;
   players?: Player[];
   fetch?: typeof fetch;
+  // config.json as read (by default from the file)
+  config?: { config: SleeveConfig; problems: string[] };
 }
 
 export interface OpenSession {
@@ -108,7 +111,10 @@ export async function openSession(options: SessionCliOptions, io: Io, deps: Sess
   }
   if (!players.length) throw new Error('No players: leave MPD or MPRIS on');
 
-  const hub = new PlayerHub(players);
+  // Settings made once: each player's output latency (config.json)
+  const settings = deps.config ?? readConfig();
+  for (const text of settings.problems) warn(io, text);
+  const hub = new PlayerHub(players, { latency: settings.config.latency ?? {} });
   const stores = openStores({ cache: options.cache !== false, prefs: options.prefs !== false });
   const session = new NowPlaying(hub, {
     providers,

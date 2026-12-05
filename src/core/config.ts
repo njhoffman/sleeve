@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -74,4 +74,25 @@ export function readConfig(file: string = configFile()): { config: SleeveConfig;
   }
   const parsed = parseConfig(text);
   return { config: parsed.config, problems: parsed.problems.map(problem => `${file}: ${problem}`) };
+}
+
+// Sets one player's latency in the settings file, keeping everything else in it (a file that is not a JSON object is
+// refused rather than replaced); 0 removes the entry
+export function saveLatency(player: string, ms: number, file: string = configFile()): void {
+  let raw: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${file} is not a JSON object; not changing it`);
+    raw = parsed as Record<string, unknown>;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error instanceof SyntaxError ? new Error(`${file} is not JSON; not changing it`) : error;
+  }
+  const latency = raw.latency && typeof raw.latency === 'object' && !Array.isArray(raw.latency) ? { ...raw.latency as Record<string, unknown> } : {};
+  if (ms) latency[player] = ms;
+  else delete latency[player];
+  raw.latency = latency;
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(raw, null, 2)}\n`);
+  renameSync(temporary, file);
 }

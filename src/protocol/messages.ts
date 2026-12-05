@@ -301,11 +301,15 @@ export interface StateCommand extends Command { type: 'state' }
 export interface SubscribeCommand extends Command { type: 'subscribe'; lines: boolean }
 // A page's sample of the playing track's cover (key: playback.track.key); the first for the track is kept and sent on
 export interface CoverColorsCommand extends Command { type: 'coverColors'; key: string; colors: CoverColors }
+// A player's output latency (the active player's without one): given with neither, set to ms, or moved by nudge; saved in
+// config.json. Replies with LatencyReply.
+export interface LatencyCommand extends Command { type: 'latency'; player?: string; ms?: number; nudge?: number }
+export interface LatencyReply { player: string; latencyMs: number }
 
 export type ClientCommand = NudgeCommand | OffsetCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand | CoverColorsCommand;
+  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found
@@ -342,6 +346,12 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   if (type === 'mark' && record.mark !== 'none' && record.mark !== 'instrumental') return failed('mark needs mark, none or instrumental');
   if (type === 'report' && record.kind !== 'wrong' && record.kind !== 'mistimed') return failed('report needs kind, wrong or mistimed');
   if (type === 'seek' && (!Number.isInteger(record.ms) || (record.ms as number) < 0)) return failed('seek needs ms, whole milliseconds, not negative');
+  if (type === 'latency') {
+    if (record.player !== undefined && (typeof record.player !== 'string' || !record.player)) return failed('latency\'s player must be a name');
+    if (record.ms !== undefined && (!Number.isInteger(record.ms) || (record.ms as number) < 0)) return failed('latency\'s ms must be whole milliseconds, not negative');
+    if (record.nudge !== undefined && !Number.isInteger(record.nudge)) return failed('latency\'s nudge must be whole milliseconds');
+    if (record.ms !== undefined && record.nudge !== undefined) return failed('latency takes ms or nudge, not both');
+  }
   if (type === 'display') {
     if (record.instance !== undefined && (typeof record.instance !== 'string' || !record.instance || record.instance === '__proto__')) return failed('display needs instance to be a name');
     if (record.preset !== undefined && !(NOW_PRESETS as readonly unknown[]).includes(record.preset)) return failed(`display needs preset to be ${NOW_PRESETS.join(', ')}`);

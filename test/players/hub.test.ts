@@ -38,6 +38,23 @@ describe('PlayerHub', () => {
     await hub.close();
     expect(mpd.closed && spotify.closed).to.equal(true);
   });
+
+  it('moves the active playback back by its player\'s latency, and passes a change of it on', async () => {
+    const mpd = fakePlayer('mpd');
+    const hub = new PlayerHub([mpd], { latency: { mpd: 200, spotify: 50 } });
+    const seen: Array<number | null> = [];
+    hub.onChange(active => seen.push(active?.positionMs ?? null));
+    hub.start();
+    mpd.set(playback('mpd', 'playing'));
+    expect(hub.active()?.positionMs).to.equal(800);
+    expect(hub.activePlayer()).to.equal('mpd');
+    hub.setLatency('mpd', 0);
+    // Another player's: nothing to pass on
+    hub.setLatency('spotify', 100);
+    expect(seen).to.deep.equal([800, 1000]);
+    expect(hub.latency('spotify')).to.equal(100);
+    await hub.close();
+  });
 });
 
 describe('positionAt', () => {
