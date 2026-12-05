@@ -321,7 +321,13 @@ bindsym $mod+equal exec --no-startup-id sleeve ctl nudge +100
 bindsym $mod+minus exec --no-startup-id sleeve ctl nudge -100
 bindsym $mod+0     exec --no-startup-id sleeve ctl offset 0
 bindsym $mod+r     exec --no-startup-id sleeve ctl refresh
+bindsym $mod+space exec --no-startup-id sleeve ctl tap
 ```
+
+`sleeve ctl tap` (and Space in the window), pressed as a line or word starts in the song, moves the lyrics so the start
+shown nearest that moment lands on it, and saves the offset for the track: one press instead of many 100 ms nudges.
+It counts from when the key was pressed, not from when the command reached sleeved, and finds nothing more than 10 s
+away.
 
 `sleeve ctl candidates` lists every provider's lyrics for what plays, numbered, and `sleeve ctl pick 2` (or
 `pick provider:id`) shows one of them from then on. `sleeve ctl mark none` (or `instrumental`) says none of them is

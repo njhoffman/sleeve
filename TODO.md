@@ -632,8 +632,11 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       `--latency MS` per player or overall, or read the sink's latency from PulseAudio or PipeWire.
       Done in 0.66.0: per player in config.json, `PlayerHub` moves the active position back by it, `sleeve ctl latency`
       (protocol `latency`) tunes and saves it. Not done: reading the sink's latency from PulseAudio or PipeWire.
-- [ ] **Tap to sync.** (p3) [feature] A key in the window and `sleeve ctl tap`, pressed when the current line or word
+- [x] **Tap to sync.** (p3) [feature] A key in the window and `sleeve ctl tap`, pressed when the current line or word
       starts, sets the track's offset from the difference: quicker than 100 ms nudges, and precise with word times.
+      Done in 0.68.0: the `tap` command (`at`: the press on sleeved's clock), `tapOffset` (nearest start within 10 s),
+      Space in the window, `sleeve ctl tap` (from Node's time origin). The nearest start can be the wrong one when the
+      lyrics are off by more than half the gap between lines; a nudge or a second tap fixes that.
 - [ ] **Wildcard MPRIS names.** (p3) [feature] `--mpris firefox*` or `chromium*` for instance-suffixed bus names
       (`org.mpris.MediaPlayer2.firefox.instance_1_88`) that change every run; goes with the newest-playing choice.
 - [ ] **A sync readout.** (p3) [feature] Each player's last resync error (sampled against interpolated position) and

@@ -28,6 +28,9 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"latency","player":"mpd","ms":200}')).to.deep.equal({ command: { type: 'latency', player: 'mpd', ms: 200 } });
     expect(parseCommand('{"type":"latency","ms":-1}')).to.deep.equal({ error: 'latency\'s ms must be whole milliseconds, not negative' });
     expect(parseCommand('{"type":"latency","ms":1,"nudge":1}')).to.deep.equal({ error: 'latency takes ms or nudge, not both' });
+    expect(parseCommand('{"type":"tap"}')).to.deep.equal({ command: { type: 'tap' } });
+    expect(parseCommand('{"type":"tap","at":1764900000000}')).to.deep.equal({ command: { type: 'tap', at: 1764900000000 } });
+    expect(parseCommand('{"type":"tap","at":"now"}')).to.deep.equal({ error: 'tap\'s at must be whole milliseconds of the wall clock' });
     expect(parseCommand('{"type":"report","kind":"bad"}')).to.deep.equal({ error: 'report needs kind, wrong or mistimed' });
   });
 

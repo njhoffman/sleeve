@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricLine, LyricsResult } from '../../src/core/types.ts';
-import { ESTIMATE, MAX_MS_PER_CHAR, wordAt, wordFill, wordRows, wordTexts, wordTimings } from '../../src/now/lines.ts';
+import { ESTIMATE, MAX_MS_PER_CHAR, tapOffset, wordAt, wordFill, wordRows, wordTexts, wordTimings } from '../../src/now/lines.ts';
 
 const worded: LyricLine = {
   time: 1000, text: 'Hello big world',
@@ -91,6 +91,26 @@ describe('word timing', () => {
     expect(rows[2].start).to.equal(3100);
     expect(wordRows({ ...result, best: { ...best, lyrics: { ...best.lyrics, synced: false } } })).to.deep.equal([]);
     expect(wordRows(null)).to.deep.equal([]);
+  });
+
+  it('takes a tap for the line or word start shown nearest, and gives the offset that puts it there', () => {
+    const lines: LyricLine[] = [
+      { time: 10_000, text: 'first line' },
+      { time: 20_000, text: 'with words', words: [{ time: 20_000, text: 'with ' }, { time: 21_000, text: 'words' }] },
+      { time: 25_000, text: ' ' },
+      { time: 40_000, text: 'last' }
+    ];
+    const best = { provider: 'p', id: '1', track: { artist: 'A', title: 'T' }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null }, lyrics: { synced: true, instrumental: false, lines } };
+    const result: LyricsResult = { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 };
+    expect(tapOffset(result, 10_400)).to.deep.equal({ offsetMs: 400, line: 'first line' });
+    // A word's start, not only the line's; the blank line offers none
+    expect(tapOffset(result, 21_300)).to.deep.equal({ offsetMs: 300, line: 'with words', word: 'words' });
+    expect(tapOffset(result, 26_000)).to.deep.include({ line: 'with words', word: 'words', offsetMs: 5000 });
+    // Shown with the offset: an early tap moves the lyrics earlier still
+    expect(tapOffset({ ...result, offsetMs: 2000 }, 11_700)).to.deep.equal({ offsetMs: 1700, line: 'first line' });
+    // Nothing near enough, or nothing synced
+    expect(tapOffset(result, 55_000)).to.equal(null);
+    expect(tapOffset({ ...result, best: { ...best, lyrics: { ...best.lyrics, synced: false } } }, 10_000)).to.equal(null);
   });
 
   it('names the word being sung from the line\'s own word times, kept through the gap after it', () => {

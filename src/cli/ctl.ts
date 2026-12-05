@@ -2,7 +2,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type ReportReply } from '../protocol/messages.ts';
+import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 
@@ -73,9 +73,9 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'nudge': case 'offset': needs(1, '<ms>'); break;
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
-    case 'unpick': case 'wrong': case 'mistimed': case 'unreport': case 'refresh': case 'candidates': case 'display': needs(0, ''); break;
+    case 'unpick': case 'wrong': case 'mistimed': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
-    default: throw new Error(`Unknown action: ${action} (nudge, offset, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)`);
+    default: throw new Error(`Unknown action: ${action} (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)`);
   }
   const latency = action === 'latency' ? parseLatencyArgs(args) : null;
   const ms = action === 'nudge' || action === 'offset' ? parseOffset(args[0]) : 0;
@@ -90,6 +90,14 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         const data = await send(client, { type: action, ms }, io) as { offsetMs: number } | undefined;
         if (!data) return 1;
         done(io, data.offsetMs ? `Offset ${formatOffset(data.offsetMs)}` : 'Offset removed');
+        return 0;
+      }
+      case 'tap': {
+        // Pressed when this process started (Node's time origin), not when it got through to sleeved
+        const at = Math.round(performance.timeOrigin + client.mirror.skew);
+        const data = await send(client, { type: 'tap', at }, io) as TapReply | undefined;
+        if (!data) return 1;
+        done(io, `${data.offsetMs ? `Offset ${formatOffset(data.offsetMs)}` : 'Offset removed'}: ${data.word ? `"${data.word}" in ` : ''}"${data.line}" starts here`);
         return 0;
       }
       case 'latency': {

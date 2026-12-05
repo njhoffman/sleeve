@@ -7,7 +7,7 @@ import { positionAt } from '../players/clock.ts';
 import type { PlaybackSource } from '../players/hub.ts';
 import type { MusicmanLibrary } from '../players/musicman.ts';
 import { Listeners, type Playback, type PlayingTrack } from '../players/types.ts';
-import { lineAt, type CurrentLine } from './lines.ts';
+import { lineAt, tapOffset, type CurrentLine, type Tapped } from './lines.ts';
 import type { NowState } from './state.ts';
 
 export { lineAt, nextLineTime, type CurrentLine } from './lines.ts';
@@ -417,6 +417,14 @@ export class NowPlaying {
   nudge(deltaMs: number): number | null {
     const offsetMs = this.state.result?.best ? this.state.result.offsetMs + deltaMs : null;
     return offsetMs === null ? null : this.setOffset(offsetMs);
+  }
+
+  // Tap to sync (tapOffset): the offset that puts the line or word start nearest the position at `now` (monotonic) there,
+  // set and remembered as setOffset does; null without lyrics or a start near enough
+  tap(now?: number): Tapped | null {
+    const tapped = tapOffset(this.state.result, this.position(now));
+    if (!tapped || this.setOffset(tapped.offsetMs) === null) return null;
+    return tapped;
   }
 
   // Sets the offset for the lyrics shown (0 removes it) and remembers it for the track; null when there are no

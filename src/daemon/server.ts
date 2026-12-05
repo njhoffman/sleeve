@@ -11,8 +11,8 @@ import { monotonic, positionAt } from '../players/clock.ts';
 import type { LatencyControl } from '../players/hub.ts';
 import type { Playback } from '../players/types.ts';
 import {
-  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, type ClientCommand, type CoverMessage, type DisplayChange, type Displays, type LyricsMessage,
-  type LatencyReply, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type WireLine, type WirePlayback
+  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DisplayChange, type Displays, type LyricsMessage,
+  type LatencyReply, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type TapReply, type WireLine, type WirePlayback
 } from '../protocol/messages.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from './paths.ts';
 
@@ -27,7 +27,7 @@ import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions 
 // hello, then the playback, lyrics and players messages, then every change as it happens; see
 // src/protocol/messages.ts and docs/protocol.md.
 
-export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates'>
+export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'tap' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates'>
   & Partial<Pick<NowPlaying, 'prefetching'>>;
 
 export interface DaemonOptions {
@@ -335,6 +335,20 @@ export class SleeveDaemon {
       }
       case 'seek':
         return { data: { positionMs: await this.session.seek(command.ms) } };
+      case 'tap': {
+        // The press as a monotonic time: a client's at (its clock moved to ours) stands for when it was pressed, before
+        // a command took its time to start and connect
+        const age = command.at !== undefined ? Date.now() - command.at : 0;
+        if (age > TAP_MAX_AGE_MS) throw new Error('That tap is too old');
+        const tapped = this.session.tap(monotonic() - Math.max(0, age));
+        if (!tapped) {
+          const { result, loading } = this.session.current();
+          throw new Error(loading ? 'Still looking up lyrics' : !result?.best ? 'No lyrics to move' : !result.best.lyrics.synced ? 'These lyrics have no times' : 'No line starts near here');
+        }
+        this.log(`tap: offset ${tapped.offsetMs} ms`);
+        const data: TapReply = tapped;
+        return { data };
+      }
       case 'latency': {
         const control = this.options.latency;
         if (!control) throw new Error('This sleeved has no players to set a latency for');

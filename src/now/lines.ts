@@ -160,6 +160,35 @@ export function wordRows(result: LyricsResult | null, shape: EstimateShape = EST
   });
 }
 
+// Tap to sync: pressed as a line or word starts in the song, the start shown nearest positionMs (the offset applied) is
+// taken as the one meant, and the offset that puts it there is the answer. Lines with word times offer their words'
+// starts, the rest their own. null without synced lyrics, or with no start within TAP_WINDOW_MS.
+export const TAP_WINDOW_MS = 10_000;
+
+export interface Tapped {
+  offsetMs: number;
+  // The line taken, and the word when it was one
+  line: string;
+  word?: string;
+}
+
+export function tapOffset(result: LyricsResult | null, positionMs: number, windowMs = TAP_WINDOW_MS): Tapped | null {
+  const lyrics = result?.best?.lyrics;
+  if (!lyrics?.synced) return null;
+  const offset = result!.offsetMs;
+  let nearest: { time: number; line: string; word?: string; distance: number } | null = null;
+  for (const line of lyrics.lines) {
+    if (line.time === null || !line.text.trim()) continue;
+    const starts = line.words?.length ? line.words.map(word => ({ time: word.time, word: word.text.trim() })) : [{ time: line.time }];
+    for (const start of starts) {
+      const distance = Math.abs(start.time + offset - positionMs);
+      if (!nearest || distance < nearest.distance) nearest = { ...start, line: line.text.trim(), distance };
+    }
+  }
+  if (!nearest || nearest.distance > windowMs) return null;
+  return { offsetMs: Math.round(positionMs - nearest.time), line: nearest.line, ...(nearest.word ? { word: nearest.word } : {}) };
+}
+
 // How much of a word is sung at positionMs: 0 before it starts, 1 once it ends
 export function wordFill(word: WordTiming, positionMs: number): number {
   if (positionMs >= word.end) return 1;

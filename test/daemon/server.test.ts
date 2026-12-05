@@ -132,6 +132,30 @@ describe('sleeved', () => {
     expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', trackKey: 'k2', loading: false, result: answer });
   });
 
+  it('sets the offset from a tap at the moment it was pressed, and refuses one too old or with nothing near', async () => {
+    answer = { ...answer, best: candidate('lrclib', '1', [100_000, 149_000, 170_000]) };
+    await start();
+    const client = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`);
+    closers.push(() => client.close());
+    await client.next(message => message.type === 'players');
+    // Pressed a second ago, at about 149 s: line 1 starts there, so next to nothing moves (a second, without at)
+    client.send({ type: 'tap', at: Date.now() - 1000, id: 1 });
+    const reply = await client.next(message => message.type === 'reply');
+    expect(reply).to.deep.include({ type: 'reply', id: 1, ok: true });
+    const data = (reply as { data: { offsetMs: number; line: string } }).data;
+    expect(data.line).to.equal('line 1');
+    expect(data.offsetMs).to.be.within(0, elapsed());
+    expect(prefs.get({ artist: 'A', title: 'T', durationMs: 200_000 })?.offset?.ms ?? 0).to.equal(data.offsetMs);
+
+    client.send({ type: 'tap', at: Date.now() - 60_000, id: 2 });
+    expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 2, ok: false, error: 'That tap is too old' });
+    // Nothing starts within 10 s of 190 s
+    player.set(playing(190_000));
+    await client.next(message => message.type === 'playback');
+    client.send({ type: 'tap', id: 3 });
+    expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 3, ok: false, error: 'No line starts near here' });
+  });
+
   it('answers commands, sending only the offset after a nudge', async () => {
     await start();
     const client = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`);

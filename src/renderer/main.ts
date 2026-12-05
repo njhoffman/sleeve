@@ -4,7 +4,7 @@ import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
-import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply } from '../protocol/messages.ts';
+import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
@@ -864,6 +864,17 @@ async function nudge(command: { type: 'nudge'; ms: number } | { type: 'offset'; 
   if (!reply.ok) showToast(reply.error ?? 'Failed');
 }
 
+// Tap to sync: pressed now, on sleeved's clock, so the time to get there does not count
+async function tap(): Promise<void> {
+  const reply = await connection.send({ type: 'tap', at: Math.round(Date.now() + connection.mirror.skew) });
+  if (!reply.ok) {
+    showToast(reply.error ?? 'Failed');
+    return;
+  }
+  const { offsetMs, line, word } = reply.data as TapReply;
+  showToast(`${offsetMs ? `Offset ${formatOffset(offsetMs)}` : 'Offset removed'}: ${word ? `"${word}"` : `"${line}"`} starts here`);
+}
+
 function showEntries(list: CandidateEntry[]): void {
   entries = list.slice(0, 9);
   candidateList.replaceChildren(...entries.map(entry => {
@@ -949,6 +960,7 @@ document.addEventListener('keydown', event => {
   if (key === '+' || key === '=') void nudge({ type: 'nudge', ms: NUDGE_MS });
   else if (key === '-' || key === '_') void nudge({ type: 'nudge', ms: -NUDGE_MS });
   else if (key === '0') void nudge({ type: 'offset', ms: 0 });
+  else if (key === ' ') void tap();
   else if (key === 'p') void openPicker();
   else if (key === 'x') void reportShown('wrong');
   else if (key === 't') void reportShown('mistimed');

@@ -311,11 +311,18 @@ export interface CoverColorsCommand extends Command { type: 'coverColors'; key: 
 // config.json. Replies with LatencyReply.
 export interface LatencyCommand extends Command { type: 'latency'; player?: string; ms?: number; nudge?: number }
 export interface LatencyReply { player: string; latencyMs: number }
+// Tap to sync: pressed as a line or word starts in the song, at `at` (the daemon's wall clock, ms; when it arrives
+// without). The start shown nearest that moment is taken as the one meant, and the offset set to put it there. Replies
+// with TapReply.
+export interface TapCommand extends Command { type: 'tap'; at?: number }
+export interface TapReply { offsetMs: number; line: string; word?: string }
+// How far back a tap's `at` may be; older ones are refused
+export const TAP_MAX_AGE_MS = 10_000;
 
 export type ClientCommand = NudgeCommand | OffsetCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand;
+  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found
@@ -352,6 +359,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   if (type === 'mark' && record.mark !== 'none' && record.mark !== 'instrumental') return failed('mark needs mark, none or instrumental');
   if (type === 'report' && record.kind !== 'wrong' && record.kind !== 'mistimed') return failed('report needs kind, wrong or mistimed');
   if (type === 'seek' && (!Number.isInteger(record.ms) || (record.ms as number) < 0)) return failed('seek needs ms, whole milliseconds, not negative');
+  if (type === 'tap' && record.at !== undefined && (!Number.isInteger(record.at) || (record.at as number) < 0)) return failed('tap\'s at must be whole milliseconds of the wall clock');
   if (type === 'latency') {
     if (record.player !== undefined && (typeof record.player !== 'string' || !record.player)) return failed('latency\'s player must be a name');
     if (record.ms !== undefined && (!Number.isInteger(record.ms) || (record.ms as number) < 0)) return failed('latency\'s ms must be whole milliseconds, not negative');

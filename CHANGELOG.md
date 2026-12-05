@@ -18,6 +18,9 @@ All notable changes to sleeve are recorded here. The format follows
 - `sleeve lyrics --words` prints one row per word (start and end in ms with the offset applied, the line, whether the
   times are the source's own or estimated, the word), as TSV or, with `--json`, a JSON array, for checking timing
   against the audio.
+- Tap to sync: Space in the window, or `sleeve ctl tap`, pressed as a line or word starts in the song, sets the
+  offset that puts it there (the start shown nearest the press, within 10 s), saved for the track like a nudge. A `tap`
+  command in the protocol.
 
 ## [0.67.2] - 2026-12-05
 
