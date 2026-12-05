@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.70.0] - 2026-12-05
+
 ### Added
 
 - A count-in: after 5 s or more without singing (a break, or a song's start), three dots over the next line fill in
