@@ -248,11 +248,11 @@ describe('LRCLIB provider', () => {
       const lines = wordSyncedLines(lyricsfile, [blank(0), { time: 1000, text: 'One two' }, blank(1200), blank(3000), blank(3100), { time: 9000, text: '(spoken)' }, blank(20000)]);
       expect(lines).to.deep.equal([
         blank(0),
-        { time: 1000, text: 'One two', words: [{ time: 1000, text: 'One ' }, { time: 1500, text: 'two' }] },
+        { time: 1000, text: 'One two', words: [{ time: 1000, text: 'One ' }, { time: 1500, text: 'two' }], end: 1500 },
         // 1.2 s is before the line's last word: left out; one blank is enough
         blank(3000),
         { time: 9000, text: '(spoken)' },
-        { time: 12000, text: "It's three", words: [{ time: 12000, text: "It's " }, { time: 12400, text: 'three' }] },
+        { time: 12000, text: "It's three", words: [{ time: 12000, text: "It's " }, { time: 12400, text: 'three' }], end: 12400 },
         blank(20000)
       ]);
     });

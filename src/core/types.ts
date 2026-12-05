@@ -12,6 +12,9 @@ export interface LyricLine {
   time: number | null;
   text: string;
   words?: LyricWord[];
+  // When the line's singing ends, in ms from the start of the track, when the source says (richsync, LRCLIB's
+  // lyricsfile, enhanced LRC's closing time): the last word ends there rather than at the next line
+  end?: number;
   translation?: string;
 }
 

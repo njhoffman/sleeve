@@ -66,6 +66,12 @@ describe('overlayWords', () => {
     for (const line of out.lines.filter(line => line.words)) expect(line.words!.map(word => word.text).join('')).to.equal(line.text);
   });
 
+  it('carries the source line\'s end over, shifted like its words', () => {
+    const out = overlayWords(lyrics([{ time: 1_500, text: 'one two' }]), lyrics([{ ...timed(1_000, 'one two', 500), end: 4_000 }]))!;
+    expect(out.lines[0]).to.deep.include({ end: 4_500 });
+    expect(out.lines[0].words!.map(word => word.time)).to.deep.equal([1_500, 2_000]);
+  });
+
   it('spreads words after the last timed one up to the next line', () => {
     const out = overlayWords(lyrics([{ time: 1_000, text: 'one two extra words' }, { time: 4_000, text: 'next' }]), lyrics([timed(1_000, 'one two', 500), timed(4_000, 'next')]))!;
     expect(out.lines[0].words!.map(word => word.time)).to.deep.equal([1_000, 1_500, 2_333, 3_167]);

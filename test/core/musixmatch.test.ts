@@ -92,21 +92,23 @@ describe('Musixmatch provider', () => {
     await provider.search(query, down.context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.match(/^Musixmatch answered 503/));
   });
 
-  it('joins the spaces to the words before them and marks long gaps with a blank line', () => {
+  it('joins spaces and punctuation to the words, ends each line at its te, and marks long gaps with a blank line', () => {
     const line = (ts: number, te: number, pieces: Array<[string, number]>): RichsyncLine => ({ ts, te, x: pieces.map(([c]) => c).join(''), l: pieces.map(([c, o]) => ({ c, o })) });
     const lines = richsyncLines([
       line(1, 2, [['One', 0], [' ', 0.4], ['two', 0.5], [',', 0.9]]),
       line(2.5, 3, [['three', 0]]),
       line(3 + BREAK_MS / 1000, 9, [['four', 0], [' ', 0.2]]),
-      line(9.5, 10, [])
+      line(9.5, 10, []),
+      line(11, 13, [['(', 0], ['ooh', 0.1], [')', 0.6], [' ', 0.7], ['don', 1], ["'", 1.2], ['t', 1.3], [' ', 1.4], ['go', 1.5]])
     ]);
     expect(lines).to.deep.equal([
-      { time: 1000, text: 'One two,', words: [{ time: 1000, text: 'One ' }, { time: 1500, text: 'two' }, { time: 1900, text: ',' }] },
-      { time: 2500, text: 'three', words: [{ time: 2500, text: 'three' }] },
+      { time: 1000, text: 'One two,', words: [{ time: 1000, text: 'One ' }, { time: 1500, text: 'two,' }], end: 2000 },
+      { time: 2500, text: 'three', words: [{ time: 2500, text: 'three' }], end: 3000 },
       { time: 3000, text: '' },
-      { time: 7000, text: 'four', words: [{ time: 7000, text: 'four' }] },
+      { time: 7000, text: 'four', words: [{ time: 7000, text: 'four' }], end: 9000 },
       { time: 9500, text: '' },
-      { time: 10000, text: '' }
+      { time: 11000, text: "(ooh) don't go", words: [{ time: 11100, text: '(ooh) ' }, { time: 12000, text: "don't " }, { time: 12500, text: 'go' }], end: 13000 },
+      { time: 13000, text: '' }
     ]);
   });
 

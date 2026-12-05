@@ -64,20 +64,30 @@ export function trackOf(track: MusixmatchTrack): MatchedTrack {
   };
 }
 
-// Richsync lines as lyrics with word times: a piece with no letters (the spaces between words) joins the word before it,
-// so the words concatenated are the line's text; a blank line marks each gap of BREAK_MS or more
+// Richsync lines as lyrics with word times. A piece with no letters or digits (the spaces, punctuation, the parts of
+// "don", "'", "t" between the letters) joins the word before it, or the next when it leads ("(" before "ooh"); a piece
+// that follows another without a space joins it too, so a word is what was sung between spaces. The words concatenated
+// are the line's text; the line ends at its `te`; a blank line marks each gap of BREAK_MS or more.
 export function richsyncLines(body: RichsyncLine[]): LyricLine[] {
   const lines: LyricLine[] = [];
   body.forEach((line, at) => {
     const start = Math.round(line.ts * 1000);
     const words: LyricWord[] = [];
+    let lead = '';
     for (const piece of line.l ?? []) {
-      if (!piece.c.trim() && words.length) words[words.length - 1].text += piece.c;
-      else if (piece.c.trim()) words.push({ time: Math.round((line.ts + piece.o) * 1000), text: piece.c });
+      const spoken = /[\p{L}\p{N}]/u.test(piece.c);
+      const last = words[words.length - 1];
+      if (!spoken && !last) lead += piece.c.trimStart();
+      else if (!spoken || (last && !/\s$/.test(last.text))) last.text += piece.c;
+      else {
+        words.push({ time: Math.round((line.ts + piece.o) * 1000), text: lead + piece.c });
+        lead = '';
+      }
     }
     if (words.length) {
       words[words.length - 1].text = words[words.length - 1].text.trimEnd();
-      lines.push({ time: start, text: words.map(word => word.text).join(''), words });
+      const end = Math.round(line.te * 1000);
+      lines.push({ time: start, text: words.map(word => word.text).join(''), words, ...(end >= words[words.length - 1].time ? { end } : {}) });
     } else {
       lines.push({ time: start, text: line.x.trim() });
     }

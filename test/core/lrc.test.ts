@@ -32,8 +32,12 @@ describe('LRC', () => {
     const syllables = parseLrc('[00:10.00]<00:10.00>Hel<00:10.20>lo <00:10.60>there');
     expect(syllables.lines[0].text).to.equal('Hello there');
     expect(syllables.lines[0].words).to.deep.equal([{ time: 10000, text: 'Hel' }, { time: 10200, text: 'lo ' }, { time: 10600, text: 'there' }]);
+    // A closing time with no text after it is when the line ends, and is written back
     const before = parseLrc('[00:10.00]<00:10.00>One<00:10.50>   two <00:11.00> ');
-    expect(before.lines[0]).to.deep.equal({ time: 10000, text: 'One two', words: [{ time: 10000, text: 'One ' }, { time: 10500, text: 'two' }] });
+    expect(before.lines[0]).to.deep.equal({ time: 10000, text: 'One two', words: [{ time: 10000, text: 'One ' }, { time: 10500, text: 'two' }], end: 11000 });
+    expect(formatLrc(before)).to.equal('[00:10.00]<00:10.00>One <00:10.50>two<00:11.00>');
+    expect(formatLrc(before, { words: false })).to.equal('[00:10.00]One two');
+    expect(parseLrc('[00:10.00]<00:10.00>One <00:10.50>two').lines[0].end).to.equal(undefined);
   });
 
   it('starts text before the first word time at the line time', () => {

@@ -96,7 +96,10 @@ key alone, `playback.track.key`: read that rather than cutting `key` at a colon,
 (an MPRIS bus name). `track` is
 `{ key, artist, title, album?, durationMs?, file?, spotifyId? }`. `result` is the lookup's `LyricsResult`
 (`src/core/types.ts`): `best` (the candidate shown, with `lyrics.lines[]` of `{ time, text, words? }`),
-`candidates`, `rejected`, `errors`, `pinned` and `offsetMs`. A candidate whose word times came from another (laid over
+`candidates`, `rejected`, `errors`, `pinned` and `offsetMs`. Times are ms from the start of the track, before
+`offsetMs`. A line's `words` are `{ time, text }`, each word's text up to the next word (its space included), so joined
+they are the line's `text`; `end` (since 0.62.0) is when the line's singing ends, when the source says, and the last
+word ends there. A candidate whose word times came from another (laid over
 its lines, since 0.61.0) names it in `wordsFrom: { provider, id? }`. Lyrics are as the provider gave them; apply
 `offsetMs` (positive: later) when showing them. While a pick or refresh reloads, `lyrics` comes with
 `loading: true` and the old `result`, so a display keeps what it shows. A lookup sends what the first providers

@@ -77,7 +77,7 @@ export function wordSyncedLines(lyricsfile: string, synced: LyricLine[] = []): L
   if (!Array.isArray(items)) return null;
   const lines: LyricLine[] = [];
   for (const item of items) {
-    const { text, start_ms: start, words } = (item ?? {}) as Record<string, unknown>;
+    const { text, start_ms: start, end_ms: end, words } = (item ?? {}) as Record<string, unknown>;
     if (!isMs(start)) return null;
     const timed = Array.isArray(words)
       ? words.map(word => (word ?? {}) as Record<string, unknown>)
@@ -86,7 +86,7 @@ export function wordSyncedLines(lyricsfile: string, synced: LyricLine[] = []): L
       : [];
     if (timed.length) {
       timed[timed.length - 1].text = timed[timed.length - 1].text.trimEnd();
-      lines.push({ time: start, text: timed.map(word => word.text).join(''), words: timed });
+      lines.push({ time: start, text: timed.map(word => word.text).join(''), words: timed, ...(isMs(end) && end >= timed[timed.length - 1].time ? { end } : {}) });
     } else {
       lines.push({ time: start, text: typeof text === 'string' ? text : String(text ?? '') });
     }

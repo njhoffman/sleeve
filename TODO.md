@@ -441,10 +441,13 @@ out of the words once they are there.
       fetched once are lost for the file. Keep plain LRC in `USLT` for players, and put the words where sleeve reads
       them back: a `SYLT` frame, a `TXXX:LYRICS_WORDS` field, or only sleeve.db. Any new frame goes into musicman's
       contract first (its `docs/09-contract.md`).
-- [ ] **Line ends.** (p2) [feature] A word ends where the next begins, and a line's last word where the next line
+- [x] **Line ends.** (p2) [feature] A word ends where the next begins, and a line's last word where the next line
       starts, so a held last note fills too slowly and a line before a break fills across the whole silence. Richsync
       (`te`) and the lyricsfile (`end_ms`) both give each line's end: carry it as `end` on `LyricLine` (protocol and
       `docs/protocol.md` with it) and end the last word there; use it for when a line goes dim, too.
+      Done in 0.62.0: `LyricLine.end` from richsync `te`, the lyricsfile's `end_ms` and enhanced LRC's closing time (written
+      back by `formatLrc`), carried by the overlay; `wordTimings` ends the last word (or an estimate) there. Not done: a
+      line going dim at its end; the blank lines at breaks (richsync, LRC) already cover the long gaps.
 - [ ] **Words a little wrong, lines right.** (p3) [feature] Reporting `mistimed` (`t`) drops the whole lyrics' timing.
       A third kind, `words`, would keep the lines and their times and drop only the word times (back to whole lines
       or `?words=estimate`), for sources whose words drift.
@@ -478,20 +481,23 @@ out of the words once they are there.
       `parseLrc` sorts; these do not, while `lineAt` stops at the first later line and blank insertion uses
       `findIndex`: times [5000, 4000, 6000] at 4500 show nothing current. Sort stably in both. Mechanics reproduced;
       whether either source sends them out of order is unknown.
-- [ ] **Richsync punctuation becomes separately timed words.** (p3) [bug] `musixmatch.ts:66-75`
+- [x] **Richsync punctuation becomes separately timed words.** (p3) [bug] `musixmatch.ts:66-75`
       The comment says a piece without letters joins the word before, but only whitespace does: "don", "'", "t", ","
       give four words where one was sung, which throws off word counts for the count-in, `pop`/`word` styles and
       harmonic. Join pieces without `\p{L}\p{N}` to the previous word (or the next, for a leading "(" or quote). Also
       document `words` in docs/protocol.md:98: `{ time, text }`, ms from the track start, `offsetMs` applies to them,
       and joined they equal the line text, which clients rely on.
+      Done in 0.62.0: a piece without letters joins the word before (a leading one the next), and a piece right after
+      another without a space joins it; `words` and `end` documented in docs/protocol.md.
 - [ ] **The extra LRCLIB search is wasted in `sleeve tag`.** (p3) [perf] `lrclib.ts:236-246`
       Every get hit without word times now makes a second, serial /search (about 85 a minute), doubling a library-wide
       tag run's LRCLIB time, while the tagger writes `words: false`. Also :236 skips the search whenever
       `hasWordSync`, even when `wordSyncedLines` returned null. A `words: false` hint for tag runs (until "Tags drop the
       word times"), and test the parsed lines rather than the flag.
-- [ ] **Keep enhanced LRC's end tag.** (p3) [feature] `parseWords` (`src/core/lrc.ts`) drops a trailing `<mm:ss.xx>`
+- [x] **Keep enhanced LRC's end tag.** (p3) [feature] `parseWords` (`src/core/lrc.ts`) drops a trailing `<mm:ss.xx>`
       with no text, which enhanced (A2) LRC uses for the last word's end, and `formatLrc` never writes one: reading it
       into the planned `end` (Line ends, above) and writing it lets sidecar files carry line ends without a new format.
+      Done in 0.62.0 with Line ends.
 
 ### Display
 

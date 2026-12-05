@@ -23,6 +23,17 @@ describe('word timing', () => {
     expect(wordTimings(worded, 0, null)[2].end).to.equal(2250 + 5 * MAX_MS_PER_CHAR);
   });
 
+  it('ends the last word, or the estimate, where the line says it ends, but never past the next line', () => {
+    const held = { ...worded, end: 6000 };
+    // A held note: far past the length cap
+    expect(wordTimings(held, 0, 60_000)[2]).to.deep.equal({ text: 'world', start: 2250, end: 6000 });
+    expect(wordTimings(held, 0, null)[2].end).to.equal(6000);
+    expect(wordTimings(held, 500, 60_000)[2].end).to.equal(6500);
+    expect(wordTimings(held, 0, 4000)[2].end).to.equal(4000);
+    const estimated = wordTimings({ ...plain, end: (plain.time ?? 0) + 1000 }, 0, 60_000);
+    expect(estimated.at(-1)!.end).to.equal((plain.time ?? 0) + 1000);
+  });
+
   it('applies the offset to word times', () => {
     expect(wordTimings(worded, -200, 2400).map(word => [word.start, word.end])).to.deep.equal([[800, 1300], [1300, 2050], [2050, 2400]]);
   });

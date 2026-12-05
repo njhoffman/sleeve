@@ -17,8 +17,9 @@ function toMs(minutes: string, seconds: string, fraction: string | undefined): n
 
 // A line's enhanced word times. Each word keeps the space that follows it (one, however much there was), so
 // syllables ("<00:10.00>Hel<00:10.20>lo") join back into "Hello" and the words concatenated are the line's text.
-// Text before the first word time starts at the line's own time.
-function parseWords(text: string, lineTime: number, offset: number): { text: string; words?: LyricWord[] } {
+// Text before the first word time starts at the line's own time. A last time with no text after it (enhanced LRC's
+// closing "<mm:ss.xx>") is when the line ends.
+function parseWords(text: string, lineTime: number, offset: number): { text: string; words?: LyricWord[]; end?: number } {
   const marks = [...text.matchAll(WORD)];
   if (!marks.length) return { text: text.trim() };
   const pieces: { time: number; text: string }[] = [];
@@ -39,7 +40,10 @@ function parseWords(text: string, lineTime: number, offset: number): { text: str
   }
   if (!words.length) return { text: '' };
   words[words.length - 1].text = words[words.length - 1].text.trimEnd();
-  return { text: words.map(word => word.text).join(''), words };
+  const last = marks[marks.length - 1];
+  const closing = marks.length > 1 && !text.slice(last.index + last[0].length).trim();
+  const end = closing ? pieces[pieces.length - 1].time : undefined;
+  return { text: words.map(word => word.text).join(''), words, ...(end !== undefined && end >= words[words.length - 1].time ? { end } : {}) };
 }
 
 export function parseLrc(source: string): Lyrics {
@@ -88,7 +92,8 @@ function stamp(ms: number): string {
 export function formatLrc(lyrics: Lyrics, { words = true }: { words?: boolean } = {}): string {
   return lyrics.lines.map(line => {
     if (line.time === null) return line.text;
-    const body = words && line.words?.length ? line.words.map(word => `<${stamp(word.time)}>${word.text}`).join('') : line.text;
+    const timed = words && line.words?.length;
+    const body = timed ? line.words!.map(word => `<${stamp(word.time)}>${word.text}`).join('') + (line.end !== undefined ? `<${stamp(line.end)}>` : '') : line.text;
     return `[${stamp(line.time)}]${body}`;
   }).join('\n');
 }

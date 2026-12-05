@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports.
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -181,6 +181,11 @@ const MIGRATIONS: Record<number, string> = {
   // months, so they are asked for again as each track comes up. Picks, offsets and reports are kept.
   9: `
     DELETE FROM answers WHERE provider = 'lrclib';
+  `,
+  // 0.62.0 keeps when each word-timed line ends (`end`): answers with word times stored before have no ends, so they
+  // are asked for again as each track comes up. Answers without words lose nothing and stay.
+  10: `
+    DELETE FROM answers WHERE provider IN ('lrclib', 'musixmatch') AND candidates LIKE '%"words":[{%';
   `
 };
 

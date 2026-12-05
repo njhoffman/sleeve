@@ -11,7 +11,8 @@ import type { LyricLine, LyricWord, Lyrics } from './types.ts';
 //   more than MAX_SHIFT_MS apart. Lines are paired in order, as many as possible, then the most alike, then the closest.
 // - A paired line's words take the times of the words they equal; the rest are spread evenly between the times on
 //   either side (the line's start before the first, the next line's start after the last). Each word stays the line's
-//   own text, up to the next word, so the words concatenated are the line's text.
+//   own text, up to the next word, so the words concatenated are the line's text. The source line's end, shifted the
+//   same, becomes the line's end.
 //
 // Fewer than half the sung lines paired means other lyrics or another version: then nothing is laid over.
 
@@ -60,7 +61,7 @@ function wordPairs(a: string[], b: string[]): Array<[number, number]> {
 }
 
 type Target = { at: number; time: number; texts: string[]; keys: string[] };
-type Source = { time: number; words: LyricWord[]; keys: string[] };
+type Source = { time: number; words: LyricWord[]; keys: string[]; end?: number };
 
 function targets(lyrics: Lyrics): Target[] {
   return lyrics.lines.flatMap((line, at) => {
@@ -75,7 +76,7 @@ function targets(lyrics: Lyrics): Target[] {
 function sources(lyrics: Lyrics): Source[] {
   return lyrics.lines.flatMap(line => {
     const words = (line.words ?? []).filter(word => wordKey(word.text));
-    return line.time !== null && words.length ? [{ time: line.time, words, keys: words.map(word => wordKey(word.text)) }] : [];
+    return line.time !== null && words.length ? [{ time: line.time, words, keys: words.map(word => wordKey(word.text)), ...(line.end !== undefined ? { end: line.end } : {}) }] : [];
   });
 }
 
@@ -148,7 +149,11 @@ export function overlayWords(target: Lyrics, source: Lyrics): Lyrics | null {
   for (const [line, from] of paired) {
     const end = target.lines.slice(line.at + 1).find(next => next.time !== null)?.time ?? null;
     const times = wordTimes(line, from, end);
-    out[line.at] = { ...target.lines[line.at], text: target.lines[line.at].text.trim(), words: line.texts.map((text, at) => ({ time: times[at], text })) };
+    const ends = from.end !== undefined ? from.end + line.time - from.time : undefined;
+    out[line.at] = {
+      ...target.lines[line.at], text: target.lines[line.at].text.trim(), words: line.texts.map((text, at) => ({ time: times[at], text })),
+      ...(ends !== undefined && ends >= times[times.length - 1] ? { end: ends } : {})
+    };
   }
   return { ...target, lines: out };
 }

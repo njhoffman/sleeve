@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-04
+
+### Added
+
+- Line ends: lyrics with word times now know when each line's singing ends (Musixmatch's richsync, LRCLIB's
+  lyricsfile, or a closing time in enhanced LRC, `<00:11.00>` after the last word, which `sleeve lyrics` now writes back),
+  so a held last note fills over the whole note instead of rushing or crawling to the next line. Words laid over other
+  lyrics bring their line's end with them. Stored answers with word times are fetched again once to get their ends.
+
+### Fixed
+
+- Musixmatch's punctuation and the parts of a contraction ("don", "'", "t") were separate words, each with its own
+  time; a word is now what is sung between spaces, a leading "(" joined to the word after it.
+
 ## [0.61.0] - 2026-12-04
 
 ### Added

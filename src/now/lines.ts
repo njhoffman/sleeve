@@ -34,9 +34,10 @@ export function nextLineTime(result: LyricsResult | null, positionMs: number): n
 }
 
 // Word-by-word timing for the line playing. A line with its own word times (enhanced LRC) uses them; any other line
-// can have them estimated: the line split at its spaces, its time spread over the words by their length. Ends are
-// capped at MAX_MS_PER_CHAR per character, so a long gap before the next line (an instrumental break) does not stretch
-// the last word or the estimate over it.
+// can have them estimated: the line split at its spaces, its time spread over the words by their length. A line that
+// says when it ends (`end`) ends its last word, or the estimate, there; otherwise ends are capped at MAX_MS_PER_CHAR per
+// character, so a long gap before the next line (an instrumental break) does not stretch the last word or the estimate
+// over it. Either way nothing runs past the next line's start.
 
 export const MAX_MS_PER_CHAR = 250;
 // A line's pace when nothing comes after it to time it by
@@ -65,20 +66,23 @@ export function wordTimings(line: LyricLine, offsetMs: number, nextLineTime: num
   const lineStart = line.time + offsetMs;
   const texts = wordTexts(line);
   const limit = nextLineTime ?? Infinity;
+  const lineEnd = line.end !== undefined ? Math.min(limit, line.end + offsetMs) : undefined;
   if (line.words?.length) {
     // Never earlier than the line or the word before it, so odd times still fill left to right
     const starts: number[] = [];
     line.words.forEach((word, at) => starts.push(Math.max(word.time + offsetMs, at ? starts[at - 1] : lineStart)));
     return texts.map((text, at) => {
       const start = starts[at];
-      const end = at + 1 < starts.length ? starts[at + 1] : Math.min(limit, start + letters(text) * MAX_MS_PER_CHAR);
+      const end = at + 1 < starts.length ? starts[at + 1] : lineEnd ?? Math.min(limit, start + letters(text) * MAX_MS_PER_CHAR);
       return { text, start, end: Math.max(start, end) };
     });
   }
   const total = texts.reduce((sum, text) => sum + letters(text), 0);
-  const span = nextLineTime === null
-    ? total * LAST_LINE_MS_PER_CHAR
-    : Math.min(Math.max(0, nextLineTime - lineStart), total * MAX_MS_PER_CHAR);
+  const span = lineEnd !== undefined
+    ? Math.max(0, lineEnd - lineStart)
+    : nextLineTime === null
+      ? total * LAST_LINE_MS_PER_CHAR
+      : Math.min(Math.max(0, nextLineTime - lineStart), total * MAX_MS_PER_CHAR);
   let done = 0;
   return texts.map(text => {
     const start = lineStart + span * done / total;

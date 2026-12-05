@@ -38,6 +38,26 @@ describe('SleeveDatabase', () => {
     database.close();
   });
 
+  it('drops stored answers with word times from before line ends (schema 10), keeping the rest', () => {
+    const file = path.join(dir, 'sleeve.db');
+    const words = { synced: true, instrumental: false, lines: [{ time: 1, text: 'a', words: [{ time: 1, text: 'a' }] }] };
+    const lines = { synced: true, instrumental: false, lines: [{ time: 1, text: 'a' }] };
+    const track = { artist: 'Radiohead', title: 'Airbag' };
+    const before = new SleeveDatabase(file);
+    const cache = new LyricsCache(before);
+    cache.put('musixmatch', query, [{ provider: 'musixmatch', id: '1', track, lyrics: words }]);
+    cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
+    cache.put('netease', query, [{ provider: 'netease', id: '3', track, lyrics: lines }]);
+    before.db.exec('PRAGMA user_version = 9');
+    before.close();
+    const after = new SleeveDatabase(file);
+    const kept = new LyricsCache(after);
+    expect(kept.get('musixmatch', query)).to.equal(null);
+    expect(kept.get('lrclib', query)?.candidates).to.have.length(1);
+    expect(kept.get('netease', query)?.candidates).to.have.length(1);
+    after.close();
+  });
+
   it('dates the deferred files of a schema 4 database from the upgrade', () => {
     const file = path.join(dir, 'sleeve.db');
     const old = new DatabaseSync(file);
@@ -45,7 +65,7 @@ describe('SleeveDatabase', () => {
       CREATE TABLE tag_retries (path TEXT PRIMARY KEY, attempts INTEGER NOT NULL, next_at INTEGER NOT NULL, error TEXT NOT NULL);
       INSERT INTO tag_retries VALUES ('/a.mp3', 4, 5, 'lrclib: 503');
       CREATE TABLE track_prefs (id INTEGER PRIMARY KEY);
-      CREATE TABLE answers (id INTEGER PRIMARY KEY, provider TEXT NOT NULL);
+      CREATE TABLE answers (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, candidates TEXT NOT NULL DEFAULT '[]');
       PRAGMA user_version = 4;
     `);
     old.close();
