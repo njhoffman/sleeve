@@ -451,10 +451,13 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       radial mask fading from the middle, `--lyrics-background-edge` setting how much fades) for every background; a
       halo hugging the text (a blurred dark or light backing per row, its color picked as the shadow's is); and the
       cover blurred inside the pool (`--lyrics-background-blur`). Reply with names, defaults, costs and the version.
-- [ ] **An opacity for each part.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session, 0 to 1, default 1,
+- [x] **An opacity for each part.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 06:56) Asked from backdrop's session, 0 to 1, default 1,
       as --style names: the lyrics block, the current line, the lines to come and those sung, the current line's glow,
       the lyrics background, the page's background apart from `--art-opacity`, and the now panel (with its cover and
       text). `--lyrics-backing-opacity` is backing vocals, so the lyrics background needs a name of its own.
+      Done in 0.78.0: `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`,
+      `--lyrics-glow-opacity`, `--lyrics-background-opacity`, `--background-opacity`, `--now-opacity`,
+      `--now-cover-opacity`, `--now-text-opacity`.
 - [ ] **Styling the now panel.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session: `--now-text-scale`,
       `--now-cover-scale`, `--now-color`/`--now-color-dim` (gradients if cheap), `--now-glow`, a backing like the
       lyrics' (`--now-background`, its edge and radius, the soft shapes above), `--now-opacity`, `--now-weight`.

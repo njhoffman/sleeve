@@ -242,6 +242,14 @@ or `unsynced`; the source line under the title says where the word times come fr
 }
 ```
 
+Each part has an opacity of its own, 0 to 1 (or a percentage), all 1 by default: `--lyrics-opacity` (the lyrics
+whole), `--lyrics-current-opacity`, `--lyrics-coming-opacity` and `--lyrics-past-opacity` (the current line, those to
+come and those sung), `--lyrics-glow-opacity` (the current line's, the sung words' and the sung word's glows),
+`--lyrics-background-opacity` and `--background-opacity` (the lyrics' and the window's background: a color's alpha or
+the cover's, times this; a `cover` becomes `cover@` this, over what is behind the window), and `--now-opacity`,
+`--now-cover-opacity` and `--now-text-opacity` (the panel whole, its cover, its text with the seek bar and times).
+`--lyrics-backing-opacity` is the backing vocals', above.
+
 `--lyrics-word-effects` (`?lyrics-word-effects=`, `sleeve ctl display --word-effects`) stacks effects on any word
 style, spaces or commas between. Each is timed by the word's own start and length, so a slow held word moves slowly and a
 quick run snaps, and each follows pausing and seeking:
@@ -293,7 +301,7 @@ stands in for the scrim.
 
 `?now=full&now-position=bottom-left&lyrics-align=center&lyrics-words=pop&lyrics-word-ease=ease-out&lyrics-area=...&background=...&lyrics-background=...` in the URL does the same for one page and wins over the
 stylesheet, and `?style=--art-animation:sleeve-art-swirl;--art-size:512` sets the cover's, the animation's and the lyrics' variables
-(`--art-*`, `--flow-*`, `--swirl-*`, `--lyrics-*`, `--now-scale`, `--now-margin`) over it. On the overlay the seek bar only shows, since the overlay takes no mouse.
+(`--art-*`, `--flow-*`, `--swirl-*`, `--lyrics-*`, `--now-scale`, `--now-margin`, the opacities above) over it. On the overlay the seek bar only shows, since the overlay takes no mouse.
 
 `src/renderer/style.css` lists every variable with its default; `?background=none` in the URL turns the cover off
 for one page. The overlay never shows a cover.

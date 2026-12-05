@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.78.0] - 2026-12-05
+
+### Added
+
+- An opacity for each part, 0 to 1 or a percentage, all 1 by default, as stylesheet variables (`?style=`,
+  `sleeve ctl display --style`, `~/.config/sleeve/style.css`): `--lyrics-opacity` (the lyrics whole),
+  `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`, `--lyrics-glow-opacity` (the
+  current line's, the sung words' and the sung word's glows), `--lyrics-background-opacity` and `--background-opacity`
+  (the lyrics' and the window's background: a color's alpha or the cover's, times this, so the text keeps its colors for
+  what shows behind it), `--now-opacity`, `--now-cover-opacity` and `--now-text-opacity`.
+
 ## [0.77.4] - 2026-12-05
 
 ### Changed

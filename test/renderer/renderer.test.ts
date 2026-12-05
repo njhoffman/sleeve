@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { fadedBackground, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -776,5 +776,28 @@ describe('renderer connection', () => {
       await daemon.close();
       session.close();
     }
+  });
+});
+
+describe('part opacities', () => {
+  it('reads an opacity from 0 to 1 or a percentage, and 1 for anything else', () => {
+    expect(partOpacity('')).to.equal(1);
+    expect(partOpacity('0.4')).to.equal(0.4);
+    expect(partOpacity('40%')).to.equal(0.4);
+    expect(partOpacity('0')).to.equal(0);
+    expect(partOpacity('2')).to.equal(1);
+    expect(partOpacity('-1')).to.equal(0);
+    expect(partOpacity('half')).to.equal(1);
+  });
+
+  it('fades a background by its opacity, a cover over the page\'s color into one over the window', () => {
+    expect(fadedBackground(null, 0.5)).to.equal(null);
+    expect(fadedBackground({ kind: 'transparent' }, 0.5)).to.deep.equal({ kind: 'transparent' });
+    expect(fadedBackground({ kind: 'color', color: '#102030', alpha: 0.8 }, 0.5)).to.deep.equal({ kind: 'color', color: '#102030', alpha: 0.4 });
+    expect(fadedBackground({ kind: 'cover', alpha: 0.6 }, 0.5)).to.deep.equal({ kind: 'cover', alpha: 0.3 });
+    expect(fadedBackground({ kind: 'cover', alpha: null }, 0.25)).to.deep.equal({ kind: 'cover', alpha: 0.25 });
+    // At 1, as written
+    const cover = { kind: 'cover' as const, alpha: null };
+    expect(fadedBackground(cover, 1)).to.equal(cover);
   });
 });

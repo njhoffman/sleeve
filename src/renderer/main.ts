@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { fadedBackground, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -417,7 +417,7 @@ function applyScrim(): void {
 }
 
 function applyBackground(text: string | null): void {
-  background = text ? parseBackground(text) : null;
+  background = fadedBackground(text ? parseBackground(text) : null, partOpacity(setting('--background-opacity')));
   const root = document.documentElement;
   const kind = background?.kind;
   root.classList.toggle('solid', kind === 'color');
@@ -440,7 +440,7 @@ function applyBackground(text: string | null): void {
 // The lyrics background: a veil in the backdrop's own color, or the lyrics layer's cover (opaque over --bg, or at an alpha
 // over the window), edged by --lyrics-background-edge and rounded by --lyrics-background-radius in the stylesheet
 function applyLyricsBackground(text: string | null): void {
-  lyricsBackground = text ? parseLyricsBackground(text) : null;
+  lyricsBackground = fadedBackground(text ? parseLyricsBackground(text) : null, partOpacity(setting('--lyrics-background-opacity')));
   const shown = lyricsBackdropOn() ? lyricsBackground : null;
   document.documentElement.classList.toggle('lyrics-backdrop', !!shown);
   if (shown?.kind === 'color') lyricsBackdrop.style.setProperty('--lyrics-veil', pageColor(shown.color, shown.alpha));
@@ -584,12 +584,15 @@ function readDisplay(): void {
   display = next;
   if (rewords) rebuild(shownLyrics ?? null, shownMessage);
   document.documentElement.classList.toggle('page-hidden', !next.visible);
-  if (next.background !== backgroundShown) {
-    backgroundShown = next.background;
+  // Each with its opacity, a style setting
+  const backgroundLook = `${next.background} ${partOpacity(setting('--background-opacity'))}`;
+  if (backgroundLook !== backgroundShown) {
+    backgroundShown = backgroundLook;
     applyBackground(next.background);
   }
-  if (next.lyricsBackground !== lyricsBackgroundShown) {
-    lyricsBackgroundShown = next.lyricsBackground;
+  const lyricsBackgroundLook = `${next.lyricsBackground} ${partOpacity(setting('--lyrics-background-opacity'))}`;
+  if (lyricsBackgroundLook !== lyricsBackgroundShown) {
+    lyricsBackgroundShown = lyricsBackgroundLook;
     applyLyricsBackground(next.lyricsBackground);
   }
   const { dataset } = document.documentElement;

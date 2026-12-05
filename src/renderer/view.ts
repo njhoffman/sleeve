@@ -3,6 +3,7 @@ import type { WordTiming } from '../now/lines.ts';
 import type { WordEffect } from '../protocol/messages.ts';
 import { lyricsTiming, wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
+import type { PageBackground } from '../protocol/messages.ts';
 import { isLyricsArea, LYRICS_ALIGNS, parseWordEffects, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
 
@@ -524,6 +525,27 @@ export function coverDetail(pixels: ArrayLike<number>, side: number): number {
     }
   }
   return Math.min(1, Math.max(0, (sum / count - DETAIL_FLAT) / DETAIL_RANGE));
+}
+
+// A part's opacity setting (--lyrics-opacity, --background-opacity, ...): 0 to 1, or a percentage; 1 when unset or
+// not a number
+export function partOpacity(setting: string): number {
+  const value = setting.trim();
+  const percent = value.endsWith('%');
+  const number = Number(percent ? value.slice(0, -1) : value);
+  if (value === '' || !Number.isFinite(number)) return 1;
+  return Math.min(1, Math.max(0, percent ? number / 100 : number));
+}
+
+// A background (--background, --lyrics-background) at an opacity (--background-opacity, --lyrics-background-opacity):
+// a color's alpha and a cover's are multiplied by it, and a cover over the page's own color becomes the cover alone at
+// that opacity, over what is behind the window; nothing stays nothing. The colors behind the text are worked out from
+// what this gives, as for the background as written.
+export function fadedBackground(background: PageBackground | null, opacity: number): PageBackground | null {
+  if (opacity >= 1 || !background || background.kind === 'transparent') return background;
+  const alpha = (value: number) => Math.round(value * opacity * 1000) / 1000;
+  if (background.kind === 'color') return { ...background, alpha: alpha(background.alpha) };
+  return { kind: 'cover', alpha: alpha(background.alpha ?? 1) };
 }
 
 // The scrim's opacity behind the lyrics (--lyrics-scrim): auto follows the cover's detail, up to SCRIM_MAX; a number

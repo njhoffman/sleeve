@@ -287,6 +287,31 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('fades each part by its own opacity, and the backgrounds by their alpha', async () => {
+    const style = '--lyrics-opacity:0.9;--lyrics-current-opacity:0.8;--lyrics-coming-opacity:0.7;--lyrics-past-opacity:60%;--lyrics-background-opacity:0.5;'
+      + '--background-opacity:0.5;--now-opacity:0.6;--now-cover-opacity:0.5;--now-text-opacity:0.4;--lyrics-current-glow:8px;--lyrics-glow-opacity:0.5';
+    const { page, problems } = await open(`?now=card&lyrics-area=${HALF}&background=${encodeURIComponent('#102030')}&lyrics-background=${encodeURIComponent('#f0f0f0e6')}&style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#now-art:not([hidden])');
+    await page.waitForSelector('#lines .line.past');
+    await page.waitForSelector('#lines .line.current');
+    // Past the lines' own fade in
+    await page.waitForTimeout(400);
+    const opacity = async (selector: string) => (await computed(page, selector, ['opacity'])).opacity;
+    expect(await opacity('#viewport')).to.equal('0.9');
+    expect(await opacity('#lines .line.current')).to.equal('0.8');
+    expect(await opacity('#lines .line.current ~ .line')).to.equal('0.7');
+    expect(await opacity('#lines .line.past')).to.equal('0.6');
+    expect(await opacity('#status')).to.equal('0.6');
+    expect(await opacity('#now-art')).to.equal('0.5');
+    expect(await opacity('#now-text')).to.equal('0.4');
+    // The backgrounds: their alpha halved, not the element (so the text over them keeps its own)
+    expect((await computed(page, '#lyrics-backdrop', ['backgroundColor'])).backgroundColor).to.equal('rgba(240, 240, 240, 0.45)');
+    expect((await computed(page, 'html', ['backgroundColor'])).backgroundColor).to.equal('rgba(16, 32, 48, 0.5)');
+    // The glow at half its alpha
+    expect((await computed(page, '#lines .line.current', ['textShadow'])).textShadow).to.match(/0\.3\) 0px 0px 8px$/);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('draws the cover behind the lyrics alone, sized by their area, when the window shows none', async () => {
     const { page, problems } = await open(`?background=transparent&lyrics-area=${HALF}&lyrics-background=cover`);
     await page.waitForSelector('#lyrics-art.art canvas.shown');
@@ -538,7 +563,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       const root = globalThis as unknown as Painted;
       return root.getComputedStyle(root.document.querySelector('#lines .line.current .word .fill')).textShadow;
     });
-    expect(copy).to.include('rgb(255, 64, 0)').and.include('6px');
+    // The sung color at full alpha (--lyrics-glow-opacity 1), as color-mix gives it
+    expect(copy).to.match(/^(rgb\(255, 64, 0\)|color\(srgb 1 0\.25\d* 0\)) 0px 0px 6px$/);
     // The line itself keeps its own colors
     const line = await fill.page.evaluate(() => {
       const root = globalThis as unknown as Painted;

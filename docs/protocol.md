@@ -45,10 +45,13 @@ older than 0.57.0 refuses a `display` holding it.
 
 `style` is stylesheet variables over the page's stylesheet, as `{ "--art-animation": "sleeve-art-swirl", "--art-size": "512" }`:
 names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--art-layer-opacity`, `--lyrics-scrim-alpha`, `--lyrics-veil` (since 0.57.0) or `--swirl-tint-color`, which the
-page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
+page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, since 0.78.0 `--now-opacity`, `--now-cover-opacity`,
+`--now-text-opacity` and `--background-opacity`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
 `--lyrics-current-glow`, since 0.68.0 `--lyrics-sung-color` and `--lyrics-sung-glow`, since 0.77.0 `--lyrics-current-color`,
-`--lyrics-word-color`, `--lyrics-word-glow`, `--lyrics-word-scale`, `--lyrics-word-lift`, `--lyrics-pulse-glow` and `--lyrics-swell-size`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
+`--lyrics-word-color`, `--lyrics-word-glow`, `--lyrics-word-scale`, `--lyrics-word-lift`, `--lyrics-pulse-glow` and `--lyrics-swell-size`, since 0.78.0 the
+opacities `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`, `--lyrics-glow-opacity` and
+`--lyrics-background-opacity`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
 but since 0.57.2 not `--lyrics-area`, `--lyrics-align`, `--lyrics-background`, `--lyrics-words`, `--lyrics-word-ease` or (since 0.77.0) `--lyrics-word-effects`, the page's own options, given as `lyricsArea`,
 `align`, `lyricsBackground`, `words`, `wordEase` and `wordEffects`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges

@@ -87,6 +87,18 @@
   --lyrics-word-lift: 0em;       /* and how far it rises */
   --lyrics-pulse-glow: 14px;     /* the glow pulse (--lyrics-word-effects) flashes with */
   --lyrics-swell-size: 0.2;      /* how much swell grows a word held long, over its size */
+  /* An opacity for each part, 0 to 1 (since 0.78.0). The lyrics' own colors (above) still say how strong each line is
+     against the others; these fade the parts over that. */
+  --lyrics-opacity: 1;            /* the lyrics as a whole: every line, and the count-in */
+  --lyrics-current-opacity: 1;    /* the current line (unsynced lyrics: every line) */
+  --lyrics-coming-opacity: 1;     /* the lines still to come */
+  --lyrics-past-opacity: 1;       /* the lines sung */
+  --lyrics-glow-opacity: 1;       /* the glows: the current line's, the words sung's and the word being sung's */
+  --lyrics-background-opacity: 1; /* --lyrics-background: a veil's alpha or the cover's, times this (cover becomes cover@this) */
+  --background-opacity: 1;        /* --background the same way: the window's color or cover, not the lyrics or the panel */
+  --now-opacity: 1;               /* the now panel as a whole */
+  --now-cover-opacity: 1;         /* its cover */
+  --now-text-opacity: 1;          /* its text, seek bar and times */
   --now-scale: 1;                /* size of the panel */
   --now-margin: 24px;            /* its distance from the window's edge */
 
@@ -198,6 +210,8 @@ html[data-now-position$="-right"] #status { right: var(--now-margin); text-align
 html[data-now-position$="-center"] #status { left: 50%; translate: -50% 0; text-align: center; }
 html[data-now-position="center"] #status { left: 50%; translate: -50% -50%; text-align: center; }
 
+#status { opacity: var(--now-opacity); }
+#now-text, #now-progress { opacity: var(--now-text-opacity); }
 #title { font-weight: 600; }
 #source { color: var(--dim); font-size: calc(12px * var(--now-scale)); }
 #artist:empty, #album:empty, #source:empty { display: none; }
@@ -224,6 +238,7 @@ html[data-now="full"] #now-text > * { overflow: hidden; white-space: nowrap; tex
   object-fit: cover;
   border-radius: 6px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  opacity: var(--now-cover-opacity);
 }
 /* card: the cover large, the text centered beneath it, no wider than the cover and never taller than the area allows */
 html[data-now="card"] #status {
@@ -394,6 +409,7 @@ html.whole-cover.art #art-whole { display: block; }
   position: absolute;
   inset: var(--reserve-top, 0px) var(--reserve-right, 0px) var(--reserve-bottom, 0px) var(--reserve-left, 0px);
   overflow: hidden;
+  opacity: var(--lyrics-opacity);
   mask-image: linear-gradient(to bottom,
     transparent 0,
     transparent var(--lyrics-clear-top),
@@ -419,15 +435,16 @@ html.whole-cover.art #art-whole { display: block; }
   line-height: 1.25;
   padding: 0.28em 0;
   color: var(--dim);
+  opacity: var(--lyrics-coming-opacity);
   transform-origin: left center;
   transform: scale(0.94);
-  transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 220ms ease;
 }
 
 #viewport:not(.unsynced) .line { cursor: pointer; }
 html.overlay #viewport .line { cursor: default; }
-.line.past { color: var(--past); }
-.line.current { color: var(--text); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) currentColor; text-shadow: var(--line-shadow); }
+.line.past { color: var(--past); opacity: var(--lyrics-past-opacity); }
+.line.current { color: var(--text); opacity: var(--lyrics-current-opacity); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent); text-shadow: var(--line-shadow); }
 .line.blank { min-height: 1em; }
 /* Word by word: the current line keeps the upcoming color, and each word's full-color copy shows how much of it is
    sung: with fill swept in by animations main.ts keeps in step with the playback (.sweep below), with word and pop
@@ -442,7 +459,7 @@ html.overlay #viewport .line { cursor: default; }
   right: 0;
   top: 0;
   color: var(--text);
-  text-shadow: 0 0 var(--lyrics-sung-glow) currentColor;
+  text-shadow: 0 0 var(--lyrics-sung-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent);
   clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
   overflow: hidden;
   display: none;
@@ -493,7 +510,7 @@ html[data-lyrics-words="underline"] .line.current .word::after {
 .line .backing { font-size: var(--lyrics-backing-size); opacity: var(--lyrics-backing-opacity); }
 .line .translation { display: block; font-size: 0.55em; font-weight: 500; opacity: 0.75; }
 
-.unsynced .line { color: var(--text); transform: none; font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.75); }
+.unsynced .line { opacity: var(--lyrics-current-opacity); color: var(--text); transform: none; font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.75); }
 
 #message {
   position: absolute;
@@ -595,12 +612,12 @@ html.overlay .line, html.art .line, html.solid .line, html.themed .line {
   color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha));
   --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7));
   text-shadow: var(--line-shadow);
-  transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), text-shadow 600ms ease;
+  transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), text-shadow 600ms ease, opacity 220ms ease;
 }
 html.overlay .line.past, html.art .line.past, html.solid .line.past, html.themed .line.past { color: rgba(var(--overlay-text), var(--overlay-past-alpha)); }
 html.overlay .line.current, html.art .line.current, html.solid .line.current, html.themed .line.current {
   color: rgb(var(--overlay-current, var(--overlay-text)));
-  --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7)), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), 0.6);
+  --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7)), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)));
   text-shadow: var(--line-shadow);
 }
 html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded, html.themed .line.current.worded { color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha)); }
@@ -619,7 +636,7 @@ html.solid[data-lyrics-words="underline"] .line.current .word::after, html.theme
    would paint over a clipped background, so the shadow and the current line's glow are drop-shadows of the line
    instead. */
 html.gradients .line { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))); }
-html.gradients .line.current { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), 0.6)); }
+html.gradients .line.current { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)))); }
 html.gradients .line > .text {
   --role: var(--overlay-coming-gradient);
   color: transparent;
@@ -645,7 +662,7 @@ html.gradients .line.worded .word {
 html.gradients .line.current .word .fill {
   color: transparent;
   text-shadow: none;
-  filter: drop-shadow(0 0 var(--lyrics-sung-glow) rgb(var(--overlay-sung)));
+  filter: drop-shadow(0 0 var(--lyrics-sung-glow) rgba(var(--overlay-sung), var(--lyrics-glow-opacity)));
 }
 /* On the copy's text, which stays put as the copy slides */
 html.gradients .line.current .word .fill > .sweep {
@@ -669,7 +686,7 @@ html.gradients[data-lyrics-words="underline"] .line.current .word::after {
 .word { transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 160ms ease, opacity 220ms ease; }
 .line.current .word {
   --glow-radius: calc(var(--lyrics-word-glow) * var(--i-word, 0) * var(--word-glow-on, 0));
-  --glow-alpha: calc(var(--i-word, 0) * var(--word-glow-on, 0));
+  --glow-alpha: calc(var(--i-word, 0) * var(--word-glow-on, 0) * var(--lyrics-glow-opacity));
   text-shadow: var(--line-shadow), 0 0 var(--glow-radius) rgba(var(--word-rgb), var(--glow-alpha));
 }
 .line.current .word.singing {
@@ -733,7 +750,8 @@ html[data-word-effects~="wave"] .word .letter { display: inline-block; white-spa
 html.gradients[data-word-effects~="wave"] .word .letter { position: relative; }
 /* spotlight: every other line dims and blurs, and the current line's other words dim while one is being sung */
 html[data-word-effects~="spotlight"] .line { transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 300ms ease, filter 300ms ease; }
-html[data-word-effects~="spotlight"] .line:not(.current) { opacity: 0.4; filter: blur(1.5px); }
+html[data-word-effects~="spotlight"] .line:not(.current) { opacity: calc(0.4 * var(--lyrics-coming-opacity)); filter: blur(1.5px); }
+html[data-word-effects~="spotlight"] .line.past { opacity: calc(0.4 * var(--lyrics-past-opacity)); }
 html.gradients[data-word-effects~="spotlight"] .line:not(.current) {
   filter: blur(1.5px) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)));
 }
