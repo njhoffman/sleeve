@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.64.1] - 2026-12-04
+
+### Fixed
+
+- With MPD on another machine, lyrics no longer run a couple of network round trips late: the position is stamped as MPD
+  reports it, not after the requests for the song that follow.
+- With Spotify (MPRIS), the regular position check no longer nudges the word fill by a few milliseconds every 5 seconds:
+  a position within 30 ms of the running clock is left alone, and a real correction is stamped at the middle of the
+  request rather than its end.
+
 ## [0.64.0] - 2026-12-04
 
 ### Added

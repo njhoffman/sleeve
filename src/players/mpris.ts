@@ -2,6 +2,9 @@ import { fileURLToPath } from 'node:url';
 import { monotonic, positionAt } from './clock.ts';
 import { Listeners, settle, type Playback, type PlaybackState, type Player, type PlayingTrack } from './types.ts';
 
+// A resync this close to the running clock is jitter, not a change: the clock is left as it is
+const SNAP_MS = 30;
+
 // An MPRIS player (Spotify by default) on the session bus. Properties come in once and then as
 // PropertiesChanged; the position, which MPRIS does not signal, is read again on every change of state or
 // track, on Seeked, and every resyncMs while playing, and runs on in between (clock.ts). The player coming and
@@ -219,8 +222,8 @@ export class MprisPlayer implements Player {
     }
   }
 
-  private moved(positionUs: number): void {
-    this.position = { ms: Math.round(positionUs / 1000), at: this.now() };
+  private moved(positionUs: number, at: number = this.now()): void {
+    this.position = { ms: Math.round(positionUs / 1000), at };
     this.emit();
   }
 
@@ -228,8 +231,15 @@ export class MprisPlayer implements Player {
     const proxy = this.proxy;
     if (!proxy) return;
     try {
+      // The position is as of somewhere in the round trip: its middle is the best guess
+      const asked = this.now();
       const positionUs = await proxy.position();
-      if (proxy === this.proxy) this.moved(positionUs);
+      if (proxy !== this.proxy) return;
+      const at = Math.round((asked + this.now()) / 2);
+      // Within SNAP_MS of where the clock already is: left alone, so fills do not stutter by the D-Bus latency
+      const playing = this.playback?.state === 'playing' && this.playback.track?.key === trackFromMetadata(this.props.Metadata)?.key;
+      if (playing && Math.abs(positionAt(this.playback!, at) - positionUs / 1000) < SNAP_MS) return;
+      this.moved(positionUs, at);
     } catch {
       // A player between tracks may refuse; the next change or resync reads it again
     }

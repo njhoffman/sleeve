@@ -227,6 +227,8 @@ export class MpdPlayer implements Player {
 
   private async refresh(connection: MpdConnection): Promise<void> {
     const status = await connection.fields('status');
+    // elapsed is as of status's reply: stamped now, not after the requests below (2 more round trips to a remote MPD)
+    const now = this.now();
     const state = STATES[status.get('state') ?? ''] ?? 'stopped';
     const song = state === 'stopped' ? new Map<string, string>() : await connection.fields('currentsong');
     const track = trackOf(song, this.options.musicDirectory);
@@ -237,7 +239,6 @@ export class MpdPlayer implements Player {
     const next = state !== 'stopped' && nextId && /^\d+$/.test(nextId)
       ? trackOf(await connection.fields(`playlistid ${nextId}`).catch(() => new Map<string, string>()), this.options.musicDirectory)
       : null;
-    const now = this.now();
     const previous = this.playback;
     const changed = !previous || previous.state !== state || previous.track?.key !== track?.key;
     this.update({

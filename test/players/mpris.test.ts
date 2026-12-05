@@ -106,6 +106,30 @@ describe('MprisPlayer', () => {
     await until(() => player.current()!.positionMs === 22_500);
   });
 
+  it('stamps a resync at the middle of its round trip, and leaves the clock alone for jitter under 30 ms', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 10_000_000 });
+    player = new MprisPlayer(fake.bus, 'spotify', { now: () => time, resyncMs: 0, settleMs: 0 });
+    player.start();
+    await player.ready();
+    await until(() => player.current() !== null);
+    const resync = (player as unknown as { resync(): Promise<void> }).resync.bind(player);
+    // 20 ms of jitter: kept as it was
+    time = 1100;
+    fake.setPosition(11_020_000);
+    await resync();
+    expect(player.current()).to.include({ positionMs: 10_000, at: 100 });
+    // 200 ms off, the answer taking 100 ms: stamped at its middle
+    fake.answer('late');
+    time = 2100;
+    fake.setPosition(12_200_000);
+    const pending = resync();
+    await new Promise(resolve => setImmediate(resolve));
+    time = 2200;
+    fake.release();
+    await pending;
+    expect(player.current()).to.include({ positionMs: 12_200, at: 2150 });
+  });
+
   it('seeks with the track id in microseconds, and reads the position back', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 1_000_000 });
     await open(fake.bus);

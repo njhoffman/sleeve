@@ -22,7 +22,8 @@ export interface FakeMpd {
   close(): Promise<void>;
 }
 
-export async function fakeMpd(state: FakeMpdState, { password }: { password?: string } = {}): Promise<FakeMpd> {
+// onCommand hears each command before it is answered (a test can move its clock, as a slow remote MPD would)
+export async function fakeMpd(state: FakeMpdState, { password, onCommand }: { password?: string; onCommand?: (command: string) => void } = {}): Promise<FakeMpd> {
   const commands: string[] = [];
   const sockets = new Set<net.Socket>();
   const idlers = new Set<net.Socket>();
@@ -42,6 +43,7 @@ export async function fakeMpd(state: FakeMpdState, { password }: { password?: st
         const command = buffer.slice(0, end);
         buffer = buffer.slice(end + 1);
         commands.push(command);
+        onCommand?.(command);
         if (command.startsWith('password ')) {
           authorized = command === `password "${password?.replace(/[\\"]/g, '\\$&')}"`;
           socket.write(authorized ? 'OK\n' : 'ACK [3@0] {password} incorrect password\n');

@@ -577,12 +577,14 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       on resume, 268000 after Rate=2); the existing fake answers at once.
       Done in 0.62.1: `changed()` sets the position to `positionAt(previous, now)` before emitting; tested with a fake bus
       that answers late or fails (the test fails without the fix: 10000 for 14000).
-- [ ] **Positions are stamped after the round trips.** (p2) [bug] `src/players/mpd.ts:229-247`, `mpris.ts:215-226`
+- [x] **Positions are stamped after the round trips.** (p2) [bug] `src/players/mpd.ts:229-247`, `mpris.ts:215-226`
       MPD's `refresh` reads status, currentsong and playlistid, then stamps the elapsed from the first reply: with a
       remote MPD the lyrics run 2-3 round trips late. MPRIS stamps the reply time with no half round trip and snaps the
       clock at every 5 s resync, so fills can stutter by the D-Bus latency. Stamp right after status (the request's
       midpoint for MPRIS) and ignore or slew towards differences under ~30 ms. MPD part by reading; the MPRIS jitter is
       suspected.
+      Done in 0.64.1: MPD stamps right after status; an MPRIS resync is stamped at the request's midpoint and ignored
+      within 30 ms (SNAP_MS) of the running clock. No slewing: a larger difference still snaps.
 - [ ] **Two players playing: the first listed wins.** (p3) [bug] `src/players/hub.ts:16`
       `playing[0]` keeps the lyrics on the player first in the configuration though the user just started the other
       (MPD and a `--mpris vlc`). Prefer the latest `changedAt` among playing players, keeping the Spotify rule if

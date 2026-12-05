@@ -33,6 +33,14 @@ describe('MpdPlayer', () => {
     expect(server.commands).to.deep.equal(['status', 'currentsong', 'idle player playlist options']);
   });
 
+  it('stamps the elapsed time as of status, not after the requests that follow it', async () => {
+    await server.close();
+    // Each later request takes a second to answer, as on a slow link
+    server = await fakeMpd(structuredClone(playing), { onCommand: command => { if (command !== 'status') time += 1000; } });
+    await open();
+    expect(player.current()).to.include({ positionMs: 12_345, at: 1000 });
+  });
+
   it('reads the song queued next, and goes on when it is gone', async () => {
     server.state.status.nextsongid = '8';
     server.state.queue = { 8: { file: 'Rock/B - U.mp3', Artist: 'B', Title: 'U', duration: '180.2', Id: '8' } };
