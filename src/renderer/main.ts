@@ -596,6 +596,10 @@ function readDisplay(): void {
     applyLyricsBackground(next.lyricsBackground);
   }
   const { dataset } = document.documentElement;
+  // The soft backings (style.css): the lyrics background's shape, the halo and the blur behind the background
+  dataset.lyricsBackgroundShape = setting('--lyrics-background-shape').trim() === 'ellipse' ? 'ellipse' : 'rect';
+  document.documentElement.classList.toggle('halo', number('--lyrics-halo', 0) > 0);
+  document.documentElement.classList.toggle('lyrics-backdrop-blur', parseFloat(setting('--lyrics-background-blur')) > 0);
   dataset.now = next.preset;
   dataset.nowPosition = panelPosition(next.preset, next.position);
   dataset.lyricsAlign = next.align;
@@ -750,7 +754,7 @@ function alignGradients(): void {
   if (!gradients) return;
   lineElements.forEach((line, at) => {
     const words = wordElements[at];
-    const text = line.querySelector<HTMLElement>(':scope > .text');
+    const text = line.querySelector<HTMLElement>(':scope > .halo > .text');
     if (!words?.length || !text) return;
     // Rows are measured on screen, transformed, and taken into the line's own pixels; the words by their place in the
     // layout, so one moved or grown by its look (style.css) is placed as it sits in the line
@@ -788,7 +792,10 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
   lineElements = lines.map((line, at) => {
     const div = document.createElement('div');
     div.className = line.text.trim() ? 'line' : 'line blank';
-    // The words in a box of their own, which a gradient paints (style.css), the translation outside it
+    // The words in a box of their own, which a gradient paints (style.css), in another that --lyrics-halo backs row by
+    // row, the translation outside them
+    const halo = document.createElement('span');
+    halo.className = 'halo';
     const text = document.createElement('span');
     text.className = 'text';
     if (wordElements[at].length) {
@@ -797,7 +804,8 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
     } else {
       text.append(...backingParts(line.text).map(part => part.backing ? Object.assign(document.createElement('span'), { className: 'backing', textContent: part.text }) : document.createTextNode(part.text)));
     }
-    div.append(text);
+    halo.append(text);
+    div.append(halo);
     if (line.translation) {
       const translation = document.createElement('span');
       translation.className = 'translation';

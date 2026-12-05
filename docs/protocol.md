@@ -51,7 +51,8 @@ text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-wei
 `--lyrics-current-glow`, since 0.68.0 `--lyrics-sung-color` and `--lyrics-sung-glow`, since 0.77.0 `--lyrics-current-color`,
 `--lyrics-word-color`, `--lyrics-word-glow`, `--lyrics-word-scale`, `--lyrics-word-lift`, `--lyrics-pulse-glow` and `--lyrics-swell-size`, since 0.78.0 the
 opacities `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`, `--lyrics-glow-opacity` and
-`--lyrics-background-opacity`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
+`--lyrics-background-opacity`, since 0.79.0 the soft backings `--lyrics-background-shape`, `--lyrics-background-blur`, `--lyrics-halo` and
+`--lyrics-halo-size`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
 but since 0.57.2 not `--lyrics-area`, `--lyrics-align`, `--lyrics-background`, `--lyrics-words`, `--lyrics-word-ease` or (since 0.77.0) `--lyrics-word-effects`, the page's own options, given as `lyricsArea`,
 `align`, `lyricsBackground`, `words`, `wordEase` and `wordEffects`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges

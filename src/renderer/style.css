@@ -60,6 +60,12 @@
                                     the window's --art-*, --flow-* and --swirl-*, each overridden by a --lyrics-art-*, --lyrics-flow-*
                                     or --lyrics-swirl-* of the same name (--lyrics-art-blur: 0 and --lyrics-art-size: 512, a sharp one) */
   --lyrics-background-edge: 0%;  /* how far in from each side it fades in: 0% a hard edge */
+  --lyrics-background-shape: rect; /* rect, or ellipse: the largest ellipse in the area, its edge fading over --lyrics-background-edge of
+                                    the way out from the middle (since 0.79.0); the scrim takes the same shape */
+  --lyrics-background-blur: 0px; /* blur of what shows behind the lyrics background (the window's cover, frosted); costs GPU every
+                                    frame under a moving cover; the pool's own cover is blurred by --lyrics-art-blur, free */
+  --lyrics-halo: 0;              /* a soft backing hugging each row of every line, in the shadow's color, this strong (0 to 1; 0 none) */
+  --lyrics-halo-size: 0.35em;    /* how far past the text it reaches, fading over twice that */
   --lyrics-background-radius: 0px;
   --lyrics-scale: 1;             /* size of the lyric text, over what the area's width gives it */
   --lyrics-color: auto;          /* the current line and the words sung (past lines too, fainter): auto (light or dark by what is
@@ -181,6 +187,17 @@ html.scrim-blur #lyrics-area::before { backdrop-filter: blur(var(--lyrics-scrim-
   transition: background var(--art-fade) ease;
 }
 html.lyrics-backdrop #lyrics-backdrop { display: block; }
+html.lyrics-backdrop-blur #lyrics-backdrop { backdrop-filter: blur(var(--lyrics-background-blur)); }
+/* --lyrics-background-shape: ellipse, for the background and the scrim */
+html[data-lyrics-background-shape="ellipse"] #lyrics-backdrop {
+  border-radius: 0;
+  mask-image: radial-gradient(closest-side, #000 calc(100% - var(--lyrics-background-edge)), transparent 100%);
+  mask-composite: add;
+}
+html[data-lyrics-background-shape="ellipse"] #lyrics-area::before {
+  mask-image: radial-gradient(closest-side, #000 calc(100% - var(--lyrics-scrim-edge)), transparent 100%);
+  mask-composite: add;
+}
 #lyrics-art {
   position: absolute;
   inset: 0;
@@ -446,6 +463,15 @@ html.overlay #viewport .line { cursor: default; }
 .line.past { color: var(--past); opacity: var(--lyrics-past-opacity); }
 .line.current { color: var(--text); opacity: var(--lyrics-current-opacity); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent); text-shadow: var(--line-shadow); }
 .line.blank { min-height: 1em; }
+/* --lyrics-halo: each row of a line's text backed by a soft pill in the shadow's color (the box's own background, its
+   shadow fading out past it; clone gives every row of a wrapped line its own) */
+html.halo .line > .halo {
+  background: rgba(var(--overlay-shadow, 0, 0, 0), var(--lyrics-halo));
+  box-shadow: 0 0 calc(2 * var(--lyrics-halo-size)) var(--lyrics-halo-size) rgba(var(--overlay-shadow, 0, 0, 0), var(--lyrics-halo));
+  border-radius: var(--lyrics-halo-size);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 /* Word by word: the current line keeps the upcoming color, and each word's full-color copy shows how much of it is
    sung: with fill swept in by animations main.ts keeps in step with the playback (.sweep below), with word and pop
    clipped by --fill (0 or 1). Other lines hide the copies. */
@@ -637,7 +663,7 @@ html.solid[data-lyrics-words="underline"] .line.current .word::after, html.theme
    instead. */
 html.gradients .line { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))); }
 html.gradients .line.current { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)))); }
-html.gradients .line > .text {
+html.gradients .line > .halo > .text {
   --role: var(--overlay-coming-gradient);
   color: transparent;
   background-image: var(--role);
@@ -646,11 +672,11 @@ html.gradients .line > .text {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-html.gradients .line.past > .text { --role: var(--overlay-past-gradient); }
-html.gradients .line.current > .text { --role: var(--overlay-current-gradient); }
-html.gradients .line.current.worded > .text { --role: var(--overlay-coming-gradient); }
-html.gradients[data-lyrics-words="underline"] .line.current.worded > .text { --role: var(--overlay-current-gradient); }
-html.gradients .line.worded > .text { background-image: none; }
+html.gradients .line.past > .halo > .text { --role: var(--overlay-past-gradient); }
+html.gradients .line.current > .halo > .text { --role: var(--overlay-current-gradient); }
+html.gradients .line.current.worded > .halo > .text { --role: var(--overlay-coming-gradient); }
+html.gradients[data-lyrics-words="underline"] .line.current.worded > .halo > .text { --role: var(--overlay-current-gradient); }
+html.gradients .line.worded > .halo > .text { background-image: none; }
 html.gradients .line.worded .word {
   background-image: var(--role);
   background-size: var(--gw, 100%) var(--gh, 100%);

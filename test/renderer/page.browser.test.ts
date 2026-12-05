@@ -312,6 +312,20 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('softens the backings: an ellipse, a blur behind it, and a halo on each line', async () => {
+    const style = '--lyrics-background-shape:ellipse;--lyrics-background-edge:40%;--lyrics-background-blur:8px;--lyrics-halo:0.5;--lyrics-halo-size:0.3em';
+    const { page, problems } = await open(`?lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#000000b0')}&style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#lyrics-backdrop', { state: 'visible' });
+    await page.waitForSelector('#lines .line.current > .halo > .text');
+    const backdrop = await computed(page, '#lyrics-backdrop', ['maskImage', 'backdropFilter']);
+    expect(backdrop.maskImage).to.match(/^radial-gradient\(closest-side, rgb\(0, 0, 0\) calc\(60%\)|^radial-gradient\(closest-side, rgb\(0, 0, 0\) 60%/);
+    expect(backdrop.backdropFilter).to.equal('blur(8px)');
+    const halo = await computed(page, '#lines .line.current > .halo', ['backgroundColor', 'boxShadow', 'boxDecorationBreak']);
+    expect(halo.backgroundColor).to.match(/^rgba\(\d+, \d+, \d+, 0\.5\)$/);
+    expect(halo.boxShadow).to.match(/0\.5\) 0px 0px \d+(\.\d+)?px \d+(\.\d+)?px$/);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('draws the cover behind the lyrics alone, sized by their area, when the window shows none', async () => {
     const { page, problems } = await open(`?background=transparent&lyrics-area=${HALF}&lyrics-background=cover`);
     await page.waitForSelector('#lyrics-art.art canvas.shown');
@@ -712,8 +726,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       return {
         // A worded line: each word paints its part, the box of the words none
         current: look('#lines .line.current .word').backgroundImage, coming: look('#lines .line:not(.current):not(.past) .word').backgroundImage,
-        box: look('#lines .line.current > .text').backgroundImage,
-        textColor: look('#lines .line.current > .text').color, line: look('#lines .line.current'), words,
+        box: look('#lines .line.current > .halo > .text').backgroundImage,
+        textColor: look('#lines .line.current > .halo > .text').color, line: look('#lines .line.current'), words,
         fill: { image: fill.backgroundImage, color: fill.color, size: fill.backgroundSize, position: fill.backgroundPosition }
       };
     });

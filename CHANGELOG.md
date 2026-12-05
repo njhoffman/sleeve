@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.79.0] - 2026-12-05
+
+### Added
+
+- Soft backings for the lyrics: `--lyrics-background-shape: ellipse` (the lyrics background and the scrim as the
+  largest ellipse in the area, fading over `--lyrics-background-edge`), `--lyrics-background-blur` (what shows behind
+  the lyrics background, blurred; costly under a moving cover), and `--lyrics-halo` with `--lyrics-halo-size` (a soft
+  pill in the shadow's color behind each row of every line).
+
 ## [0.78.0] - 2026-12-05
 
 ### Added

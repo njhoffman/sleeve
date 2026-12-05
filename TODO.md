@@ -446,11 +446,14 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.67.2: `sleeve line`'s `seen` hook, message order, and the current answer after the late one; the session
       tests' sleeps are past their retry timers (timers run in order), commented.
 
-- [ ] **Soft lyrics backings.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session: backings without hard
+- [x] **Soft lyrics backings.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 07:01) Asked from backdrop's session: backings without hard
       edges. A shape option for the lyrics background (`--lyrics-background-shape: rect | ellipse`, the ellipse a
       radial mask fading from the middle, `--lyrics-background-edge` setting how much fades) for every background; a
       halo hugging the text (a blurred dark or light backing per row, its color picked as the shadow's is); and the
       cover blurred inside the pool (`--lyrics-background-blur`). Reply with names, defaults, costs and the version.
+      Done in 0.79.0: `--lyrics-background-shape`, `--lyrics-background-blur` (behind the pool, a backdrop-filter; the
+      pool's own cover: `--lyrics-art-blur`), `--lyrics-halo`, `--lyrics-halo-size`. Halo and ellipse cost nothing
+      measurable; the blur about doubles the compositor's time (headless, SwiftShader).
 - [x] **An opacity for each part.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 06:56) Asked from backdrop's session, 0 to 1, default 1,
       as --style names: the lyrics block, the current line, the lines to come and those sung, the current line's glow,
       the lyrics background, the page's background apart from `--art-opacity`, and the now panel (with its cover and

@@ -250,6 +250,14 @@ the cover's, times this; a `cover` becomes `cover@` this, over what is behind th
 `--now-cover-opacity` and `--now-text-opacity` (the panel whole, its cover, its text with the seek bar and times).
 `--lyrics-backing-opacity` is the backing vocals', above.
 
+Softer backings, since 0.79.0: `--lyrics-background-shape: ellipse` makes the lyrics background (and the scrim) the
+largest ellipse in the lyrics area, fading out over `--lyrics-background-edge` (`40%` is soft);
+`--lyrics-background-blur: 8px` blurs what shows behind it, the window's cover, frosted (it costs the GPU every frame;
+the pool's own cover is blurred by `--lyrics-art-blur`, for nothing); and `--lyrics-halo: 0.5` backs each row of every
+line with a soft pill in the shadow's color, that strong, reaching `--lyrics-halo-size` (`0.35em`) past the text and
+fading over twice that: a backing that hugs the words, cheap, and the only one that works on the overlay over any
+wallpaper.
+
 `--lyrics-word-effects` (`?lyrics-word-effects=`, `sleeve ctl display --word-effects`) stacks effects on any word
 style, spaces or commas between. Each is timed by the word's own start and length, so a slow held word moves slowly and a
 quick run snaps, and each follows pausing and seeking:
