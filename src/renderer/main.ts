@@ -113,6 +113,9 @@ class CoverLayer {
   private drawn = '';
   // The track whose cover it shows (null: none), as updateArt last set it; undefined: to be drawn again
   key: string | null | undefined = undefined;
+  // Since when the shader and the CSS swirl have gone unused (null: in use, or none made)
+  private flowIdleSince: number | null = null;
+  private swirlIdleSince: number | null = null;
 
   // The layer's element, whose own settings it reads; whether its place shows a cover; whether its classes (art, flow,
   // swirl-css) also go on the page's root, as the window's always have; what to do when its colors change
@@ -272,6 +275,28 @@ class CoverLayer {
     }
     this.mark('swirl-css', swirlCss);
     this.applyTint();
+    this.release(now, !!mode, swirlCss);
+  }
+
+  // A shader or CSS swirl left unused for --art-release (30s) is let go: its WebGL context, textures and canvas, or the
+  // swirl's two full-size layers. Long enough that switching a look off and on again does not make them anew.
+  private release(now: number, flowUsed: boolean, swirlUsed: boolean): void {
+    const text = this.setting('--art-release');
+    const after = Number.parseFloat(text) * (text.endsWith('ms') ? 1 : 1000);
+    const releaseMs = Number.isFinite(after) ? Math.max(0, after) : 30000;
+    this.flowIdleSince = flowUsed || !this.flow ? null : this.flowIdleSince ?? now;
+    this.swirlIdleSince = swirlUsed || !this.swirlBox ? null : this.swirlIdleSince ?? now;
+    if (this.flowIdleSince !== null && now - this.flowIdleSince >= releaseMs) {
+      this.flow!.dispose();
+      this.flow = null;
+      this.flowView = null;
+      this.flowIdleSince = null;
+    }
+    if (this.swirlIdleSince !== null && now - this.swirlIdleSince >= releaseMs) {
+      this.swirlBox!.remove();
+      this.swirlBox = null;
+      this.swirlIdleSince = null;
+    }
   }
 
   updateFlow(now: number, dt: number): void {

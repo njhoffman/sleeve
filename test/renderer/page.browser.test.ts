@@ -357,6 +357,20 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('lets an unused shader go after --art-release, and makes it anew when wanted again', async () => {
+    const style = '--lyrics-art-animation:sleeve-art-flow;--art-release:0s';
+    const { page, problems } = await open(`?instance=release&lyrics-area=${HALF}&lyrics-background=cover&style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#lyrics-art.flow.art canvas.flow');
+    await display({ instance: 'release', lyricsBackground: 'none' });
+    // Let go at the next settings read, about a second on
+    await page.waitForSelector('#lyrics-art canvas.flow', { state: 'detached' });
+    await display({ instance: 'release', lyricsBackground: 'cover' });
+    await page.waitForSelector('#lyrics-art.flow.art canvas.flow');
+    expect(await page.locator('#lyrics-art canvas.flow').count()).to.equal(1);
+    await display({ instance: 'release', reset: true });
+    expect(problems).to.deep.equal([]);
+  });
+
   it('draws the swirl as Sunamu did, in CSS', async () => {
     const { page, problems } = await open(`?style=${encodeURIComponent('--art-animation:sleeve-art-swirl-css')}`);
     await classes(page, ['swirl-css'], problems);

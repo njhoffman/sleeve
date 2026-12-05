@@ -153,7 +153,7 @@ loads after its own. Edits apply to an open page within a few seconds, with no r
   --art-fit: contain;                 /* also the whole cover, sharp, beside the lyrics; also --art-fit-position, -margin, -radius, -shadow */
   --lyrics-scrim: auto;               /* a soft layer behind the lyrics, auto by how busy the cover is; also --lyrics-scrim-blur, --lyrics-scrim-edge */
   --art-duration: 120s;               /* for drift and breathe; also --art-timing, --art-delay, --art-iteration, --art-direction */
-  --art-opacity: 0.6;                 /* also --art-dim, --art-saturation, --art-scale, --art-blur, --art-fade */
+  --art-opacity: 0.6;                 /* also --art-dim, --art-saturation, --art-scale, --art-blur, --art-fade, --art-release */
   --art-background: on;               /* off: no cover */
 }
 ```

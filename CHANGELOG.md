@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.57.3] - 2026-12-04
+
+### Fixed
+
+- A shader or CSS swirl a cover layer no longer uses is let go after `--art-release` (30 seconds): its WebGL context,
+  textures and canvas, or the swirl's two full-size layers. Before, the lyrics cover's shader stayed for the life of the
+  page once it had run, though the lyrics background was off, as did the window's after a look without one.
+
 ## [0.57.2] - 2026-12-04
 
 ### Fixed

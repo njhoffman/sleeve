@@ -168,6 +168,15 @@ export class CoverFlow {
     this.tint = rgb ? [rgb[0] / 255, rgb[1] / 255, rgb[2] / 255] : [1, 1, 1];
   }
 
+  // Lets the context, its textures and the canvas go; a layer that wants the shader again makes a new one
+  dispose(): void {
+    this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    this.gl = null;
+    this.cover = null;
+    this.textures = [];
+    this.canvas.remove();
+  }
+
   forgetCover(): void {
     this.cover = null;
   }

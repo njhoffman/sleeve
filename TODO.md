@@ -281,10 +281,11 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       second way to set what their options set, past their own checks, and a second late since `readDisplay` reads before
       `applyStyle`. Refuse the three in `styleNameError` (a list of option names beside `STYLE_COMPUTED`).
       Done in 0.57.2: `STYLE_OPTIONS` in `messages.ts`, refused with a pointer to the option.
-- [ ] **The lyrics layer's WebGL context is never let go.** (p3) [perf] Once the lyrics cover ran a shader, its `CoverFlow`, textures
+- [x] **The lyrics layer's WebGL context is never let go.** (p3) [perf] Once the lyrics cover ran a shader, its `CoverFlow`, textures
       and canvas live as long as the page, the CSS swirl's box too, though the lyrics background is off: a managed shell
       running all day under backdrop's preset changes keeps a second context. Add `CoverFlow.dispose()` (`WEBGL_lose_context`,
       remove the canvas) and call it from `readFlow` once a layer has been unwanted for a while.
+      Done in 0.57.3: `CoverFlow.dispose()`, and `CoverLayer.release` after `--art-release` unused (the CSS swirl too).
 - [x] **A display for instance `__proto__` is lost.** (p3) [bug] `displays[instance] = ...` (`server.ts`) on a plain object sets
       the prototype for `__proto__`: the command answers ok, and nothing is kept or sent. Refuse the name in `parseCommand`,
       or keep the displays in a `Map` (`mirror.ts` too).
