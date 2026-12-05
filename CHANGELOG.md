@@ -6,6 +6,22 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.65.0] - 2026-12-04
+
+### Added
+
+- Musixmatch's daily limits are kept: every request is counted in sleeve.db (shared by sleeved and the commands), and at
+  the plan's limit (Grow's by default: 20,000 calls, 2,000 lyrics calls) or Musixmatch's own 402 or 429, Musixmatch
+  is left out until 00:00 UTC instead of failing every lookup. `sleeve tag` goes on with the other sources rather than
+  deferring the library, `sleeve lyrics` notes the skip, and `sleeve cache` shows the day's calls and any block.
+- `~/.config/sleeve/config.json` (`$XDG_CONFIG_HOME`), for settings made once; its first is `musixmatch.dailyCalls`
+  and `musixmatch.dailyLyricsCalls` for plans other than Grow.
+
+### Fixed
+
+- A Musixmatch 402 (usage limit reached) was taken as "not in the plan" and that request type was not asked again until
+  sleeved restarted; only 403 means that now.
+
 ## [0.64.1] - 2026-12-04
 
 ### Fixed

@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { LyricsCache } from '../../src/core/cache.ts';
-import { fetchLyrics, queryForFile } from '../../src/core/fetchLyrics.ts';
+import { fetchLyrics, queryForFile, quotaOf } from '../../src/core/fetchLyrics.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
 import type { FileTags, TagReader } from '../../src/core/tags/reader.ts';
@@ -106,6 +106,29 @@ describe('fetchLyrics', () => {
     expect(result.errors).to.deep.equal([]);
     expect(cache.get('keyless', query)).to.equal(null);
     expect(cache.get('online', query)).to.not.equal(null);
+  });
+
+  it('leaves out a provider whose daily limit is used up, as a failure neither to report nor to store', async () => {
+    const cache = new LyricsCache(':memory:');
+    let asked = 0;
+    // Counts its call, and at the second one finds the limit reached
+    const limited = provider('limited', false, async (_query, context) => {
+      asked++;
+      context.quota!.take('limited', 'lyrics', { kind: 1 });
+      return [answer('limited', synced)];
+    });
+    const online = provider('online', false, async () => [answer('online', unsynced)]);
+    const first = await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
+    expect(first.best?.provider).to.equal('limited');
+    const second = await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
+    expect(second.errors).to.deep.equal([]);
+    expect(second.best?.provider).to.equal('online');
+    expect(asked).to.equal(2);
+    // Left out from then on, without being asked
+    expect(quotaOf(cache)!.blocked('limited')).to.not.equal(null);
+    await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
+    expect(asked).to.equal(2);
+    cache.close();
   });
 
   it('stops at a local file\'s synced lyrics, and asks everyone with all', async () => {

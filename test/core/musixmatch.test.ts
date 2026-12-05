@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { BREAK_MS, createMusixmatch, musixmatchKeyFile, plainLines, readMusixmatchKey, richsyncLines, watchedMusixmatchKey, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
 import type { ProviderContext } from '../../src/core/providers/provider.ts';
+import { ProviderQuota, QuotaExhausted } from '../../src/core/quota.ts';
 import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
 
 // Recorded 2026-12-04 (The Scientist's, on the Grow plan), every word replaced by wordN and the tracking URLs left out
@@ -93,6 +94,39 @@ describe('Musixmatch provider', () => {
     await provider.search(query, down.context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.match(/^Musixmatch answered 503/));
   });
 
+  it('counts its calls by kind against the daily limits, and stops for the day at one or at Musixmatch\'s 402 or 429', async () => {
+    let now = Date.UTC(2026, 11, 4, 22);
+    const quota = new ProviderQuota(':memory:', { now: () => now });
+    const own = createMusixmatch({ key: () => 'test-key', limits: () => ({ dailyCalls: 100, dailyLyricsCalls: 2 }) });
+    const routes = [{ match: /matcher/, body: matcher }, { match: /richsync/, body: richsync }];
+    const ask = (given: Route[] = routes) => {
+      const made = context(given);
+      return { made, search: own.search(query, { ...made.context, quota }) };
+    };
+    await ask().search;
+    await ask().search;
+    expect(quota.usage()).to.deep.equal([{ provider: 'musixmatch', kind: 'lyrics', calls: 2 }, { provider: 'musixmatch', kind: 'matcher', calls: 2 }]);
+    // The third lyrics call would pass the limit: not sent, and Musixmatch is left out until midnight UTC
+    const third = ask();
+    const error = await third.search.then(() => expect.fail('should stop'), (caught: Error) => caught);
+    expect(error).to.be.instanceOf(QuotaExhausted);
+    expect(error.message).to.equal('musixmatch\'s daily limit of 2 lyrics calls is used up; not asked again until 2026-12-05 00:00 UTC');
+    expect(third.made.paths()).to.deep.equal(['matcher.track.get']);
+    expect(quota.blocked('musixmatch')).to.deep.include({ until: Date.UTC(2026, 11, 5) });
+    // The next day it is asked again, and a 402 from Musixmatch itself stops it the same way
+    now = Date.UTC(2026, 11, 5, 1);
+    expect(quota.blocked('musixmatch')).to.equal(null);
+    const limited = ask([{ match: /matcher/, body: status(402) }]);
+    await limited.search.then(() => expect.fail('should stop'), (caught: Error) => expect(caught.message).to.match(/^Musixmatch answered 402: the plan's daily limit is reached; not asked again until 2026-12-06 00:00 UTC$/));
+    now = Date.UTC(2026, 11, 6, 1);
+    await ask([{ match: /matcher/, status: 429, body: 'slow down' }]).search.then(() => expect.fail('should stop'), (caught: Error) => expect(caught).to.be.instanceOf(QuotaExhausted));
+    expect(quota.blocked('musixmatch')).to.deep.include({ until: Date.UTC(2026, 11, 7) });
+    // Without a quota (no cache) a 402 is a plain failure
+    const bare = context([{ match: /matcher/, body: status(402) }]);
+    await own.search(query, bare.context).then(() => expect.fail('should fail'), (caught: Error) => expect(caught.message).to.equal('Musixmatch answered 402: the plan\'s daily limit is reached'));
+    quota.close();
+  });
+
   it('falls back past what the plan refuses, asks for it no more, and fails rather than say "none" when that was all', async () => {
     const own = createMusixmatch({ key: () => 'test-key' });
     const routes = [{ match: /matcher/, body: matcher }, { match: /richsync/, body: status(403) }, { match: /subtitle/, body: subtitle }];
@@ -104,9 +138,9 @@ describe('Musixmatch provider', () => {
     await own.search(query, again.context);
     expect(again.paths()).to.deep.equal(['matcher.track.get', 'track.subtitle.get']);
     // Nothing but what the plan refuses: an error, not stored
-    const only = context([{ match: /matcher/, body: withTrack({ has_subtitles: 0, has_lyrics: 0 }) }, { match: /richsync/, body: status(402) }]);
+    const only = context([{ match: /matcher/, body: withTrack({ has_subtitles: 0, has_lyrics: 0 }) }, { match: /richsync/, body: status(403) }]);
     await createMusixmatch({ key: () => 'test-key' }).search(query, only.context)
-      .then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('Musixmatch answered 402: track.richsync.get is not in the plan'));
+      .then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('Musixmatch answered 403: track.richsync.get is not in the plan'));
     // A richsync body that does not parse: the synced lines instead
     const broken = { message: { header: { status_code: 200 }, body: { richsync: { richsync_body: '{not json' } } } };
     const odd = context([{ match: /matcher/, body: matcher }, { match: /richsync/, body: broken }, { match: /subtitle/, body: subtitle }]);

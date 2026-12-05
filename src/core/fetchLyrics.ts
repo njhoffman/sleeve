@@ -1,5 +1,6 @@
 import pkg from '../../package.json' with { type: 'json' };
 import type { LyricsCache } from './cache.ts';
+import { ProviderQuota, QuotaExhausted } from './quota.ts';
 import { rankCandidates, scoreCandidate, THRESHOLD, typicalDuration } from './match.ts';
 import { lrclib } from './providers/lrclib.ts';
 import { embedded, sidecar } from './providers/local.ts';
@@ -90,7 +91,7 @@ function message(error: unknown, signal: AbortSignal): string {
 }
 
 type RunOptions = Required<Pick<FetchOptions, 'timeoutMs' | 'fetch' | 'userAgent'>> & {
-  tags: TagReader; signal?: AbortSignal; cache?: LyricsCache; refresh?: boolean;
+  tags: TagReader; signal?: AbortSignal; cache?: LyricsCache; refresh?: boolean; quota?: ProviderQuota;
 };
 
 // A cache that cannot be read or written is reported once per lookup and otherwise ignored
@@ -177,7 +178,7 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
     if (stored) return latinCandidates(stored);
     const timeout = AbortSignal.timeout(options.timeoutMs);
     const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
-    const context: ProviderContext = { fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags };
+    const context: ProviderContext = { fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags, ...(options.quota ? { quota: options.quota } : {}) };
     try {
       const candidates = await Promise.race([
         provider.search(query, context),
@@ -187,15 +188,38 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
       store(provider, query, candidates, options, errors);
       return latinCandidates(candidates);
     } catch (error) {
+      // A daily limit reached in this lookup: left out from here on as below, not a failure to ask about again
+      if (error instanceof QuotaExhausted) return [];
       errors.push({ provider: provider.name, message: message(error, signal), ...(networkDown(error) ? { offline: true } : {}) });
       return [];
     }
   }
 }
 
+// The quota kept in the cache's database, one per cache
+const quotas = new WeakMap<LyricsCache, ProviderQuota>();
+export function quotaOf(cache: LyricsCache | undefined): ProviderQuota | undefined {
+  if (!cache) return undefined;
+  let quota = quotas.get(cache);
+  if (!quota) quotas.set(cache, quota = new ProviderQuota(cache.database));
+  return quota;
+}
+
+// Whether the quota leaves a provider out now; a database that cannot be read leaves it in
+function blocked(quota: ProviderQuota | undefined, provider: Provider): boolean {
+  if (!quota || provider.local) return false;
+  try {
+    return quota.blocked(provider.name) !== null;
+  } catch {
+    return false;
+  }
+}
+
 export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {}): Promise<LyricsResult> {
-  // A provider that cannot be asked now (no API key) is left out, so nothing it would answer is stored as "none"
-  const providers = (options.providers ?? DEFAULT_PROVIDERS).filter(provider => !provider.unavailable?.());
+  // A provider that cannot be asked now (no API key, its daily limit used up) is left out, so nothing it would answer is
+  // stored as "none" and the lookup is not taken as failed
+  const quota = quotaOf(options.cache);
+  const providers = (options.providers ?? DEFAULT_PROVIDERS).filter(provider => !provider.unavailable?.() && !blocked(quota, provider));
   const settings: RunOptions = {
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     fetch: options.fetch ?? globalThis.fetch,
@@ -203,6 +227,7 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     tags: memoized(options.tags ?? musicMetadataReader),
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.cache ? { cache: options.cache } : {}),
+    ...(quota ? { quota } : {}),
     ...(options.refresh ? { refresh: true } : {})
   };
   const errors: ProviderError[] = [];

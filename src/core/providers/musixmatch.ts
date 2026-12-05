@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readConfig } from '../config.ts';
 import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, LyricWord, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
 import { wordsFit } from '../words.ts';
@@ -10,13 +11,29 @@ import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit 
 // plans that include them, else synced lines (subtitles), else the words alone. matcher.track.get finds the track, by
 // ISRC when the file has one, else by artist and title; then one request fetches the best lyrics it has. Without a key
 // the provider has nothing to say, so it stays out of every lookup. Errors come as HTTP 200 with their own status
-// (header.status_code): 404 is "none", 401 a bad key, 402 and 403 what the plan does not include.
+// (header.status_code): 404 is "none", 401 a bad key, 402 the usage limit reached, 403 what the plan does not include.
+//
+// Every call is counted in sleeve.db (context.quota) against the plan's daily limits: calls in all, and lyrics calls
+// (lyrics, subtitles, richsync; matcher calls are not lyrics calls). At a limit, or on Musixmatch's own 402 or HTTP 429,
+// the provider is left out until the next UTC day. The limits are Grow's unless config.json gives others.
 
 const BASE = 'https://api.musixmatch.com/ws/1.1';
 export const MUSIXMATCH_RATE_LIMIT: RateLimit = { host: 'api.musixmatch.com', gapMs: 300, serial: true };
 // A gap this long between one line's end and the next line's start gets a blank line, so a break shows as one, as the
 // blank lines of LRC do; shorter ones are a breath between lines
 export const BREAK_MS = 4000;
+
+export interface MusixmatchLimits {
+  dailyCalls: number;
+  dailyLyricsCalls: number;
+}
+
+// The Grow plan's (checked 2026-12-04): 20,000 calls a day, 2,000 of them for lyrics
+export const MUSIXMATCH_DAILY: MusixmatchLimits = { dailyCalls: 20_000, dailyLyricsCalls: 2000 };
+
+export function configuredLimits(): MusixmatchLimits {
+  return { ...MUSIXMATCH_DAILY, ...readConfig().config.musixmatch };
+}
 
 // Where the key is kept, for sleeved (a service, without the user's shell environment) and the commands alike
 export function musixmatchKeyFile(env: NodeJS.ProcessEnv = process.env): string {
@@ -118,17 +135,25 @@ export function richsyncLines(body: RichsyncLine[]): LyricLine[] {
 
 type Message = { header: { status_code: number; hint?: string }; body?: unknown };
 
-// The body of a call, or null for 404; throws on any other status, with what it means
-async function call(method: string, params: Record<string, string>, key: string, context: ProviderContext): Promise<Record<string, unknown> | null> {
+// The body of a call, or null for 404; throws on any other status, with what it means, and QuotaExhausted at a daily limit
+async function call(method: string, params: Record<string, string>, key: string, context: ProviderContext, limits: MusixmatchLimits): Promise<Record<string, unknown> | null> {
+  const lyricsCall = method !== 'matcher.track.get';
+  context.quota?.take('musixmatch', lyricsCall ? 'lyrics' : 'matcher', { total: limits.dailyCalls, ...(lyricsCall ? { kind: limits.dailyLyricsCalls } : {}) });
   const response = await context.fetch(`${BASE}/${method}?${new URLSearchParams({ ...params, apikey: key })}`, {
     headers: { 'User-Agent': context.userAgent, Accept: 'application/json' }, signal: context.signal
   });
+  const limited = (status: number) => {
+    const reason = `Musixmatch answered ${status}: the plan's daily limit is reached`;
+    return context.quota?.exhaust('musixmatch', reason) ?? new ProviderHttpError('Musixmatch', status, 'the plan\'s daily limit is reached');
+  };
+  if (response.status === 429) throw limited(429);
   if (!response.ok) throw new ProviderHttpError('Musixmatch', response.status, (await response.text().catch(() => '')).slice(0, 200));
   const { message } = await response.json() as { message: Message };
   const status = message.header.status_code;
   if (status === 404) return null;
+  if (status === 402) throw limited(402);
   if (status !== 200) {
-    const meaning = status === 401 ? 'the API key was refused' : status === 402 || status === 403 ? `${method} is not in the plan` : message.header.hint ?? '';
+    const meaning = status === 401 ? 'the API key was refused' : status === 403 ? `${method} is not in the plan` : message.header.hint ?? '';
     throw new ProviderHttpError('Musixmatch', status, meaning);
   }
   return (message.body ?? {}) as Record<string, unknown>;
@@ -145,13 +170,13 @@ export function plainLines(body: string): LyricLine[] | null {
   return lines.length ? lines : null;
 }
 
-const refusedByPlan = (error: unknown) => error instanceof ProviderHttpError && (error.status === 402 || error.status === 403);
+const refusedByPlan = (error: unknown) => error instanceof ProviderHttpError && error.status === 403;
 
-// The best lyrics the track has: word times, else synced lines, else the words. A method the plan refuses (402, 403)
+// The best lyrics the track has: word times, else synced lines, else the words. A method the plan refuses (403)
 // falls through to the next and is not asked again by this process (refused); a richsync body that does not parse
 // falls through too. When nothing is found and something was refused, the refusal is thrown, so the lookup is not
 // stored as "none" and is asked again once the plan allows it.
-async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderContext, refused: Set<string>): Promise<Lyrics | null> {
+async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderContext, refused: Set<string>, limits: MusixmatchLimits): Promise<Lyrics | null> {
   const id = { track_id: String(track.track_id) };
   if (track.instrumental) return { synced: false, instrumental: true, lines: [] };
   let refusal: unknown = null;
@@ -161,7 +186,7 @@ async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderC
       return null;
     }
     try {
-      return await call(method, params, key, context);
+      return await call(method, params, key, context, limits);
     } catch (error) {
       if (!refusedByPlan(error)) throw error;
       refused.add(method);
@@ -199,8 +224,9 @@ async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderC
 }
 
 // key gives the key at each lookup (by default from the env or the key file, read again when it changes); without one
-// the provider is unavailable, so it is left out rather than answering "none"
-export function createMusixmatch({ key }: { key?: () => string | null } = {}): Provider {
+// the provider is unavailable, so it is left out rather than answering "none". limits gives the daily limits at each
+// lookup (by default Grow's, or config.json's).
+export function createMusixmatch({ key, limits = configuredLimits }: { key?: () => string | null; limits?: () => MusixmatchLimits } = {}): Provider {
   // Made at the first lookup, so importing the provider touches no file
   let read = key;
   const apiKey = () => (read ??= watchedMusixmatchKey())();
@@ -215,11 +241,12 @@ export function createMusixmatch({ key }: { key?: () => string | null } = {}): P
     async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {
       const secret = apiKey();
       if (!secret) return [];
-      const byIsrc = query.isrc ? await call('matcher.track.get', { track_isrc: query.isrc }, secret, context) : null;
-      const found = byIsrc ?? await call('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context);
+      const daily = limits();
+      const byIsrc = query.isrc ? await call('matcher.track.get', { track_isrc: query.isrc }, secret, context, daily) : null;
+      const found = byIsrc ?? await call('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context, daily);
       const track = found?.track as MusixmatchTrack | undefined;
       if (!track) return [];
-      const lyrics = await lyricsFor(track, secret, context, refused);
+      const lyrics = await lyricsFor(track, secret, context, refused, daily);
       return lyrics ? [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics }] : [];
     }
   };

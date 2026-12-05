@@ -1,3 +1,4 @@
+import type { ProviderQuota } from '../quota.ts';
 import type { Candidate, TrackQuery } from '../types.ts';
 import type { TagReader } from '../tags/reader.ts';
 
@@ -9,6 +10,8 @@ export interface ProviderContext {
   signal: AbortSignal;
   userAgent: string;
   tags: TagReader;
+  // Counts the calls sent and keeps daily limits (sleeve.db's, through the cache), when the lookup has a cache
+  quota?: ProviderQuota;
 }
 
 // A source of lyrics. search() returns every candidate it has for the query, unscored, and [] when it has

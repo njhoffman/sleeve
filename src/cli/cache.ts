@@ -1,4 +1,6 @@
 import { LyricsCache } from '../core/cache.ts';
+import { configuredLimits } from '../core/providers/musixmatch.ts';
+import { ProviderQuota, utcDay, type QuotaBlock } from '../core/quota.ts';
 import { done, outStyle, type Io } from './lyrics.ts';
 import { gradientBar, paint, percent, table, type Cell } from './style.ts';
 
@@ -22,10 +24,41 @@ function withCache<T>(open: () => LyricsCache, use: (cache: LyricsCache) => T): 
   }
 }
 
+interface Today {
+  day: string;
+  // Calls by provider and kind
+  calls: Record<string, Record<string, number>>;
+  blocked: Record<string, QuotaBlock>;
+}
+
+function today(cache: LyricsCache): Today {
+  const quota = new ProviderQuota(cache.database);
+  const calls: Today['calls'] = {};
+  for (const row of quota.usage()) (calls[row.provider] ??= {})[row.kind] = row.calls;
+  return { day: utcDay(Date.now()), calls, blocked: quota.blocks() };
+}
+
+const utc = (at: number) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
+// One line per provider asked today or left out: its calls, against its limits where sleeve knows them
+function todayLines({ calls, blocked }: Today): string[] {
+  const lines: string[] = [];
+  for (const provider of [...new Set([...Object.keys(calls), ...Object.keys(blocked)])].sort()) {
+    const kinds = calls[provider] ?? {};
+    const total = Object.values(kinds).reduce((sum, count) => sum + count, 0);
+    const parts = Object.entries(kinds).map(([kind, count]) => `${count} ${kind}`).join(', ');
+    const limits = provider === 'musixmatch' ? configuredLimits() : null;
+    const of = limits ? ` (limits ${limits.dailyCalls}, ${limits.dailyLyricsCalls} lyrics)` : '';
+    lines.push(`  ${provider} today: ${total} calls${parts ? `: ${parts}` : ''}${of}`);
+    if (blocked[provider]) lines.push(`  ${provider} left out until ${utc(blocked[provider].until)}: ${blocked[provider].reason}`);
+  }
+  return lines;
+}
+
 export function cacheStatsCommand(options: CacheOptions, io: Io, open: () => LyricsCache = () => new LyricsCache()): number {
-  const stats = withCache(open, cache => cache.stats());
+  const { stats, usage } = withCache(open, cache => ({ stats: cache.stats(), usage: today(cache) }));
   if (options.json) {
-    io.out(JSON.stringify(stats, null, 2));
+    io.out(JSON.stringify({ ...stats, today: usage }, null, 2));
     return 0;
   }
   const style = outStyle(io);
@@ -42,12 +75,14 @@ export function cacheStatsCommand(options: CacheOptions, io: Io, open: () => Lyr
       row('all', stats.found, stats.notFound, true)
     ];
     for (const line of table(rows, { right: [1, 2, 4] })) io.out(line);
+    for (const line of todayLines(usage)) io.out(paints.dim(line.trim()));
     return 0;
   }
   io.out(`${stats.file}: ${stats.answers} answers, ${stats.found} with lyrics, ${stats.notFound} without`);
   for (const [provider, counts] of Object.entries(stats.byProvider)) {
     io.out(`  ${provider}: ${counts.found} with lyrics, ${counts.notFound} without`);
   }
+  for (const line of todayLines(usage)) io.out(line);
   return 0;
 }
 

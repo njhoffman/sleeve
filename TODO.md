@@ -449,10 +449,12 @@ out of the words once they are there.
       gave the words (`wordsFrom` on the result).
       Done in 0.61.0: `src/core/words.ts`, matched word by word (Dice 0.6 a line; "-in'" is "-ing", one letter apart in
       words of 4+), unmatched words spread between their neighbours; for picks and NetEase too; `wordsFrom`.
-- [ ] **Tags drop the word times.** (p2) [feature] `sleeve tag` writes `formatLrc(..., { words: false })`, so word times
+- [x] **Tags drop the word times.** (p2) [feature] `sleeve tag` writes `formatLrc(..., { words: false })`, so word times
       fetched once are lost for the file. Keep plain LRC in `USLT` for players, and put the words where sleeve reads
       them back: a `SYLT` frame, a `TXXX:LYRICS_WORDS` field, or only sleeve.db. Any new frame goes into musicman's
       contract first (its `docs/09-contract.md`).
+      Decided 2026-12-04: only sleeve.db. Its answers keep the words, and 0.61.0 lays them over a file's own lines, so no
+      new frame and no change to musicman's contract.
 - [x] **Line ends.** (p2) [feature] A word ends where the next begins, and a line's last word where the next line
       starts, so a held last note fills too slowly and a line before a break fills across the whole silence. Richsync
       (`te`) and the lyricsfile (`end_ms`) both give each line's end: carry it as `end` on `LyricLine` (protocol and
@@ -469,9 +471,12 @@ out of the words once they are there.
 - [ ] **Rank word times closer to the score.** (p3) [feature] `rankCandidates` puts score before words, so a line-only
       answer at 0.98 beats a word-timed one at 0.95 for the same song. Treat scores within a small margin (0.05?) as
       equal before preferring words; check with the cache which picks would change.
-- [ ] **Musixmatch's quota.** (p2) [chore] The Grow plan's daily or monthly limit is not known here. Count requests per
+- [x] **Musixmatch's quota.** (p2) [chore] The Grow plan's daily or monthly limit is not known here. Count requests per
       day in sleeve.db, show them in `sleeve cache`, and back off for the day on the quota's status (402, or 429)
       instead of failing every lookup; `sleeve tag` over the library should stop early with a clear message.
+      Done in 0.65.0: `ProviderQuota` (src/core/quota.ts, schema 12) counts calls per UTC day and kind; Grow's limits
+      (20,000 calls, 2,000 lyrics calls; config.json for others); at a limit, 402 or 429 the provider is left out until
+      00:00 UTC (`sleeve tag` goes on without it rather than stopping). 402 no longer means "not in the plan".
 - [x] **A lyricsfile word without a time drops out of the line's text.** (p2) [bug] `src/core/providers/lrclib.ts:84`
       Words without a valid `start_ms` are filtered and the line text is rebuilt from the rest, ignoring the
       lyricsfile's own `text`: "I love you" with "love " untimed shows (and `sleeve tag` writes) "I you". A line whose

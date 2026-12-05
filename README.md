@@ -92,8 +92,18 @@ Musixmatch is asked only with an API key of your own, from <https://developer.mu
 `MUSIXMATCH_API_KEY`, which wins over the file. Without one it is left out of every lookup (nothing is stored for it),
 and `-p musixmatch` says so. Word times (richsync) and synced lines come only with the plans that include them: what
 the plan refuses is skipped for the next best (synced lines, then the words) and not asked again until sleeved
-restarts; a track with nothing else reports `track.richsync.get is not in the plan`. A key it does not accept reports
+restarts (403); a track with nothing else reports `track.richsync.get is not in the plan`. A key it does not accept reports
 `the API key was refused`. A lookup costs two requests: the match, then the lyrics.
+
+Each request is counted in sleeve.db against the plan's daily limits, Grow's by default (20,000 calls, 2,000 of them
+for lyrics: the lyrics, subtitle and richsync requests). At a limit, or when Musixmatch answers 402 (its usage limit)
+or 429, Musixmatch is left out until 00:00 UTC: lookups go on with the other sources and nothing is stored for it,
+`sleeve lyrics` says so on stderr, and `sleeve cache` shows the day's calls and the block. Another plan's limits go in
+`~/.config/sleeve/config.json`:
+
+```json
+{ "musixmatch": { "dailyCalls": 5000, "dailyLyricsCalls": 500 } }
+```
 
 ## Stored answers
 

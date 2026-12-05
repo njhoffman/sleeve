@@ -9,9 +9,9 @@ import type { TrackQuery } from './types.ts';
 // (prefs.ts) share it, and so do the files `sleeve tag` is to ask about again (retries.ts). This file opens it and
 // owns the schema; each store keeps to its own tables.
 //
-// Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports.
+// Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks.
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -191,6 +191,21 @@ const MIGRATIONS: Record<number, string> = {
   // real misses with them, are asked again.
   11: `
     DELETE FROM answers WHERE provider = 'musixmatch' AND found = 0;
+  `,
+  // Calls sent to online providers per UTC day and kind, and providers left out until a time (quota.ts)
+  12: `
+    CREATE TABLE IF NOT EXISTS provider_calls (
+      day TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      calls INTEGER NOT NULL,
+      PRIMARY KEY (day, provider, kind)
+    );
+    CREATE TABLE IF NOT EXISTS provider_blocks (
+      provider TEXT PRIMARY KEY,
+      until INTEGER NOT NULL,
+      reason TEXT NOT NULL
+    );
   `
 };
 

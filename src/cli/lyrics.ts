@@ -1,4 +1,4 @@
-import { DEFAULT_PROVIDERS, DEFAULT_TIMEOUT_MS, fetchLyrics, queryForFile, type FetchOptions } from '../core/fetchLyrics.ts';
+import { DEFAULT_PROVIDERS, DEFAULT_TIMEOUT_MS, fetchLyrics, queryForFile, quotaOf, type FetchOptions } from '../core/fetchLyrics.ts';
 import { formatLrc, plainText } from '../core/lrc.ts';
 import { THRESHOLD } from '../core/match.ts';
 import { formatRef } from '../core/prefs.ts';
@@ -189,6 +189,12 @@ export async function lyricsCommand(file: string | undefined, options: LyricsOpt
   const stores = openStores({ cache: options.cache !== false, prefs: options.prefs !== false }, fetchOptions);
   let result: LyricsResult;
   try {
+    // A provider whose daily limit is used up is left out of the lookup: say so, on stderr, before and whatever it finds
+    const quota = quotaOf(stores.cache ?? undefined);
+    for (const provider of providers ?? []) {
+      const block = provider.local || provider.unavailable?.() ? null : quota?.blocked(provider.name);
+      if (block) warn(io, `${provider.name} left out until ${new Date(block.until).toISOString().slice(0, 16).replace('T', ' ')} UTC: ${block.reason}`);
+    }
     result = await fetchLyrics(query, {
       ...rest, providers, timeoutMs, all: Boolean(options.all), refresh: Boolean(options.refresh),
       ...(stores.cache ? { cache: stores.cache } : {}),

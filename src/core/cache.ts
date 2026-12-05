@@ -41,7 +41,8 @@ interface Row extends TrackRow {
 
 export class LyricsCache {
   readonly file: string;
-  private database: SleeveDatabase;
+  // Shared with the other stores of sleeve.db (the provider quota)
+  readonly database: SleeveDatabase;
   private owned: boolean;
   private now: () => number;
 

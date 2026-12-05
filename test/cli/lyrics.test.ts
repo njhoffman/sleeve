@@ -3,6 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../../src/cli/index.ts';
+import { defaultDatabasePath } from '../../src/core/db.ts';
+import { ProviderQuota } from '../../src/core/quota.ts';
 import { lyricsCommand, parseDuration, type Io } from '../../src/cli/lyrics.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { writeTaggedMp3 } from '../helpers/id3.ts';
@@ -107,6 +109,19 @@ describe('sleeve lyrics', () => {
     expect(out.at(-1)).to.equal('Removed 0 "none" answers');
     expect(await main(['cache', 'clear', '-p', 'LRCLIB'], io)).to.equal(0);
     expect(out.at(-1)).to.equal('Removed 1 answers from lrclib');
+  });
+
+  it('shows today\'s calls to each provider, and those left out for the day', async () => {
+    const quota = new ProviderQuota(defaultDatabasePath());
+    quota.take('musixmatch', 'matcher');
+    quota.take('musixmatch', 'lyrics');
+    quota.exhaust('musixmatch', 'Musixmatch answered 402: the plan\'s daily limit is reached');
+    quota.close();
+    expect(await main(['cache'], io)).to.equal(0);
+    expect(out.at(-2)).to.equal('  musixmatch today: 2 calls: 1 lyrics, 1 matcher (limits 20000, 2000 lyrics)');
+    expect(out.at(-1)).to.match(/^ {2}musixmatch left out until \d{4}-\d\d-\d\d 00:00 UTC: Musixmatch answered 402: the plan's daily limit is reached$/);
+    expect(await main(['cache', '--json'], io)).to.equal(0);
+    expect(JSON.parse(out.at(-1)!).today.calls).to.deep.equal({ musixmatch: { lyrics: 1, matcher: 1 } });
   });
 
   it('reports bad usage through main with an exit code', async () => {
