@@ -26,6 +26,9 @@ export interface Measurement {
   memoryMb?: number | null;
   // Where the GPU shares came from (since 0.58.1; fdinfo before)
   gpuSource?: 'fdinfo' | 'nvidia-smi';
+  // Since 0.77.3: the lines of the song shown, every scene playing it from its start. Absent before: a song of 900 lines
+  // played on from scene to scene, whose word fill repainted all of them each frame, so word scenes then cost far more
+  lines?: number;
   note?: string;
 }
 
@@ -92,6 +95,7 @@ export interface Average {
   runner: Measurement['runner'];
   scene: string;
   geometry: string;
+  lines: number | null;
   runs: number;
   renderer: number | null;
   rendererLow: number | null;
@@ -112,7 +116,7 @@ function mean(values: Array<number | null | undefined>): number | null {
 export function averages(measurements: Measurement[]): Average[] {
   const groups = new Map<string, Measurement[]>();
   for (const measurement of measurements) {
-    const key = [measurement.host, measurement.runner, measurement.scene, measurement.geometry].join('\0');
+    const key = [measurement.host, measurement.runner, measurement.scene, measurement.geometry, measurement.lines ?? ''].join('\0');
     groups.set(key, [...(groups.get(key) ?? []), measurement]);
   }
   return [...groups.values()].map(group => {
@@ -122,6 +126,7 @@ export function averages(measurements: Measurement[]): Average[] {
       runner: group[0].runner,
       scene: group[0].scene,
       geometry: group[0].geometry,
+      lines: group[0].lines ?? null,
       runs: group.length,
       renderer: mean(percents),
       rendererLow: percents.length ? Math.min(...percents) : null,
@@ -139,12 +144,12 @@ export function averages(measurements: Measurement[]): Average[] {
 export function averagesTable(rows: Average[]): string[] {
   const cell = (value: number | null, digits: number, unit = '') => (value === null ? '-' : `${value.toFixed(digits)}${unit}`);
   const table = [
-    ['runner', 'scene', 'size', 'runs', 'gpu avg', 'low-high', 'compositor', 'cpu', 'memory', 'start', 'stop'],
+    ['runner', 'scene', 'size', 'lines', 'runs', 'gpu avg', 'low-high', 'compositor', 'cpu', 'memory', 'start', 'stop'],
     ...rows.map(row => [
-      row.runner, row.scene, row.geometry, String(row.runs), cell(row.renderer, 1, '%'), row.rendererLow === null ? '-' : `${row.rendererLow.toFixed(1)}-${row.rendererHigh!.toFixed(1)}`,
+      row.runner, row.scene, row.geometry, row.lines === null ? '-' : String(row.lines), String(row.runs), cell(row.renderer, 1, '%'), row.rendererLow === null ? '-' : `${row.rendererLow.toFixed(1)}-${row.rendererHigh!.toFixed(1)}`,
       cell(row.compositor, 1, '%'), cell(row.cpu, 1, '%'), cell(row.memoryMb, 0, ' MB'), cell(row.startMs, 0, ' ms'), cell(row.stopMs, 0, ' ms')
     ])
   ];
   const widths = table[0].map((_, at) => Math.max(...table.map(line => line[at].length)));
-  return table.map(line => line.map((text, at) => (at >= 3 ? text.padStart(widths[at]) : text.padEnd(widths[at]))).join('  ').trimEnd());
+  return table.map(line => line.map((text, at) => (at >= 4 ? text.padStart(widths[at]) : text.padEnd(widths[at]))).join('  ').trimEnd());
 }

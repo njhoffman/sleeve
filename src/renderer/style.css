@@ -429,8 +429,9 @@ html.overlay #viewport .line { cursor: default; }
 .line.past { color: var(--past); }
 .line.current { color: var(--text); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) currentColor; text-shadow: var(--line-shadow); }
 .line.blank { min-height: 1em; }
-/* Word by word: the current line keeps the upcoming color, and each word's full-color copy is clipped to how much
-   of it is sung (--fill, 0 to 1, set every frame). Other lines hide the copies. */
+/* Word by word: the current line keeps the upcoming color, and each word's full-color copy shows how much of it is
+   sung: with fill swept in by animations main.ts keeps in step with the playback (.sweep below), with word and pop
+   clipped by --fill (0 or 1). Other lines hide the copies. */
 .line.current.worded { color: var(--dim); }
 /* A word breaks inside its own box only when wider than the line (max-width); its fill copy spans that box and wraps
    the same way, so it stays over the word */
@@ -443,8 +444,12 @@ html.overlay #viewport .line { cursor: default; }
   color: var(--text);
   text-shadow: 0 0 var(--lyrics-sung-glow) currentColor;
   clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
+  overflow: hidden;
   display: none;
 }
+/* The copy's text: fill and underline sweep by animations on transforms (main.ts sweep), --fill only opening the word as
+   it starts. fill slides the copy (clipping) in from the left and this back the other way, so the text stays put. */
+.word .fill > .sweep { display: block; white-space: pre; }
 .line.current .word .fill { display: inline; }
 /* --lyrics-words (html[data-lyrics-words], set from the page's options): fill sweeps as above; word lights each word
    whole as it starts (the page sets --fill to 0 or 1); pop does too and lifts the word being sung (.singing);
@@ -481,6 +486,7 @@ html[data-lyrics-words="underline"] .line.current .word::after {
   bottom: -0.06em;
   height: 0.07em;
   width: calc(var(--fill) * 100%);
+  transform-origin: left center;
   background: currentColor;
   border-radius: 0.04em;
 }
@@ -639,13 +645,16 @@ html.gradients .line.worded .word {
 html.gradients .line.current .word .fill {
   color: transparent;
   text-shadow: none;
+  filter: drop-shadow(0 0 var(--lyrics-sung-glow) rgb(var(--overlay-sung)));
+}
+/* On the copy's text, which stays put as the copy slides */
+html.gradients .line.current .word .fill > .sweep {
   background-image: var(--overlay-sung-gradient);
   background-size: var(--gw, 100%) var(--gh, 100%);
   background-position: calc(-1 * var(--gx, 0px)) calc(-1 * var(--gy, 0px));
   background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 0 var(--lyrics-sung-glow) rgb(var(--overlay-sung)));
 }
 html.gradients[data-lyrics-words="underline"] .line.current .word::after {
   background: var(--overlay-sung-gradient) calc(-1 * var(--gx, 0px)) 0 / var(--gw, 100%) 100% no-repeat;
@@ -670,7 +679,8 @@ html.gradients[data-lyrics-words="underline"] .line.current .word::after {
 }
 html.word-color .line.current .word.singing .fill { color: rgb(var(--word-rgb)); }
 html.word-color[data-lyrics-words="underline"] .line.current .word.singing { color: rgb(var(--word-rgb)); }
-html.gradients.word-color .line.current .word.singing .fill { color: transparent; background-image: var(--overlay-word-gradient); }
+html.gradients.word-color .line.current .word.singing .fill { color: transparent; }
+html.gradients.word-color .line.current .word.singing .fill > .sweep { background-image: var(--overlay-word-gradient); }
 html.gradients.word-color[data-lyrics-words="underline"] .line.current .word.singing { color: transparent; --role: var(--overlay-word-gradient); }
 /* Gradients have no text-shadow (above): the word's glow is a drop-shadow of what it draws, its sung part */
 html.gradients .line.current .word { text-shadow: none; }

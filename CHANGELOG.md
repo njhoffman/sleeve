@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.77.3] - 2026-12-05
+
+### Changed
+
+- Word fill costs about half the CPU it did: `fill` and `underline` now sweep through each word as animations the
+  browser runs on its own (transforms), kept in step with the playback, rather than being redrawn from script every
+  frame. On a 2560x1440 overlay with a 60-line song, word fill went from about 44% to 22% CPU (whole lines: 11%).
+  Pausing, seeking, speed and offsets move the sweeps as before.
+- `just bench-gpu` plays a song of 60 lines from its start in every scene, rather than 900 lines played on, and keeps
+  the song's length with each result (a `lines` column); results from before are averaged apart.
+
 ## [0.77.2] - 2026-12-05
 
 ### Fixed

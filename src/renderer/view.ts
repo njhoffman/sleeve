@@ -668,6 +668,28 @@ export function easedFill(ease: WordEase, fill: number, letters: number): number
   }
 }
 
+// The sweep's easing as CSS gives it, for the animation that runs fill and underline through a word (main.ts): the
+// curves of easedFill (ease-out and ease-in-out as their cubic Bezier fits), steps a jump per LETTERS_PER_STEP letters
+// as each step starts
+// How far a sweep's animation may stray from the playback before it is moved back (a frame or two)
+export const SWEEP_DRIFT_MS = 40;
+export function wordEasing(ease: WordEase, letters: number): string {
+  switch (ease) {
+    case 'ease-out': return 'cubic-bezier(0.33, 1, 0.68, 1)';
+    case 'ease-in-out': return 'cubic-bezier(0.65, 0, 0.35, 1)';
+    case 'steps': return `steps(${Math.max(1, Math.ceil(letters / LETTERS_PER_STEP))}, jump-start)`;
+    default: return 'linear';
+  }
+}
+
+// Where a word's sweep should be at positionMs, in milliseconds into it (0 to its length), and whether it should run:
+// only while the word is being sung and the player plays
+export function sweepAt(timing: { start: number; end: number }, positionMs: number, playing: boolean): { length: number; at: number; running: boolean } {
+  const length = Math.max(1, timing.end - timing.start);
+  const at = Math.min(length, Math.max(0, positionMs - timing.start));
+  return { length, at, running: playing && at > 0 && at < length };
+}
+
 export function styledFill(style: WordStyle, fill: number, ease: WordEase = 'linear', letters = 1): number {
   return style === 'word' || style === 'pop' ? (fill > 0 ? 1 : 0) : easedFill(ease, fill, letters);
 }

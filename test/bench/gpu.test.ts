@@ -58,6 +58,11 @@ describe('the GPU benchmark', () => {
     const newer = averages([measured(), measured({ cpuPercent: 30, memoryMb: 200 }), measured({ cpuPercent: 50, memoryMb: 300 })]);
     expect(newer[0]).to.include({ cpu: 40, memoryMb: 250 });
     expect(averagesTable(newer)[1]).to.include('40.0%').and.include('250 MB');
+    // A song of another length is another row; before 0.77.3 none was kept
+    const songs = averages([measured({ cpuPercent: 80 }), measured({ cpuPercent: 40, lines: 60 }), measured({ cpuPercent: 50, lines: 60 })]);
+    expect(songs.map(row => [row.lines, row.runs, row.cpu])).to.deep.equal([[null, 1, 80], [60, 2, 45]]);
+    expect(averagesTable(songs)[0]).to.match(/size\s+lines\s+runs/);
+    expect(averagesTable(songs)[2]).to.match(/100x100\+0\+0\s+60\s+2/);
   });
 
   it('copes with a measurement that only timed the start, and prints a table', () => {

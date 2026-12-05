@@ -446,6 +446,23 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.67.2: `sleeve line`'s `seen` hook, message order, and the current answer after the late one; the session
       tests' sleeps are past their retry timers (timers run in order), commented.
 
+- [ ] **Soft lyrics backings.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session: backings without hard
+      edges. A shape option for the lyrics background (`--lyrics-background-shape: rect | ellipse`, the ellipse a
+      radial mask fading from the middle, `--lyrics-background-edge` setting how much fades) for every background; a
+      halo hugging the text (a blurred dark or light backing per row, its color picked as the shadow's is); and the
+      cover blurred inside the pool (`--lyrics-background-blur`). Reply with names, defaults, costs and the version.
+- [ ] **An opacity for each part.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session, 0 to 1, default 1,
+      as --style names: the lyrics block, the current line, the lines to come and those sung, the current line's glow,
+      the lyrics background, the page's background apart from `--art-opacity`, and the now panel (with its cover and
+      text). `--lyrics-backing-opacity` is backing vocals, so the lyrics background needs a name of its own.
+- [ ] **Styling the now panel.** (p2) [feature] (added 2026-12-05) Asked from backdrop's session: `--now-text-scale`,
+      `--now-cover-scale`, `--now-color`/`--now-color-dim` (gradients if cheap), `--now-glow`, a backing like the
+      lyrics' (`--now-background`, its edge and radius, the soft shapes above), `--now-opacity`, `--now-weight`.
+- [ ] **Crossfade on a song change.** (p3) [feature] (added 2026-12-05) Asked from backdrop's session: the cover
+      background, the now panel's cover and text and the colors worked out from the cover change at once today. Fade
+      the old cover layer out over the new and ease the colors, over `--song-fade` (ms, about 800 by default, 0 for
+      the cut).
+
 ## 9. Timed words
 
 Ideas of 2026-12-04, once LRCLIB's lyricsfile (0.59.0) and Musixmatch's richsync (0.60.0) made word times common (about
@@ -635,7 +652,7 @@ out of the words once they are there.
       CPU (long lines 14.3%); word fill 45.5% on four-word lines and 86.9% on twelve-word ones; with spotlight 101.8%
       (582 MB); with every word effect 151.7% and 1110 MB (429 MB without). The GPU stays under 2% throughout: the
       cost is CPU, painting, and grows with the words on a line. Follow-ups below.
-- [~] **Make word fill cheap.** (p2) [perf] (added 2026-12-05) Word fill costs 3 to 6 times whole lines in CPU (above),
+- [x] **Make word fill cheap.** (p2) [perf] (added 2026-12-05) (done 2026-12-05 06:10) Word fill costs 3 to 6 times whole lines in CPU (above),
       with the GPU idle, so the time is likely raster: each frame's new `--fill` repaints the current line, its
       blurred text-shadows included. Profile one frame first (a Chrome trace of the bench's long-lines-words scene)
       to see paint against style and script. Then try: the sung copies in a layer of their own (`will-change`), so a
@@ -648,6 +665,11 @@ out of the words once they are there.
       is left at 60 lines is the per-frame --fill and its restyle (main thread 31% against 11%). Options: drive the sweeps
       on the compositor (Web Animations on transforms, set at each word's start and on seek, pause and offset) rather
       than from script each frame; or fewer updates. The bench should use a song of realistic length.
+      Done in 0.77.3: fill and underline are Web Animations on transforms (the copy slides in, its text slides back),
+      checked against the playback each frame and moved when they drift 40 ms, pause or change rate; a gradient
+      underline is uncovered by clip-path, which would squeeze its colors as a transform. Overlay, 60 lines, two
+      rounds each: script 44.5/43.6%, clip-path animation 39.2/47.6% (no gain), transforms 21.8/22.7%. The bench now
+      plays 60 lines from the start of each scene. Left per frame: the word effects' variables (next item).
 - [ ] **What the word effects cost in memory.** (p2) [perf] (added 2026-12-05) Every effect at once takes the overlay
       from 429 MB to 1110 MB and adds 65% CPU; spotlight alone adds 150 MB and 15%. Find which: wave's letter spans
       (on every line, not only the current one), the transitions on transforms (each a layer while it runs), ripple's

@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordLooks, bounceAt, BOUNCE_FULL_MS, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, wordLooks, bounceAt, BOUNCE_FULL_MS, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -580,6 +580,21 @@ describe('renderer view', () => {
     expect(singingWord([1, 1, 0.4, 0])).to.equal(2);
     expect(singingWord([1, 1, 1])).to.equal(-1);
     expect(singingWord([0, 0])).to.equal(-1);
+  });
+
+  it('gives the sweep\'s easing as CSS, and where its animation should be', () => {
+    expect(wordEasing('linear', 5)).to.equal('linear');
+    expect(wordEasing('ease-out', 5)).to.equal('cubic-bezier(0.33, 1, 0.68, 1)');
+    expect(wordEasing('ease-in-out', 5)).to.equal('cubic-bezier(0.65, 0, 0.35, 1)');
+    // A jump per two letters, each as it starts, as easedFill steps
+    expect(wordEasing('steps', 5)).to.equal('steps(3, jump-start)');
+    expect(wordEasing('steps', 0)).to.equal('steps(1, jump-start)');
+    const word = { start: 1000, end: 1400 };
+    expect(sweepAt(word, 900, true)).to.deep.equal({ length: 400, at: 0, running: false });
+    expect(sweepAt(word, 1100, true)).to.deep.equal({ length: 400, at: 100, running: true });
+    expect(sweepAt(word, 1100, false)).to.deep.equal({ length: 400, at: 100, running: false });
+    expect(sweepAt(word, 2000, true)).to.deep.equal({ length: 400, at: 400, running: false });
+    expect(sweepAt({ start: 5, end: 5 }, 5, true)).to.deep.equal({ length: 1, at: 0, running: false });
   });
 
   it('times each word effect by the word\'s own start and length', () => {

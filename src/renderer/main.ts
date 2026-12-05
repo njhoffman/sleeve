@@ -1,11 +1,12 @@
 import type { LyricLine, Lyrics, LyricsResult, ReportKind, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { nextLineTime, wordFill, wordTexts, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
+import type { Playback } from '../players/types.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordLooks, bounceAt, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, type WordLook } from './view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordLooks, bounceAt, wordEasing, sweepAt, SWEEP_DRIFT_MS, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, type WordLook } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -810,6 +811,10 @@ function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
     const fill = document.createElement('span');
     fill.className = 'fill';
     fill.setAttribute('aria-hidden', 'true');
+    // The copy's text in a box of its own, which slides back as the copy slides in (sweep)
+    const sweepText = document.createElement('span');
+    sweepText.className = 'sweep';
+    fill.append(sweepText);
     if (display?.wordEffects.includes('wave')) {
       // wave moves each letter, the word and its copy alike: --i its place, --n the word's letters
       const letters = Array.from(word);
@@ -821,10 +826,10 @@ function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
         span.textContent = letter;
         return span;
       });
-      fill.append(...split());
+      sweepText.append(...split());
       element.append(...split(), fill);
     } else {
-      fill.textContent = word;
+      sweepText.textContent = word;
       element.append(word, fill);
     }
     return text.length > word.length ? [element, document.createTextNode(' ')] : [element];
@@ -871,12 +876,58 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
       }
       lookShown.set(element, shown);
     }
-    const fill = Math.round(styledFill(style, raw, display?.wordEase ?? 'linear', timings[at].text.trim().length) * 1000) / 1000;
+    const swept = style === 'fill' || style === 'underline';
+    sweep(element, swept ? style : null, timings[at], positionMs, state.playback);
+    // A sweep is drawn by its animation: --fill only opens the word as it starts
+    const fill = swept ? (raw > 0 ? 1 : 0) : Math.round(styledFill(style, raw, display?.wordEase ?? 'linear', timings[at].text.trim().length) * 1000) / 1000;
     if (wordFills[at] === fill) return;
     wordFills[at] = fill;
     element.style.setProperty('--fill', String(fill));
   });
   placeBall(effects.includes('bounce') ? timings.map(timing => timing.start) : null, index, positionMs);
+}
+
+// fill and underline sweep through each word as Web Animations on transforms, which the compositor runs without this
+// script each frame (a word's fill set every frame cost the overlay about twice the CPU). fill slides the sung copy in from
+// the left over the word, its text sliding back the other way inside it so it stays put (style.css .fill, .sweep);
+// underline grows its bar. Each frame checks the animations against the playback and moves them where they drift
+// (SWEEP_DRIFT_MS), pause, seek or change speed.
+const sweeps = new WeakMap<HTMLElement, { style: string; start: number; end: number; ease: string; animations: Animation[] }>();
+function sweep(element: HTMLElement, style: 'fill' | 'underline' | null, timing: { text: string; start: number; end: number }, positionMs: number, playback: Playback | null | undefined): void {
+  let entry = sweeps.get(element);
+  // A gradient bar is uncovered rather than grown, which would squeeze its colors
+  const ease = wordEasing(display?.wordEase ?? 'linear', timing.text.trim().length) + (gradients ? ' gradients' : '');
+  if (entry && (!style || entry.style !== style || entry.start !== timing.start || entry.end !== timing.end || entry.ease !== ease)) {
+    for (const animation of entry.animations) animation.cancel();
+    sweeps.delete(element);
+    entry = undefined;
+  }
+  if (!style) return;
+  const { length, at, running } = sweepAt(timing, positionMs, playback?.state === 'playing');
+  if (!entry) {
+    const options = { duration: length, easing: ease.replace(/ gradients$/, ''), fill: 'both' as const };
+    const copy = element.querySelector<HTMLElement>(':scope > .fill');
+    const text = copy?.querySelector<HTMLElement>(':scope > .sweep');
+    const animations = style === 'underline'
+      ? [element.animate(gradients ? [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)' }] : [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { ...options, pseudoElement: '::after' })]
+      : copy && text ? [copy.animate([{ transform: 'translateX(-100%)' }, { transform: 'translateX(0)' }], options), text.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], options)] : [];
+    for (const animation of animations) {
+      animation.pause();
+      animation.currentTime = at;
+    }
+    entry = { style, start: timing.start, end: timing.end, ease, animations };
+    sweeps.set(element, entry);
+  }
+  const rate = playback?.rate || 1;
+  for (const animation of entry.animations) {
+    if (animation.playbackRate !== rate) animation.playbackRate = rate;
+    if (Math.abs(Number(animation.currentTime ?? 0) - at) > SWEEP_DRIFT_MS) animation.currentTime = at;
+    if (running && animation.playState !== 'running') animation.play();
+    if (!running && animation.playState === 'running') {
+      animation.pause();
+      animation.currentTime = at;
+    }
+  }
 }
 
 // The bounce ball (view.ts bounceAt): one element, moved onto the current line, over the word it last landed on or

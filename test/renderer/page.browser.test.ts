@@ -12,7 +12,7 @@ import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback } from '../../src/players/types.ts';
-import { fakePlayer } from '../helpers/players.ts';
+import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
 
 // The real page and its scripts in headless Chrome, served by a real sleeved over a fake player with synced lyrics and a
 // cover, so a script error, a request the content security policy blocks, a failed request, or a shader that does not
@@ -69,6 +69,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   let browser: Browser;
   let dir: string;
   let session: NowPlaying;
+  // The player, which a test may pause or move
+  let player: FakePlayer;
   // What the lookup answers; a test may change it and refresh the session
   let answer: LyricsResult;
   let daemon: SleeveDaemon;
@@ -100,7 +102,11 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       player: 'mpd', state: 'playing', positionMs: 5000, at: Date.now(), rate: 1, changedAt: Date.now(),
       track: { key: '/m/song.mp3', artist: 'Artist', title: 'Title', file: '/m/song.mp3', durationMs: 60_000 }
     };
-    session = new NowPlaying(new PlayerHub([fakePlayer('mpd', { playback })]), { lookup: async () => answer });
+    player = fakePlayer('mpd', { playback });
+    // Started, so a change to the player reaches the session
+    const hub = new PlayerHub([player]);
+    hub.start();
+    session = new NowPlaying(hub, { lookup: async () => answer });
     session.start();
     const cover = png(64, 64, [40, 120, 200]);
     daemon = new SleeveDaemon(session, {
@@ -412,18 +418,39 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     for (const each of [fill, word, pop, underline, none]) expect(each.problems).to.deep.equal([]);
   });
 
-  it('moves the fill through each word in steps of two letters with --lyrics-word-ease steps', async () => {
-    type Stepped = { document: { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; firstChild: { textContent: string } | null }> } };
+  it('sweeps each word by animations on transforms, in steps of two letters with --lyrics-word-ease steps', async () => {
+    type Animated = { getAnimations(): Array<{ effect: { getTiming(): { easing: string; duration: number }; getComputedTiming(): { progress: number | null } }; playState: string }> };
+    type Swept = { document: { querySelectorAll(selector: string): ArrayLike<Animated & { querySelector(selector: string): Animated | null; firstChild: { textContent: string } | null }> } };
     const { page, problems } = await open('?words=estimate&lyrics-word-ease=steps');
-    // A word part way through: its fill a whole number of steps
-    await page.waitForFunction(() => Array.from((globalThis as unknown as Stepped).document.querySelectorAll('#lines .line.current .word'))
-      .some(word => { const fill = Number(word.style.getPropertyValue('--fill') || 0); return fill > 0 && fill < 1; }));
-    const words = await page.evaluate(() => Array.from((globalThis as unknown as Stepped).document.querySelectorAll('#lines .line.current .word'))
-      .map(word => ({ fill: Number(word.style.getPropertyValue('--fill') || 0), letters: (word.firstChild?.textContent ?? '').trim().length })));
-    for (const word of words) {
-      const steps = Math.ceil(word.letters / 2);
-      expect(Math.abs(word.fill * steps - Math.round(word.fill * steps)), JSON.stringify(word)).to.be.below(0.01);
+    // A word being sung: its copy slides in and its text back, both running, both as far through
+    await page.waitForFunction(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word'))
+      .some(word => word.querySelector('.fill')?.getAnimations().some(animation => animation.playState === 'running')));
+    const swept = await page.evaluate(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word')).map(word => {
+      const copy = word.querySelector('.fill')!.getAnimations()[0];
+      const text = word.querySelector('.fill > .sweep')!.getAnimations()[0];
+      return {
+        letters: (word.firstChild?.textContent ?? '').trim().length, easing: copy?.effect.getTiming().easing, running: copy?.playState,
+        copy: copy?.effect.getComputedTiming().progress, text: text?.effect.getComputedTiming().progress
+      };
+    }));
+    for (const word of swept) {
+      expect(word.easing, JSON.stringify(word)).to.equal(`steps(${Math.ceil(word.letters / 2)}, jump-start)`);
+      expect(Math.abs((word.copy ?? 0) - (word.text ?? 0)), JSON.stringify(word)).to.be.below(0.05);
     }
+    expect(swept.some(word => word.running === 'running')).to.equal(true);
+    // Paused part way through a word (5 s in, the third line's third word), the sweeps stop where they are
+    player.set({ ...player.current()!, state: 'paused', positionMs: 5100, at: Date.now(), changedAt: Date.now() });
+    const progress = () => page.evaluate(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word'))
+      .map(word => ({ playing: word.querySelector('.fill')!.getAnimations().some(animation => animation.playState === 'running'), at: word.querySelector('.fill')!.getAnimations()[0]?.effect.getComputedTiming().progress ?? null })));
+    await page.waitForFunction(() => {
+      const words = Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word')).map(word => word.querySelector('.fill')!.getAnimations());
+      return !words.some(animations => animations.some(animation => animation.playState === 'running'))
+        && words.some(animations => { const at = animations[0]?.effect.getComputedTiming().progress; return typeof at === 'number' && at > 0 && at < 1; });
+    });
+    const held = await progress();
+    await page.waitForTimeout(400);
+    expect(await progress()).to.deep.equal(held);
+    expect(held.some(word => word.at !== null && word.at > 0 && word.at < 1), JSON.stringify(held)).to.equal(true);
     expect(problems).to.deep.equal([]);
   });
 
@@ -600,7 +627,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       return {
         effects: root.document.documentElement.dataset.wordEffects,
         letters: words.map(word => word.querySelectorAll(':scope > .letter').length),
-        copies: words.map(word => word.querySelectorAll('.fill > .letter').length),
+        copies: words.map(word => word.querySelectorAll('.fill > .sweep > .letter').length),
         variables: words.map(word => ['--wv', '--wpulse', '--wr', '--ws', '--wt'].every(name => word.style.getPropertyValue(name) !== '')),
         echo: singing ? root.getComputedStyle(singing, '::before').content : null,
         other: root.getComputedStyle(root.document.querySelector('#lines .line:not(.current)')).opacity,
@@ -641,7 +668,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       const root = globalThis as unknown as Painted;
       const look = (selector: string) => root.getComputedStyle(root.document.querySelector(selector));
       const words = Array.from(root.document.querySelectorAll('#lines .line.current .word')).map(word => root.getComputedStyle(word).getPropertyValue('--gx'));
-      const fill = look('#lines .line.current .word .fill');
+      const fill = look('#lines .line.current .word .fill > .sweep');
       return {
         // A worded line: each word paints its part, the box of the words none
         current: look('#lines .line.current .word').backgroundImage, coming: look('#lines .line:not(.current):not(.past) .word').backgroundImage,

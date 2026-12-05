@@ -23,6 +23,8 @@ import { averages, averagesTable, cpuSeconds, descendants, loadMeasurements, pmo
 const FILE = new URL('../../benchmarks/gpu.jsonl', import.meta.url).pathname;
 // Not 6697 or the like: Chromium refuses ports on its unsafe list
 const PORT = 6698;
+// The song's lines: a song's length, as word fill's cost grows with them, and long enough for a scene (4 s a line)
+const SONG_LINES = 60;
 
 interface Scene {
   name: string;
@@ -188,17 +190,24 @@ function coverPng(file: string): void {
   writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]));
 }
 
-function benchPlayer(cover: string): Player {
+// The player, and a way to play the song again from its start, as each scene does
+function benchPlayer(cover: string): { player: Player; restart: () => void } {
   const listeners = new Listeners<Playback | null>();
   const now = monotonic();
-  const playback: Playback = {
+  let playback: Playback = {
     player: 'bench', state: 'playing', positionMs: 0, at: now, rate: 1, changedAt: now,
     track: { key: 'bench', artist: 'Placeholder Artist', title: 'Placeholder Title', album: 'Placeholder Album', durationMs: 3_600_000, artUrl: `file://${cover}` }
   };
-  return {
+  const player: Player = {
     name: 'bench', start() {}, ready: async () => {}, current: () => playback, problem: () => null,
     onChange: listener => listeners.add(listener), seek: async () => {}, close: async () => {}
   };
+  const restart = () => {
+    const at = monotonic();
+    playback = { ...playback, positionMs: 0, at, changedAt: at };
+    listeners.emit(playback);
+  };
+  return { player, restart };
 }
 
 function primaryMonitor(): string {
@@ -283,15 +292,16 @@ async function main(): Promise<number> {
   const cover = path.join(home, 'cover.png');
   coverPng(cover);
   process.env.XDG_CONFIG_HOME = home;
-  // A line every 4 s, so a word of a long line lasts about a third of a second, as sung
+  // A song of SONG_LINES lines, one every 4 s, so a word of a long line lasts about a third of a second, as sung
   const lyricsOf = (text: (index: number) => string) => ({
     provider: 'bench', id: '1', track: { artist: 'Placeholder Artist', title: 'Placeholder Title', durationMs: 3_600_000 }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null },
-    lyrics: { synced: true, instrumental: false, lines: Array.from({ length: 900 }, (_, index) => ({ time: index * 4000, text: text(index + 1) })) }
+    lyrics: { synced: true, instrumental: false, lines: Array.from({ length: SONG_LINES }, (_, index) => ({ time: index * 4000, text: text(index + 1) })) }
   });
   const short = lyricsOf(number => `Placeholder line number ${number}`);
   const long = lyricsOf(number => `Placeholder line number ${number} goes on and on for a while longer here`);
   let best = short;
-  const hub = new PlayerHub([benchPlayer(cover)]);
+  const bench = benchPlayer(cover);
+  const hub = new PlayerHub([bench.player]);
   hub.start();
   const session = new NowPlaying(hub, { prefetch: false, lookup: (async () => ({ best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 })) as never });
   // The lyrics a scene asks for, looked up again when they change
@@ -311,8 +321,9 @@ async function main(): Promise<number> {
     for (let round = 1; round <= rounds; round++) {
       for (const scene of scenes) {
         if (!scene.idle) await lyricsFor(scene);
+        bench.restart();
         const result = await runScene(scene, seconds, monitor, style, settle);
-        const measurement: Measurement = { at: new Date().toISOString(), version: pkg.version, host: os.hostname(), gpu, runner: 'electron', gpuSource: NVIDIA ? 'nvidia-smi' : 'fdinfo', ...result };
+        const measurement: Measurement = { at: new Date().toISOString(), version: pkg.version, host: os.hostname(), gpu, runner: 'electron', gpuSource: NVIDIA ? 'nvidia-smi' : 'fdinfo', ...result, ...(scene.idle ? {} : { lines: SONG_LINES }) };
         const extra = [result.compositorPercent === null ? null : `compositor ${result.compositorPercent.toFixed(1)}%`,
           typeof result.cpuPercent === 'number' ? `cpu ${result.cpuPercent.toFixed(1)}%` : null, typeof result.memoryMb === 'number' ? `${result.memoryMb.toFixed(0)} MB` : null].filter(Boolean);
         console.error(`round ${round}: ${scene.name}: gpu ${(result.rendererPercent ?? 0).toFixed(1)}%${extra.length ? `, ${extra.join(', ')}` : ''} at ${result.geometry}`);
