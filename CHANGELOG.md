@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.57.4] - 2026-12-04
+
+### Changed
+
+- music-metadata 13 reads the local files' tags (its renamed `isrcs` and `mbRecordingId`; nothing changes in what sleeve
+  reads), and the shell runs Electron 45.6.1 (Chromium security fixes) with x11 4.4.0. playwright-core and @types/node
+  take their patch releases.
+
 ## [0.57.3] - 2026-12-04
 
 ### Fixed

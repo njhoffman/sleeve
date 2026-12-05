@@ -308,9 +308,11 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
 - [ ] **A track key of its own on `lyrics`.** (p3) [feature] backdrop cuts the track's key out of the `lyrics` message's
       `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
       could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.
-- [ ] **Electron 45.6 and the other updates.** (p2) [chore] The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
+- [x] **Electron 45.6 and the other updates.** (p2) [chore] The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
       fixes); x11 4.4.0, music-metadata 13 (a major: check the TagReader against its changelog), playwright-core 1.65.2 and
       @types/node also behind. `npm audit` finds nothing.
+      Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
+      stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
 
 ## Completed
 
