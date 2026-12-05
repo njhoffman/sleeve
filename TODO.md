@@ -101,6 +101,12 @@ build items that depend on it, listed in the later projects.
       Whisper-based aligner, after vocal separation) for local files, stored as a sidecar. Heavy, offline only,
       but works for the whole library; fits the planned batch tagging.
       2026-12-04: LRCLIB's lyricsfile is now a real source (0.59.0, above); keep this open for songs it lacks.
+      2026-12-04: Musixmatch's official API with the user's Grow key is now a provider (0.60.0, item below). Alignment
+      trialled on charon (CPU, ctc-forced-aligner's ONNX MMS model, within each LRC line's window; trial kit in
+      `~/.cache/sleeve-align-trial` there): on one song (138 words) the median word-start error was 480 ms on the mix and
+      465 ms on Demucs vocals against 1845 ms for `?words=estimate`, but p90 5.8-8.5 s, and 230 s a song (487 s with
+      Demucs) on CPU: days for the library. Parked as the fallback for songs neither LRCLIB nor Musixmatch times; run
+      the 20-song trial (`align_trial.py`) before building it.
 - [x] **Word timing from LRCLIB's lyricsfile.** (p3) [feature] LRCLIB records now carry `hasWordSync` and a
       `lyricsfile` (YAML: lines with `start_ms`/`end_ms`, words when word-synced). Parse it when
       `hasWordSync` is true for karaoke timing; needs a YAML parser and a recorded word-synced fixture.
@@ -136,7 +142,7 @@ build items that depend on it, listed in the later projects.
       Done in 0.39.0: `src/core/reports.ts`, schema 8; the `x` and `t` keys and the pick panel, `sleeve ctl wrong`,
       `mistimed`, `unreport`, `sleeve reports`, `sleeve tag --fix-reported`. Lyrics are caught by id and by content, since
       the file holds what LRCLIB gave. Nothing is sent to LRCLIB.
-- [ ] **Look into Musixmatch again.** (p3) [feature] Wanted for word-level richsync and lookups by ISRC and
+- [x] **Look into Musixmatch again.** (p3) [feature] Wanted for word-level richsync and lookups by ISRC and
       Spotify id. Blocked 2026-11-02: `token.get` now gives anonymous clients a placeholder token of zeros,
       so Sunamu's approach no longer works, and getting past that by imitating the desktop app is out.
       Options: (1) the user's own token from their logged-in Musixmatch account, in a sleeve config file:
@@ -145,6 +151,9 @@ build items that depend on it, listed in the later projects.
       and full lyrics need a paid plan; (3) leave it out. Revisit after NetEase and the daemon.
       Checked 2026-11-02: richsync (`track.richsync.get`) is on the commercial plans only, priced by quote;
       developer.musixmatch.com could not be fetched to confirm the plans. Next step: ask them for a quote.
+      2026-12-04: the user's own key, Grow plan: matcher, richsync and subtitles answer (the free plan refused richsync and
+      subtitles with 403). LRCLIB's word-synced records match Musixmatch's richsync times exactly (The Scientist), so they
+      likely come from it. Done in 0.60.0: `src/core/providers/musixmatch.ts`, key from the config file or the env.
 - [x] **Match by IDs from the file's tags.** (p2) [feature] Files carry `sp_track_id`, `sp_isrc`/`TSRC`,
       `sp_duration_ms` and MusicBrainz IDs (not every file yet). Read them via the MPD path and pass
       them to providers that accept IDs; use the duration for scoring. Exact IDs beat fuzzy text.

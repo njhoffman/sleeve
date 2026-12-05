@@ -3,6 +3,7 @@ import type { LyricsCache } from './cache.ts';
 import { rankCandidates, scoreCandidate, THRESHOLD, typicalDuration } from './match.ts';
 import { lrclib } from './providers/lrclib.ts';
 import { embedded, sidecar } from './providers/local.ts';
+import { musixmatch } from './providers/musixmatch.ts';
 import { netease } from './providers/netease.ts';
 import { asUntimed, reportFor } from './reports.ts';
 import { latinCandidate, latinCandidates } from './script.ts';
@@ -38,7 +39,8 @@ import type { Candidate, LyricsResult, ProviderError, ScoredCandidate, TrackQuer
 // another alphabet are dropped, and lyrics or tracks mostly in one are left out. The cache keeps what the
 // provider said, so the rule applies to answers stored before it too.
 
-export const DEFAULT_PROVIDERS: Provider[] = [sidecar, embedded, lrclib, netease];
+// Musixmatch asks only with the user's key (src/core/providers/musixmatch.ts): without one it answers nothing
+export const DEFAULT_PROVIDERS: Provider[] = [sidecar, embedded, lrclib, musixmatch, netease];
 export const DEFAULT_TIMEOUT_MS = 10_000;
 
 export interface FetchOptions {

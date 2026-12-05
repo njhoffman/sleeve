@@ -64,7 +64,8 @@ Providers, in order:
 | ---------- | --------------------------------------------------- | --------------------------------------------- |
 | `sidecar`  | an `.lrc` next to the file, with the same name      | exact; needs a file                           |
 | `embedded` | the file's own tags: `SYLT`, or `USLT` (LRC or text) | exact; needs a file                           |
-| `lrclib`   | [LRCLIB](https://lrclib.net), free and keyless      | synced LRC; matches on artist, title, duration |
+| `lrclib`   | [LRCLIB](https://lrclib.net), free and keyless      | synced LRC, word times on many records; matches on artist, title, duration |
+| `musixmatch` | [Musixmatch](https://developer.musixmatch.com)'s API, with your own key | word times on its paid plans, else synced lines; by ISRC, then artist and title |
 | `netease`  | NetEase Cloud Music, no account                    | synced LRC; covers many LRCLIB misses          |
 
 Local providers run first. When one of them has synced lyrics, nothing goes online (`--all` asks every
@@ -84,7 +85,13 @@ them share, so the album version comes before live ones; another length lowers a
 
 A file's duration is measured from its audio, since synced lyrics are timed against what plays; musicman's
 `sp_duration_ms` is the fallback. The file's ISRC and Spotify id (`TSRC`, `TXXX:sp_isrc`,
-`TXXX:sp_track_id`) are read for providers that look tracks up by them; LRCLIB does not.
+`TXXX:sp_track_id`) are read for providers that look tracks up by them: Musixmatch asks by ISRC first; LRCLIB does not.
+
+Musixmatch is asked only with an API key of your own, from <https://developer.musixmatch.com>: put it in
+`~/.config/sleeve/musixmatch-api-key` (readable only by you; restart sleeved to have it read), or set
+`MUSIXMATCH_API_KEY`, which wins over the file. Without one it is left out. Word times (richsync) and synced lines
+come only with the plans that include them; on others a lookup reports `track.richsync.get is not in the plan`, and a
+key it does not accept reports `the API key was refused`. A lookup costs two requests: the match, then the lyrics.
 
 ## Stored answers
 

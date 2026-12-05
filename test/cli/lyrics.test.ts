@@ -68,7 +68,7 @@ describe('sleeve lyrics', () => {
     await lyricsCommand(file, { providers: 'sidecar' }, io, { fetch: fake.fetch });
     expect(out).to.deep.equal(['[00:02.00]Sidecar']);
     const error = await lyricsCommand(file, { providers: 'sidecar,spotify' }, io).catch(caught => caught);
-    expect(error.message).to.equal('Unknown provider: spotify (known: sidecar, embedded, lrclib, netease)');
+    expect(error.message).to.equal('Unknown provider: spotify (known: sidecar, embedded, lrclib, musixmatch, netease)');
   });
 
   it('exits 1 with the reasons when nothing matches', async () => {

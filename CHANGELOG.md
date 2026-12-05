@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-04
+
+### Added
+
+- Musixmatch, with your own API key (`~/.config/sleeve/musixmatch-api-key` or `MUSIXMATCH_API_KEY`): word times
+  (richsync) on the plans that include them, else synced lines, else the words; looked up by the file's ISRC first,
+  then by artist and title. Without a key it is left out, as before. A long gap between lines gets a blank line, so
+  breaks show as they do with LRC.
+
 ## [0.59.1] - 2026-12-04
 
 ### Added

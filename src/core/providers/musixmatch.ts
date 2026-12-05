@@ -1,0 +1,154 @@
+import { readFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parseLrc } from '../lrc.ts';
+import type { Candidate, LyricLine, LyricWord, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
+import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
+
+// Musixmatch's official API (https://developer.musixmatch.com), with the user's own key: word times (richsync) on the
+// plans that include them, else synced lines (subtitles), else the words alone. matcher.track.get finds the track, by
+// ISRC when the file has one, else by artist and title; then one request fetches the best lyrics it has. Without a key
+// the provider has nothing to say, so it stays out of every lookup. Errors come as HTTP 200 with their own status
+// (header.status_code): 404 is "none", 401 a bad key, 402 and 403 what the plan does not include.
+
+const BASE = 'https://api.musixmatch.com/ws/1.1';
+export const MUSIXMATCH_RATE_LIMIT: RateLimit = { host: 'api.musixmatch.com', gapMs: 300, serial: true };
+// A gap this long between one line's end and the next line's start gets a blank line, so a break shows as one, as the
+// blank lines of LRC do; shorter ones are a breath between lines
+export const BREAK_MS = 4000;
+
+// Where the key is kept, for sleeved (a service, without the user's shell environment) and the commands alike
+export function musixmatchKeyFile(env: NodeJS.ProcessEnv = process.env): string {
+  return path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'sleeve', 'musixmatch-api-key');
+}
+
+// MUSIXMATCH_API_KEY when set, else the file's first line; null without either
+export function readMusixmatchKey(env: NodeJS.ProcessEnv = process.env, file: string = musixmatchKeyFile(env)): string | null {
+  const fromEnv = env.MUSIXMATCH_API_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    return readFileSync(file, 'utf8').split('\n')[0].trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+export interface MusixmatchTrack {
+  track_id: number;
+  track_name: string;
+  artist_name: string;
+  album_name?: string | null;
+  // Seconds
+  track_length?: number | null;
+  instrumental?: number;
+  has_lyrics?: number;
+  has_subtitles?: number;
+  has_richsync?: number;
+}
+
+// One line of a richsync body: its start and end in seconds, its text, and its pieces (each word, and each run of spaces
+// or punctuation between them) with their start as an offset in seconds from the line's
+export interface RichsyncLine {
+  ts: number;
+  te: number;
+  x: string;
+  l: Array<{ c: string; o: number }>;
+}
+
+export function trackOf(track: MusixmatchTrack): MatchedTrack {
+  return {
+    artist: track.artist_name,
+    title: track.track_name,
+    ...(track.album_name ? { album: track.album_name } : {}),
+    ...(track.track_length ? { durationMs: track.track_length * 1000 } : {})
+  };
+}
+
+// Richsync lines as lyrics with word times: a piece with no letters (the spaces between words) joins the word before it,
+// so the words concatenated are the line's text; a blank line marks each gap of BREAK_MS or more
+export function richsyncLines(body: RichsyncLine[]): LyricLine[] {
+  const lines: LyricLine[] = [];
+  body.forEach((line, at) => {
+    const start = Math.round(line.ts * 1000);
+    const words: LyricWord[] = [];
+    for (const piece of line.l ?? []) {
+      if (!piece.c.trim() && words.length) words[words.length - 1].text += piece.c;
+      else if (piece.c.trim()) words.push({ time: Math.round((line.ts + piece.o) * 1000), text: piece.c });
+    }
+    if (words.length) {
+      words[words.length - 1].text = words[words.length - 1].text.trimEnd();
+      lines.push({ time: start, text: words.map(word => word.text).join(''), words });
+    } else {
+      lines.push({ time: start, text: line.x.trim() });
+    }
+    const next = body[at + 1];
+    if (!next || (next.ts - line.te) * 1000 >= BREAK_MS) lines.push({ time: Math.round(line.te * 1000), text: '' });
+  });
+  return lines;
+}
+
+type Message = { header: { status_code: number; hint?: string }; body?: unknown };
+
+// The body of a call, or null for 404; throws on any other status, with what it means
+async function call(method: string, params: Record<string, string>, key: string, context: ProviderContext): Promise<Record<string, unknown> | null> {
+  const response = await context.fetch(`${BASE}/${method}?${new URLSearchParams({ ...params, apikey: key })}`, {
+    headers: { 'User-Agent': context.userAgent, Accept: 'application/json' }, signal: context.signal
+  });
+  if (!response.ok) throw new ProviderHttpError('Musixmatch', response.status, (await response.text().catch(() => '')).slice(0, 200));
+  const { message } = await response.json() as { message: Message };
+  const status = message.header.status_code;
+  if (status === 404) return null;
+  if (status !== 200) {
+    const meaning = status === 401 ? 'the API key was refused' : status === 402 || status === 403 ? `${method} is not in the plan` : message.header.hint ?? '';
+    throw new ProviderHttpError('Musixmatch', status, meaning);
+  }
+  return (message.body ?? {}) as Record<string, unknown>;
+}
+
+async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderContext): Promise<Lyrics | null> {
+  const id = { track_id: String(track.track_id) };
+  if (track.instrumental) return { synced: false, instrumental: true, lines: [] };
+  if (track.has_richsync) {
+    const body = await call('track.richsync.get', id, key, context);
+    const text = (body?.richsync as { richsync_body?: string } | undefined)?.richsync_body;
+    if (text) {
+      const lines = richsyncLines(JSON.parse(text) as RichsyncLine[]);
+      if (lines.some(line => line.text)) return { synced: true, instrumental: false, lines };
+    }
+  }
+  if (track.has_subtitles) {
+    const body = await call('track.subtitle.get', { ...id, subtitle_format: 'lrc' }, key, context);
+    const text = (body?.subtitle as { subtitle_body?: string } | undefined)?.subtitle_body;
+    if (text?.trim()) return { ...parseLrc(text), instrumental: false };
+  }
+  if (track.has_lyrics) {
+    const body = await call('track.lyrics.get', id, key, context);
+    const text = (body?.lyrics as { lyrics_body?: string } | undefined)?.lyrics_body;
+    if (text?.trim()) return { synced: false, instrumental: false, lines: text.split(/\r?\n/).map(line => ({ time: null, text: line.trim() })) };
+  }
+  return null;
+}
+
+export function createMusixmatch({ key = () => readMusixmatchKey() }: { key?: () => string | null } = {}): Provider {
+  // Read at the first lookup, so importing the provider touches no file
+  let known: string | null | undefined;
+  const apiKey = () => (known === undefined ? (known = key()) : known);
+  return {
+    name: 'musixmatch',
+    local: false,
+    rateLimit: MUSIXMATCH_RATE_LIMIT,
+
+    async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {
+      const secret = apiKey();
+      if (!secret) return [];
+      const byIsrc = query.isrc ? await call('matcher.track.get', { track_isrc: query.isrc }, secret, context) : null;
+      const found = byIsrc ?? await call('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context);
+      const track = found?.track as MusixmatchTrack | undefined;
+      if (!track) return [];
+      const lyrics = await lyricsFor(track, secret, context);
+      return lyrics ? [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics }] : [];
+    }
+  };
+}
+
+export const musixmatch = createMusixmatch();
