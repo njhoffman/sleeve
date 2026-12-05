@@ -4,8 +4,8 @@ import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
-import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordLooks, bounceAt, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordLooks, bounceAt, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, type WordLook } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -831,8 +831,11 @@ function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
   });
 }
 
-// The variables each word effect draws on (style.css), by WordLook field
-const EFFECT_VARIABLES = { wave: '--wv', pulse: '--wpulse', ripple: '--wr', swell: '--ws', trail: '--wt' } as const;
+// The variable each word effect draws on (style.css) and the WordLook field it takes (spotlight, bounce and rise take
+// none: classes and the ball do them). Only the effects shown are set, since each change restyles the word and its copy.
+const EFFECT_VARIABLES: Partial<Record<WordEffect, [keyof WordLook, string]>> = {
+  wave: ['wave', '--wv'], pulse: ['pulse', '--wpulse'], ripple: ['ripple', '--wr'], swell: ['swell', '--ws'], trail: ['trail', '--wt']
+};
 // What each word's effect variables were last set to
 const lookShown = new WeakMap<HTMLElement, Record<string, number>>();
 
@@ -851,7 +854,8 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
   const singing = singingWord(sung);
   lineElements[index]?.classList.toggle('has-singing', singing >= 0);
   const effects = display?.wordEffects ?? [];
-  const looks = effects.length ? wordLooks(timings, positionMs) : [];
+  const variables = effects.map(effect => EFFECT_VARIABLES[effect]).filter((pair): pair is [keyof WordLook, string] => !!pair);
+  const looks = variables.length ? wordLooks(timings, positionMs) : [];
   sung.forEach((raw, at) => {
     const element = elements[at];
     if (!element) return;
@@ -859,8 +863,8 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
     element.classList.toggle('ahead', raw === 0 && positionMs < timings[at].start);
     if (looks[at]) {
       const shown = lookShown.get(element) ?? {};
-      for (const [field, name] of Object.entries(EFFECT_VARIABLES)) {
-        const value = looks[at][field as keyof typeof EFFECT_VARIABLES];
+      for (const [field, name] of variables) {
+        const value = looks[at][field];
         if (shown[name] === value) continue;
         shown[name] = value;
         element.style.setProperty(name, String(value));

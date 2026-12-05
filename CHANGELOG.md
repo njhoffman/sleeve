@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.77.2] - 2026-12-05
+
+### Fixed
+
+- The word effects cost less: each sets only its own variables on the words, so one effect no longer restyles the words
+  for all of them (pulse alone takes about half the time per frame it did).
+
 ## [0.77.1] - 2026-12-05
 
 ### Added

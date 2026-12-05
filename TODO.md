@@ -635,16 +635,26 @@ out of the words once they are there.
       CPU (long lines 14.3%); word fill 45.5% on four-word lines and 86.9% on twelve-word ones; with spotlight 101.8%
       (582 MB); with every word effect 151.7% and 1110 MB (429 MB without). The GPU stays under 2% throughout: the
       cost is CPU, painting, and grows with the words on a line. Follow-ups below.
-- [ ] **Make word fill cheap.** (p2) [perf] (added 2026-12-05) Word fill costs 3 to 6 times whole lines in CPU (above),
+- [~] **Make word fill cheap.** (p2) [perf] (added 2026-12-05) Word fill costs 3 to 6 times whole lines in CPU (above),
       with the GPU idle, so the time is likely raster: each frame's new `--fill` repaints the current line, its
       blurred text-shadows included. Profile one frame first (a Chrome trace of the bench's long-lines-words scene)
       to see paint against style and script. Then try: the sung copies in a layer of their own (`will-change`), so a
       fill change repaints a word and not the shadowed line; fewer fill steps for short words; skipping frames where
       no word's fill moved by a visible amount. Measure each with the bench.
+      Profiled 2026-12-05 (headless Chrome traces, 2560x1440): the bench's song of 900 twelve-word lines inflates it.
+      Each changed --fill repaints the whole #lines layer, a cost that grows with the song (paint 27% of the main
+      thread at 900 lines, 2% at 60). On the overlay with 60 lines: whole lines 11.2% CPU, word fill 50.9%, every
+      effect 116.7%. Neither text-shadow nor a layer of its own for the copies, words or line changed the paint. What
+      is left at 60 lines is the per-frame --fill and its restyle (main thread 31% against 11%). Options: drive the sweeps
+      on the compositor (Web Animations on transforms, set at each word's start and on seek, pause and offset) rather
+      than from script each frame; or fewer updates. The bench should use a song of realistic length.
 - [ ] **What the word effects cost in memory.** (p2) [perf] (added 2026-12-05) Every effect at once takes the overlay
       from 429 MB to 1110 MB and adds 65% CPU; spotlight alone adds 150 MB and 15%. Find which: wave's letter spans
       (on every line, not only the current one), the transitions on transforms (each a layer while it runs), ripple's
       echo, or spotlight's blur on every other line. Build letters only on the current line if wave is the cause.
+      Found 2026-12-05: most of the memory was the bench's 900-line song (60 lines: 543 MB against 421 for word fill
+      alone). For CPU, each effect set all five variables on every word whatever was on; fixed in 0.77.2. Each still
+      adds main-thread time over fill alone (60 lines): wave 17%, trail 9%, pulse 8%, ripple 4%, swell 4%.
 - [ ] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
