@@ -276,7 +276,19 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     }
     if (pinned) {
       if (wordProviders(pinned, []).length) options.onPartial?.(finish([], [], pinned, record, [...errors]));
-      return finish([], [], withWords(pinned, await wordSources(pinned, [])), record, errors);
+      const sources = await wordSources(pinned, []);
+      // The picked record itself, answered again with word times (a pick stored before its provider gave them): shown
+      // as it is now, and stored as the pick's snapshot, the pick and its offset kept
+      const fresh = pickedProvider!.local ? undefined : sources.find(source => sameCandidate(source, ref) && hasWords(source));
+      if (fresh) {
+        try {
+          options.prefs?.setPick(query, fresh);
+        } catch (error) {
+          errors.push({ provider: 'prefs', message: error instanceof Error ? error.message : String(error) });
+        }
+        return finish([], [], fresh, record, errors);
+      }
+      return finish([], [], withWords(pinned, sources), record, errors);
     }
     gone();
   }

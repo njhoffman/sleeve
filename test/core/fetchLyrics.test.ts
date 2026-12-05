@@ -94,6 +94,21 @@ describe('fetchLyrics word times', () => {
     expect(result.pinned).to.equal(true);
     expect(result.best).to.deep.include({ provider: 'netease', wordsFrom: { provider: 'lrclib', id: 'w' } });
   });
+
+  it('takes a picked record\'s words when its provider now gives them, and keeps that copy for the pick', async () => {
+    const prefs = new TrackPrefs(':memory:');
+    // Picked before the record had word times
+    prefs.setPick(query, answer('lrclib', lines, { id: 'w' }));
+    prefs.setOffset(query, 300, answer('lrclib', lines, { id: 'w' }));
+    const result = await fetchLyrics(query, { prefs, providers: [words('lrclib', async () => [answer('lrclib', worded, { id: 'w' })])] });
+    expect(result.pinned).to.equal(true);
+    expect(result.offsetMs).to.equal(300);
+    expect(result.best?.lyrics.lines[0].words?.length).to.equal(5);
+    expect(result.best?.wordsFrom).to.equal(undefined);
+    expect(prefs.get(query)?.pick?.lyrics.lines[0].words?.length).to.equal(5);
+    expect(prefs.get(query)?.offset).to.deep.include({ ms: 300 });
+    prefs.close();
+  });
 });
 
 describe('fetchLyrics', () => {
