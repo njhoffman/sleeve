@@ -19,6 +19,9 @@ export interface TextTheme {
   coming: string;
   // The part of the current line's words already sung (the fill, the word lit, the bar under it)
   sung: string;
+  // The current line (since 0.77.0; text unless fixed), and the word being sung (sung unless fixed)
+  current: string;
+  word: string;
   shadow: string;
   shadowAlpha: number;
   // Opacity of lines still to come and of lines already sung
@@ -29,7 +32,7 @@ export interface TextTheme {
   // When a fixed color is a gradient: every role as a CSS linear-gradient (a plain one as a gradient of one color), the
   // alphas above in its stops; text, coming and sung are then each one's mean color, for what takes one color (glow,
   // status). past: text's at pastAlpha.
-  gradients?: { text: string; coming: string; sung: string; past: string };
+  gradients?: { text: string; coming: string; sung: string; past: string; current: string; word: string };
 }
 
 type Rgb = [number, number, number];
@@ -142,6 +145,9 @@ export interface FixedText {
   text?: string | null;
   coming?: string | null;
   sung?: string | null;
+  // --lyrics-current-color and --lyrics-word-color, since 0.77.0
+  current?: string | null;
+  word?: string | null;
 }
 
 export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = {}): TextTheme {
@@ -157,12 +163,17 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   const fixedTextColor = fixed.text ? parseLyricColor(fixed.text) : null;
   const fixedComingColor = fixed.coming ? parseLyricColor(fixed.coming) : null;
   const fixedSungColor = fixed.sung ? parseLyricColor(fixed.sung) : null;
+  const fixedCurrentColor = fixed.current ? parseLyricColor(fixed.current) : null;
+  const fixedWordColor = fixed.word ? parseLyricColor(fixed.word) : null;
   const fixedText = fixedTextColor ? mean(fixedTextColor.stops) : null;
   const fixedComing = fixedComingColor ? mean(fixedComingColor.stops) : null;
   const fixedSung = fixedSungColor ? mean(fixedSungColor.stops) : null;
   const text = fixedText ?? (useLight ? light : dark);
   const coming = fixedComing ?? text;
-  const sung = fixedSung ?? text;
+  const current = fixedCurrentColor ? mean(fixedCurrentColor.stops) : text;
+  // The words sung take the current line's color unless fixed, and the word being sung theirs
+  const sung = fixedSung ?? current;
+  const word = fixedWordColor ? mean(fixedWordColor.stops) : sung;
   // The weakest of the colors shown decides, every stop of a gradient among them: its contrast, and the shadow furthest
   // from it
   const worked = useLight ? lightContrast : darkContrast;
@@ -170,10 +181,12 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   const shown = [
     ...(fixedTextColor ? stopsOf(fixedTextColor) : [{ color: text, contrast: worked }]),
     ...(fixedComingColor ? stopsOf(fixedComingColor) : fixedTextColor ? [] : [{ color: coming, contrast: worked }]),
-    ...(fixedSungColor ? stopsOf(fixedSungColor) : [])
+    ...(fixedSungColor ? stopsOf(fixedSungColor) : []),
+    ...(fixedCurrentColor ? stopsOf(fixedCurrentColor) : []),
+    ...(fixedWordColor ? stopsOf(fixedWordColor) : [])
   ];
   const weakest = shown.reduce((weak, each) => each.contrast < weak.contrast ? each : weak);
-  const shadow = fixedText || fixedComing || fixedSung
+  const shadow = fixedText || fixedComing || fixedSung || fixedCurrentColor || fixedWordColor
     ? (contrastRatio(weakest.color, dark) >= contrastRatio(weakest.color, light) ? dark : light)
     : useLight ? dark : light;
   const contrast = weakest.contrast;
@@ -181,14 +194,18 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   const weakness = Math.max(clamp((GOOD_CONTRAST - contrast) / (GOOD_CONTRAST - 1), 0, 1), clamp(detail, 0, 1));
   const upcomingAlpha = fixedComing ? 1 : Math.round((0.5 + 0.2 * weakness) * 100) / 100;
   const pastAlpha = Math.round((0.32 + 0.18 * weakness) * 100) / 100;
-  const gradient = [fixedTextColor, fixedComingColor, fixedSungColor].some(color => color && color.angle !== null);
+  const gradient = [fixedTextColor, fixedComingColor, fixedSungColor, fixedCurrentColor, fixedWordColor].some(color => color && color.angle !== null);
   const textColor: LyricColor = fixedTextColor ?? { stops: [text], angle: null };
   const comingColor = fixedComingColor ?? textColor;
+  const currentColor = fixedCurrentColor ?? textColor;
+  const sungColor = fixedSungColor ?? currentColor;
   return {
     text: triplet(text),
     // A fixed color for what is to come is shown as given, not faded as the worked-out one is
     coming: triplet(coming),
     sung: triplet(sung),
+    current: triplet(current),
+    word: triplet(word),
     shadow: triplet(shadow),
     shadowAlpha: Math.round((0.45 + 0.4 * weakness) * 100) / 100,
     upcomingAlpha,
@@ -197,15 +214,18 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
     ...(gradient ? { gradients: {
       text: cssGradient(textColor, 1),
       coming: cssGradient(comingColor, upcomingAlpha),
-      sung: cssGradient(fixedSungColor ?? textColor, 1),
-      past: cssGradient(textColor, pastAlpha)
+      sung: cssGradient(sungColor, 1),
+      past: cssGradient(textColor, pastAlpha),
+      current: cssGradient(currentColor, 1),
+      word: cssGradient(fixedWordColor ?? sungColor, 1)
     } } : {})
   };
 }
 
 // The names themeVariables gives, every one of them: what a page sets, and removes when there is no theme
 export const THEME_VARIABLES = ['--overlay-text', '--overlay-coming', '--overlay-sung', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha',
-  '--overlay-text-gradient', '--overlay-coming-gradient', '--overlay-sung-gradient', '--overlay-past-gradient'] as const;
+  '--overlay-current', '--overlay-word',
+  '--overlay-text-gradient', '--overlay-coming-gradient', '--overlay-sung-gradient', '--overlay-past-gradient', '--overlay-current-gradient', '--overlay-word-gradient'] as const;
 
 // The CSS variables the overlay's style reads
 export function themeVariables(theme: TextTheme): Record<string, string> {
@@ -217,11 +237,15 @@ export function themeVariables(theme: TextTheme): Record<string, string> {
     '--overlay-shadow-alpha': String(theme.shadowAlpha),
     '--overlay-upcoming-alpha': String(theme.upcomingAlpha),
     '--overlay-past-alpha': String(theme.pastAlpha),
+    '--overlay-current': theme.current,
+    '--overlay-word': theme.word,
     ...(theme.gradients ? {
       '--overlay-text-gradient': theme.gradients.text,
       '--overlay-coming-gradient': theme.gradients.coming,
       '--overlay-sung-gradient': theme.gradients.sung,
-      '--overlay-past-gradient': theme.gradients.past
+      '--overlay-past-gradient': theme.gradients.past,
+      '--overlay-current-gradient': theme.gradients.current,
+      '--overlay-word-gradient': theme.gradients.word
     } : {})
   };
 }

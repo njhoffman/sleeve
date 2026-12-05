@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
-import { isLyricsArea, LYRICS_ALIGNS, WORD_EASES, WORD_STYLES, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStylePairs, styleParam, type StyleVariables } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, parseWordEffects, WORD_EASES, WORD_EFFECTS, WORD_STYLES, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStylePairs, styleParam, type StyleVariables } from '../protocol/messages.ts';
 import { validColors, type OverlayColors } from '../renderer/contrast.ts';
 
 // What the Electron shell (shell/main.ts) decides before it opens a window: its options, whether backdrop runs,
@@ -39,6 +39,8 @@ export interface ShellOptions {
   // The page's ?lyrics-words= and ?lyrics-word-ease=
   lyricsWords: string | null;
   lyricsWordEase: string | null;
+  // The page's ?lyrics-word-effects=
+  lyricsWordEffects: string | null;
   // The page's ?lyrics-area= and ?now-area=: where each goes inside the window
   lyricsArea: string | null;
   nowArea: string | null;
@@ -127,6 +129,7 @@ const SHELL_OPTIONS = {
   'lyrics-align': { type: 'string' },
   'lyrics-words': { type: 'string' },
   'lyrics-word-ease': { type: 'string' },
+  'lyrics-word-effects': { type: 'string' },
   'lyrics-area': { type: 'string' },
   'now-area': { type: 'string' },
   background: { type: 'string' },
@@ -175,6 +178,11 @@ export function parseShellArgs(argv: string[]): ShellOptions {
     if (value !== null && !values.includes(value)) throw new Error(`Invalid --${name}: ${value} (${values.join(', ')})`);
     return value;
   };
+  const effects = () => {
+    const value = text('lyrics-word-effects') ?? null;
+    if (value !== null && !parseWordEffects(value)) throw new Error(`Invalid --lyrics-word-effects: ${value} (none, or some of ${WORD_EFFECTS.join(', ')})`);
+    return value;
+  };
   const area = (name: string, none = false) => {
     const value = text(name) ?? null;
     if (value !== null && !(none ? isLyricsArea(value) : parseArea(value))) throw new Error(`Invalid --${name}: ${value} (WxH+X+Y, in pixels or percent${none ? ', or none' : ''})`);
@@ -188,7 +196,7 @@ export function parseShellArgs(argv: string[]): ShellOptions {
   const parsedStyle = parseStylePairs(styleFlags, '=');
   if ('error' in parsedStyle) throw new Error(`Invalid --style: ${parsedStyle.error}`);
   const style = Object.keys(parsedStyle.style).length ? parsedStyle.style : null;
-  const page = { background: fill, lyricsBackground: lyricsFill, style, lyricsArea: area('lyrics-area', true), nowArea: area('now-area'), title: text('title') ?? null, instance: text('instance') ?? null, now: known('now', NOW_PRESETS), nowPosition: known('now-position', NOW_POSITIONS), lyricsAlign: known('lyrics-align', LYRICS_ALIGNS), lyricsWords: known('lyrics-words', WORD_STYLES), lyricsWordEase: known('lyrics-word-ease', WORD_EASES) };
+  const page = { background: fill, lyricsBackground: lyricsFill, style, lyricsArea: area('lyrics-area', true), nowArea: area('now-area'), title: text('title') ?? null, instance: text('instance') ?? null, now: known('now', NOW_PRESETS), nowPosition: known('now-position', NOW_POSITIONS), lyricsAlign: known('lyrics-align', LYRICS_ALIGNS), lyricsWords: known('lyrics-words', WORD_STYLES), lyricsWordEase: known('lyrics-word-ease', WORD_EASES), lyricsWordEffects: effects() };
   return { managed, mapBelow, ...page, mode, url, geometry, monitor: text('monitor') ?? null, position, stack, waitBackdropS, estimateWords: values['estimate-words'] === true };
 }
 
@@ -278,7 +286,7 @@ export function overlayGeometry(monitor: BackdropMonitor, gap = 12): Geometry {
 }
 
 // The renderer's URL for a mode (the overlay draws on a transparent page) and the options the page takes
-export function rendererUrl(base: string, mode: ShellMode, estimateWords = false, page: Partial<Pick<ShellOptions, 'instance' | 'now' | 'nowPosition' | 'lyricsAlign' | 'lyricsWords' | 'lyricsWordEase' | 'lyricsArea' | 'nowArea' | 'background' | 'lyricsBackground' | 'style'>> = {}): string {
+export function rendererUrl(base: string, mode: ShellMode, estimateWords = false, page: Partial<Pick<ShellOptions, 'instance' | 'now' | 'nowPosition' | 'lyricsAlign' | 'lyricsWords' | 'lyricsWordEase' | 'lyricsWordEffects' | 'lyricsArea' | 'nowArea' | 'background' | 'lyricsBackground' | 'style'>> = {}): string {
   const url = new URL(base);
   if (mode === 'overlay') url.searchParams.set('mode', 'overlay');
   if (estimateWords) url.searchParams.set('words', 'estimate');
@@ -288,6 +296,7 @@ export function rendererUrl(base: string, mode: ShellMode, estimateWords = false
   if (page.lyricsAlign) url.searchParams.set('lyrics-align', page.lyricsAlign);
   if (page.lyricsWords) url.searchParams.set('lyrics-words', page.lyricsWords);
   if (page.lyricsWordEase) url.searchParams.set('lyrics-word-ease', page.lyricsWordEase);
+  if (page.lyricsWordEffects) url.searchParams.set('lyrics-word-effects', page.lyricsWordEffects);
   if (page.lyricsArea) url.searchParams.set('lyrics-area', page.lyricsArea);
   if (page.nowArea) url.searchParams.set('now-area', page.nowArea);
   if (page.background) url.searchParams.set('background', page.background);

@@ -219,6 +219,7 @@ or `unsynced`; the source line under the title says where the word times come fr
   --lyrics-words: pop;           /* words being sung: fill (default, a sweep), word (each lit whole), pop (lit, the one sung lifts), underline (a bar sweeps under the line) or none (whole lines) */
   --lyrics-count-in: 3s;         /* after 5 s or more without singing, three dots over the next line fill in turn over its last 3 s: or 2.5s, 800ms, off */
   --lyrics-word-ease: linear;    /* how fill and underline move through a word: linear (default, steady), ease-out (quick, then slowing), ease-in-out (slow at both ends) or steps (a jump per two letters) */
+  --lyrics-word-effects: pulse trail; /* effects over the word style, any of them (below); none (default) for none */
   --now-scale: 1;                /* the panel's size; also --now-margin */
   --lyrics-fade-top: 20%;        /* how far the lyrics take to fade out toward the top, in percent of their height; lower is quicker */
   --lyrics-fade-bottom: 24%;     /* the same toward the bottom; also --lyrics-clear-top (8%) and --lyrics-clear-bottom (0%), the empty strips past them */
@@ -231,8 +232,28 @@ or `unsynced`; the source line under the title says where the word times come fr
   --lyrics-backing-opacity: 0.7; /* and dimmer (1: as the line) */
   --lyrics-weight: 700;          /* every line's weight; also --lyrics-current-weight for the current line alone */
   --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
+  --lyrics-current-color: auto;  /* the current line: auto (--lyrics-color), a color or a gradient; the words sung follow it */
+  --lyrics-word-color: auto;     /* the word being sung, in every --lyrics-words style: auto (the sung color), a color or a gradient */
+  --lyrics-word-glow: 0px;       /* a glow around the word being sung, this wide: a little on the line and a lot here stands it out */
+  --lyrics-word-scale: 1;        /* the word being sung's size against the line's (it grows in place, over the spaces beside it) */
+  --lyrics-word-lift: 0em;       /* and how far it rises */
+  --lyrics-pulse-glow: 14px;     /* the glow pulse flashes with */
+  --lyrics-swell-size: 0.2;      /* how much swell grows a word held long */
 }
 ```
+
+`--lyrics-word-effects` (`?lyrics-word-effects=`, `sleeve ctl display --word-effects`) stacks effects on any word
+style, spaces or commas between. Each is timed by the word's own start and length, so a slow held word moves slowly and a
+quick run snaps, and each follows pausing and seeking:
+
+- `pulse`: the word flashes to the word color with a glow as it starts, then settles to the sung color, as fast as the word goes.
+- `ripple`: an echo of the word in the word color spreads out from it and fades.
+- `wave`: the word's letters rise and settle one after another while it is sung.
+- `swell`: a word held long grows while it is held (a quick one does not).
+- `spotlight`: the other lines dim and blur, and the current line's other words dim while one is being sung.
+- `bounce`: a ball hops over the line, landing on each word as it starts, higher for a longer hop.
+- `rise`: the words still to come sit lower and fainter, and rise into place as each starts.
+- `trail`: the words just sung keep a glow that fades after them.
 
 Each of the three also takes a gradient: 2 to 4 `#rrggbb` stops, left to right across each row of a line, with an angle
 first for another direction (`--lyrics-color: #ff9a8b #ff6a88 #ff99ac`, `--lyrics-sung-color: 135deg #a18cd1 #fbc2eb`).
@@ -325,9 +346,9 @@ home, so it survives moving the checkout and reinstalling Electron (it asks for 
 --no-sandbox` runs without the sandbox instead.
 
 `sleeve shell` opens the same window from anywhere once `sleeve` is on your `PATH`, with the same options, plus `--now`,
-`--now-position`, `--lyrics-align`, `--lyrics-words`, `--lyrics-word-ease`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
+`--now-position`, `--lyrics-align`, `--lyrics-words`, `--lyrics-word-ease`, `--lyrics-word-effects`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
 backdrop's planned sleeve engine, as promised in its `docs/specs/sleeve.md`. `sleeve ctl display` changes a page's look
-live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`), for one `--instance` or for every page.
+live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-effects`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`), for one `--instance` or for every page.
 `--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one

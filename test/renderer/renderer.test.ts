@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordLooks, bounceAt, BOUNCE_FULL_MS, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -68,6 +68,12 @@ describe('renderer view', () => {
       expect(displaySettings(reading({}), params(''), true).wordEase).to.equal('linear');
       expect(displaySettings(reading({ '--lyrics-word-ease': 'steps' }), params('lyrics-word-ease=wobble'), true).wordEase).to.equal('steps');
       expect(displaySettings(reading({ '--lyrics-word-ease': 'steps' }), params('lyrics-word-ease=ease-out'), true, { wordEase: 'ease-in-out' }).wordEase).to.equal('ease-in-out');
+      expect(displaySettings(reading({}), params(''), true).wordEffects).to.deep.equal([]);
+      expect(displaySettings(reading({ '--lyrics-word-effects': 'trail pulse' }), params(''), true).wordEffects).to.deep.equal(['pulse', 'trail']);
+      // One it does not know passes to the next; none is a choice of its own
+      expect(displaySettings(reading({ '--lyrics-word-effects': 'wave' }), params('lyrics-word-effects=glitter'), true).wordEffects).to.deep.equal(['wave']);
+      expect(displaySettings(reading({ '--lyrics-word-effects': 'wave' }), params('lyrics-word-effects=none'), true).wordEffects).to.deep.equal([]);
+      expect(displaySettings(reading({}), params('lyrics-word-effects=wave'), true, { wordEffects: 'bounce,rise' }).wordEffects).to.deep.equal(['bounce', 'rise']);
       expect(displaySettings(css, params('now=minimal'), true, { preset: 'lyrics', visible: false })).to.deep.include({ preset: 'lyrics', visible: false });
     });
 
@@ -574,6 +580,40 @@ describe('renderer view', () => {
     expect(singingWord([1, 1, 0.4, 0])).to.equal(2);
     expect(singingWord([1, 1, 1])).to.equal(-1);
     expect(singingWord([0, 0])).to.equal(-1);
+  });
+
+  it('times each word effect by the word\'s own start and length', () => {
+    const quick = { text: 'oh ', start: 1000, end: 1200 };
+    const held = { text: 'stay ', start: 2000, end: 4000 };
+    const none = { wave: 0, pulse: 0, ripple: 0, swell: 0, trail: 0 };
+    expect(wordLooks([quick, held], 900)).to.deep.equal([none, none]);
+    // A quick word: the pulse up within a quarter of it, the echo half way out, no swell
+    expect(wordLooks([quick], 1050)[0]).to.deep.equal({ wave: 0.25, pulse: 1, ripple: 0.18, swell: 0, trail: 1 });
+    // A held word half way: the pulse settling, the echo gone, half grown
+    expect(wordLooks([held], 3000)[0]).to.deep.equal({ wave: 0.5, pulse: 0.27, ripple: 1, swell: 0.5, trail: 1 });
+    // The pulse settles as fast as the word goes: a quick one is nearly over 200 ms in, a held one still strong
+    const [early, late] = wordLooks([quick, { ...held, start: 1000, end: 3000 }], 1200);
+    expect(early.pulse).to.equal(0.22);
+    expect(late.pulse).to.equal(0.84);
+    // Over: no growth, the wave done, the afterglow fading
+    expect(wordLooks([quick], 1200 + TRAIL_MS)[0]).to.deep.include({ wave: 1, swell: 0, trail: 0.37 });
+    expect(wordLooks([quick], 1200 + 10 * TRAIL_MS)[0].trail).to.equal(0);
+  });
+
+  it('hops the bounce ball from word to word, landing on each as it starts', () => {
+    const starts = [0, 1000, 1600];
+    const places = [{ x: 10, y: 0 }, { x: 50, y: 0 }, { x: 90, y: 40 }];
+    expect(bounceAt(starts, places, -5)).to.deep.equal({ x: 10, y: 0, lift: 0 });
+    expect(bounceAt(starts, places, 500)).to.deep.equal({ x: 30, y: 0, lift: 1 });
+    expect(bounceAt(starts, places, 1000)).to.deep.equal({ x: 50, y: 0, lift: 0 });
+    // Onto the next row: down as well as along
+    expect(bounceAt(starts, places, 1300)).to.deep.equal({ x: 70, y: 20, lift: 1 });
+    expect(bounceAt(starts, places, 2000)).to.deep.equal({ x: 90, y: 40, lift: 0 });
+    // A quick hop is a low one, never lower than three tenths
+    expect(bounceAt([0, BOUNCE_FULL_MS / 2], places, BOUNCE_FULL_MS / 4)!.lift).to.equal(0.5);
+    expect(bounceAt([0, 120], places, 60)!.lift).to.equal(0.3);
+    expect(bounceAt([], [], 0)).to.equal(null);
+    expect(bounceAt(starts, [], 0)).to.equal(null);
   });
 
   it('backs off reconnecting up to five seconds', () => {

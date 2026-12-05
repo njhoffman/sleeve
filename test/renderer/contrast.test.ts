@@ -53,7 +53,8 @@ describe('overlay contrast', () => {
     expect(textTheme({ background: '#000000', main: [] }, 0.5).shadowAlpha).to.be.greaterThan(calm.shadowAlpha).and.lessThan(0.85);
     expect(themeVariables(textTheme({ background: '#000000', main: [] }))).to.deep.equal({
       '--overlay-text': '244, 246, 251', '--overlay-coming': '244, 246, 251', '--overlay-shadow': '18, 21, 28', '--overlay-shadow-alpha': '0.45',
-      '--overlay-upcoming-alpha': '0.5', '--overlay-past-alpha': '0.32', '--overlay-sung': '244, 246, 251'
+      '--overlay-upcoming-alpha': '0.5', '--overlay-past-alpha': '0.32', '--overlay-sung': '244, 246, 251',
+      '--overlay-current': '244, 246, 251', '--overlay-word': '244, 246, 251'
     });
   });
 
@@ -78,7 +79,9 @@ describe('overlay contrast', () => {
       text: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(32, 32, 32))',
       coming: `linear-gradient(90deg, rgba(255, 255, 255, ${theme.upcomingAlpha}), rgba(32, 32, 32, ${theme.upcomingAlpha}))`,
       sung: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(32, 32, 32))',
-      past: `linear-gradient(90deg, rgba(255, 255, 255, ${theme.pastAlpha}), rgba(32, 32, 32, ${theme.pastAlpha}))`
+      past: `linear-gradient(90deg, rgba(255, 255, 255, ${theme.pastAlpha}), rgba(32, 32, 32, ${theme.pastAlpha}))`,
+      current: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(32, 32, 32))',
+      word: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(32, 32, 32))'
     });
     // A plain role beside a gradient one becomes a gradient of one color; an angle carries over
     const sung = textTheme(behind, 0, { text: '#ffffff', sung: '135deg #ffd27a #ffffff' });
@@ -115,6 +118,25 @@ describe('overlay contrast', () => {
     expect(dim.contrast).to.be.below(1.5);
     // Anything but #rrggbb is ignored: worked out as without it
     expect(textTheme(black, 0, { text: 'red', coming: 'auto', sung: 'auto' })).to.deep.equal(textTheme(black));
+  });
+
+  it('gives the current line the text\'s color and the word being sung the sung one, unless fixed', () => {
+    const black = { background: '#000000', main: [] };
+    expect(textTheme(black)).to.deep.include({ current: '244, 246, 251', word: '244, 246, 251' });
+    // The current line's color carries to the words sung, and theirs to the word being sung
+    expect(textTheme(black, 0, { current: '#00ff00' })).to.deep.include({ text: '244, 246, 251', current: '0, 255, 0', sung: '0, 255, 0', word: '0, 255, 0' });
+    expect(textTheme(black, 0, { current: '#00ff00', sung: '#ff0000' })).to.deep.include({ current: '0, 255, 0', sung: '255, 0, 0', word: '255, 0, 0' });
+    expect(textTheme(black, 0, { word: '#ffd000' })).to.deep.include({ sung: '244, 246, 251', word: '255, 208, 0' });
+    // A word color that reads badly decides the shadow, as the others do
+    const dark = textTheme(black, 0, { word: '#200020' });
+    expect(dark).to.deep.include({ word: '32, 0, 32', shadow: '244, 246, 251' });
+    expect(themeVariables(dark)).to.deep.include({ '--overlay-word': '32, 0, 32', '--overlay-current': '244, 246, 251' });
+    // Gradients: each its own, the word's falling back to the sung one's
+    const painted = textTheme(black, 0, { current: '45deg #ff0000 #0000ff', word: '#ffffff' });
+    expect(painted.gradients).to.deep.include({
+      current: 'linear-gradient(45deg, rgb(255, 0, 0), rgb(0, 0, 255))', sung: 'linear-gradient(45deg, rgb(255, 0, 0), rgb(0, 0, 255))',
+      word: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(255, 255, 255))', text: 'linear-gradient(90deg, rgb(244, 246, 251), rgb(244, 246, 251))'
+    });
   });
 
   it('gives the words sung the text\'s color, or a fixed one that decides the shadow when it reads worst', () => {

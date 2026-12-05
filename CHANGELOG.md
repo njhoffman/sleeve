@@ -6,6 +6,26 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.77.0] - 2026-12-05
+
+### Added
+
+- The current line and the word being sung get looks of their own: `--lyrics-current-color` for the current line (the
+  words sung follow it), and `--lyrics-word-color`, `--lyrics-word-glow`, `--lyrics-word-scale` and `--lyrics-word-lift`
+  for the word being sung in every `--lyrics-words` style, so a little glow on the line and a lot on the word stands it
+  out. Both colors take gradients.
+- Word effects, any of them at once over any word style: `--lyrics-word-effects` (`?lyrics-word-effects=`,
+  `sleeve ctl display --word-effects`, `sleeve shell --lyrics-word-effects`) with `pulse` (a flash to the word color
+  that settles as fast as the word goes), `ripple` (an echo spreading from the word), `wave` (its letters rise in turn),
+  `swell` (a held word grows), `spotlight` (all but the word dims), `bounce` (a ball hops from word to word), `rise`
+  (words rise into place as they start) and `trail` (a fading glow behind). Each is timed by the word's own length
+  and follows pausing and seeking.
+
+### Fixed
+
+- A live `sleeve ctl display --word-ease` alone now changes the page; it waited for another change before.
+- `pop` with a gradient lyric color no longer loses the lifted word's colors.
+
 ## [0.76.0] - 2026-12-05
 
 ### Added

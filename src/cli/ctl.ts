@@ -20,6 +20,7 @@ export interface CtlOptions {
   align?: string;
   words?: string;
   wordEase?: string;
+  wordEffects?: string;
   lyricsArea?: string;
   nowArea?: string;
   background?: string;
@@ -193,6 +194,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
           ...(options.align ? { align: options.align as LyricsAlign } : {}),
           ...(options.words ? { words: options.words as WordStyle } : {}),
           ...(options.wordEase ? { wordEase: options.wordEase as WordEase } : {}),
+          ...(options.wordEffects ? { wordEffects: options.wordEffects } : {}),
           ...(options.lyricsArea ? { lyricsArea: options.lyricsArea } : {}),
           ...(options.nowArea ? { nowArea: options.nowArea } : {}),
           ...(options.background ? { background: options.background } : {}),

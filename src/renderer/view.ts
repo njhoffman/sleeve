@@ -1,7 +1,9 @@
 import type { LyricLine, Lyrics, LyricsResult, ScoredCandidate } from '../core/types.ts';
+import type { WordTiming } from '../now/lines.ts';
+import type { WordEffect } from '../protocol/messages.ts';
 import { lyricsTiming, wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
-import { isLyricsArea, LYRICS_ALIGNS, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, parseWordEffects, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
 
 // What the renderer shows, worked out without the DOM, so it is tested in Node.
@@ -114,6 +116,8 @@ export interface DisplaySettings {
   words: WordStyle;
   // How fill and underline move through a word (WORD_EASES)
   wordEase: WordEase;
+  // Effects over the word style (WORD_EFFECTS), none by default
+  wordEffects: WordEffect[];
   // As given, whole window when null; see resolveArea. none: no lyrics (lyricsShown)
   lyricsArea: string | null;
   nowArea: string | null;
@@ -162,6 +166,8 @@ export function displaySettings(read: (name: string) => string, params: { get(na
     align: choose(LYRICS_ALIGNS, 'left', given.align, params.get('lyrics-align'), read('--lyrics-align')),
     words: choose(WORD_STYLES, 'fill', given.words, params.get('lyrics-words'), read('--lyrics-words')),
     wordEase: choose(WORD_EASES, 'linear', given.wordEase, params.get('lyrics-word-ease'), read('--lyrics-word-ease')),
+    wordEffects: [given.wordEffects, params.get('lyrics-word-effects'), read('--lyrics-word-effects')]
+      .map(value => value?.trim() ? parseWordEffects(value) : null).find((effects): effects is WordEffect[] => effects !== null) ?? [],
     style: pageStyle(params.get('style'), given.style),
     visible: given.visible ?? true
   };
@@ -712,4 +718,78 @@ export function backingWords(texts: string[]): boolean[] {
     at += text.length;
     return backing;
   });
+}
+
+// Word effects (WORD_EFFECTS), worked out from the playback each frame rather than run as CSS animations, so they follow
+// pausing and seeking. Each is timed from the word's own start and length: a slow held word animates slowly, a quick run
+// snaps. A page sets one variable per effect on each word of the current line (style.css), only when it moves.
+export interface WordLook {
+  // 0 before the word, its progress while sung, 1 after: wave runs through its letters by it
+  wave: number;
+  // The pulse's strength: up within a moment of the word starting, then settling as it goes on
+  pulse: number;
+  // How far its echo has spread out, 0 to 1 (0 and 1 both unseen)
+  ripple: number;
+  // How much a held word has grown: up to 1 for a word held 1.75 s or more, nothing for a quick one; 0 once over
+  swell: number;
+  // Its afterglow: 1 while sung, fading once over
+  trail: number;
+}
+
+// Pulse: up in PULSE_ATTACK_MS (or a quarter of a short word), down with a time constant of half the word, kept within
+// these
+export const PULSE_ATTACK_MS = 80;
+export const PULSE_DECAY_MS: readonly [number, number] = [90, 700];
+// Ripple: spreads over the word's length, kept within these
+export const RIPPLE_MS: readonly [number, number] = [280, 900];
+// Swell: a word held SWELL_FROM_MS or less does not grow; one held SWELL_FROM_MS + SWELL_OVER_MS or more grows fully
+export const SWELL_FROM_MS = 250;
+export const SWELL_OVER_MS = 1500;
+// Trail: the afterglow's time constant
+export const TRAIL_MS = 1200;
+
+const clampTo = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+// Hundredths, and nothing under one: the variables move only when the look does
+const hundredths = (value: number) => value < 0.01 ? 0 : Math.round(value * 100) / 100;
+
+export function wordLooks(timings: readonly WordTiming[], positionMs: number): WordLook[] {
+  return timings.map(({ start, end }) => {
+    const since = positionMs - start;
+    const length = Math.max(1, end - start);
+    if (since < 0) return { wave: 0, pulse: 0, ripple: 0, swell: 0, trail: 0 };
+    const attack = Math.min(PULSE_ATTACK_MS, length / 4);
+    const decay = clampTo(length / 2, PULSE_DECAY_MS[0], PULSE_DECAY_MS[1]);
+    const pulse = since < attack ? since / attack : Math.exp(-(since - attack) / decay);
+    const ripple = Math.min(1, since / clampTo(length, RIPPLE_MS[0], RIPPLE_MS[1]));
+    const over = positionMs >= end;
+    return {
+      wave: over ? 1 : hundredths(since / length),
+      pulse: hundredths(pulse),
+      ripple: ripple >= 1 ? 1 : hundredths(ripple),
+      swell: over ? 0 : hundredths(clampTo((length - SWELL_FROM_MS) / SWELL_OVER_MS, 0, 1) * since / length),
+      trail: over ? hundredths(Math.exp(-(positionMs - end) / TRAIL_MS)) : 1
+    };
+  });
+}
+
+// The bounce ball over a line: where it is (a word's middle and top, in the line's own pixels) and how high it is in
+// the air (0 landed, 1 its highest). It lands on each word as the word starts and hops to the next in the time between,
+// a hop as high as that time is long (full from BOUNCE_FULL_MS); it waits on the first word before the line and rests
+// on the last after. null without words.
+export const BOUNCE_FULL_MS = 600;
+export function bounceAt(starts: readonly number[], places: ReadonlyArray<{ x: number; y: number }>, positionMs: number): { x: number; y: number; lift: number } | null {
+  const count = Math.min(starts.length, places.length);
+  if (!count) return null;
+  if (positionMs <= starts[0]) return { ...places[0], lift: 0 };
+  let at = 0;
+  while (at + 1 < count && starts[at + 1] <= positionMs) at++;
+  if (at + 1 >= count) return { ...places[at], lift: 0 };
+  const gap = Math.max(1, starts[at + 1] - starts[at]);
+  const f = (positionMs - starts[at]) / gap;
+  const from = places[at], to = places[at + 1];
+  return {
+    x: from.x + (to.x - from.x) * f,
+    y: from.y + (to.y - from.y) * f,
+    lift: Math.round(4 * f * (1 - f) * clampTo(gap / BOUNCE_FULL_MS, 0.3, 1) * 1000) / 1000
+  };
 }

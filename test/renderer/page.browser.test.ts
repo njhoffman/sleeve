@@ -381,7 +381,9 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     await wordsShown(fill.page);
     const sweep = await currentWords(fill.page);
     expect(sweep).to.have.length(5);
-    expect(sweep.every(word => word.copy !== 'none' && !word.bar && !word.singing), JSON.stringify(sweep)).to.equal(true);
+    expect(sweep.every(word => word.copy !== 'none' && !word.bar), JSON.stringify(sweep)).to.equal(true);
+    // The word being sung is marked in every style, for --lyrics-word-*
+    expect(sweep.filter(word => word.singing), JSON.stringify(sweep)).to.have.length(1);
 
     const word = await open('?words=estimate&lyrics-words=word');
     await wordsShown(word.page);
@@ -526,6 +528,106 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     for (const each of [fill, underline]) expect(each.problems).to.deep.equal([]);
   });
 
+  it('styles the current line and the word being sung with --lyrics-current-* and --lyrics-word-*', async () => {
+    type Styled = { document: { querySelector(selector: string): unknown; querySelectorAll(selector: string): ArrayLike<unknown> }; getComputedStyle(element: unknown): { color: string; textShadow: string; transform: string } };
+    const style = encodeURIComponent('--lyrics-current-color:#00ff00;--lyrics-current-glow:3px;--lyrics-word-color:#ff00ff;--lyrics-word-glow:12px;--lyrics-word-scale:1.2');
+    const fill = await open(`?words=estimate&style=${style}`);
+    await fill.page.waitForSelector('#lines .line.current .word.singing');
+    // Grown to its size once its transition is over
+    await fill.page.waitForFunction(() => {
+      const root = globalThis as unknown as Styled;
+      const word = root.document.querySelector('#lines .line.current .word.singing');
+      return !!word && root.getComputedStyle(word).transform.startsWith('matrix(1.2, 0, 0, 1.2');
+    });
+    const looks = await fill.page.evaluate(() => {
+      const root = globalThis as unknown as Styled;
+      const look = (selector: string) => root.getComputedStyle(root.document.querySelector(selector));
+      return {
+        lineShadow: look('#lines .line.current').textShadow,
+        word: look('#lines .line.current .word.singing .fill').color, glow: look('#lines .line.current .word.singing').textShadow,
+        other: look('#lines .line.current .word:not(.singing)').textShadow, otherFill: look('#lines .line.current .word:not(.singing) .fill').color
+      };
+    });
+    // A worded current line keeps its words to come in the coming color: the current one is in the sung part and the glow
+    expect(looks.lineShadow).to.match(/rgba\(0, 255, 0, [0-9.]+\) 0px 0px [0-9.]+px$/);
+    expect(looks.word).to.equal('rgb(255, 0, 255)');
+    expect(looks.glow).to.include('rgb(255, 0, 255) 0px 0px 12px');
+    // The rest keep the line's look: no glow of their own, and the sung part in the line's color
+    expect(looks.other).to.include('rgba(255, 0, 255, 0) 0px 0px 0px');
+    expect(looks.otherFill).to.equal('rgb(0, 255, 0)');
+
+    // underline colors the word itself
+    const underline = await open(`?words=estimate&lyrics-words=underline&style=${style}`);
+    await underline.page.waitForFunction(() => {
+      const root = globalThis as unknown as Styled;
+      const word = root.document.querySelector('#lines .line.current .word.singing');
+      return !!word && root.getComputedStyle(word).color === 'rgb(255, 0, 255)';
+    });
+    // A whole line is in it
+    const whole = await open(`?words=estimate&lyrics-words=none&style=${style}`);
+    await whole.page.waitForFunction(() => {
+      const root = globalThis as unknown as Styled;
+      const line = root.document.querySelector('#lines .line.current');
+      return !!line && root.getComputedStyle(line).color === 'rgb(0, 255, 0)';
+    });
+    // Without them, the word being sung looks as the rest
+    const plain = await open('?words=estimate');
+    await plain.page.waitForSelector('#lines .line.current .word.singing');
+    const same = await plain.page.evaluate(() => {
+      const root = globalThis as unknown as Styled;
+      const look = (selector: string) => root.getComputedStyle(root.document.querySelector(selector));
+      return [look('#lines .line.current .word.singing'), look('#lines .line.current .word:not(.singing)')].map(each => ({ transform: each.transform }));
+    });
+    expect(same.map(each => each.transform === 'none' ? 'matrix(1, 0, 0, 1, 0, 0)' : each.transform)).to.deep.equal(['matrix(1, 0, 0, 1, 0, 0)', 'matrix(1, 0, 0, 1, 0, 0)']);
+    for (const each of [fill, underline, whole, plain]) expect(each.problems).to.deep.equal([]);
+  });
+
+  it('runs every word effect at once, and takes them off live', async () => {
+    type Effects = {
+      document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(selector: string): unknown; querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; classList: { contains(name: string): boolean }; querySelectorAll(selector: string): ArrayLike<unknown>; offsetWidth: number }> };
+      getComputedStyle(element: unknown, pseudo?: string): { opacity: string; content: string; transform: string; filter: string };
+    };
+    const { page, problems } = await open('?words=estimate&instance=fx&lyrics-word-effects=trail,pulse,ripple,wave,swell,spotlight,bounce,rise');
+    await wordsShown(page);
+    await page.waitForSelector('#lines .line.current .bounce-ball');
+    // A word sung and over (its afterglow fading), and one still to come (lowered and faint)
+    await page.waitForFunction(() => Array.from((globalThis as unknown as Effects).document.querySelectorAll('#lines .line.current .word'))
+      .some(word => { const trail = Number(word.style.getPropertyValue('--wt')); return trail > 0 && trail < 1; }));
+    const seen = await page.evaluate(() => {
+      const root = globalThis as unknown as Effects;
+      const words = Array.from(root.document.querySelectorAll('#lines .line.current .word'));
+      const singing = root.document.querySelector('#lines .line.current .word.singing');
+      return {
+        effects: root.document.documentElement.dataset.wordEffects,
+        letters: words.map(word => word.querySelectorAll(':scope > .letter').length),
+        copies: words.map(word => word.querySelectorAll('.fill > .letter').length),
+        variables: words.map(word => ['--wv', '--wpulse', '--wr', '--ws', '--wt'].every(name => word.style.getPropertyValue(name) !== '')),
+        echo: singing ? root.getComputedStyle(singing, '::before').content : null,
+        other: root.getComputedStyle(root.document.querySelector('#lines .line:not(.current)')).opacity,
+        ball: root.getComputedStyle(root.document.querySelector('#lines .line.current .bounce-ball')).transform
+      };
+    });
+    expect(seen.effects).to.equal('pulse ripple wave swell spotlight bounce rise trail');
+    expect(seen.letters.every(count => count > 0)).to.equal(true);
+    expect(seen.copies).to.deep.equal(seen.letters);
+    expect(seen.variables.every(Boolean)).to.equal(true);
+    if (seen.echo !== null) expect(seen.echo).to.match(/^".+"$/);
+    expect(seen.other).to.equal('0.4');
+    expect(seen.ball).to.match(/^matrix/);
+    // Off live: the letters joined again, the ball gone, the other lines as they were
+    await display({ instance: 'fx', wordEffects: 'none' });
+    await page.waitForFunction(() => (globalThis as unknown as Effects).document.documentElement.dataset.wordEffects === '');
+    await wordsShown(page);
+    expect(await page.locator('#lines .letter').count()).to.equal(0);
+    expect(await page.locator('.bounce-ball').count()).to.equal(0);
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as Effects;
+      return root.getComputedStyle(root.document.querySelector('#lines .line:not(.current)')).opacity === '1';
+    });
+    await display({ instance: 'fx', reset: true });
+    expect(problems).to.deep.equal([]);
+  });
+
   it('paints gradients across each line, the sung copies showing the part of it they sit under', async () => {
     type Painted = {
       document: { documentElement: { classList: { contains(name: string): boolean } }; querySelector(selector: string): unknown; querySelectorAll(selector: string): ArrayLike<unknown> };
@@ -541,7 +643,9 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       const words = Array.from(root.document.querySelectorAll('#lines .line.current .word')).map(word => root.getComputedStyle(word).getPropertyValue('--gx'));
       const fill = look('#lines .line.current .word .fill');
       return {
-        current: look('#lines .line.current > .text').backgroundImage, coming: look('#lines .line:not(.current):not(.past) > .text').backgroundImage,
+        // A worded line: each word paints its part, the box of the words none
+        current: look('#lines .line.current .word').backgroundImage, coming: look('#lines .line:not(.current):not(.past) .word').backgroundImage,
+        box: look('#lines .line.current > .text').backgroundImage,
         textColor: look('#lines .line.current > .text').color, line: look('#lines .line.current'), words,
         fill: { image: fill.backgroundImage, color: fill.color, size: fill.backgroundSize, position: fill.backgroundPosition }
       };
@@ -549,6 +653,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     // A worded current line: the words still to come under it (coming: the text's gradient, faded), the sung copy over it
     expect(painted.current).to.match(/^linear-gradient\(90deg, rgba\(255, 0, 0, [0-9.]+\), rgba\(0, 0, 255, [0-9.]+\)\)$/);
     expect(painted.coming).to.equal(painted.current);
+    expect(painted.box).to.equal('none');
     expect(painted.textColor).to.equal('rgba(0, 0, 0, 0)');
     expect(painted.line.filter).to.include('drop-shadow');
     expect(painted.line.textShadow).to.equal('none');

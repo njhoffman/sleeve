@@ -5,7 +5,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
-import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordLooks, bounceAt, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -342,7 +342,7 @@ function applyLyricsLook(): void {
 }
 
 // The text's colors for what it stands on, and the colors a page fixes for it (--lyrics-color, --lyrics-color-coming,
-// --lyrics-sung-color).
+// --lyrics-sung-color, --lyrics-current-color, --lyrics-word-color).
 // A fixed color needs a theme even where nothing is known of what is behind (a window's plain --bg, the overlay
 // before backdrop's colors): it is worked out against --bg then. With a lyrics background the lyrics get colors of their
 // own, for it over the window's (on #lyrics-area, over the root's), and the panel keeps the window's.
@@ -353,9 +353,17 @@ const fixedColor = (name: string) => {
 // Whether a fixed color is a gradient: the lines are then painted with gradients (style.css, html.gradients)
 let gradients = false;
 function applyTheme(): void {
-  const fixed = { text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming'), sung: fixedColor('--lyrics-sung-color') };
-  const anyFixed = !!(fixed.text || fixed.coming || fixed.sung);
-  const wanted = [fixed.text, fixed.coming, fixed.sung].some(value => value && parseLyricColor(value)!.angle !== null);
+  const fixed = {
+    text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming'), sung: fixedColor('--lyrics-sung-color'),
+    current: fixedColor('--lyrics-current-color'), word: fixedColor('--lyrics-word-color')
+  };
+  const anyFixed = Object.values(fixed).some(Boolean);
+  // A glow on the word being sung only when it has a width (style.css: none tints its letters still to come)
+  const wordGlow = parseFloat(setting('--lyrics-word-glow')) > 0;
+  document.documentElement.style.setProperty('--word-glow-on', wordGlow ? '1' : '0');
+  document.documentElement.classList.toggle('word-glow', wordGlow);
+  document.documentElement.classList.toggle('word-color', !!fixed.word);
+  const wanted = Object.values(fixed).some(value => value && parseLyricColor(value)!.angle !== null);
   if (wanted !== gradients) {
     gradients = wanted;
     document.documentElement.classList.toggle('gradients', gradients);
@@ -554,13 +562,14 @@ function applyStyle(rule: string): void {
 function readDisplay(): void {
   const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance));
   const rule = styleRule(next.style);
-  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.words === display.words && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
+  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.words === display.words && next.wordEase === display.wordEase && next.wordEffects.join() === display.wordEffects.join() && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
   applyStyle(rule);
   if (display && !display.visible && next.visible) snap = true;
   // The lyrics' own cover goes with them (--lyrics-area none)
   if (display && lyricsShown(display) !== lyricsShown(next)) coverCheck = true;
   // Word spans come and go with none: the lines are built again
-  const rewords = display !== null && (display.words === 'none') !== (next.words === 'none');
+  const rewords = display !== null && ((display.words === 'none') !== (next.words === 'none')
+    || display.wordEffects.includes('wave') !== next.wordEffects.includes('wave') || display.wordEffects.includes('bounce') !== next.wordEffects.includes('bounce'));
   display = next;
   if (rewords) rebuild(shownLyrics ?? null, shownMessage);
   document.documentElement.classList.toggle('page-hidden', !next.visible);
@@ -577,6 +586,7 @@ function readDisplay(): void {
   dataset.nowPosition = panelPosition(next.preset, next.position);
   dataset.lyricsAlign = next.align;
   dataset.lyricsWords = next.words;
+  dataset.wordEffects = next.wordEffects.join(' ');
   wordFills = [];
   statusText = '';
   thumbnailKey = undefined;
@@ -713,6 +723,9 @@ function showToast(text: string): void {
 
 function measure(): void {
   centers = lineElements.map(line => line.offsetTop + line.offsetHeight / 2);
+  wordPlaces = display?.wordEffects.includes('bounce')
+    ? wordElements.map(words => words.map(word => ({ x: word.offsetLeft + word.offsetWidth / 2, y: word.offsetTop })))
+    : [];
   alignGradients();
 }
 
@@ -724,19 +737,22 @@ function alignGradients(): void {
     const words = wordElements[at];
     const text = line.querySelector<HTMLElement>(':scope > .text');
     if (!words?.length || !text) return;
-    // Rows are measured on screen, transformed; the variables are in the line's own pixels
-    const scale = line.offsetWidth ? line.getBoundingClientRect().width / line.offsetWidth : 1;
+    // Rows are measured on screen, transformed, and taken into the line's own pixels; the words by their place in the
+    // layout, so one moved or grown by its look (style.css) is placed as it sits in the line
+    const lineBox = line.getBoundingClientRect();
+    const scale = line.offsetWidth ? lineBox.width / line.offsetWidth : 1;
     if (!scale) return;
-    const rows = Array.from(text.getClientRects());
+    const rows = Array.from(text.getClientRects()).map(row => ({
+      left: (row.left - lineBox.left) / scale, top: (row.top - lineBox.top) / scale, width: row.width / scale, height: row.height / scale
+    }));
     for (const word of words) {
-      const box = word.getBoundingClientRect();
-      const middle = box.top + box.height / 2;
-      const row = rows.find(each => middle >= each.top && middle <= each.bottom) ?? rows[0];
+      const middle = word.offsetTop + word.offsetHeight / 2;
+      const row = rows.find(each => middle >= each.top && middle <= each.top + each.height) ?? rows[0];
       if (!row) continue;
-      word.style.setProperty('--gx', `${((box.left - row.left) / scale).toFixed(1)}px`);
-      word.style.setProperty('--gy', `${((box.top - row.top) / scale).toFixed(1)}px`);
-      word.style.setProperty('--gw', `${(row.width / scale).toFixed(1)}px`);
-      word.style.setProperty('--gh', `${(row.height / scale).toFixed(1)}px`);
+      word.style.setProperty('--gx', `${(word.offsetLeft - row.left).toFixed(1)}px`);
+      word.style.setProperty('--gy', `${(word.offsetTop - row.top).toFixed(1)}px`);
+      word.style.setProperty('--gw', `${row.width.toFixed(1)}px`);
+      word.style.setProperty('--gh', `${row.height.toFixed(1)}px`);
     }
   });
 }
@@ -789,34 +805,94 @@ function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
     const word = text.trimEnd();
     const element = elements[at];
     element.className = backing[at] ? 'word backing' : 'word';
+    // ripple's echo shows the word (style.css, attr(data-word))
+    element.dataset.word = word;
     const fill = document.createElement('span');
     fill.className = 'fill';
     fill.setAttribute('aria-hidden', 'true');
-    fill.textContent = word;
-    element.append(word, fill);
+    if (display?.wordEffects.includes('wave')) {
+      // wave moves each letter, the word and its copy alike: --i its place, --n the word's letters
+      const letters = Array.from(word);
+      element.style.setProperty('--n', String(letters.length));
+      const split = () => letters.map((letter, place) => {
+        const span = document.createElement('span');
+        span.className = 'letter';
+        span.style.setProperty('--i', String(place));
+        span.textContent = letter;
+        return span;
+      });
+      fill.append(...split());
+      element.append(...split(), fill);
+    } else {
+      fill.textContent = word;
+      element.append(word, fill);
+    }
     return text.length > word.length ? [element, document.createTextNode(' ')] : [element];
   });
 }
 
-// Each word of the current line filled as far as it is sung at positionMs
+// The variables each word effect draws on (style.css), by WordLook field
+const EFFECT_VARIABLES = { wave: '--wv', pulse: '--wpulse', ripple: '--wr', swell: '--ws', trail: '--wt' } as const;
+// What each word's effect variables were last set to
+const lookShown = new WeakMap<HTMLElement, Record<string, number>>();
+
+// Each word of the current line filled as far as it is sung at positionMs: its fill, whether it is the one being sung
+// (.singing: the --lyrics-word-* look, and pop's lift) or still to come (.ahead), and its effects' variables
 function fillWords(state: NowState, index: number, positionMs: number): void {
   const line = state.result?.best?.lyrics.lines[index];
   const elements = wordElements[index];
-  if (!line || !elements?.length) return;
+  if (!line || !elements?.length) {
+    placeBall(null, -1, 0);
+    return;
+  }
   const timings = wordTimings(line, state.result!.offsetMs, nextLineTime(state.result, positionMs));
   const sung = timings.map(timing => Math.round(wordFill(timing, positionMs) * 1000) / 1000);
   const style = display?.words ?? 'fill';
-  // pop: the word being sung lifts (its class), the rest only light
-  const singing = style === 'pop' ? singingWord(sung) : -1;
+  const singing = singingWord(sung);
+  lineElements[index]?.classList.toggle('has-singing', singing >= 0);
+  const effects = display?.wordEffects ?? [];
+  const looks = effects.length ? wordLooks(timings, positionMs) : [];
   sung.forEach((raw, at) => {
     const element = elements[at];
     if (!element) return;
     element.classList.toggle('singing', at === singing);
+    element.classList.toggle('ahead', raw === 0 && positionMs < timings[at].start);
+    if (looks[at]) {
+      const shown = lookShown.get(element) ?? {};
+      for (const [field, name] of Object.entries(EFFECT_VARIABLES)) {
+        const value = looks[at][field as keyof typeof EFFECT_VARIABLES];
+        if (shown[name] === value) continue;
+        shown[name] = value;
+        element.style.setProperty(name, String(value));
+      }
+      lookShown.set(element, shown);
+    }
     const fill = Math.round(styledFill(style, raw, display?.wordEase ?? 'linear', timings[at].text.trim().length) * 1000) / 1000;
     if (wordFills[at] === fill) return;
     wordFills[at] = fill;
     element.style.setProperty('--fill', String(fill));
   });
+  placeBall(effects.includes('bounce') ? timings.map(timing => timing.start) : null, index, positionMs);
+}
+
+// The bounce ball (view.ts bounceAt): one element, moved onto the current line, over the word it last landed on or
+// between two; hidden without bounce or words
+const ball = document.createElement('div');
+ball.className = 'bounce-ball';
+ball.setAttribute('aria-hidden', 'true');
+// Per line, its words' middles and tops in its own pixels (measure, with bounce on)
+let wordPlaces: Array<Array<{ x: number; y: number }>> = [];
+function placeBall(starts: number[] | null, index: number, positionMs: number): void {
+  const at = starts ? bounceAt(starts, wordPlaces[index] ?? [], positionMs) : null;
+  if (!at) {
+    ball.remove();
+    return;
+  }
+  const line = lineElements[index];
+  if (ball.parentElement !== line) line.append(ball);
+  ball.style.left = `${at.x.toFixed(1)}px`;
+  ball.style.top = `${at.y.toFixed(1)}px`;
+  ball.style.setProperty('--lift', String(at.lift));
 }
 
 // The count-in's dots (view.ts countIn): one element, moved onto the line counted in, hidden otherwise
@@ -867,7 +943,7 @@ function render(now: number): void {
     // Both asked, so each forgets the look it was drawn with
     if ([windowArt.lookChanged(), lyricsArt.lookChanged()].includes(true)) coverCheck = true;
     placeWholeCover();
-    // Also --lyrics-color, --lyrics-color-coming and --lyrics-sung-color, which a display's style can change
+    // Also the fixed colors (applyTheme) and --lyrics-word-glow, which a display's style can change
     applyTheme();
   }
   updateArt(state);
@@ -910,6 +986,7 @@ function render(now: number): void {
     const index = connection.mirror.line(now).index;
     mark(index);
     if (index >= 0) fillWords(state, index, position);
+    else placeBall(null, -1, 0);
     showCountIn(lyrics, offsetMs, position);
     target = anchor - centers[Math.max(0, index)];
   } else if (lyrics && centers.length) {

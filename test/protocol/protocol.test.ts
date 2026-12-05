@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
-import { describeReport, describeSync, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
+import { describeReport, describeSync, parseWordEffects, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
 import { fromWire, SessionMirror } from '../../src/protocol/mirror.ts';
 
 const best: ScoredCandidate = {
@@ -29,6 +29,11 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"display","words":"loud"}')).to.deep.equal({ error: 'display needs words to be fill, word, pop, underline, none' });
     expect(parseCommand('{"type":"display","wordEase":"steps"}')).to.deep.equal({ command: { type: 'display', wordEase: 'steps' } });
     expect(parseCommand('{"type":"display","wordEase":"bounce"}')).to.deep.equal({ error: 'display needs wordEase to be linear, ease-out, ease-in-out, steps' });
+    expect(parseCommand('{"type":"display","wordEffects":"pulse wave"}')).to.deep.equal({ command: { type: 'display', wordEffects: 'pulse wave' } });
+    expect(parseCommand('{"type":"display","wordEffects":"none"}')).to.deep.equal({ command: { type: 'display', wordEffects: 'none' } });
+    const effects = 'display needs wordEffects to be none or some of pulse, ripple, wave, swell, spotlight, bounce, rise, trail';
+    expect(parseCommand('{"type":"display","wordEffects":"pulse sparkle"}')).to.deep.equal({ error: effects });
+    expect(parseCommand('{"type":"display","wordEffects":["pulse"]}')).to.deep.equal({ error: effects });
     expect(parseCommand('{"type":"latency","nudge":-50}')).to.deep.equal({ command: { type: 'latency', nudge: -50 } });
     expect(parseCommand('{"type":"latency","player":"mpd","ms":200}')).to.deep.equal({ command: { type: 'latency', player: 'mpd', ms: 200 } });
     expect(parseCommand('{"type":"latency","ms":-1}')).to.deep.equal({ error: 'latency\'s ms must be whole milliseconds, not negative' });
@@ -214,5 +219,16 @@ describe('SessionMirror', () => {
     mirror.apply({ type: 'playback', playback: null });
     expect(mirror.position()).to.equal(0);
     expect(changes).to.have.length(4);
+  });
+});
+
+describe('parseWordEffects', () => {
+  it('reads a list of effects, spaces or commas between, each once and in their own order', () => {
+    expect(parseWordEffects('pulse')).to.deep.equal(['pulse']);
+    expect(parseWordEffects(' Trail, pulse  wave,pulse ')).to.deep.equal(['pulse', 'wave', 'trail']);
+    expect(parseWordEffects('none')).to.deep.equal([]);
+    expect(parseWordEffects('')).to.deep.equal([]);
+    expect(parseWordEffects('pulse none')).to.equal(null);
+    expect(parseWordEffects('pulse glitter')).to.equal(null);
   });
 });
