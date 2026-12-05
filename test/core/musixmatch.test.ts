@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BREAK_MS, createMusixmatch, musixmatchKeyFile, readMusixmatchKey, richsyncLines, watchedMusixmatchKey, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
+import { BREAK_MS, createMusixmatch, musixmatchKeyFile, plainLines, readMusixmatchKey, richsyncLines, watchedMusixmatchKey, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
 import type { ProviderContext } from '../../src/core/providers/provider.ts';
 import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
 
@@ -113,6 +113,17 @@ describe('Musixmatch provider', () => {
     const [lines] = await createMusixmatch({ key: () => 'test-key' }).search(query, odd.context);
     expect(lines.lyrics.lines[0].time).to.equal(28130);
     expect(lines.lyrics.lines[0].words).to.equal(undefined);
+  });
+
+  it('takes a restricted plan\'s excerpt for no lyrics, and drops trailing blank lines', () => {
+    expect(plainLines('One two\nthree\n...\n\n******* This Lyrics is NOT for Commercial use *******\n(1409623498458)')).to.equal(null);
+    expect(plainLines('One two\n\nthree\n\n')).to.deep.equal([{ time: null, text: 'One two' }, { time: null, text: '' }, { time: null, text: 'three' }]);
+    expect(plainLines('\n \n')).to.equal(null);
+  });
+
+  it('keeps a richsync line\'s own text, without words, when its pieces do not make it up', () => {
+    const lines = richsyncLines([{ ts: 1, te: 2, x: 'I love you', l: [{ c: 'I', o: 0 }, { c: ' ', o: 0.1 }, { c: 'you', o: 0.4 }] }]);
+    expect(lines[0]).to.deep.equal({ time: 1000, text: 'I love you' });
   });
 
   it('joins spaces and punctuation to the words, ends each line at its te, and marks long gaps with a blank line', () => {

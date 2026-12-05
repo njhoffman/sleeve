@@ -177,6 +177,19 @@ describe('LRCLIB provider', () => {
     expect(down.calls).to.have.length(2);
   });
 
+  it('keeps a lyricsfile line\'s own text, without words, when a word has no time or the words do not make it up', () => {
+    const yaml = (words: string[]) => ['lines:', '- text: I love you', '  start_ms: 1000', '  words:', ...words].join('\n');
+    const word = (text: string, ms?: number) => [`  - text: '${text}'`, ...(ms === undefined ? [] : [`    start_ms: ${ms}`])];
+    const good = ['- text: Other', '  start_ms: 3000', '  words:', ...word('Other', 3000)];
+    const untimed = wordSyncedLines([yaml([...word('I ', 1000), ...word('love '), ...word('you', 1400)]), ...good].join('\n'))!;
+    expect(untimed[0]).to.deep.equal({ time: 1000, text: 'I love you' });
+    const other = wordSyncedLines([yaml([...word('I ', 1000), ...word('you', 1400)]), ...good].join('\n'))!;
+    expect(other[0]).to.deep.equal({ time: 1000, text: 'I love you' });
+    const backwards = wordSyncedLines([yaml([...word('I ', 1000), ...word('love ', 1600), ...word('you', 1400)]), ...good].join('\n'))!;
+    expect(backwards[0].words).to.equal(undefined);
+    expect(untimed[1].words).to.deep.equal([{ time: 3000, text: 'Other' }]);
+  });
+
   it('does not retry other errors, and reports a body that is not JSON', async () => {
     const broken = context([{ match: /\/api\/get\?/, status: 500, body: 'Internal error' }]);
     expect((await provider.search(query, broken.context).catch(caught => caught)).message).to.equal('LRCLIB answered 500: Internal error');
@@ -242,7 +255,7 @@ describe('LRCLIB provider', () => {
       const lyricsfile = [
         'lines:', '- text: One two', '  start_ms: 1000', '  end_ms: 1500', '  words:', "  - text: 'One '", '    start_ms: 1000', '  - text: two', '    start_ms: 1500',
         '- text: (spoken)', '  start_ms: 9000', '  end_ms: 9500',
-        "- text: It''s three", '  start_ms: 12000', '  end_ms: 12400', '  words:', "  - text: 'It''s '", '    start_ms: 12000', '  - text: three', '    start_ms: 12400'
+        "- text: 'It''s three'", '  start_ms: 12000', '  end_ms: 12400', '  words:', "  - text: 'It''s '", '    start_ms: 12000', '  - text: three', '    start_ms: 12400'
       ].join('\n');
       const blank = (time: number) => ({ time, text: '' });
       const lines = wordSyncedLines(lyricsfile, [blank(0), { time: 1000, text: 'One two' }, blank(1200), blank(3000), blank(3100), { time: 9000, text: '(spoken)' }, blank(20000)]);

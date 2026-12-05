@@ -6,6 +6,19 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.63.1] - 2026-12-04
+
+### Fixed
+
+- A track whose offset you tuned keeps those lyrics (and the offset) when a better-ranked candidate turns up later, such
+  as one with word times; its words are laid over the tuned lyrics instead.
+- A line from LRCLIB or Musixmatch whose words lack a time or do not make up the line keeps its own text without word
+  times: "I love you" with "love" untimed no longer shows, or is tagged, as "I you".
+- A Musixmatch excerpt (the shortened lyrics of restricted plans, ending "This Lyrics is NOT for Commercial use") is no
+  longer shown or stored as the lyrics.
+- `sleeve ctl display` exits 1, not 2, for a `--style` it refuses, and refuses `--hide` with `--show`: 2 is for sleeved
+  not running, as backdrop expects.
+
 ## [0.63.0] - 2026-12-04
 
 ### Changed

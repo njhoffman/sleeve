@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, LyricWord, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
+import { wordsFit } from '../words.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
 
 // Musixmatch's official API (https://developer.musixmatch.com), with the user's own key: word times (richsync) on the
@@ -102,7 +103,7 @@ export function richsyncLines(body: RichsyncLine[]): LyricLine[] {
         lead = '';
       }
     }
-    if (words.length) {
+    if (wordsFit({ time: start, text: line.x }, words)) {
       words[words.length - 1].text = words[words.length - 1].text.trimEnd();
       const end = Math.round(line.te * 1000);
       lines.push({ time: start, text: words.map(word => word.text).join(''), words, ...(end >= words[words.length - 1].time ? { end } : {}) });
@@ -131,6 +132,17 @@ async function call(method: string, params: Record<string, string>, key: string,
     throw new ProviderHttpError('Musixmatch', status, meaning);
   }
   return (message.body ?? {}) as Record<string, unknown>;
+}
+
+// Restricted plans cut lyrics_body to about 30% and end it with "...", this notice and a tracking number: such a body is an
+// excerpt, not the lyrics (null). Plans with full lyrics (Grow, checked 2026-12-04) send the words alone.
+const EXCERPT = /^\*+\s*This Lyrics is NOT for Commercial use\s*\*+$/im;
+
+export function plainLines(body: string): LyricLine[] | null {
+  if (EXCERPT.test(body)) return null;
+  const lines = body.split(/\r?\n/).map(line => ({ time: null, text: line.trim() }));
+  while (lines.length && !lines[lines.length - 1].text) lines.pop();
+  return lines.length ? lines : null;
 }
 
 const refusedByPlan = (error: unknown) => error instanceof ProviderHttpError && (error.status === 402 || error.status === 403);
@@ -179,7 +191,8 @@ async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderC
   if (track.has_lyrics) {
     const body = await ask('track.lyrics.get', id);
     const text = (body?.lyrics as { lyrics_body?: string } | undefined)?.lyrics_body;
-    if (text?.trim()) return { synced: false, instrumental: false, lines: text.split(/\r?\n/).map(line => ({ time: null, text: line.trim() })) };
+    const lines = text?.trim() ? plainLines(text) : null;
+    if (lines) return { synced: false, instrumental: false, lines };
   }
   if (refusal) throw refusal;
   return null;

@@ -290,6 +290,10 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     if (!pinned) gone();
   }
   let candidates = rankCandidates(all.filter(passes));
+  // The lyrics the user tuned an offset on stay first while they pass: a better-ranked newcomer (word times, a closer
+  // score) would show at offset 0 without a word. Their words, when others have them, are laid over them below.
+  const tuned = record?.offset && !pinned ? candidates.find(candidate => sameCandidate(candidate, record.offset!)) : undefined;
+  if (tuned) candidates = [tuned, ...candidates.filter(candidate => candidate !== tuned)];
   const rejected = rankCandidates(all.filter(candidate => !passes(candidate)));
   // The words of any candidate that has them, over the lyrics shown when those have none
   if (pinned) pinned = withWords(pinned, [...candidates, ...lenders]);

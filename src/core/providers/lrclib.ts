@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, Lyrics, TrackQuery } from '../types.ts';
+import { wordsFit } from '../words.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
 
 // LRCLIB (https://lrclib.net): free, keyless, synced LRC. /api/get matches artist, title, album and a
@@ -79,16 +80,18 @@ export function wordSyncedLines(lyricsfile: string, synced: LyricLine[] = []): L
   for (const item of items) {
     const { text, start_ms: start, end_ms: end, words } = (item ?? {}) as Record<string, unknown>;
     if (!isMs(start)) return null;
-    const timed = Array.isArray(words)
+    const pieces = Array.isArray(words)
       ? words.map(word => (word ?? {}) as Record<string, unknown>)
-        .filter(word => word.text !== undefined && word.text !== null && isMs(word.start_ms))
-        .map(word => ({ time: word.start_ms as number, text: String(word.text) }))
+        .map(word => ({ time: isMs(word.start_ms) ? word.start_ms : NaN, text: word.text === undefined || word.text === null ? '' : String(word.text) }))
       : [];
-    if (timed.length) {
-      timed[timed.length - 1].text = timed[timed.length - 1].text.trimEnd();
-      lines.push({ time: start, text: timed.map(word => word.text).join(''), words: timed, ...(isMs(end) && end >= timed[timed.length - 1].time ? { end } : {}) });
+    const joined = pieces.map(word => word.text).join('').trimEnd();
+    // The line's own text, or the words' when it has none; words that do not make it up, or lack a time, are dropped
+    const own = typeof text === 'string' ? text : text === undefined || text === null ? joined : String(text);
+    if (pieces.length && wordsFit({ time: start, text: own }, pieces)) {
+      pieces[pieces.length - 1].text = pieces[pieces.length - 1].text.trimEnd();
+      lines.push({ time: start, text: joined, words: pieces, ...(isMs(end) && end >= pieces[pieces.length - 1].time ? { end } : {}) });
     } else {
-      lines.push({ time: start, text: typeof text === 'string' ? text : String(text ?? '') });
+      lines.push({ time: start, text: own.trim() });
     }
   }
   if (!lines.some(line => line.words)) return null;

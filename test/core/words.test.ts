@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricLine, Lyrics } from '../../src/core/types.ts';
-import { MAX_SHIFT_MS, overlayWords, sameWord, wordKey } from '../../src/core/words.ts';
+import { MAX_SHIFT_MS, overlayWords, sameWord, wordKey, wordsFit } from '../../src/core/words.ts';
 
 // A line with word times: each word starting `step` ms after the one before, its text up to the next word
 function timed(time: number, text: string, step = 300): LyricLine {
@@ -8,6 +8,23 @@ function timed(time: number, text: string, step = 300): LyricLine {
   return { time, text, words };
 }
 const lyrics = (lines: LyricLine[]): Lyrics => ({ synced: true, instrumental: false, lines });
+
+describe('wordsFit', () => {
+  const line = { time: 1000, text: 'I love  you' };
+  it('takes words with times in order that make up the line', () => {
+    expect(wordsFit(line, [{ time: 1000, text: 'I ' }, { time: 1200, text: 'love ' }, { time: 1200, text: 'you' }])).to.equal(true);
+    // A little before the line is a lead-in, not an error
+    expect(wordsFit(line, [{ time: 500, text: 'I ' }, { time: 1200, text: 'love ' }, { time: 1400, text: 'you' }])).to.equal(true);
+  });
+  it('refuses a missing or backward time, an empty word, other text, or none at all', () => {
+    expect(wordsFit(line, [{ time: 1000, text: 'I ' }, { time: NaN, text: 'love ' }, { time: 1400, text: 'you' }])).to.equal(false);
+    expect(wordsFit(line, [{ time: 1000, text: 'I ' }, { time: 900, text: 'love ' }, { time: 1400, text: 'you' }])).to.equal(false);
+    expect(wordsFit(line, [{ time: -1000, text: 'I love you' }])).to.equal(false);
+    expect(wordsFit(line, [{ time: 1000, text: 'I ' }, { time: 1200, text: ' ' }, { time: 1400, text: 'love you' }])).to.equal(false);
+    expect(wordsFit(line, [{ time: 1000, text: 'I ' }, { time: 1400, text: 'you' }])).to.equal(false);
+    expect(wordsFit(line, [])).to.equal(false);
+  });
+});
 
 describe('overlayWords', () => {
   const source = lyrics([timed(10_000, 'Come up to meet you'), timed(14_000, 'tell you I\'m sorry'), { time: 18_000, text: '' }, timed(20_000, 'Nobody said it was easy')]);

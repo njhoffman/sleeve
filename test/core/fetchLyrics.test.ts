@@ -73,6 +73,20 @@ describe('fetchLyrics word times', () => {
     expect(failed.errors).to.deep.equal([{ provider: 'lrclib', message: '503' }]);
   });
 
+  it('keeps the lyrics an offset was tuned on first, and lays a newcomer\'s words over them', async () => {
+    const prefs = new TrackPrefs(':memory:');
+    const tuned = answer('netease', lines, { id: 'n' });
+    prefs.setOffset(query, 400, tuned);
+    const result = await fetchLyrics(query, { prefs, providers: [
+      words('lrclib', async () => [answer('lrclib', worded, { id: 'w' })]),
+      provider('netease', false, async () => [tuned])
+    ] });
+    expect(result.pinned).to.equal(false);
+    expect(result.offsetMs).to.equal(400);
+    expect(result.best).to.deep.include({ provider: 'netease', id: 'n', wordsFrom: { provider: 'lrclib', id: 'w' } });
+    expect(result.candidates.map(candidate => candidate.provider)).to.deep.equal(['netease', 'lrclib']);
+  });
+
   it('gives a pick words too', async () => {
     const prefs = new TrackPrefs(':memory:');
     prefs.setPick(query, answer('netease', lines, { id: 'n' }));

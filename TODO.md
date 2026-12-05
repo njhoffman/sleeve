@@ -206,12 +206,14 @@ build items that depend on it, listed in the later projects.
       fetch.
       Done in 0.62.1: 402/403 and an unparsable richsync body fall through; refused methods are remembered per process;
       with nothing else found the refusal is thrown (not stored). `sleeve musixmatch check` is left for later.
-- [ ] **Musixmatch plain lyrics keep the API's trailer.** (p2) [bug] `musixmatch.ts:125-127`
+- [x] **Musixmatch plain lyrics keep the API's trailer.** (p2) [bug] `musixmatch.ts:125-127`
       `lyrics_body` from the official API can end with "...", "******* This Lyrics is NOT for Commercial use *******"
       and a numeric tracking line, and on restricted plans is about 30% of the text: shown, cached as found for 180
       days, and written to tags as unsynced lyrics. Strip the trailer, distrust a cut body, and record a
       `track.lyrics.get` fixture (none exists). Suspected from the API's documented behavior; not checked against a
       Grow-plan answer.
+      Done in 0.63.1: a body with the commercial-use notice is an excerpt (`plainLines` gives null); a Grow-plan body was
+      checked live (whole, no trailer); trailing blank lines dropped.
 - [ ] **A malformed richsync body breaks the lyrics or the lookup.** (p3) [bug] `musixmatch.ts:69-87`
       A last line without `te` adds a blank line timed NaN (null after the cache's JSON), which `lineAt` reads as
       current for the rest of the song; a piece without `c`, or a line without `x` and words, throws a TypeError and
@@ -373,12 +375,13 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       @types/node also behind. `npm audit` finds nothing.
       Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
       stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
-- [ ] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
+- [x] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
       backdrop's contract (its docs/specs/sleeve.md): 0 done, 1 refused, 2 not running. A bad `--style` (`novalue`,
       `--color=red`) is thrown in the CLI and every thrown error maps to 2, so backdrop reads a refused style as
       "sleeved is gone"; `--preset bogus` is refused by the server and exits 1 as it should. `--hide --show` together
       is accepted and hide wins, exit 0. Map validation errors to 1 and refuse the conflicting flags. Reproduced against
       a scratch sleeved. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
+      Done in 0.63.1: a refused `--style` and `--hide` with `--show` exit 1 with the reason.
 - [ ] **An open page never picks up a new sleeved.** (p2) [bug] `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
       The mirror records `version` and `protocol` from hello but nothing acts on them: after `just install` and a
       restart of sleeved the long-running overlay reconnects with the old renderer code (new options missing, old code
@@ -464,19 +467,23 @@ out of the words once they are there.
 - [ ] **Musixmatch's quota.** (p2) [chore] The Grow plan's daily or monthly limit is not known here. Count requests per
       day in sleeve.db, show them in `sleeve cache`, and back off for the day on the quota's status (402, or 429)
       instead of failing every lookup; `sleeve tag` over the library should stop early with a clear message.
-- [ ] **A lyricsfile word without a time drops out of the line's text.** (p2) [bug] `src/core/providers/lrclib.ts:84`
+- [x] **A lyricsfile word without a time drops out of the line's text.** (p2) [bug] `src/core/providers/lrclib.ts:84`
       Words without a valid `start_ms` are filtered and the line text is rebuilt from the rest, ignoring the
       lyricsfile's own `text`: "I love you" with "love " untimed shows (and `sleeve tag` writes) "I you". A line whose
       words are all empty becomes a blank line. When the joined words differ from the line text, keep the text and drop
       the words; one shared check in both providers (missing or unordered times, a word far outside its line, an empty
       word, text mismatch), counted in the debug log or `sleeve cache`, would make bad source data visible. Reproduced
       with `wordSyncedLines`. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
-- [ ] **A word-timed candidate that overtakes the shown one drops the tuned offset.** (p2) [bug] `src/core/match.ts:151`, `src/core/fetchLyrics.ts:142`
+      Done in 0.63.1: `wordsFit` (src/core/words.ts) in both providers: times present and in order, the first at most 1 s
+      early, the words joined equal to the line text; otherwise the line keeps its text without words. Not done: counting
+      them in a log or `sleeve cache`.
+- [x] **A word-timed candidate that overtakes the shown one drops the tuned offset.** (p2) [bug] `src/core/match.ts:151`, `src/core/fetchLyrics.ts:142`
       Ranking prefers words among equal scores, and the offset applies only to the candidate it was set on: a track
       tuned +400 ms on LRCLIB record 1 shows a Musixmatch richsync or a word-timed LRCLIB sibling at offset 0, with no
       notice; schema 9 made every LRCLIB track ask again. Keep the offset's candidate first, or carry the offset to one
       whose line times match within ~150 ms (`sameTimes`), or at least report it. Reproduced at 0.60.0 with fake
       providers; check it against 0.61.0's words laid over other lines, which may cover part of it.
+      Done in 0.63.1: the candidate the offset was set on goes first while it passes; others' words are laid over it.
 - [ ] **Picks made before 0.59.0 never get word times.** (p3) [bug] `src/core/db.ts:180-184`, `fetchLyrics.ts:203`
       Migration 9 deletes only `answers`, and an online pick is its stored snapshot, so a picked LRCLIB record whose
       lyricsfile has words keeps the wordless copy unless `--all`. Refresh a pick's snapshot when its provider answers

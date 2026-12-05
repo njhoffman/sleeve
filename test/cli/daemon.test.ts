@@ -140,9 +140,13 @@ describe('sleeve daemon', () => {
       await startDaemon();
       expect(await ctlCommand('display', [], { socket, instance: 'one', style: ['--art-size=512', '--art-animation=sleeve-art-swirl'] }, io)).to.equal(0);
       expect(out.at(-1)).to.equal('Display of one changed');
-      const failure = async (style: string[]) => (await ctlCommand('display', [], { socket, style }, io).catch(error => error)).message;
-      expect(await failure(['--now-preset=full'])).to.match(/^Invalid --style: --now-preset is not a stylesheet variable/);
-      expect(await failure(['--art-blur'])).to.equal('Invalid --style: --art-blur is not NAME=VALUE');
+      // Refused: status 1 (2 is for sleeved not running, backdrop's contract), the reason on stderr
+      expect(await ctlCommand('display', [], { socket, style: ['--now-preset=full'] }, io)).to.equal(1);
+      expect(err.at(-1)).to.match(/Invalid --style: --now-preset is not a stylesheet variable/);
+      expect(await ctlCommand('display', [], { socket, style: ['--art-blur'] }, io)).to.equal(1);
+      expect(err.at(-1)).to.match(/Invalid --style: --art-blur is not NAME=VALUE$/);
+      expect(await ctlCommand('display', [], { socket, hide: true, show: true }, io)).to.equal(1);
+      expect(err.at(-1)).to.match(/Give --hide or --show, not both$/);
     });
 
     it('lays a background behind the lyrics alone, and refuses one a page does not take', async () => {

@@ -102,8 +102,16 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         return 0;
       }
       case 'display': {
+        // Refusals exit 1, as the server's do: 2 is for sleeved not running (backdrop's docs/specs/sleeve.md)
         const style = parseStylePairs(options.style ?? [], '=');
-        if ('error' in style) throw new Error(`Invalid --style: ${style.error}`);
+        if ('error' in style) {
+          problem(io, `Invalid --style: ${style.error}`);
+          return 1;
+        }
+        if (options.hide && options.show) {
+          problem(io, 'Give --hide or --show, not both');
+          return 1;
+        }
         const command: Omit<DisplayCommand, 'id'> = {
           type: 'display',
           ...(options.instance ? { instance: options.instance } : {}),

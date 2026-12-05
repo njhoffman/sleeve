@@ -16,6 +16,22 @@ import type { LyricLine, LyricWord, Lyrics } from './types.ts';
 //
 // Fewer than half the sung lines paired means other lyrics or another version: then nothing is laid over.
 
+// Whether a source's words can be trusted for its line: each has text and a time, the times never go back, the first is
+// at most EARLY_MS before the line, and joined they are the line's text (spaces aside). Words that fail are dropped by
+// the provider and the line keeps its own text: "I love you" with "love" untimed must not become "I you".
+const EARLY_MS = 1000;
+
+export function wordsFit(line: { time: number; text: string }, words: Array<{ time: unknown; text: unknown }>): words is LyricWord[] {
+  if (!words.length) return false;
+  let last = line.time - EARLY_MS;
+  for (const word of words) {
+    if (typeof word.text !== 'string' || !word.text.trim() || typeof word.time !== 'number' || !Number.isFinite(word.time) || word.time < last) return false;
+    last = word.time;
+  }
+  const squeeze = (text: string) => text.replace(/\s+/g, ' ').trim();
+  return squeeze((words as LyricWord[]).map(word => word.text).join('')) === squeeze(line.text);
+}
+
 export const MAX_SHIFT_MS = 15_000;
 export const MIN_LINE_SIMILARITY = 0.6;
 const MIN_SHARE = 0.5;
