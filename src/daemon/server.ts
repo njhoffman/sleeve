@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync } from 'node:fs';
-import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer } from 'node:http';
+import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import { connect, createServer as createNetServer, type Server as NetServer, type Socket } from 'node:net';
 import path from 'node:path';
 import pkg from '../../package.json' with { type: 'json' };
@@ -10,10 +10,13 @@ import { nextLineTime } from '../now/lines.ts';
 import { monotonic, positionAt } from '../players/clock.ts';
 import type { Playback } from '../players/types.ts';
 import {
-  ALL_INSTANCES, describeReport, parseCommand, PROTOCOL_VERSION, type ClientCommand, type DisplayChange, type Displays, type LyricsMessage, type PlayerProblem, type ReplyMessage,
-  type ReportReply, type ServerMessage, type WireLine, type WirePlayback
+  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, type ClientCommand, type CoverMessage, type DisplayChange, type Displays, type LyricsMessage,
+  type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type WireLine, type WirePlayback
 } from '../protocol/messages.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from './paths.ts';
+
+// The cover colors a page sampled (serveCoverColors), beside the cover itself at /art/current
+const COVER_COLORS_PATH = '/art/colors';
 import { CoverArt } from './art.ts';
 import { StaticFiles } from './static.ts';
 import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions } from './websocket.ts';
@@ -86,6 +89,8 @@ export class SleeveDaemon {
   private clients = new Set<Client>();
   private nextId = 1;
   private displays: Displays = {};
+  // The playing track's cover colors, as the first page to sample them sent them (coverColors); dropped on a track change
+  private coverColors: CoverMessage | null = null;
   private last: NowState;
   private lastProblems = '[]';
   private lastPrefetch: string | null = null;
@@ -160,6 +165,7 @@ export class SleeveDaemon {
     client.send({ type: 'playback', playback: this.wirePlayback(state.playback) });
     client.send(this.lyricsMessage(state));
     if (Object.keys(this.displays).length) client.send({ type: 'display', displays: this.displays });
+    if (this.coverColors) client.send(this.coverColors);
     client.send({ type: 'players', problems: this.problems() });
     if (client.lines) this.sendLine(client, true);
   }
@@ -174,6 +180,7 @@ export class SleeveDaemon {
     this.last = state;
     if (state.playback !== last.playback) this.broadcast({ type: 'playback', playback: this.wirePlayback(state.playback) });
     const sameTrack = trackKey(state.playback) === trackKey(last.playback);
+    if (this.coverColors && this.coverColors.key !== state.playback?.track?.key) this.coverColors = null;
     const sameLookup = sameTrack && state.query === last.query && state.loading === last.loading && state.error === last.error;
     if (!sameLookup || state.result !== last.result) {
       const before = last.result, after = state.result;
@@ -318,6 +325,14 @@ export class SleeveDaemon {
         client.lastLine = null;
         this.scheduleLines();
         return {};
+      case 'coverColors': {
+        // Only for the track playing, and only the first page's: every page samples the same cover
+        if (command.key !== this.session.current().playback?.track?.key) throw new Error('Not the track playing');
+        if (this.coverColors?.key === command.key) return {};
+        this.coverColors = { type: 'cover', key: command.key, colors: parseCoverColors(command.colors)! };
+        this.broadcast(this.coverColors);
+        return {};
+      }
     }
   }
 
@@ -356,6 +371,26 @@ export class SleeveDaemon {
     if (client.lines) this.scheduleLines();
   }
 
+  // GET /art/colors?key=<playback.track.key>: the cover colors a page sampled for the track playing, as JSON; 404 for
+  // another track, or before a page has sent them
+  private serveCoverColors(request: IncomingMessage, response: ServerResponse): boolean {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    if (url.pathname !== COVER_COLORS_PATH || (request.method !== 'GET' && request.method !== 'HEAD')) return false;
+    const key = this.session.current().playback?.track?.key;
+    if (!key || url.searchParams.get('key') !== key) {
+      response.writeHead(404, { 'Content-Type': 'text/plain' }).end('not the track playing\n');
+      return true;
+    }
+    if (this.coverColors?.key !== key) {
+      response.writeHead(404, { 'Content-Type': 'text/plain' }).end('no colors yet\n');
+      return true;
+    }
+    const body = JSON.stringify(this.coverColors.colors);
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
+    response.end(request.method === 'HEAD' ? undefined : body);
+    return true;
+  }
+
   // Transports
 
   private async listenWebSocket(): Promise<void> {
@@ -364,6 +399,7 @@ export class SleeveDaemon {
     const server = createHttpServer(async (request, response) => {
       if (files && await files.serve(request, response)) return;
       if (art && await art.serve(request, response, this.session.current().playback)) return;
+      if (files && this.serveCoverColors(request, response)) return;
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end(`sleeved ${pkg.version}: the renderer is at /, the WebSocket at ${WEBSOCKET_PATH}\n`);
     });
     server.on('upgrade', (request: IncomingMessage, socket: Socket, head: Buffer) => {

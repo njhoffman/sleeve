@@ -301,10 +301,12 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
       on `GET /art/current?key=` (the track playing only, raster types only). Document both.
       Done in 0.57.2: an HTTP part on `/art/current` and `/user.css`; `--lyrics-veil` among the refused names.
-- [ ] **Cover colors for backdrop.** (p3) [feature] backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
+- [x] **Cover colors for backdrop.** (p3) [feature] backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
       and k-means on it (`palette.js`), where sleeve's page already samples the cover. A `GET /art/colors?key=` (or a `cover`
       message with a few main colors) would save the ffmpeg run per song and keep both sides' colors the same. Only if
       backdrop wants it: ask its session first.
+      Done in 0.58.0: the page sends `coverColors`; sleeved keeps the first for the track, sends `cover` and serves
+      `/art/colors?key=`. Only while a page is open, so backdrop keeps its ffmpeg path as the fallback.
 - [ ] **A track key of its own on `lyrics`.** (p3) [feature] backdrop cuts the track's key out of the `lyrics` message's
       `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
       could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.

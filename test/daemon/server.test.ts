@@ -174,6 +174,39 @@ describe('sleeved', () => {
     expect(client.messages.at(-1)).to.deep.equal({ type: 'reply', id: 'p', ok: true, data: { ref: 'netease:9' } });
   });
 
+  it('keeps the first page\'s cover colors for the track playing, hands them on, and drops them on the next track', async () => {
+    await start();
+    const client = await unixClient();
+    await until(() => client.messages.some(message => message.type === 'players'));
+    const colors = { background: '#402030', main: [{ color: '#802040', share: 0.6 }, { color: '#101010', share: 0.4 }], darkVibrant: '#5a1a30' };
+    const replies = (id: number) => client.messages.find(message => message.type === 'reply' && message.id === id) as Extract<ServerMessage, { type: 'reply' }> | undefined;
+    const served = async (key: string) => {
+      const response = await fetch(`http://127.0.0.1:${daemon.port}/art/colors?key=${key}`);
+      return { status: response.status, body: response.status === 200 ? await response.json() : (await response.text()).trim() };
+    };
+    expect(await served('k1')).to.deep.equal({ status: 404, body: 'no colors yet' });
+    // Another track's are refused
+    client.send({ type: 'coverColors', key: 'k0', colors, id: 1 });
+    await until(() => !!replies(1));
+    expect(replies(1)).to.deep.include({ ok: false, error: 'Not the track playing' });
+    client.send({ type: 'coverColors', key: 'k1', colors, id: 2 });
+    await until(() => client.messages.some(message => message.type === 'cover'));
+    expect(client.messages.find(message => message.type === 'cover')).to.deep.equal({ type: 'cover', key: 'k1', colors });
+    // A second page's are ignored: the first stands, and nothing more is sent
+    client.send({ type: 'coverColors', key: 'k1', colors: { ...colors, background: '#ffffff' }, id: 3 });
+    await until(() => !!replies(3));
+    expect(client.messages.filter(message => message.type === 'cover')).to.have.length(1);
+    expect(await served('k1')).to.deep.equal({ status: 200, body: colors });
+    expect(await served('k0')).to.deep.equal({ status: 404, body: 'not the track playing' });
+    // A client connecting later gets them in its greeting
+    const later = await unixClient();
+    await until(() => later.messages.some(message => message.type === 'players'));
+    expect(later.messages.find(message => message.type === 'cover')).to.deep.include({ key: 'k1' });
+    player.set(playing(0, { track: { ...track, key: 'k2', title: 'U' } }));
+    await until(() => client.messages.some(message => message.type === 'playback' && message.playback?.track?.key === 'k2'));
+    expect(await served('k2')).to.deep.equal({ status: 404, body: 'no colors yet' });
+  });
+
   it('passes display changes to every client, keeps them for those who connect later, and forgets them on a reset', async () => {
     await start();
     const client = await unixClient();

@@ -76,8 +76,8 @@ time the current line changes; the daemon sets a timer for the next line's start
 
 ## Daemon to client
 
-On connecting, a client is sent `hello`, then `playback`, `lyrics` and `players` (in that order: `players` ends
-the greeting), then each change as it happens.
+On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` and `cover` when there are any, and
+`players` (in that order: `players` ends the greeting), then each change as it happens.
 
 | type       | Fields                                                                                    | Sent                                   |
 | ---------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -87,6 +87,8 @@ the greeting), then each change as it happens.
 | `offset`   | `offsetMs`                                                                                | after a nudge or offset: the rest of the last `lyrics` stands |
 | `players`  | `problems`: `[{ player, problem }]`, players that cannot be reached                       | when that list changes                 |
 | `line`     | `key`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)               | to subscribers, as the line changes    |
+| `display`  | `displays`: every display change in force, by instance                                    | when one is made                       |
+| `cover`    | `key` (`playback.track.key`), `colors`: `{ background, main, darkVibrant }` (since 0.58.0) | once a page has sampled the cover of the track playing |
 | `reply`    | `id` (the command's), `ok`, `error` or `data`                                             | once per command                       |
 
 `key` names the track as `player:track key` (`null` when nothing plays). `track` is
@@ -98,6 +100,14 @@ the greeting), then each change as it happens.
 found while the others are still out (`loading: true` with a `result`), and sleeved asks a provider that failed
 again while the track plays (after 20 s, 1, 3 and 10 minutes): each answer that changes the result comes as
 another `lyrics`. Synced lyrics shown are replaced only in the first fifth of the track.
+
+`cover` carries the colors of the playing track's cover as a page sampled them (`coverColors` below), the cover as it
+is, before any tint, dim or opacity of the page's: `background` its average, `main` its commonest coarse colors (at most
+six, 4 bits a channel, averaged within each) as `{ color, share }` with shares of the whole cover, most common first,
+and `darkVibrant` its dark vibrant color (scored as node-vibrant scores its DarkVibrant swatch; `null` for none), all `#rrggbb`. sleeved keeps the first
+page's for the track, so a client gets one `cover` per track at most, and none for a track with no cover or while no
+page is open: keep a way of your own for those. It is dropped on the next track; a `playback` for a new track means
+the colors are not known yet.
 
 ## Client to daemon
 
@@ -119,9 +129,10 @@ back. Replies may come after the broadcasts the command caused.
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |
 | `state`      |                     | sends `playback`, `lyrics` and `players` again (and `line`, to a subscriber)                 |                        |
 | `subscribe`  | `lines` (boolean)   | starts or stops `line` messages for this client                                              |                        |
+| `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing. Since 0.58.0 | |
 
 A command that cannot be done is answered `ok: false` with `error`, e.g. `No lyrics to move`, `Nothing playing`,
-`Picks are off (--no-prefs)`, `Unknown command: …`.
+`Picks are off (--no-prefs)`, `Not the track playing`, `Unknown command: …`.
 
 ## HTTP
 
@@ -134,6 +145,10 @@ player names (an https URL fetched by sleeved, or a `file://` image), else the p
 `cover`, `folder` or `front` image beside it. It is sent only as the JPEG, PNG, GIF or WebP its bytes show, with
 `Cache-Control: private, max-age=3600`, `X-Content-Type-Options: nosniff` and a CSP that runs nothing. A key that is not
 the track playing now, or a track with no cover, is `404`. backdrop's cover palette (`palette.source: cover`) reads it.
+
+`GET /art/colors?key=<key>` (since 0.58.0) is the last `cover` message's `colors` as JSON, with
+`Cache-Control: no-store`: `404` with `not the track playing` for another key, and with `no colors yet` before a page
+has sampled the cover (or when it has none).
 
 Anything else is `404`.
 

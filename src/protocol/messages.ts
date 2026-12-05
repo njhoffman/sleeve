@@ -223,6 +223,39 @@ export interface DisplayMessage {
   displays: Displays;
 }
 
+// The cover's colors (since 0.58.0): what a page sampled from the cover of the track playing, before any tint, dim
+// or opacity of its own. background is the average; main the commonest coarse colors (4 bits a channel, at most six)
+// with their shares of the cover; darkVibrant the cover's dark vibrant color, as node-vibrant finds it (null for none).
+export interface CoverColors {
+  background: string;
+  main: Array<{ color: string; share: number }>;
+  darkVibrant: string | null;
+}
+
+// The colors of the track playing's cover, once a page has sampled them; key is playback.track.key. Sent when they are
+// first known for the track, and on connecting while they are
+export interface CoverMessage {
+  type: 'cover';
+  key: string;
+  colors: CoverColors;
+}
+
+const HEX = /^#[0-9a-f]{6}$/;
+
+// Cover colors from untrusted JSON, or null when they are not that shape
+export function parseCoverColors(value: unknown): CoverColors | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { background, main, darkVibrant } = value as Record<string, unknown>;
+  if (typeof background !== 'string' || !HEX.test(background) || !Array.isArray(main) || main.length > 6) return null;
+  if (darkVibrant !== null && (typeof darkVibrant !== 'string' || !HEX.test(darkVibrant))) return null;
+  const entries = main.map(entry => {
+    const { color, share } = (entry ?? {}) as Record<string, unknown>;
+    return typeof color === 'string' && HEX.test(color) && typeof share === 'number' && share >= 0 && share <= 1 ? { color, share } : null;
+  });
+  if (entries.includes(null)) return null;
+  return { background, main: entries as CoverColors['main'], darkVibrant };
+}
+
 export interface ReplyMessage {
   type: 'reply';
   // The command's id, when it gave one
@@ -232,7 +265,7 @@ export interface ReplyMessage {
   data?: unknown;
 }
 
-export type ServerMessage = HelloMessage | PlaybackMessage | LyricsMessage | OffsetMessage | PlayersMessage | LineMessage | DisplayMessage | ReplyMessage;
+export type ServerMessage = HelloMessage | PlaybackMessage | LyricsMessage | OffsetMessage | PlayersMessage | LineMessage | DisplayMessage | CoverMessage | ReplyMessage;
 
 // Client to daemon. Every command is answered with a reply carrying its id.
 
@@ -258,11 +291,13 @@ export interface CandidatesCommand extends Command { type: 'candidates' }
 // Sends the playback, lyrics and players messages again (and the line, to a subscriber)
 export interface StateCommand extends Command { type: 'state' }
 export interface SubscribeCommand extends Command { type: 'subscribe'; lines: boolean }
+// A page's sample of the playing track's cover (key: playback.track.key); the first for the track is kept and sent on
+export interface CoverColorsCommand extends Command { type: 'coverColors'; key: string; colors: CoverColors }
 
 export type ClientCommand = NudgeCommand | OffsetCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand;
+  | StateCommand | SubscribeCommand | CoverColorsCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found
@@ -317,5 +352,9 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (['preset', 'position', 'align', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
   }
   if (type === 'subscribe' && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
+  if (type === 'coverColors') {
+    if (typeof record.key !== 'string' || !record.key) return failed('coverColors needs key, the track playing\'s');
+    if (!parseCoverColors(record.colors)) return failed('coverColors needs colors: background, main (at most six of color and share) and darkVibrant, as #rrggbb');
+  }
   return { command: record as unknown as ClientCommand };
 }

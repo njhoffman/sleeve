@@ -467,6 +467,8 @@ function updateArt(state: NowState): void {
   if (key !== coverTrack) {
     coverTrack = key;
     coverCheck = true;
+    // Loaded whether a layer shows it or not, for its colors (reportColors)
+    if (key) loadCover(key);
   }
   if (!coverCheck) return;
   coverCheck = false;
@@ -489,6 +491,20 @@ function updateArt(state: NowState): void {
   }
 }
 
+// The cover's own colors, whole and as it is (no tint, dim or opacity of this page's), told to sleeved, which keeps the
+// first page's for the track and hands them on (backdrop's cover palette reads them, since 0.58.0). An older sleeved
+// refuses the command, which changes nothing here.
+function reportColors(key: string, image: HTMLImageElement): void {
+  const sample = document.createElement('canvas');
+  sample.width = sample.height = COLOR_SAMPLE_SIZE;
+  const context = sample.getContext('2d', { willReadFrequently: true });
+  if (!context) return;
+  context.drawImage(image, 0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE);
+  const pixels = context.getImageData(0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE).data;
+  const { background, main } = coverColors(pixels, { opacity: 1, dim: 0, base: [0, 0, 0] });
+  void connection.send({ type: 'coverColors', key, colors: { background, main, darkVibrant: darkVibrant(pixels) } });
+}
+
 // Only the newest load counts: one asked for before it (an earlier track) ends unseen
 function loadCover(key: string): void {
   if (coverLoad?.key === key) return;
@@ -500,6 +516,7 @@ function loadCover(key: string): void {
     coverLoad = null;
     cover = { key, image: loaded };
     coverCheck = true;
+    if (loaded) reportColors(key, loaded);
   };
   image.onload = () => done(image);
   image.onerror = () => done(null);

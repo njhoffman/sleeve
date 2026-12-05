@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-04
+
+### Added
+
+- The cover's colors for other programs: the page tells sleeved the colors of each cover it loads (its average, its
+  commonest colors with their shares, and its dark vibrant color, as the cover is, before the page's own tint or dim),
+  and sleeved hands them on as a `cover` message and at `GET /art/colors?key=`. backdrop's cover palette can read them
+  instead of fetching and decoding each cover again. The page loads the cover for this even when it does not draw it.
+  Known only while a page is open; see `docs/protocol.md`.
+
 ## [0.57.4] - 2026-12-04
 
 ### Changed

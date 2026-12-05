@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
-import { describeReport, parseBackground, parseCommand, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
+import { describeReport, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
 import { fromWire, SessionMirror } from '../../src/protocol/mirror.ts';
 
 const best: ScoredCandidate = {
@@ -56,6 +56,20 @@ describe('parseCommand', () => {
     expect(parseLyricsBackground('None')).to.deep.equal({ kind: 'transparent' });
     expect(parseLyricsBackground('cover@0.5')).to.deep.equal({ kind: 'cover', alpha: 0.5 });
     expect(parseLyricsBackground('auto')).to.equal(null);
+    // A page's cover colors (0.58.0)
+    const colors = { background: '#402030', main: [{ color: '#802040', share: 0.6 }], darkVibrant: null };
+    expect(parseCommand(JSON.stringify({ type: 'coverColors', key: 'k1', colors }))).to.have.property('command');
+    for (const [bad, wrong] of [
+      [{ key: '', colors }, 'key'],
+      [{ key: 'k1', colors: { ...colors, background: 'red' } }, 'colors'],
+      [{ key: 'k1', colors: { ...colors, main: [{ color: '#802040', share: 2 }] } }, 'colors'],
+      [{ key: 'k1', colors: { ...colors, main: Array(7).fill({ color: '#802040', share: 0.1 }) } }, 'colors'],
+      [{ key: 'k1', colors: { ...colors, darkVibrant: 'auto' } }, 'colors'],
+      [{ key: 'k1' }, 'colors']
+    ] as const) {
+      expect((parseCommand(JSON.stringify({ type: 'coverColors', ...bad })) as { error: string }).error, JSON.stringify(bad)).to.include(wrong);
+    }
+    expect(parseCoverColors({ ...colors, darkVibrant: '#5a1a30' })).to.deep.equal({ ...colors, darkVibrant: '#5a1a30' });
     expect((parseBackground('#10203080') as { alpha: number }).alpha).to.be.closeTo(0.5, 0.01);
     expect(parseBackground('cover')).to.deep.equal({ kind: 'cover', alpha: null });
     expect(parseBackground('cover@.6')).to.deep.equal({ kind: 'cover', alpha: 0.6 });

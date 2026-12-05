@@ -357,6 +357,25 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('tells sleeved the cover\'s own colors, though it draws no cover', async () => {
+    const { page, problems } = await open('?background=transparent');
+    await page.waitForSelector('#lines .line.current');
+    const colors = async () => {
+      const response = await fetch(`${base}/art/colors?key=${encodeURIComponent('/m/song.mp3')}`);
+      return response.status === 200 ? await response.json() : null;
+    };
+    const deadline = Date.now() + STEP_MS;
+    let found = await colors();
+    while (!found && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+      found = await colors();
+    }
+    // The 40, 120, 200 cover as it is, whatever the page lays over it
+    expect(found).to.deep.include({ background: '#2878c8', main: [{ color: '#2878c8', share: 1 }] });
+    expect(await page.locator('html.art').count()).to.equal(0);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('lets an unused shader go after --art-release, and makes it anew when wanted again', async () => {
     const style = '--lyrics-art-animation:sleeve-art-flow;--art-release:0s';
     const { page, problems } = await open(`?instance=release&lyrics-area=${HALF}&lyrics-background=cover&style=${encodeURIComponent(style)}`);
