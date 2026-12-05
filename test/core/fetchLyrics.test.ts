@@ -19,6 +19,69 @@ const answer = (name: string, lyrics: Lyrics, extra: Partial<Candidate> = {}): C
   provider: name, track: { artist: 'Artist', title: 'Song', durationMs: 200_000 }, lyrics, ...extra
 });
 
+describe('fetchLyrics word times', () => {
+  const lines: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'Come up to meet you' }, { time: 5000, text: 'tell you I\'m sorry' }] };
+  const worded: Lyrics = { synced: true, instrumental: false, lines: [
+    { time: 1200, text: 'Come up to meet you', words: [{ time: 1200, text: 'Come ' }, { time: 1500, text: 'up ' }, { time: 1700, text: 'to ' }, { time: 1900, text: 'meet ' }, { time: 2100, text: 'you' }] },
+    { time: 5200, text: 'tell you I\'m sorry', words: [{ time: 5200, text: 'tell ' }, { time: 5500, text: 'you ' }, { time: 5800, text: 'I\'m ' }, { time: 6100, text: 'sorry' }] }
+  ] };
+  const words = (name: string, search: Provider['search']): Provider => ({ ...provider(name, false, search), words: true });
+
+  it('asks only the providers with word times when the file\'s synced lyrics have none, and keeps the file\'s lines', async () => {
+    const asked: string[] = [];
+    const partials: LyricsResult[] = [];
+    const result = await fetchLyrics(query, { onPartial: partial => partials.push(partial), providers: [
+      provider('embedded', true, async () => [answer('embedded', lines, { exact: true })]),
+      words('lrclib', async () => { asked.push('lrclib'); return [answer('lrclib', worded, { id: '7' })]; }),
+      provider('netease', false, async () => { asked.push('netease'); return [answer('netease', lines)]; })
+    ] });
+    expect(asked).to.deep.equal(['lrclib']);
+    expect(result.best).to.deep.include({ provider: 'embedded', wordsFrom: { provider: 'lrclib', id: '7' } });
+    expect(result.best!.lyrics.lines.map(line => line.time)).to.deep.equal([1000, 5000]);
+    expect(result.best!.lyrics.lines[0].words!.map(word => word.time)).to.deep.equal([1000, 1300, 1500, 1700, 1900]);
+    // The lender is not a candidate of its own
+    expect(result.candidates.map(candidate => candidate.provider)).to.deep.equal(['embedded']);
+    // The file's lyrics first, without words
+    expect(partials.map(partial => partial.best?.lyrics.lines[0].words)).to.deep.equal([undefined]);
+  });
+
+  it('asks no one when the file has words, or with words: false, and shows the file\'s lyrics when the words do not fit', async () => {
+    const asked: string[] = [];
+    const online = words('lrclib', async () => { asked.push('lrclib'); return [answer('lrclib', worded)]; });
+    await fetchLyrics(query, { providers: [provider('sidecar', true, async () => [answer('sidecar', worded, { exact: true })]), online] });
+    await fetchLyrics(query, { words: false, providers: [provider('sidecar', true, async () => [answer('sidecar', lines, { exact: true })]), online] });
+    expect(asked).to.deep.equal([]);
+    const other: Lyrics = { ...worded, lines: worded.lines.map(line => ({ ...line, text: 'other', words: [{ time: line.time!, text: 'other' }] })) };
+    const result = await fetchLyrics(query, { providers: [provider('sidecar', true, async () => [answer('sidecar', lines, { exact: true })]), words('lrclib', async () => [answer('lrclib', other)])] });
+    expect(result.best).to.deep.include({ provider: 'sidecar' });
+    expect(result.best!.wordsFrom).to.equal(undefined);
+    expect(result.best!.lyrics).to.deep.equal(lines);
+  });
+
+  it('lays words from a lower-ranked online candidate over the best, and a provider failing is reported as usual', async () => {
+    const best = await fetchLyrics(query, { providers: [
+      words('lrclib', async () => [answer('lrclib', worded, { id: 'w', track: { artist: 'Artist', title: 'Song', durationMs: 206_000 } })]),
+      provider('netease', false, async () => [answer('netease', lines, { id: 'n' })])
+    ] });
+    expect(best.best).to.deep.include({ provider: 'netease', wordsFrom: { provider: 'lrclib', id: 'w' } });
+    expect(best.candidates.map(candidate => candidate.provider)).to.deep.equal(['netease', 'lrclib']);
+    const failed = await fetchLyrics(query, { providers: [
+      provider('embedded', true, async () => [answer('embedded', lines, { exact: true })]),
+      words('lrclib', async () => { throw new Error('503'); })
+    ] });
+    expect(failed.best?.provider).to.equal('embedded');
+    expect(failed.errors).to.deep.equal([{ provider: 'lrclib', message: '503' }]);
+  });
+
+  it('gives a pick words too', async () => {
+    const prefs = new TrackPrefs(':memory:');
+    prefs.setPick(query, answer('netease', lines, { id: 'n' }));
+    const result = await fetchLyrics(query, { prefs, providers: [words('lrclib', async () => [answer('lrclib', worded, { id: 'w' })]), provider('netease', false, async () => [])] });
+    expect(result.pinned).to.equal(true);
+    expect(result.best).to.deep.include({ provider: 'netease', wordsFrom: { provider: 'lrclib', id: 'w' } });
+  });
+});
+
 describe('fetchLyrics', () => {
   it('stops at a local file\'s synced lyrics, and asks everyone with all', async () => {
     const asked: string[] = [];

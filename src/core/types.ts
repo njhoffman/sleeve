@@ -58,6 +58,8 @@ export interface Candidate {
   exact?: boolean;
   // When the provider gave this answer, for candidates served from the cache (epoch milliseconds)
   cachedAt?: number;
+  // The candidate whose word times were laid over these lines (src/core/words.ts), when they are not the provider's own
+  wordsFrom?: { provider: string; id?: string };
 }
 
 export interface ScoreDetail {

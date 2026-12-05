@@ -283,6 +283,8 @@ async function recheckFile(file: string, options: TagOptions & { fetch: typeof f
   const providers = options.providers!.filter(provider => record.waitedFor.includes(provider.name));
   if (!providers.length) return report('skipped', `${record.waitedFor.join(', ')} not among the providers`);
   const result = await fetchLyrics(query, {
+    // Tags keep no word times (formatLrc words: false), so none are asked for
+    words: false,
     providers, fetch,
     ...(timeoutMs !== undefined ? { timeoutMs } : {}), ...(cache ? { cache } : {}), ...(prefs ? { prefs } : {}),
     ...(userAgent ? { userAgent } : {}), ...(tags ? { tags } : {}), ...(signal ? { signal } : {})
@@ -351,6 +353,8 @@ async function fixReportedFile(file: string, options: TagOptions & { fetch: type
   if (!reported) return report('unchanged', 'the lyrics reported are not in this file');
   if (decided?.mark) return report('has lyrics', 'marked by you; the lyrics reported stay in the file');
   const result = await fetchLyrics(query, {
+    // Tags keep no word times (formatLrc words: false), so none are asked for
+    words: false,
     providers: providers!, fetch, ...(prefs ? { prefs } : {}),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}), ...(cache ? { cache } : {}),
     ...(userAgent ? { userAgent } : {}), ...(tags ? { tags } : {}), ...(signal ? { signal } : {})
@@ -412,6 +416,8 @@ async function tagFile(file: string, options: TagOptions & { fetch: typeof fetch
   }
   const { providers, timeoutMs, fetch, cache, prefs, userAgent, tags, signal } = options;
   const result = await fetchLyrics(query, {
+    // Tags keep no word times (formatLrc words: false), so none are asked for
+    words: false,
     providers: providers!, fetch,
     ...(timeoutMs !== undefined ? { timeoutMs } : {}), ...(cache ? { cache } : {}), ...(prefs ? { prefs } : {}),
     ...(userAgent ? { userAgent } : {}), ...(tags ? { tags } : {}), ...(signal ? { signal } : {})

@@ -339,15 +339,20 @@ out of the words once they are there.
 
 ### Getting and keeping them
 
-- [ ] **Synced lyrics in the file keep word times away.** (p1) [bug] A file whose tags hold synced lyrics (`sleeve tag`
+- [x] **Synced lyrics in the file keep word times away.** (p1) [bug] A file whose tags hold synced lyrics (`sleeve tag`
       wrote thousands) is answered locally and nothing goes online (`haveSynced`, `fetchLyrics.ts`), so it never gets
       LRCLIB's or Musixmatch's word times, though they have them for its lines. When the local lyrics have no words, ask
       the online providers anyway (or only those with word times, cached as usual) and lay their words over the
       file's lines where the text matches; keep the file's lines and timing when it does not.
-- [ ] **Words over another source's lines.** (p2) [feature] The general case of the above: the lines shown come from one
+      Done in 0.61.0: the providers with word times (`Provider.words`: LRCLIB, Musixmatch) are asked when the lyrics shown
+      have none; they only lend their words (not ranked). Live: The Scientist from its tags took Musixmatch's words on
+      all 26 lines.
+- [x] **Words over another source's lines.** (p2) [feature] The general case of the above: the lines shown come from one
       source (the user's pick, an offset tuned to them) and the words from another. Match lines by normalized text,
       shift the words by the difference in line start, and leave lines that do not match untimed. Say which source
       gave the words (`wordsFrom` on the result).
+      Done in 0.61.0: `src/core/words.ts`, matched word by word (Dice 0.6 a line; "-in'" is "-ing", one letter apart in
+      words of 4+), unmatched words spread between their neighbours; for picks and NetEase too; `wordsFrom`.
 - [ ] **Tags drop the word times.** (p2) [feature] `sleeve tag` writes `formatLrc(..., { words: false })`, so word times
       fetched once are lost for the file. Keep plain LRC in `USLT` for players, and put the words where sleeve reads
       them back: a `SYLT` frame, a `TXXX:LYRICS_WORDS` field, or only sleeve.db. Any new frame goes into musicman's

@@ -424,6 +424,13 @@ describe('takeLater', () => {
     const picked = shown(other, { pinned: true });
     expect(takeLater(picked, later, 0)).to.equal(picked);
   });
+
+  it('takes the newer copy of the lyrics shown, a pick\'s too, late in the track: words laid over them since', () => {
+    const worded: ScoredCandidate = { ...other, wordsFrom: { provider: 'lrclib', id: '7' } };
+    const late = takeLater(shown(other, { offsetMs: 250 }), shown(worded), 150_000, 200_000);
+    expect(late).to.deep.include({ best: worded, offsetMs: 250 });
+    expect(takeLater(shown(other, { pinned: true }), shown(worded, { pinned: true }), 150_000, 200_000).best).to.equal(worded);
+  });
 });
 
 describe('NowPlaying retries', () => {

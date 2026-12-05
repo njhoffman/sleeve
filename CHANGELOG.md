@@ -6,6 +6,21 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-04
+
+### Added
+
+- Word times for lyrics that have none: when the lyrics shown are synced without words (a file's own tags or `.lrc`,
+  a pick, NetEase), LRCLIB and Musixmatch are asked too, and their word times are laid over the lines shown, which keep
+  their text, times, offset and pick. Lines are matched word by word, so small differences in wording (a dropped g, a
+  backing "(ooh)", "Oh" for "But") still match, and a word only the shown lyrics have is timed between its neighbours.
+  The lyrics show at once and fill word by word when the words arrive, at any point in the song. `sleeve lyrics
+  --json` names the source of the words as `wordsFrom`; `sleeve tag`, which keeps no word times, asks for none.
+
+### Fixed
+
+- Files whose tags hold synced lyrics never got word times, since nothing went online for them.
+
 ## [0.60.0] - 2026-12-04
 
 ### Added

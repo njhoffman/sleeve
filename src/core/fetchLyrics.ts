@@ -6,6 +6,7 @@ import { embedded, sidecar } from './providers/local.ts';
 import { musixmatch } from './providers/musixmatch.ts';
 import { netease } from './providers/netease.ts';
 import { asUntimed, reportFor } from './reports.ts';
+import { overlayWords } from './words.ts';
 import { latinCandidate, latinCandidates } from './script.ts';
 import { formatRef, sameCandidate, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
 import { networkDown, type Provider, type ProviderContext } from './providers/provider.ts';
@@ -25,6 +26,12 @@ import type { Candidate, LyricsResult, ProviderError, ScoredCandidate, TrackQuer
 // one is read from its file again (an edited .lrc counts). With `all` every provider runs as usual and the
 // pick goes first. A pick that is no longer there (its file gone) is reported in errors and the ranking
 // stands. The offset for the candidate shown comes back as offsetMs; the lyrics themselves are not shifted.
+//
+// Word times: when the lyrics shown (the best, or the pick) are synced without words, the providers that can give words
+// (Provider.words) are asked too, if they were not already, and the words of the best candidate that has them are laid
+// over the lines shown (src/core/words.ts; wordsFrom names it). The lines shown stay as they are, so a file's own
+// lyrics, a pick and an offset keep their meaning. The lyrics without words come first through onPartial. `words: false`
+// asks no one for them (sleeve tag, which keeps no word times); words already among the candidates are laid over anyway.
 //
 // A track the user marked (no right lyrics, or instrumental) has no answer: nothing is asked, the file's own lyrics
 // included, since those may be the wrong ones. With `all` every provider runs, so there is something to pick from.
@@ -60,6 +67,8 @@ export interface FetchOptions {
   prefs?: TrackPrefs;
   // The result so far, each time an online provider answers before the last one (see above)
   onPartial?: (result: LyricsResult) => void;
+  // Ask the providers with word times when the lyrics shown have none (default true; see above)
+  words?: boolean;
 }
 
 export const USER_AGENT = `sleeve/${pkg.version} (https://github.com/njhoffman/sleeve)`;
@@ -134,6 +143,19 @@ function finish(candidates: ScoredCandidate[], rejected: ScoredCandidate[], pinn
   return { best, candidates: ranked, rejected: rejected.filter(others), errors, pinned: Boolean(pinned), offsetMs: offset };
 }
 
+const hasWords = (candidate: ScoredCandidate) => candidate.lyrics.lines.some(line => line.words?.length);
+
+// The lyrics shown with the words of the first of sources (best first) whose words fit them, or as they are
+function withWords(shown: ScoredCandidate, sources: ScoredCandidate[]): ScoredCandidate {
+  if (!shown.lyrics.synced || hasWords(shown)) return shown;
+  for (const source of sources) {
+    if (source === shown || sameCandidate(source, { provider: shown.provider, id: shown.id ?? '' }) || !hasWords(source)) continue;
+    const lyrics = overlayWords(shown.lyrics, source.lyrics);
+    if (lyrics) return { ...shown, lyrics, wordsFrom: { provider: source.provider, ...(source.id !== undefined ? { id: source.id } : {}) } };
+  }
+  return shown;
+}
+
 // Every provider in parallel; progress hears the candidates and errors so far after each one that answers
 // while others are still out
 type Progress = (candidates: ScoredCandidate[], errors: ProviderError[]) => void;
@@ -192,6 +214,25 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
   const pickedProvider = pick ? providers.find(provider => provider.name === pick.provider) : undefined;
   const ref: CandidateRef | null = pick && pickedProvider ? { provider: pick.provider, id: pick.id ?? '' } : null;
   const gone = () => errors.push({ provider: 'prefs', message: `picked ${formatRef(pick!)} is no longer there; ranking as usual` });
+  const onFile = new Set(providers.filter(provider => provider.local).map(provider => provider.name));
+  const reports = record?.reports ?? [];
+  const flagged = (candidate: ScoredCandidate): ScoredCandidate => {
+    const kind = reportFor(candidate, reports, onFile.has(candidate.provider));
+    return kind ? { ...candidate, reported: kind } : candidate;
+  };
+  const passes = (candidate: ScoredCandidate) => candidate.score >= THRESHOLD && !candidate.reported;
+  // The providers to ask for words for lyrics shown without them, of those not asked already
+  const wordProviders = (shown: ScoredCandidate | undefined, asked: Provider[]) =>
+    options.words !== false && shown?.lyrics.synced && !hasWords(shown)
+      ? providers.filter(provider => provider.words && !provider.local && !asked.includes(provider))
+      : [];
+  const wordSources = async (shown: ScoredCandidate, asked: Provider[]) => {
+    const wanted = wordProviders(shown, asked);
+    if (!wanted.length) return [];
+    const found = await run(wanted, query, settings);
+    errors.push(...found.errors);
+    return rankCandidates(found.candidates.map(flagged).filter(passes));
+  };
 
   if (ref && !options.all) {
     let pinned: ScoredCandidate | null;
@@ -202,17 +243,13 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     } else {
       pinned = scoreCandidate(query, pick!);
     }
-    if (pinned) return finish([], [], pinned, record, errors);
+    if (pinned) {
+      if (wordProviders(pinned, []).length) options.onPartial?.(finish([], [], pinned, record, [...errors]));
+      return finish([], [], withWords(pinned, await wordSources(pinned, [])), record, errors);
+    }
     gone();
   }
 
-  const onFile = new Set(providers.filter(provider => provider.local).map(provider => provider.name));
-  const reports = record?.reports ?? [];
-  const flagged = (candidate: ScoredCandidate): ScoredCandidate => {
-    const kind = reportFor(candidate, reports, onFile.has(candidate.provider));
-    return kind ? { ...candidate, reported: kind } : candidate;
-  };
-  const passes = (candidate: ScoredCandidate) => candidate.score >= THRESHOLD && !candidate.reported;
   const local = await run(providers.filter(provider => provider.local), query, settings);
   const haveSynced = local.candidates.map(flagged).some(candidate => passes(candidate) && candidate.lyrics.synced);
   const partial: Progress | undefined = options.onPartial && !options.all
@@ -224,9 +261,26 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
         [...errors, ...local.errors, ...answeredErrors]));
     }
     : undefined;
-  const online = haveSynced && !options.all
-    ? { candidates: [] as ScoredCandidate[], errors: [] as ProviderError[] }
-    : await run(providers.filter(provider => !provider.local), query, settings, partial);
+  let online: { candidates: ScoredCandidate[]; errors: ProviderError[] } = { candidates: [], errors: [] };
+  // Candidates asked only for their words: they lend them to the lyrics shown and are not ranked themselves
+  let lenders: ScoredCandidate[] = [];
+  if (haveSynced && !options.all) {
+    // The file's lyrics answer; only the providers with word times are asked, when those lyrics have none
+    const shown = rankCandidates(byTypicalDuration(query, local.candidates).map(flagged).filter(passes))[0];
+    const wanted = wordProviders(shown, []);
+    if (wanted.length && options.onPartial) {
+      const known = byTypicalDuration(query, local.candidates).map(flagged);
+      options.onPartial(finish(rankCandidates(known.filter(passes)), rankCandidates(known.filter(candidate => !passes(candidate))), null, record,
+        [...errors, ...local.errors]));
+    }
+    if (wanted.length) {
+      const found = await run(wanted, query, settings);
+      errors.push(...found.errors);
+      lenders = rankCandidates(byTypicalDuration(query, found.candidates).map(flagged).filter(passes));
+    }
+  } else {
+    online = await run(providers.filter(provider => !provider.local), query, settings, partial);
+  }
   const all = byTypicalDuration(query, [...local.candidates, ...online.candidates]).map(flagged);
   errors.push(...local.errors, ...online.errors);
   let pinned: ScoredCandidate | null = null;
@@ -234,8 +288,11 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     pinned = all.find(candidate => sameCandidate(candidate, ref)) ?? (pickedProvider!.local ? null : scoreCandidate(query, pick!));
     if (!pinned) gone();
   }
-  const candidates = rankCandidates(all.filter(passes));
+  let candidates = rankCandidates(all.filter(passes));
   const rejected = rankCandidates(all.filter(candidate => !passes(candidate)));
+  // The words of any candidate that has them, over the lyrics shown when those have none
+  if (pinned) pinned = withWords(pinned, [...candidates, ...lenders]);
+  else if (candidates[0]) candidates = [withWords(candidates[0], [...candidates, ...lenders]), ...candidates.slice(1)];
   const result = finish(candidates, rejected, pinned, record, errors);
   return mark ? { ...result, best: null, pinned: true, offsetMs: 0, marked: mark } : result;
 }

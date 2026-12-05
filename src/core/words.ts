@@ -1,0 +1,154 @@
+import type { LyricLine, LyricWord, Lyrics } from './types.ts';
+
+// Word times from one source laid over another's lines: the lines shown keep their own text and times (a pick, an offset
+// and reports are about them), and take the times of the matching words of the source, shifted by the difference in
+// line start. Sources transcribe the same song a little differently ("Pulling the puzzles apart" against "Pullin' your
+// puzzles apart", a backing "(ooh)" on one side only), so matching goes by word:
+//
+// - Words are equal without case, accents, apostrophes or hyphens, with "-in'" the same as "-ing", or one letter apart
+//   when both have four or more.
+// - Two lines match when most of their words do, in order (Dice share of at least MIN_LINE_SIMILARITY), and start no
+//   more than MAX_SHIFT_MS apart. Lines are paired in order, as many as possible, then the most alike, then the closest.
+// - A paired line's words take the times of the words they equal; the rest are spread evenly between the times on
+//   either side (the line's start before the first, the next line's start after the last). Each word stays the line's
+//   own text, up to the next word, so the words concatenated are the line's text.
+//
+// Fewer than half the sung lines paired means other lyrics or another version: then nothing is laid over.
+
+export const MAX_SHIFT_MS = 15_000;
+export const MIN_LINE_SIMILARITY = 0.6;
+const MIN_SHARE = 0.5;
+// A word after the last timed one, with no next line to end at, takes this long
+const TAIL_WORD_MS = 400;
+
+export function wordKey(text: string): string {
+  return text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '').replace(/ing$/, 'in');
+}
+
+function oneApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+export function sameWord(a: string, b: string): boolean {
+  return a === b || (a.length >= 4 && b.length >= 4 && oneApart(a, b));
+}
+
+// The line's text split after each run of spaces: "Come up, to" is "Come ", "up, ", "to"
+function pieces(text: string): string[] {
+  return text.trim().split(/(?<=\s)(?=\S)/);
+}
+
+// The pairs of equal words, in order, as many as there can be: [index in a, index in b]
+function wordPairs(a: string[], b: string[]): Array<[number, number]> {
+  const best: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      best[i][j] = a[i] && b[j] && sameWord(a[i], b[j]) ? best[i + 1][j + 1] + 1 : Math.max(best[i + 1][j], best[i][j + 1]);
+    }
+  }
+  const out: Array<[number, number]> = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] && b[j] && sameWord(a[i], b[j]) && best[i][j] === best[i + 1][j + 1] + 1) out.push([i++, j++]);
+    else if (best[i][j] === best[i + 1][j]) i++;
+    else j++;
+  }
+  return out;
+}
+
+type Target = { at: number; time: number; texts: string[]; keys: string[] };
+type Source = { time: number; words: LyricWord[]; keys: string[] };
+
+function targets(lyrics: Lyrics): Target[] {
+  return lyrics.lines.flatMap((line, at) => {
+    if (line.time === null || line.words?.length) return [];
+    const texts = pieces(line.text);
+    const keys = texts.map(wordKey);
+    return keys.some(Boolean) ? [{ at, time: line.time, texts, keys }] : [];
+  });
+}
+
+// The source's lines with words, each word its spoken part: a piece of punctuation alone (richsync's ",") is left out
+function sources(lyrics: Lyrics): Source[] {
+  return lyrics.lines.flatMap(line => {
+    const words = (line.words ?? []).filter(word => wordKey(word.text));
+    return line.time !== null && words.length ? [{ time: line.time, words, keys: words.map(word => wordKey(word.text)) }] : [];
+  });
+}
+
+function similarity(target: Target, source: Source): number {
+  const spoken = target.keys.filter(Boolean).length;
+  return (2 * wordPairs(target.keys, source.keys).length) / (spoken + source.keys.length);
+}
+
+// The lines paired in order: the most pairs, then the most alike, then the closest in time
+function linePairs(mine: Target[], theirs: Source[]): Array<[Target, Source]> {
+  const weight = (a: Target, b: Source) => {
+    const apart = Math.abs(a.time - b.time);
+    if (apart > MAX_SHIFT_MS) return 0;
+    const alike = similarity(a, b);
+    return alike >= MIN_LINE_SIMILARITY ? 1e9 + Math.round(alike * 1e6) * 10 - apart : 0;
+  };
+  const weights = mine.map(a => theirs.map(b => weight(a, b)));
+  const best: number[][] = Array.from({ length: mine.length + 1 }, () => new Array<number>(theirs.length + 1).fill(0));
+  for (let i = mine.length - 1; i >= 0; i--) {
+    for (let j = theirs.length - 1; j >= 0; j--) {
+      const both = weights[i][j];
+      best[i][j] = Math.max(best[i + 1][j], best[i][j + 1], both ? both + best[i + 1][j + 1] : 0);
+    }
+  }
+  const out: Array<[Target, Source]> = [];
+  for (let i = 0, j = 0; i < mine.length && j < theirs.length;) {
+    const both = weights[i][j];
+    if (both && best[i][j] === both + best[i + 1][j + 1]) out.push([mine[i++], theirs[j++]]);
+    else if (best[i][j] === best[i + 1][j]) i++;
+    else j++;
+  }
+  return out;
+}
+
+// Every word's time: its pair's where it has one, the rest spread evenly between the times on either side
+function wordTimes(target: Target, source: Source, end: number | null): number[] {
+  const shift = target.time - source.time;
+  const known: Array<number | null> = target.texts.map(() => null);
+  for (const [i, j] of wordPairs(target.keys, source.keys)) known[i] = source.words[j].time + shift;
+  const times: number[] = [];
+  for (let i = 0; i < known.length;) {
+    if (known[i] !== null) {
+      times.push(Math.max(known[i]!, times.at(-1) ?? target.time));
+      i++;
+      continue;
+    }
+    let next = i;
+    while (next < known.length && known[next] === null) next++;
+    const from = times.at(-1) ?? target.time;
+    const count = next - i;
+    const to = next < known.length ? known[next]! : Math.max(from, end ?? from + (count + 1) * TAIL_WORD_MS);
+    // The first word of a line without a time of its own starts with the line
+    const first = times.length === 0;
+    for (let k = 0; k < count; k++) times.push(Math.round(first ? from + ((to - from) * k) / count : from + ((to - from) * (k + 1)) / (count + 1)));
+    i = next;
+  }
+  return times;
+}
+
+// The target with the source's word times on every line that pairs, or null when none does (or too few)
+export function overlayWords(target: Lyrics, source: Lyrics): Lyrics | null {
+  if (!target.synced) return null;
+  const mine = targets(target);
+  const theirs = sources(source);
+  if (!mine.length || !theirs.length) return null;
+  const sung = target.lines.filter(line => line.time !== null && wordKey(line.text)).length;
+  const paired = linePairs(mine, theirs);
+  if (paired.length < sung * MIN_SHARE) return null;
+  const out = [...target.lines];
+  for (const [line, from] of paired) {
+    const end = target.lines.slice(line.at + 1).find(next => next.time !== null)?.time ?? null;
+    const times = wordTimes(line, from, end);
+    out[line.at] = { ...target.lines[line.at], text: target.lines[line.at].text.trim(), words: line.texts.map((text, at) => ({ time: times[at], text })) };
+  }
+  return { ...target, lines: out };
+}

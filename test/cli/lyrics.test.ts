@@ -52,13 +52,14 @@ describe('sleeve lyrics', () => {
     expect(json.best.provider).to.equal('lrclib');
   });
 
-  it('uses a file\'s tags and prefers its own synced lyrics without going online', async () => {
+  it('uses a file\'s tags and prefers its own synced lyrics, going online only to ask for word times', async () => {
     const file = await writeTaggedMp3(path.join(dir, 'song.mp3'), { artist: 'A', title: 'T', synced: [{ time: 1000, text: 'Mine' }] });
     const fake = lrclib([]);
     expect(await lyricsCommand(file, {}, io, { fetch: fake.fetch })).to.equal(0);
     expect(out).to.deep.equal(['[00:01.00]Mine']);
     expect(err[0]).to.match(/^embedded: A - T 0:03, synced, 1 line, score 1\.00$/);
-    expect(fake.calls).to.deep.equal([]);
+    // LRCLIB only (Musixmatch has no key here; NetEase has no word times)
+    expect(fake.calls.map(call => new URL(call.url).host)).to.deep.equal(['lrclib.net', 'lrclib.net']);
   });
 
   it('reads a sidecar .lrc, and limits the providers to the ones named', async () => {

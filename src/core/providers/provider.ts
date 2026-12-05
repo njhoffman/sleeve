@@ -22,6 +22,8 @@ export interface Provider {
   // What the service asks of clients that send many requests (a library run): the least time between two
   // requests to its host, and whether they go one at a time
   rateLimit?: RateLimit;
+  // It can give word times: asked for them when the lyrics shown are synced without words (src/core/words.ts)
+  words?: boolean;
 }
 
 export interface RateLimit {

@@ -136,6 +136,7 @@ export function createMusixmatch({ key = () => readMusixmatchKey() }: { key?: ()
   return {
     name: 'musixmatch',
     local: false,
+    words: true,
     rateLimit: MUSIXMATCH_RATE_LIMIT,
 
     async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {

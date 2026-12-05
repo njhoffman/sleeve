@@ -222,6 +222,7 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
   return {
     name: 'lrclib',
     local: false,
+    words: true,
     rateLimit: LRCLIB_RATE_LIMIT,
 
     async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {

@@ -96,12 +96,14 @@ key alone, `playback.track.key`: read that rather than cutting `key` at a colon,
 (an MPRIS bus name). `track` is
 `{ key, artist, title, album?, durationMs?, file?, spotifyId? }`. `result` is the lookup's `LyricsResult`
 (`src/core/types.ts`): `best` (the candidate shown, with `lyrics.lines[]` of `{ time, text, words? }`),
-`candidates`, `rejected`, `errors`, `pinned` and `offsetMs`. Lyrics are as the provider gave them; apply
+`candidates`, `rejected`, `errors`, `pinned` and `offsetMs`. A candidate whose word times came from another (laid over
+its lines, since 0.61.0) names it in `wordsFrom: { provider, id? }`. Lyrics are as the provider gave them; apply
 `offsetMs` (positive: later) when showing them. While a pick or refresh reloads, `lyrics` comes with
 `loading: true` and the old `result`, so a display keeps what it shows. A lookup sends what the first providers
 found while the others are still out (`loading: true` with a `result`), and sleeved asks a provider that failed
 again while the track plays (after 20 s, 1, 3 and 10 minutes): each answer that changes the result comes as
-another `lyrics`. Synced lyrics shown are replaced only in the first fifth of the track.
+another `lyrics`. Synced lyrics shown are replaced only in the first fifth of the track; the same lyrics with word times
+laid over them come at any time, a pick's too.
 
 `cover` carries the colors of the playing track's cover as a page sampled them (`coverColors` below), the cover as it
 is, before any tint, dim or opacity of the page's: `background` its average, `main` its commonest coarse colors (at most

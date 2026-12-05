@@ -100,11 +100,14 @@ function listed(result: LyricsResult | null): ScoredCandidate[] {
 // shown stays with the lyrics shown.
 export function takeLater(shown: LyricsResult | null, later: LyricsResult, positionMs: number, durationMs?: number): LyricsResult {
   if (!shown?.best) return later;
-  if (shown.pinned) return shown;
   const current = shown.best;
+  // The same lyrics again (a pick included), perhaps with words laid over them since (src/core/words.ts): the newer copy
+  if (later.best && later.best.provider === current.provider && later.best.id === current.id && later.pinned === shown.pinned) {
+    return { ...later, offsetMs: shown.offsetMs };
+  }
+  if (shown.pinned) return shown;
   const keep = { ...later, best: current, offsetMs: shown.offsetMs };
   if (!later.best) return keep;
-  if (later.best.provider === current.provider && later.best.id === current.id) return keep;
   const early = positionMs < (durationMs ? durationMs * SWITCH_SHARE : SWITCH_MS);
   return !current.lyrics.synced || early ? later : keep;
 }
