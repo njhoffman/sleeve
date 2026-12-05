@@ -703,10 +703,18 @@ out of the words once they are there.
       Done in 0.83.1: the blur cost nothing measurable (the other lines as a text shadow instead: the same); the cost
       was dimming the current line's other words by opacity, each with its sweep running. They dim by their glyphs'
       color now: spotlight alone 58% to 42% CPU on the overlay (word fill alone 34 to 36%).
-- [~] **Wave's letters.** (p3) [perf] (added 2026-12-05) wave is still the dearest effect (about 10% main-thread
+- [x] **Wave's letters.** (p3) [perf] (added 2026-12-05) (done 2026-12-05 08:41) wave is still the dearest effect (about 10% main-thread
       time over fill in headless Chrome): an animation per letter in each of a word's four copies. Try animating the
       copies' letters from one animation per letter (the copies following by inheritance), or fewer copies when pulse
       and trail are off. A layer per letter (will-change) made no difference.
+      Measured 2026-12-05 on the overlay (bench scene "words, wave"): wave alone 57% CPU, word fill alone 34 to 36%;
+      the letters split but not animated 44%, so about 8 points are the split letters and 14 their animations. Ruled
+      out: making the animations 150 ms ahead rather than 1 s (55%, noise); one animation per word of a registered
+      --wave that each letter turns into its lift with calc() (122%: a main-thread restyle every frame). The flash and
+      afterglow copies exist only with pulse and trail already. Left to try: letters split on the current line only.
+      Done in 0.83.2: the current line's words alone are split into letters, as it becomes current (wave's words are
+      unkerned, split or whole, so nothing moves): wave alone 57% to 50% CPU. The rest is the letters' animations,
+      which every way tried so far only made dearer.
 - [ ] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.

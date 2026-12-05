@@ -881,25 +881,11 @@ function wordNodes(line: LyricLine, elements: HTMLSpanElement[]): Node[] {
       extra.setAttribute('aria-hidden', 'true');
       return extra;
     });
-    if (effects.includes('wave')) {
-      // wave moves each letter, the word and its copies alike: data-i its place, --n the word's letters
-      const letters = Array.from(word);
-      element.style.setProperty('--n', String(letters.length));
-      const split = () => letters.map((letter, place) => {
-        const span = document.createElement('span');
-        span.className = 'letter';
-        span.dataset.i = String(place);
-        span.textContent = letter;
-        return span;
-      });
-      sweepText.append(...split());
-      for (const extra of extras) extra.append(...split());
-      element.append(...split(), fill, ...extras);
-    } else {
-      sweepText.textContent = word;
-      for (const extra of extras) extra.textContent = word;
-      element.append(word, fill, ...extras);
-    }
+    // wave's letters: --n the word's, split on the current line only (letterLine)
+    if (effects.includes('wave')) element.style.setProperty('--n', String(Array.from(word).length));
+    sweepText.textContent = word;
+    for (const extra of extras) extra.textContent = word;
+    element.append(word, fill, ...extras);
     return text.length > word.length ? [element, document.createTextNode(' ')] : [element];
   });
 }
@@ -1102,8 +1088,35 @@ function showCountIn(lyrics: Lyrics, offsetMs: number, positionMs: number): void
   shown.dots.forEach((fill, at) => countInDots[at].style.setProperty('--dot', String(fill)));
 }
 
+// wave moves each letter, the word and its copies alike (data-i its place), on the current line only: its words are
+// split into letters as it becomes current and joined again as it stops being, as a song's worth of split letters
+// cost about 8% CPU on the overlay to draw. style.css keeps wave's words unkerned either way, so nothing moves.
+function letterLine(index: number, split: boolean): void {
+  for (const word of wordElements[index] ?? []) {
+    const text = word.dataset.word ?? '';
+    const letters = (): Node[] => split
+      ? Array.from(text).map((letter, place) => {
+        const span = document.createElement('span');
+        span.className = 'letter';
+        span.dataset.i = String(place);
+        span.textContent = letter;
+        return span;
+      })
+      : [document.createTextNode(text)];
+    // The word's own text: everything before its sung copy
+    const fill = word.querySelector(':scope > .fill');
+    while (word.firstChild && word.firstChild !== fill) word.firstChild.remove();
+    word.prepend(...letters());
+    for (const copy of word.querySelectorAll(':scope > .fill > .sweep, :scope > .flash, :scope > .afterglow')) copy.replaceChildren(...letters());
+  }
+}
+
 function mark(index: number): void {
   if (index === currentIndex) return;
+  if (display?.wordEffects.includes('wave')) {
+    letterLine(currentIndex, false);
+    letterLine(index, true);
+  }
   lineElements.forEach((line, at) => {
     line.classList.toggle('current', at === index);
     line.classList.toggle('past', at < index);

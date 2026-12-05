@@ -727,7 +727,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   });
 
   it('runs every word effect at once as animations, and takes them off live', async () => {
-    type Node = { getAnimations(options?: { subtree: boolean }): Array<{ playState: string }>; querySelectorAll(selector: string): ArrayLike<Node>; classList: { contains(name: string): boolean } };
+    type Node = { getAnimations(options?: { subtree: boolean }): Array<{ playState: string; transitionProperty?: string }>; querySelectorAll(selector: string): ArrayLike<Node>; classList: { contains(name: string): boolean } };
     type Effects = {
       document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(selector: string): Node | null; querySelectorAll(selector: string): ArrayLike<Node> };
       getComputedStyle(element: unknown, pseudo?: string): { opacity: string; content: string; transform: string; filter: string; color: string; webkitTextFillColor: string };
@@ -759,10 +759,12 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
         // The line after the current one: dimmed since the page opened, where the one before may still be on its way
         other: root.getComputedStyle(root.document.querySelector('#lines .line.current + .line')).opacity,
         // spotlight: the current line's other words, while one is sung
-        dimmed: Array.from(root.document.querySelectorAll('#lines .line.current.has-singing .word')).flatMap((word, at, all) => {
+        dimmed: Array.from(root.document.querySelectorAll('#lines .line.current.has-singing .word')).flatMap(word => {
           if (word.classList.contains('singing')) return [];
           const look = root.getComputedStyle(word);
-          return [{ opacity: look.opacity, fill: look.webkitTextFillColor, sung: at < all.findIndex(each => each.classList.contains('singing')) }];
+          // rise's: fainter while still to come, back to 1 by a transition as each starts
+          const rising = word.classList.contains('ahead') || word.getAnimations().some(animation => animation.transitionProperty === 'opacity');
+          return [{ opacity: look.opacity, fill: look.webkitTextFillColor, rising }];
         })
       };
     });
@@ -782,9 +784,30 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     // Dimmed by their glyphs' color, at half its alpha (settled or on the way), never by opacity: a word under 1 with
     // its sweep running is drawn offscreen every frame
     expect(seen.dimmed.length, JSON.stringify(seen)).to.be.above(0);
-    // (those still to come are fainter by opacity for rise, and rise back to 1 as they start, so the sung ones tell)
-    expect(seen.dimmed.every(word => !word.sung || word.opacity === '1'), JSON.stringify(seen)).to.equal(true);
+    // (but for rise's, by opacity while still to come and on their way back to 1)
+    expect(seen.dimmed.every(word => word.rising || word.opacity === '1'), JSON.stringify(seen)).to.equal(true);
     expect(seen.dimmed.every(word => / \/ 0\.\d+\)$/.test(word.fill)), JSON.stringify(seen)).to.equal(true);
+    // wave's letters on the current line only, split as it becomes current: the next line's words whole until then,
+    // in the very place and width they have split (kerning off either way)
+    expect(await page.locator('#lines .line:not(.current) .letter').count()).to.equal(0);
+    type Placed = { document: { querySelector(selector: string): { dataset: Record<string, string>; querySelectorAll(selector: string): ArrayLike<{ offsetLeft: number; offsetTop: number; offsetWidth: number }> } | null } };
+    const places = () => page.evaluate(() => {
+      const line = (globalThis as unknown as Placed).document.querySelector('#lines .line[data-probe]')!;
+      return Array.from(line.querySelectorAll('.word')).map(word => [word.offsetLeft, word.offsetTop, word.offsetWidth]);
+    });
+    await page.evaluate(() => { (globalThis as unknown as Placed).document.querySelector('#lines .line.current + .line')!.dataset.probe = ''; });
+    const whole = await places();
+    expect(await page.locator('#lines .line[data-probe] .letter').count()).to.equal(0);
+    await page.waitForSelector('#lines .line.current[data-probe] .word > .letter');
+    expect(await places()).to.deep.equal(whole);
+    expect(await page.locator('#lines .line:not(.current) .letter').count()).to.equal(0);
+    // What keeps them so, as these lines have no kerned pairs: split, AVATAR in Inter is 7px wider kerned, 0.05 not
+    type Kerned = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { fontKerning: string; fontVariantLigatures: string } };
+    expect(await page.evaluate(() => {
+      const root = globalThis as unknown as Kerned;
+      const look = root.getComputedStyle(root.document.querySelector('#lines .line:not(.current) .word'));
+      return [look.fontKerning, look.fontVariantLigatures];
+    })).to.deep.equal(['none', 'none']);
     // Off live: the letters joined again, the ball gone, the other lines as they were
     await display({ instance: 'fx', wordEffects: 'none' });
     await page.waitForFunction(() => (globalThis as unknown as Effects).document.documentElement.dataset.wordEffects === '');

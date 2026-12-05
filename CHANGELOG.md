@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.2] - 2026-12-05
+
+### Changed
+
+- The wave effect takes about 7% less CPU on the overlay: only the line being sung is split into letters. Its words
+  are no longer kerned, so they do not move as a line becomes current (split letters were never kerned anyway).
+
 ## [0.83.1] - 2026-12-05
 
 ### Changed

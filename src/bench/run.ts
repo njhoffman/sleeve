@@ -72,6 +72,8 @@ const SCENES: Scene[] = [
   // Since 0.77.0: the word effects over word fill, all at once, and spotlight alone (it blurs every other line)
   { name: 'monitor, transparent, long lines, words, every effect', background: 'transparent', long: true, words: true, wordEffects: 'pulse,ripple,wave,swell,spotlight,bounce,rise,trail' },
   { name: 'monitor, transparent, long lines, words, spotlight', background: 'transparent', long: true, words: true, wordEffects: 'spotlight' },
+  // Since 0.83.1: wave alone, an animation per letter
+  { name: 'monitor, transparent, long lines, words, wave', background: 'transparent', long: true, words: true, wordEffects: 'wave' },
   { name: 'monitor, flow, long lines, words', below: true, background: 'cover', long: true, words: true, css: '--art-animation: sleeve-art-flow;' },
   { name: 'window, still cover', window: true, background: 'cover' },
   { name: 'window, flow', window: true, background: 'cover', css: '--art-animation: sleeve-art-flow;' },

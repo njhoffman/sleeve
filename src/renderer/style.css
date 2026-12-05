@@ -840,6 +840,9 @@ html[data-word-effects~="ripple"] .line.current .word::before {
 }
 /* wave: the word's letters (main.ts splits them in the word and its copies) rise and settle in turn; with gradients
    by top, since a transform would take a letter out of its word's clipped gradient */
+/* Unkerned, and without ligatures, split or whole: only the current line's words are split (main.ts letterLine), and a
+   word must not change width as its line becomes current */
+html[data-word-effects~="wave"] .word { font-kerning: none; font-variant-ligatures: none; }
 html[data-word-effects~="wave"] .word .letter { display: inline-block; white-space: pre; }
 html.gradients[data-word-effects~="wave"] .word .letter { position: relative; }
 /* spotlight: every other line dims and blurs, and the current line's other words dim while one is being sung */
