@@ -218,9 +218,14 @@ describe('MprisPlayer', () => {
     fake.change({ PlaybackStatus: 'Playing', Metadata: metadata(ID2, 'Other') });
     await until(() => answers.has(`/com/spotify/track/${ID2}`));
     expect(player.current()!.next).to.equal(undefined);
+    const shown: Array<string | undefined> = [];
+    player.onChange(playback => shown.push(playback?.next?.title));
     answers.get(`/com/spotify/track/${ID1}`)!({ key: 'late', artist: 'A', title: 'Late' });
-    await new Promise(resolve => setTimeout(resolve, 10));
-    expect(player.current()!.next).to.equal(undefined);
+    // The current track's answer after it: once that shows, the late one has been handled before it, and dropped
+    answers.get(`/com/spotify/track/${ID2}`)!({ key: 'now', artist: 'A', title: 'Now' });
+    await until(() => player.current()?.next !== undefined);
+    expect(player.current()!.next?.title).to.equal('Now');
+    expect(shown).to.not.include('Late');
     expect(asked).to.deep.equal([`/com/spotify/track/${ID1}`, `/com/spotify/track/${ID2}`]);
   });
 

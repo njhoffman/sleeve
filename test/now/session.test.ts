@@ -456,6 +456,7 @@ describe('NowPlaying retries', () => {
     await until(() => asked === 3);
     await until(() => !session.retrying());
     expect(session.current().result).to.deep.include({ best, errors: [] });
+    // Past the 5 ms retry delay: timers run in order, so a retry wrongly scheduled would have run by now on any machine
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(asked).to.equal(3);
     session.close();
@@ -478,6 +479,7 @@ describe('NowPlaying retries', () => {
     await moving.settled();
     player.set(null);
     expect(moving.retrying()).to.equal(false);
+    // Past the 30 ms retry delay: a retry left scheduled would have run first, timers being run in order
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(more).to.equal(1);
     moving.close();

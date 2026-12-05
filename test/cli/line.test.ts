@@ -22,7 +22,7 @@ const playing = (positionMs: number): Playback => ({
 });
 
 describe('sleeve line', () => {
-  let folder: string, socketPath: string, stopped: AbortController, out: string[], err: string[], running: Promise<number>;
+  let folder: string, socketPath: string, stopped: AbortController, out: string[], err: string[], events: string[], running: Promise<number>;
   let daemon: SleeveDaemon | null = null, session: NowPlaying | null = null, player: FakePlayer;
 
   // Paused unless at the end: the lines must not run before the client is connected, however busy the machine
@@ -44,7 +44,7 @@ describe('sleeve line', () => {
   }
 
   const start = (between?: string) => {
-    running = lineCommand({ socket: socketPath, ...(between === undefined ? {} : { between }) }, { out: text => out.push(text), err: text => err.push(text) }, { signal: stopped.signal, reconnectMs: 10 });
+    running = lineCommand({ socket: socketPath, ...(between === undefined ? {} : { between }) }, { out: text => out.push(text), err: text => err.push(text) }, { signal: stopped.signal, reconnectMs: 10, seen: event => events.push(event) });
   };
 
   beforeEach(async () => {
@@ -53,6 +53,7 @@ describe('sleeve line', () => {
     stopped = new AbortController();
     out = [];
     err = [];
+    events = [];
   });
 
   afterEach(async () => {
@@ -101,8 +102,10 @@ describe('sleeve line', () => {
       await until(() => out.length > 0);
       expect(out).to.deep.equal(['']);
       await stopDaemon();
+      const before = events.filter(event => event === 'reply').length;
       await startDaemon(0, { ...result, best: null, candidates: [] });
-      await new Promise(resolve => setTimeout(resolve, 40));
+      // The new sleeved answered the subscription (after its whole greeting), and still nothing more printed
+      await until(() => events.filter(event => event === 'reply').length > before);
       expect(out).to.deep.equal(['']);
     });
 
@@ -117,7 +120,8 @@ describe('sleeve line', () => {
   it('waits for sleeved, saying so once, and clears the line when it goes away and follows it back', async () => {
     start();
     await until(() => err.length > 0);
-    await new Promise(resolve => setTimeout(resolve, 40));
+    // Three tries more, said once
+    await until(() => events.filter(event => event === 'retry').length >= 4);
     expect(err).to.have.length(1);
     expect(err[0]).to.include(socketPath);
     expect(out).to.deep.equal([]);

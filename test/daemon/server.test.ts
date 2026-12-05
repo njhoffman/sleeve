@@ -124,12 +124,10 @@ describe('sleeved', () => {
     const paused = await client.next();
     expect(paused).to.deep.include({ type: 'playback' });
     expect((paused as Extract<ServerMessage, { type: 'playback' }>).playback).to.deep.include({ state: 'paused', positionMs: 10_000 });
-    // The same track: no lyrics message
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(client.messages).to.deep.equal([]);
-
+    // The same track: no lyrics message. Messages come in order, so the next one being the next track's playback
+    // shows none came between
     player.set(playing(0, { track: { ...track, key: 'k2', title: 'U' } }));
-    await client.next(message => message.type === 'playback');
+    expect(await client.next()).to.deep.include({ type: 'playback' });
     expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', loading: true, result: null });
     expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', trackKey: 'k2', loading: false, result: answer });
   });

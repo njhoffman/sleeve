@@ -18,6 +18,8 @@ export interface LineDeps {
   // Ends the command; the default is SIGINT or SIGTERM
   signal?: AbortSignal;
   reconnectMs?: number;
+  // Hears each message from sleeved (its type) and each wait to connect again ('retry'), for tests to wait on
+  seen?: (event: string) => void;
 }
 
 function signals(): AbortSignal {
@@ -36,7 +38,7 @@ const pause = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => 
   signal.addEventListener('abort', done, { once: true });
 });
 
-export async function lineCommand(options: LineOptions, io: Io, { signal = signals(), reconnectMs = RECONNECT_MS }: LineDeps = {}): Promise<number> {
+export async function lineCommand(options: LineOptions, io: Io, { signal = signals(), reconnectMs = RECONNECT_MS, seen }: LineDeps = {}): Promise<number> {
   const socketPath = options.socket ?? defaultSocketPath();
   let last: string | null = null;
   let told = false;
@@ -56,6 +58,7 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
           if (message.type === 'line') line = message.line.text?.trim() ? message.line.text : '';
           // Lyrics arriving change nothing about the line before the first one, but do what is shown for it
           if (message.type === 'line' || message.type === 'lyrics') print(line || (client.mirror.current().result?.best?.lyrics.synced ? between : ''));
+          seen?.(message.type);
         });
         client.onClose(resolve);
         signal.addEventListener('abort', () => resolve(), { once: true });
@@ -68,7 +71,10 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
       told = true;
       io.err(`Waiting for sleeved at ${socketPath}`);
     }
-    if (!signal.aborted) await pause(reconnectMs, signal);
+    if (!signal.aborted) {
+      seen?.('retry');
+      await pause(reconnectMs, signal);
+    }
   }
   return 0;
 }
