@@ -10,7 +10,7 @@
   <script type="module" src="/src/renderer/main.ts"></script>
 </head>
 <body>
-  <div id="art"></div>
+  <div id="art" class="art-layer"></div>
   <div id="art-whole"></div>
   <div id="now-area"><header id="status">
     <img id="now-art" alt="" hidden>
@@ -25,7 +25,7 @@
       <div id="times"><span id="elapsed"></span><span id="total"></span></div>
     </div>
   </header></div>
-  <div id="lyrics-area"><main id="viewport">
+  <div id="lyrics-area"><div id="lyrics-backdrop"><div id="lyrics-art" class="art-layer"></div></div><main id="viewport">
     <div id="lines"></div>
     <div id="message"></div>
   </main></div>

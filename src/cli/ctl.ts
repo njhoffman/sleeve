@@ -21,6 +21,7 @@ export interface CtlOptions {
   lyricsArea?: string;
   nowArea?: string;
   background?: string;
+  lyricsBackground?: string;
   // NAME=VALUE stylesheet variables, the flag given once for each
   style?: string[];
   hide?: boolean;
@@ -112,6 +113,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
           ...(options.lyricsArea ? { lyricsArea: options.lyricsArea } : {}),
           ...(options.nowArea ? { nowArea: options.nowArea } : {}),
           ...(options.background ? { background: options.background } : {}),
+          ...(options.lyricsBackground ? { lyricsBackground: options.lyricsBackground } : {}),
           ...(Object.keys(style.style).length ? { style: style.style } : {}),
           ...(options.hide ? { visible: false } : options.show ? { visible: true } : {}),
           ...(options.reset ? { reset: true } : {})

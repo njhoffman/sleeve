@@ -30,7 +30,7 @@ echo '{"type":"subscribe","lines":true}' | socat -t 86400 - UNIX-CONNECT:$XDG_RU
 For a status bar, `sleeve line` prints the current line's text each time it changes, and survives sleeved restarting.
 
 After a `display` command, every client gets `{ "type": "display", "displays": { "*": { ... }, "<instance>": { ... } } }`, each
-entry holding `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `style` and `visible` as changed; a client that connects later gets it too, before
+entry holding `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style` and `visible` as changed; a client that connects later gets it too, before
 `players`, when there are any. An instance's entry wins over `*`. They last until sleeved restarts.
 
 `preset` is `lyrics`, `minimal`, `full`, and since 0.53.0 `card` and `strip`; `position` is `top-left`, `top-center`,
@@ -38,6 +38,10 @@ entry holding `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `backgroun
 sleeved older than 0.53.0 refuses the new values, as it refuses any it does not know. `lyricsArea` is also `none` since
 0.54.0: the page shows no lyrics at all, nor their messages ("No lyrics found"), only what else it shows; `nowArea` is
 never `none`.
+
+`lyricsBackground`, since 0.57.0, lies behind the lyrics area alone, over the window's `background`: `none`, or what
+`background` takes (`transparent` is `none`), the cover's look from the page's `--lyrics-art-*` over its `--art-*`. sleeved
+older than 0.57.0 refuses a `display` holding it.
 
 `style` is stylesheet variables over the page's stylesheet, as `{ "--art-animation": "sleeve-art-swirl", "--art-size": "512" }`:
 names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--art-layer-opacity`, `--lyrics-scrim-alpha` or `--swirl-tint-color`, which the
@@ -108,7 +112,7 @@ back. Replies may come after the broadcasts the command caused.
 | `report`     | `kind` (`wrong`, `mistimed`) | the lyrics shown are not this song's, or are timed wrong: kept for the track, and the next best shown (the words without times if only those are left). Files are untouched | `{ kind, ref, next, untimed }` |
 | `unreport`   |                     | forgets what was reported about the track and reloads                                        | `{ removed }`          |
 | `seek`       | `ms`                | plays from `ms` into the track, kept within it, in the player playing it                     | `{ positionMs }`       |
-| `display`    | any of `instance`, `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
+| `display`    | any of `instance`, `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
 | `unpick`     |                     | forgets the pick or mark and reloads                                                         | `{ removed }`          |
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |
 | `state`      |                     | sends `playback`, `lyrics` and `players` again (and `line`, to a subscriber)                 |                        |

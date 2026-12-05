@@ -131,6 +131,15 @@ describe('renderer view', () => {
       expect(styleRule({ '--art-size': '512', '--art-animation': 'sleeve-art-swirl', '--art-blur': '' })).to.equal(':root:root { --art-animation: sleeve-art-swirl; --art-size: 512; }');
     });
 
+    it('takes a lyrics background like the background, a live change over the URL over the stylesheet', () => {
+      const css = reading({ '--lyrics-background': 'none' });
+      expect(displaySettings(reading(), params(), false).lyricsBackground).to.equal(null);
+      expect(displaySettings(css, params(), false).lyricsBackground).to.equal('none');
+      expect(displaySettings(css, params('lyrics-background=cover%400.5'), false).lyricsBackground).to.equal('cover@0.5');
+      expect(displaySettings(css, params('lyrics-background=clear'), false).lyricsBackground).to.equal('none');
+      expect(displaySettings(css, params('lyrics-background=cover'), false, { lyricsBackground: '#10203099' }).lyricsBackground).to.equal('#10203099');
+    });
+
     it('takes a background like the rest, with the old ?background=none meaning none', () => {
       const css = reading({ '--background': 'cover' });
       expect(displaySettings(reading(), params(), true).background).to.equal(null);

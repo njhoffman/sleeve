@@ -48,6 +48,7 @@ export function isLyricsArea(text: string): boolean {
 }
 
 // What fills the window behind the content. A color's alpha, or the cover's, is the background's alone: text stays solid.
+// The lyrics area takes the same, behind the lyrics alone (parseLyricsBackground).
 export type PageBackground =
   | { kind: 'transparent' }
   | { kind: 'color'; color: string; alpha: number }
@@ -68,6 +69,13 @@ export function parseBackground(text: string): PageBackground | null {
   return color ? { kind: 'color', color: color[1], alpha: color[2] ? Number.parseInt(color[2], 16) / 255 : 1 } : null;
 }
 
+// What lies behind the lyrics area alone: none (or transparent), or a fill as parseBackground takes it, the cover's look
+// from --lyrics-art-* over the window's --art-*; null for anything else
+export function parseLyricsBackground(text: string): PageBackground | null {
+  const value = text.trim().toLowerCase();
+  return value === 'none' ? { kind: 'transparent' } : parseBackground(value);
+}
+
 // Stylesheet variables a page takes from its URL or a display change, over its stylesheet: the cover and its animation
 // (--art-*, --flow-*, --swirl-*), the lyrics (--lyrics-*: their scrim, and since 0.56.0 their size, colors, weight, glow
 // and edge fades) and the now-playing panel's size and distance from the edge (--now-scale, --now-margin, since 0.49.0),
@@ -75,7 +83,7 @@ export function parseBackground(text: string): PageBackground | null {
 // braces, slashes or url()), so a page can write them into a stylesheet as they are. An empty value removes the name.
 export type StyleVariables = Record<string, string>;
 const STYLE_NAME = /^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin)$/;
-const STYLE_COMPUTED = ['--art-layer-opacity', '--lyrics-scrim-alpha', '--swirl-tint-color'];
+const STYLE_COMPUTED = ['--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics-veil', '--swirl-tint-color'];
 const STYLE_VALUE = /^[a-z0-9 .,%()#+-]{0,100}$/i;
 export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale or --now-margin names, with values of letters, digits, spaces and . , % ( ) # + -';
 
@@ -126,6 +134,8 @@ export interface DisplayChange {
   nowArea?: string;
   // What fills the window behind the content (see parseBackground)
   background?: string;
+  // What lies behind the lyrics area alone, over the window's background (see parseLyricsBackground), since 0.57.0
+  lyricsBackground?: string;
   // Stylesheet variables over the page's stylesheet (see StyleVariables); a change merges with the last, name by name
   style?: StyleVariables;
   // false hides the lyrics and the panel without closing the page; the background stays
@@ -292,13 +302,14 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.lyricsArea !== undefined && (typeof record.lyricsArea !== 'string' || !isLyricsArea(record.lyricsArea))) return failed(`display needs lyricsArea to be WxH+X+Y, in pixels or percent, or none, not ${String(record.lyricsArea)}`);
     if (record.nowArea !== undefined && (typeof record.nowArea !== 'string' || !parseArea(record.nowArea))) return failed(`display needs nowArea to be WxH+X+Y, in pixels or percent, not ${String(record.nowArea)}`);
     if (record.background !== undefined && (typeof record.background !== 'string' || !parseBackground(record.background))) return failed(`display needs background to be transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, not ${String(record.background)}`);
+    if (record.lyricsBackground !== undefined && (typeof record.lyricsBackground !== 'string' || !parseLyricsBackground(record.lyricsBackground))) return failed(`display needs lyricsBackground to be none, #rrggbb, #rrggbbaa, cover or cover@0.6, not ${String(record.lyricsBackground)}`);
     if (record.style !== undefined) {
       const style = parseStyle(record.style);
       if ('error' in style) return failed(`display has a style it cannot take: ${style.error}`);
     }
     if (record.visible !== undefined && typeof record.visible !== 'boolean') return failed('display needs visible to be true or false');
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
-    if (['preset', 'position', 'align', 'lyricsArea', 'nowArea', 'background', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
+    if (['preset', 'position', 'align', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
   }
   if (type === 'subscribe' && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
   return { command: record as unknown as ClientCommand };

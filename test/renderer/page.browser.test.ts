@@ -251,6 +251,65 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     }
   });
 
+  // The lyrics background (0.57.0): over the left half, where the lyrics are
+  const HALF = encodeURIComponent('50%x100%+0+0');
+  type Styled = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): Record<string, string> };
+  const computed = (page: Page, selector: string, names: string[]) => page.evaluate(([wanted, keys]) => {
+    const root = globalThis as unknown as Styled;
+    const style = root.getComputedStyle(root.document.querySelector(wanted));
+    return Object.fromEntries(keys.map(key => [key, key.startsWith('--') ? (style as unknown as { getPropertyValue(name: string): string }).getPropertyValue(key).trim() : style[key]]));
+  }, [selector, names] as const);
+
+  it('lays a veil behind the lyrics area alone, colors the lyrics for it and drops the scrim', async () => {
+    const { page, problems } = await open(`?lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#f0f0f0e6')}&style=${encodeURIComponent('--lyrics-background-radius:12px;--lyrics-art-size:512;--lyrics-art-blur:0')}`);
+    await page.waitForSelector('#lyrics-backdrop', { state: 'visible' });
+    await classes(page, ['art', 'lyrics-backdrop', 'themed'], problems);
+    const box = await page.locator('#lyrics-backdrop').boundingBox();
+    expect(box).to.deep.include({ x: 0, width: 640, height: 720 });
+    expect(await computed(page, '#lyrics-backdrop', ['backgroundColor', 'borderTopLeftRadius'])).to.deep.equal({ backgroundColor: 'rgba(240, 240, 240, 0.9)', borderTopLeftRadius: '12px' });
+    // A light veil: dark text for the lyrics, while the panel keeps the light text the window's dark cover gives it
+    for (let tries = 0; (await computed(page, '#lyrics-area', ['--overlay-text']))['--overlay-text'] !== '18, 21, 28'; tries++) {
+      if (tries > 50) throw new Error(`the lyrics kept ${JSON.stringify(await computed(page, '#lyrics-area', ['--overlay-text']))}`);
+      await page.waitForTimeout(100);
+    }
+    expect((await computed(page, '#status', ['--overlay-text']))['--overlay-text']).to.equal('244, 246, 251');
+    // No cover of its own for a veil, whatever its look says
+    expect(await page.locator('#lyrics-art canvas').count()).to.equal(0);
+    expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { classList: { contains(name: string): boolean } } } }).document.documentElement.classList.contains('scrim'))).to.equal(false);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('draws the cover behind the lyrics alone, sized by their area, when the window shows none', async () => {
+    const { page, problems } = await open(`?background=transparent&lyrics-area=${HALF}&lyrics-background=cover`);
+    await page.waitForSelector('#lyrics-art.art canvas.shown');
+    // The window's own layer stays empty: one layer drawn
+    expect(await page.locator('#art canvas').count()).to.equal(0);
+    expect(await page.locator('#art').getAttribute('class')).to.equal('art-layer');
+    // --art-scale (1.6) times the area's longer side (720), centered in it
+    const canvas = await page.locator('#lyrics-art canvas.shown').boundingBox();
+    expect(canvas!.width).to.be.closeTo(1152, 1);
+    expect(canvas!.x + canvas!.width / 2).to.be.closeTo(320, 1);
+    expect(await page.locator('#lyrics-art').getAttribute('class')).to.include('opaque');
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('gives the lyrics a cover of their own beside the window\'s, with its own look and shader', async () => {
+    const style = '--lyrics-art-animation:sleeve-art-flow;--lyrics-art-blur:0;--lyrics-art-size:512;--lyrics-flow-resolution:0.5';
+    const { page, problems } = await open(`?lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('cover@0.8')}&style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#lyrics-art.flow.art canvas.flow');
+    await page.waitForSelector('#art.art canvas.shown');
+    // The window keeps its still, blurred cover; only the lyrics' layer runs the shader, at half the area's size
+    expect(await page.locator('#art canvas.flow').count()).to.equal(0);
+    const size = await page.evaluate(() => {
+      const flow = (globalThis as unknown as { document: { querySelector(selector: string): { width: number; height: number } } }).document.querySelector('#lyrics-art canvas.flow');
+      return [flow.width, flow.height];
+    });
+    expect(size).to.deep.equal([320, 360]);
+    expect(await computed(page, '#lyrics-art', ['opacity', '--art-blur', '--art-size'])).to.deep.equal({ opacity: '0.8', '--art-blur': '0', '--art-size': '512' });
+    expect((await computed(page, '#art', ['--art-blur']))['--art-blur']).to.equal('6');
+    expect(problems).to.deep.equal([]);
+  });
+
   it('draws the swirl as Sunamu did, in CSS', async () => {
     const { page, problems } = await open(`?style=${encodeURIComponent('--art-animation:sleeve-art-swirl-css')}`);
     await classes(page, ['swirl-css'], problems);

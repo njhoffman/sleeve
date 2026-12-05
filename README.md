@@ -207,7 +207,28 @@ part of the window, with text wrapped and sized to its area. `--lyrics-area: non
 shows only the panel or the cover. `--background` fills the window: `transparent`, `#rrggbb`, `#rrggbbaa`,
 `cover` or `cover@0.6`, where the alpha is the background's alone and text stays solid.
 
-`?now=full&now-position=bottom-left&lyrics-align=center&lyrics-area=...&background=...` in the URL does the same for one page and wins over the
+`--lyrics-background` lays something behind the lyrics area alone, over whatever the window shows: `none` (the default),
+a veil (`#rrggbb`, `#rrggbbaa`), or the cover (`cover`, opaque over the page's own color, or `cover@0.6` over the window).
+Its edge fades in over `--lyrics-background-edge` (a hard edge at `0%`), and `--lyrics-background-radius` rounds it. Its
+cover is a layer of its own, sized by the lyrics area, with the window's `--art-*`, `--flow-*` and `--swirl-*` unless a
+`--lyrics-art-*`, `--lyrics-flow-*` or `--lyrics-swirl-*` of the same name says otherwise: a sharp cover behind the lyrics
+over a blurred one in the window is
+
+```css
+:root {
+  --lyrics-background: cover;
+  --lyrics-art-size: 512;
+  --lyrics-art-blur: 0;
+  --lyrics-art-scale: 1;
+  --lyrics-background-radius: 12px;
+}
+```
+
+A cover in one place costs one layer, as before; only with both does a second one draw, its own shader included when
+it has one. The lyrics get colors for what they stand on, while the panel keeps the window's, and a lyrics background
+stands in for the scrim.
+
+`?now=full&now-position=bottom-left&lyrics-align=center&lyrics-area=...&background=...&lyrics-background=...` in the URL does the same for one page and wins over the
 stylesheet, and `?style=--art-animation:sleeve-art-swirl;--art-size:512` sets the cover's, the animation's and the lyrics' variables
 (`--art-*`, `--flow-*`, `--swirl-*`, `--lyrics-*`, `--now-scale`, `--now-margin`) over it. On the overlay the seek bar only shows, since the overlay takes no mouse.
 
@@ -255,9 +276,9 @@ home, so it survives moving the checkout and reinstalling Electron (it asks for 
 --no-sandbox` runs without the sandbox instead.
 
 `sleeve shell` opens the same window from anywhere once `sleeve` is on your `PATH`, with the same options, plus `--now`,
-`--now-position` and `--lyrics-align` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
+`--now-position`, `--lyrics-align`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
 backdrop's planned sleeve engine, as promised in its `docs/specs/sleeve.md`. `sleeve ctl display` changes a page's look
-live (`--preset`, `--position`, `--align`, `--lyrics-area`, `--now-area`, `--background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`), for one `--instance` or for every page.
+live (`--preset`, `--position`, `--align`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`), for one `--instance` or for every page.
 `--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one

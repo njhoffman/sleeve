@@ -83,7 +83,11 @@ export class CoverFlow {
   // The swirl's tint as 0 to 1 a channel, white for none (setTint)
   private tint: [number, number, number] = [1, 1, 1];
 
+  // The layer it draws in, whose size it takes (the window's, or the lyrics area's for their own cover)
+  private readonly parent: HTMLElement;
+
   constructor(parent: HTMLElement) {
+    this.parent = parent;
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'flow';
     parent.prepend(this.canvas);
@@ -173,8 +177,9 @@ export class CoverFlow {
     const gl = this.gl;
     if (!gl || !this.cover || now - this.lastDraw < 1000 / view.fps - 2) return;
     this.lastDraw = now;
-    const width = Math.max(1, Math.round(innerWidth * view.resolution));
-    const height = Math.max(1, Math.round(innerHeight * view.resolution));
+    const [boxWidth, boxHeight] = [this.parent.clientWidth || innerWidth, this.parent.clientHeight || innerHeight];
+    const width = Math.max(1, Math.round(boxWidth * view.resolution));
+    const height = Math.max(1, Math.round(boxHeight * view.resolution));
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
@@ -190,9 +195,9 @@ export class CoverFlow {
     gl.uniform2f(uniform('aspect'), width > height ? 1 : width / height, width > height ? height / width : 1);
     gl.uniform1i(uniform('mode'), mode === 'swirl' ? 1 : 0);
     if (mode === 'swirl') {
-      const vmax = Math.max(1, innerWidth, innerHeight);
-      const [first, second] = swirlLayers(view, ease, innerWidth, innerHeight);
-      gl.uniform2f(uniform('frame'), innerWidth / vmax, innerHeight / vmax);
+      const vmax = Math.max(1, boxWidth, boxHeight);
+      const [first, second] = swirlLayers(view, ease, boxWidth, boxHeight);
+      gl.uniform2f(uniform('frame'), boxWidth / vmax, boxHeight / vmax);
       gl.uniform4f(uniform('centers'), first.x, first.y, second.x, second.y);
       gl.uniform2f(uniform('angles'), first.angle, second.angle);
       gl.uniform1f(uniform('size'), view.size);

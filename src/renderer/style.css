@@ -54,6 +54,12 @@
                                     cover is (none over the blurred default, 0.6 over a sharp one); 0 to 1 sets it */
   --lyrics-scrim-blur: 0px;      /* blur of the cover behind that layer, frosted glass; costs GPU every frame under a moving cover */
   --lyrics-scrim-edge: 12%;      /* how far in from each side of the lyrics area it fades in */
+  --lyrics-background: none;     /* behind the lyrics area alone, over the window's background: none, #rrggbb, #rrggbbaa (a veil),
+                                    cover (over --bg) or cover@0.6 (over the window); stands in for the scrim. The cover's look is
+                                    the window's --art-*, --flow-* and --swirl-*, each overridden by a --lyrics-art-*, --lyrics-flow-*
+                                    or --lyrics-swirl-* of the same name (--lyrics-art-blur: 0 and --lyrics-art-size: 512, a sharp one) */
+  --lyrics-background-edge: 0%;  /* how far in from each side it fades in: 0% a hard edge */
+  --lyrics-background-radius: 0px;
   --lyrics-scale: 1;             /* size of the lyric text, over what the area's width gives it */
   --lyrics-color: auto;          /* the current line and the words sung (past lines too, fainter): auto (light or dark by what is
                                     behind) or #rrggbb, kept whatever its contrast; the shadow grows as that contrast falls */
@@ -127,6 +133,31 @@ html, body {
 }
 html:not(.scrim) #lyrics-area::before { display: none; }
 html.scrim-blur #lyrics-area::before { backdrop-filter: blur(var(--lyrics-scrim-blur)); }
+/* --lyrics-background: a veil (--lyrics-veil, set by main.ts) or the lyrics' own cover layer, edged and rounded */
+#lyrics-backdrop {
+  position: absolute;
+  inset: 0;
+  display: none;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--lyrics-background-radius);
+  background: var(--lyrics-veil, transparent);
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--lyrics-background-edge), #000 calc(100% - var(--lyrics-background-edge)), transparent),
+    linear-gradient(to bottom, transparent, #000 var(--lyrics-background-edge), #000 calc(100% - var(--lyrics-background-edge)), transparent);
+  mask-composite: intersect;
+  transition: background var(--art-fade) ease;
+}
+html.lyrics-backdrop #lyrics-backdrop { display: block; }
+#lyrics-art {
+  position: absolute;
+  inset: 0;
+  --art-span: 100cqmax;
+  --layer-width: 100cqw;
+  --layer-height: 100cqh;
+}
+/* cover: opaque, over the page's own color, as a window's cover is */
+#lyrics-art.opaque { background: var(--bg); }
 #lyrics-area #viewport { pointer-events: auto; }
 html.overlay #lyrics-area #viewport { pointer-events: none; }
 #now-area { z-index: 2; }
@@ -221,28 +252,35 @@ html.overlay #seek { pointer-events: none; cursor: default; }
 #seek-fill { height: calc(3px * var(--now-scale)); background: currentColor; transform-origin: left center; transform: scaleX(0); }
 #times { display: flex; justify-content: space-between; margin-top: 1px; opacity: 0.8; }
 
-/* The cover: a tiny blurred canvas stretched over the window, so the blur costs nothing per frame, and any
-   animation only moves a composited layer (rotate, scale) */
-#art {
-  position: fixed;
-  inset: 0;
+/* The cover: a tiny blurred canvas stretched over its layer, so the blur costs nothing per frame, and any
+   animation only moves a composited layer (rotate, scale). Two layers draw it: #art over the window, and #lyrics-art
+   behind the lyrics alone (--lyrics-background: cover), each sized by its own box: --art-span is the layer's longer
+   side, --layer-width and --layer-height its sides (the window's, or the lyrics area's, a size container). */
+.art-layer {
   overflow: hidden;
   pointer-events: none;
   opacity: var(--art-layer-opacity, 1);
 }
-#art::after {
+#art {
+  position: fixed;
+  inset: 0;
+  --art-span: 100vmax;
+  --layer-width: 100vw;
+  --layer-height: 100vh;
+}
+.art-layer::after {
   content: '';
   position: absolute;
   inset: 0;
   background: rgba(0, 0, 0, var(--art-dim));
   transition: background var(--art-fade) ease;
 }
-#art canvas {
+.art-layer canvas {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: calc(var(--art-scale) * 100vmax);
-  height: calc(var(--art-scale) * 100vmax);
+  width: calc(var(--art-scale) * var(--art-span));
+  height: calc(var(--art-scale) * var(--art-span));
   translate: -50% -50%;
   opacity: 0;
   filter: saturate(var(--art-saturation));
@@ -250,8 +288,8 @@ html.overlay #seek { pointer-events: none; cursor: default; }
   animation: var(--art-animation) var(--art-duration) var(--art-timing) var(--art-delay) var(--art-iteration) var(--art-direction);
   will-change: transform, opacity;
 }
-#art canvas.shown { opacity: var(--art-opacity); }
-#art canvas.flow {
+.art-layer canvas.shown { opacity: var(--art-opacity); }
+.art-layer canvas.flow {
   left: 0;
   top: 0;
   width: 100%;
@@ -261,9 +299,9 @@ html.overlay #seek { pointer-events: none; cursor: default; }
   animation: none;
   will-change: opacity;
 }
-html.flow #art canvas:not(.flow) { display: none; }
-html.flow.art #art canvas.flow { opacity: var(--art-opacity); }
-html:not(.art) #art::after { display: none; }
+.art-layer.flow canvas:not(.flow) { display: none; }
+.art-layer.flow.art canvas.flow { opacity: var(--art-opacity); }
+.art-layer:not(.art)::after { display: none; }
 
 /* --art-fit: contain: the image itself in the box main.ts places, kept whole, faded in over the last */
 #art-whole { position: fixed; pointer-events: none; display: none; }
@@ -284,22 +322,22 @@ html.whole-cover.art #art-whole { display: block; }
 
 /* sleeve-art-swirl-css: Sunamu's background as Sunamu draws it, to compare with sleeve-art-swirl. Costly: two blurred
    layers twice the screen's size, filtered and blended every frame. */
-#art .swirl {
+.art-layer .swirl {
   display: none;
   position: absolute;
-  top: -12.5vh;
-  left: -12.5vw;
-  width: 125vw;
-  height: 125vh;
+  top: calc(var(--layer-height) * -0.125);
+  left: calc(var(--layer-width) * -0.125);
+  width: calc(var(--layer-width) * 1.25);
+  height: calc(var(--layer-height) * 1.25);
   isolation: isolate;
   opacity: var(--art-opacity);
 }
-html.swirl-css.art #art .swirl { display: block; }
-html.swirl-css #art canvas { display: none; }
-#art .swirl > div {
+.art-layer.swirl-css.art .swirl { display: block; }
+.art-layer.swirl-css canvas { display: none; }
+.art-layer .swirl > div {
   position: absolute;
-  width: calc(var(--swirl-size) * 100vmax);
-  height: calc(var(--swirl-size) * 100vmax);
+  width: calc(var(--swirl-size) * var(--art-span));
+  height: calc(var(--swirl-size) * var(--art-span));
   background: var(--cover-art-url) center / cover no-repeat;
   /* --swirl-tint-color is worked out from --swirl-tint; transparent multiplies to nothing */
   background-color: var(--swirl-tint-color, transparent);
@@ -309,8 +347,8 @@ html.swirl-css #art canvas { display: none; }
   animation: sleeve-art-swirl calc(var(--swirl-period) * 1s) var(--swirl-timing) infinite;
   transition: background-image var(--art-fade) ease;
 }
-#art .swirl > div:first-child { top: 0; left: 0; }
-#art .swirl > div:last-child { right: 0; bottom: 0; animation-direction: reverse; animation-delay: calc(var(--swirl-delay) * 1s); }
+.art-layer .swirl > div:first-child { top: 0; left: 0; }
+.art-layer .swirl > div:last-child { right: 0; bottom: 0; animation-direction: reverse; animation-delay: calc(var(--swirl-delay) * 1s); }
 
 @keyframes sleeve-art-drift {
   0% { transform: rotate(0deg) scale(1); }

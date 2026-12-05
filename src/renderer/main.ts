@@ -4,7 +4,7 @@ import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
-import { describeReport, parseBackground, type PageBackground, type ReportReply } from '../protocol/messages.ts';
+import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply } from '../protocol/messages.ts';
 import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, status, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
@@ -38,6 +38,8 @@ const candidateList = element<HTMLOListElement>('candidates');
 const help = element<HTMLElement>('help');
 const toast = element<HTMLDivElement>('toast');
 const art = element<HTMLDivElement>('art');
+const lyricsBackdrop = element<HTMLDivElement>('lyrics-backdrop');
+const lyricsArtBox = element<HTMLDivElement>('lyrics-art');
 const artWhole = element<HTMLDivElement>('art-whole');
 
 // ?mode=overlay: drawn over the wallpaper by the Electron shell, with nothing but the lyrics
@@ -60,12 +62,13 @@ window.sleeveShell?.onColors(value => {
   applyTheme();
 });
 
-// The cover behind the lyrics
+// The cover behind the lyrics, in two places: the window's (#art, under everything) and, with --lyrics-background
+// cover, the lyrics area's own (#lyrics-art, since 0.57.0). Each is a CoverLayer, and one only draws, and only makes its
+// canvases and WebGL context, while its place shows a cover: a page with the cover in one place costs one layer.
 
 // --art-size: the side the cover is drawn at, for the still layer and the shader's texture; its colors are always
 // read from a 64 px copy, so the text's colors stay as cheap as they were
 const COLOR_SAMPLE_SIZE = 64;
-const artSize = () => Math.round(Math.min(1024, Math.max(16, number('--art-size', 64))));
 let artKey: string | null | undefined = undefined;
 
 const setting = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -76,14 +79,244 @@ const number = (name: string, fallback: number) => {
 // What fills the window (?background=, sleeve ctl display --background, --background in the stylesheet); null: the mode's
 // default, nothing on the overlay and the cover in a window
 let background: PageBackground | null = null;
-let coverColorsShown: OverlayColors | null = null;
-// How busy the cover shown is (coverDetail), for the scrim behind the lyrics
-let coverDetailShown = 0;
+// What lies behind the lyrics area alone (?lyrics-background=, --lyrics-background); null or transparent: nothing
+let lyricsBackground: PageBackground | null = null;
+const lyricsBackdropOn = () => !!lyricsBackground && lyricsBackground.kind !== 'transparent';
 const artWanted = () => (background ? background.kind === 'cover' : !overlay && setting('--art-background') !== 'off');
+
+// --art-animation: sleeve-art-flow or sleeve-art-swirl (the shader), and their settings read about once a second, so
+// an edit to the stylesheet shows without a reload. The WebGL context is only made once it is wanted.
+// sleeve-art-swirl-css is the same swirl as Sunamu draws it, CSS filters and blend modes, kept to compare the two.
+const SETTINGS_READ_MS = 1000;
+let settingsReadAt = -Infinity;
+const SHADER_LOOKS: Record<string, FlowMode> = { 'sleeve-art-flow': 'flow', 'sleeve-art-swirl': 'swirl' };
+
+// A cover layer: the cover drawn small and blurred (or by the shader), the dim over it, and what the text needs from it
+class CoverLayer {
+  // The cover's colors as shown (coverColors), and how busy it is (coverDetail); null and 0 without a cover
+  colors: OverlayColors | null = null;
+  detail = 0;
+  private flow: CoverFlow | null = null;
+  private flowOn = false;
+  private flowMode: FlowMode = 'flow';
+  private swirlEase: (progress: number) => number = progress => progress;
+  private latestCover: HTMLCanvasElement | null = null;
+  private flowTarget: FlowSettings | null = null;
+  private flowView: FlowView | null = null;
+  private swirlBox: HTMLDivElement | null = null;
+  // The cover's dark vibrant color (darkVibrant), worked out when it is drawn
+  private coverTint: string | null = null;
+  // The cover's color sample and the page's base color, kept so the colors behind the text can follow the tint
+  private coverSample: { pixels: ArrayLike<number>; base: [number, number, number] } | null = null;
+  // The tint the colors were last worked out for (undefined: not yet), so they are worked out again only on a change
+  private tintShown: string | null | undefined = undefined;
+  // What the cover was drawn with (--art-size, --art-blur): an edit to either draws it again (lookChanged)
+  private drawn = '';
+
+  // The layer's element, whose own settings it reads; whether its place shows a cover; whether its classes (art, flow,
+  // swirl-css) also go on the page's root, as the window's always have; what to do when its colors change
+  readonly box: HTMLElement;
+  readonly wanted: () => boolean;
+  private readonly root: boolean;
+  private readonly changed: () => void;
+
+  constructor(box: HTMLElement, wanted: () => boolean, root: boolean, changed: () => void) {
+    this.box = box;
+    this.wanted = wanted;
+    this.root = root;
+    this.changed = changed;
+  }
+
+  setting(name: string): string {
+    return getComputedStyle(this.box).getPropertyValue(name).trim();
+  }
+
+  number(name: string, fallback: number): number {
+    const value = Number.parseFloat(this.setting(name));
+    return Number.isFinite(value) ? value : fallback;
+  }
+
+  get shown(): boolean {
+    return this.box.classList.contains('art');
+  }
+
+  fadeMs(): number {
+    return this.number('--art-fade', 900) * (this.setting('--art-fade').endsWith('ms') ? 1 : 1000);
+  }
+
+  private size(): number {
+    return Math.round(Math.min(1024, Math.max(16, this.number('--art-size', 64))));
+  }
+
+  private look(): string {
+    return `${this.size()} ${this.number('--art-blur', 6)}`;
+  }
+
+  private mark(name: string, on: boolean): void {
+    this.box.classList.toggle(name, on);
+    if (this.root) document.documentElement.classList.toggle(name, on);
+  }
+
+  // Fades the layers out and away; the newest stays when keep is given
+  fade(keep: HTMLElement | null = null, layers: Iterable<HTMLElement> = this.box.querySelectorAll<HTMLCanvasElement>('canvas:not(.flow)')): void {
+    const fadeMs = this.fadeMs();
+    for (const layer of layers) {
+      if (layer === keep) continue;
+      layer.classList.remove('shown');
+      window.setTimeout(() => layer.remove(), fadeMs + 100);
+    }
+  }
+
+  clear(): void {
+    const had = this.shown || this.colors !== null;
+    this.fade();
+    this.box.style.removeProperty('--cover-art-url');
+    this.drawn = '';
+    this.latestCover = null;
+    this.flow?.forgetCover();
+    this.mark('art', false);
+    this.colors = null;
+    this.detail = 0;
+    this.coverTint = null;
+    this.coverSample = null;
+    this.tintShown = undefined;
+    this.applyTint();
+    if (had) this.changed();
+  }
+
+  // Whether an edit to --art-size or --art-blur asks for the cover to be drawn again
+  lookChanged(): boolean {
+    if (!this.drawn || this.look() === this.drawn) return false;
+    this.drawn = '';
+    return true;
+  }
+
+  // The cover drawn at --art-size and blurred (cropped to a square), faded in over the last, and its colors for the text
+  show(image: HTMLImageElement): void {
+    const size = this.size();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const blur = this.number('--art-blur', 6);
+    this.drawn = this.look();
+    // Drawn a little past the edges, so the blur does not fade them to transparent
+    const margin = blur * 2;
+    context.filter = blur > 0 ? `blur(${blur}px)` : 'none';
+    context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, -margin, -margin, size + 2 * margin, size + 2 * margin);
+    // sleeve-art-swirl-css draws the whole image itself, as Sunamu does
+    this.box.style.setProperty('--cover-art-url', `url("${image.src.replaceAll('"', '%22')}")`);
+    this.box.append(canvas);
+    requestAnimationFrame(() => canvas.classList.add('shown'));
+    this.fade(canvas);
+    this.mark('art', true);
+    this.latestCover = canvas;
+    if (this.flowOn) this.flow?.setCover(canvas, performance.now(), this.fadeMs());
+    const base = parseHex(this.setting('--bg')) ?? [15, 18, 24];
+    const sample = document.createElement('canvas');
+    sample.width = sample.height = COLOR_SAMPLE_SIZE;
+    const sampleContext = sample.getContext('2d', { willReadFrequently: true });
+    sampleContext?.drawImage(canvas, 0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE);
+    const detail = document.createElement('canvas');
+    detail.width = detail.height = DETAIL_SAMPLE_SIZE;
+    const detailContext = detail.getContext('2d', { willReadFrequently: true });
+    detailContext?.drawImage(canvas, 0, 0, DETAIL_SAMPLE_SIZE, DETAIL_SAMPLE_SIZE);
+    this.detail = coverDetail(detailContext?.getImageData(0, 0, DETAIL_SAMPLE_SIZE, DETAIL_SAMPLE_SIZE).data ?? [], DETAIL_SAMPLE_SIZE);
+    const samplePixels = sampleContext?.getImageData(0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE).data ?? [];
+    this.coverSample = { pixels: samplePixels, base };
+    this.coverTint = darkVibrant(samplePixels);
+    this.tintShown = undefined;
+    this.applyTint();
+  }
+
+  // --swirl-tint as the color both swirls multiply their copies with: cover for the hue of the cover's dark vibrant at full
+  // strength (fullTint, since 0.52.0), a #rrggbb color as given; none (or anything else) for no tint. The CSS swirl reads
+  // it from --swirl-tint-color, the shader's from the flow (since 0.51.0)
+  applyTint(): void {
+    const value = this.setting('--swirl-tint');
+    const color = value === 'cover' ? (this.coverTint ? fullTint(this.coverTint) : null) : /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+    if (color) this.box.style.setProperty('--swirl-tint-color', color);
+    else this.box.style.removeProperty('--swirl-tint-color');
+    this.flow?.setTint(color ? parseHex(color) : null);
+    // The text's colors from the cover as it shows, tinted: a strong tint can turn a light cover dark or a dark one bright
+    const tinting = color && /^sleeve-art-swirl/.test(this.setting('--art-animation').split(',')[0].trim()) ? color : null;
+    if (!this.coverSample || tinting === this.tintShown) return;
+    this.tintShown = tinting;
+    const pixels = tinting ? tintPixels(this.coverSample.pixels, tinting) : this.coverSample.pixels;
+    this.colors = coverColors(pixels, { opacity: this.number('--art-opacity', 0.6), dim: this.number('--art-dim', 0.45), base: this.coverSample.base });
+    this.changed();
+  }
+
+  readFlow(now: number): void {
+    const look = this.setting('--art-animation').split(',')[0].trim();
+    const wanted = this.wanted();
+    const mode = wanted ? SHADER_LOOKS[look] : undefined;
+    if (mode) this.flow ??= new CoverFlow(this.box);
+    const on = !!mode && !!this.flow?.available;
+    if (on && !this.flowOn && this.latestCover) this.flow!.setCover(this.latestCover, now, 0);
+    this.flowOn = on;
+    this.flowMode = mode ?? 'flow';
+    this.swirlEase = timingFunction(this.setting('--swirl-timing') || 'ease-in-out');
+    this.mark('flow', on);
+    this.flowTarget = on ? flowSettings(name => this.setting(name)) : null;
+    if (this.flowTarget) this.flowView ??= { ...this.flowTarget, phase: 0, turn: 0 };
+    const swirlCss = wanted && look === 'sleeve-art-swirl-css';
+    if (swirlCss && !this.swirlBox) {
+      this.swirlBox = document.createElement('div');
+      this.swirlBox.className = 'swirl';
+      this.swirlBox.append(document.createElement('div'), document.createElement('div'));
+      this.box.prepend(this.swirlBox);
+    }
+    this.mark('swirl-css', swirlCss);
+    this.applyTint();
+  }
+
+  updateFlow(now: number, dt: number): void {
+    if (!this.flowOn || !this.flowTarget || !this.flowView || !this.shown) return;
+    this.flowView = flowStep(this.flowView, this.flowTarget, dt);
+    this.flow!.draw(now, this.flowView, this.flowMode, this.swirlEase);
+  }
+}
+
+const windowArt = new CoverLayer(art, artWanted, true, () => applyTheme());
+// Behind the lyrics alone, while they show (not with --lyrics-area none)
+const lyricsArt = new CoverLayer(lyricsArtBox, () => lyricsBackground?.kind === 'cover' && !!display && lyricsShown(display), false, () => applyTheme());
+
+// The lyrics layer's look: each --lyrics-art-*, --lyrics-flow-* or --lyrics-swirl-* set stands for the window's name on
+// it, the rest it takes from the window's (so --lyrics-art-blur: 0 with --lyrics-art-size: 512 is a sharp cover there,
+// over a blurred one in the window)
+const LAYER_SETTINGS = [
+  '--art-animation', '--art-duration', '--art-timing', '--art-delay', '--art-iteration', '--art-direction', '--art-scale', '--art-opacity',
+  '--art-dim', '--art-saturation', '--art-size', '--art-blur', '--art-fade',
+  '--flow-speed', '--flow-amount', '--flow-detail', '--flow-zoom', '--flow-resolution', '--flow-fps',
+  '--swirl-period', '--swirl-delay', '--swirl-size', '--swirl-brightness', '--swirl-timing', '--swirl-blur', '--swirl-tint'
+];
+let lyricsLookShown = '';
+function applyLyricsLook(): void {
+  const look: Record<string, string> = {};
+  for (const name of LAYER_SETTINGS) {
+    const value = setting(`--lyrics-${name.slice(2)}`);
+    if (value) look[name] = value;
+  }
+  // cover@0.6: the layer fades whole, cover and dim together, as the window's does
+  const alpha = lyricsBackground?.kind === 'cover' ? lyricsBackground.alpha : null;
+  if (alpha !== null) {
+    look['--art-layer-opacity'] = String(alpha);
+    look['--art-opacity'] = '1';
+  }
+  const shown = JSON.stringify(look);
+  if (shown === lyricsLookShown) return;
+  const before: Record<string, string> = lyricsLookShown ? JSON.parse(lyricsLookShown) : {};
+  lyricsLookShown = shown;
+  for (const name of Object.keys(before)) if (!(name in look)) lyricsArtBox.style.removeProperty(name);
+  for (const [name, value] of Object.entries(look)) lyricsArtBox.style.setProperty(name, value);
+}
 
 // The text's colors for what it stands on, and the colors a page fixes for it (--lyrics-color, --lyrics-color-coming).
 // A fixed color needs a theme even where nothing is known of what is behind (a window's plain --bg, the overlay
-// before backdrop's colors): it is worked out against --bg then.
+// before backdrop's colors): it is worked out against --bg then. With a lyrics background the lyrics get colors of their
+// own, for it over the window's (on #lyrics-area, over the root's), and the panel keeps the window's.
 const fixedColor = (name: string) => {
   const value = setting(name);
   return /^#[0-9a-f]{6}$/i.test(value) ? value : null;
@@ -91,18 +324,33 @@ const fixedColor = (name: string) => {
 function applyTheme(): void {
   const fixed = { text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming') };
   const anyFixed = !!(fixed.text || fixed.coming);
-  const colors = pageTheme(background, coverColorsShown, colorsBehind) ?? (anyFixed ? { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] } : null);
-  document.documentElement.classList.toggle('themed', anyFixed);
-  setTheme(colors ? themeVariables(textTheme(colors, coverColorsShown ? coverDetailShown : 0, fixed)) : null);
+  const backdrop = lyricsBackdropOn();
+  const plain: OverlayColors = { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] };
+  const windowColors = pageTheme(background, windowArt.colors, colorsBehind);
+  const colors = windowColors ?? (anyFixed ? plain : null);
+  document.documentElement.classList.toggle('themed', anyFixed || backdrop);
+  setTheme(document.documentElement, colors ? themeVariables(textTheme(colors, windowArt.colors ? windowArt.detail : 0, fixed)) : null);
+  let lyricsVariables: Record<string, string> | null = null;
+  if (backdrop) {
+    const under = windowColors ?? plain;
+    const behindLyrics = lyricsBackground!;
+    // A veil lets through as much of the window's detail as it is see-through
+    const detail = behindLyrics.kind === 'cover' ? lyricsArt.detail : (windowArt.colors ? windowArt.detail : 0) * (behindLyrics.kind === 'color' ? 1 - behindLyrics.alpha : 1);
+    const lyricsColors = pageTheme(behindLyrics, behindLyrics.kind === 'cover' ? lyricsArt.colors : null, under) ?? under;
+    lyricsVariables = themeVariables(textTheme(lyricsColors, detail, fixed));
+  }
+  setTheme(lyricsArea, lyricsVariables);
   applyScrim();
 }
 
-// The scrim behind the lyrics: only over a cover, as strong as --lyrics-scrim says (auto: as the cover is busy)
-// --lyrics-scrim-blur is put on only when set, since even blur(0) costs a layer of its own
+// The scrim behind the lyrics: only over the window's cover, as strong as --lyrics-scrim says (auto: as the cover is
+// busy), and never under a lyrics background, which stands in for it. --lyrics-scrim-blur is put on only when set, since
+// even blur(0) costs a layer of its own
 let scrimShown = '';
 function applyScrim(): void {
-  const alpha = coverColorsShown ? scrimAlpha(setting('--lyrics-scrim'), coverDetailShown) : 0;
-  const blurred = !!coverColorsShown && number('--lyrics-scrim-blur', 0) > 0;
+  const over = !!windowArt.colors && !lyricsBackdropOn();
+  const alpha = over ? scrimAlpha(setting('--lyrics-scrim'), windowArt.detail) : 0;
+  const blurred = over && number('--lyrics-scrim-blur', 0) > 0;
   const shown = `${alpha} ${blurred}`;
   if (shown === scrimShown) return;
   scrimShown = shown;
@@ -123,12 +371,26 @@ function applyBackground(text: string | null): void {
   if (background?.kind === 'color') root.style.setProperty('--page-background', pageColor(background.color, background.alpha));
   if (background?.kind === 'cover' && background.alpha !== null) {
     // The layer fades whole, cover and dim together, so the colors under the text can be worked out from the cover as shown
-    root.style.setProperty('--art-layer-opacity', String(background.alpha));
-    root.style.setProperty('--art-opacity', '1');
+    art.style.setProperty('--art-layer-opacity', String(background.alpha));
+    art.style.setProperty('--art-opacity', '1');
   } else {
-    root.style.removeProperty('--art-layer-opacity');
-    root.style.removeProperty('--art-opacity');
+    art.style.removeProperty('--art-layer-opacity');
+    art.style.removeProperty('--art-opacity');
   }
+  artKey = undefined;
+  applyTheme();
+}
+
+// The lyrics background: a veil in the backdrop's own color, or the lyrics layer's cover (opaque over --bg, or at an alpha
+// over the window), edged by --lyrics-background-edge and rounded by --lyrics-background-radius in the stylesheet
+function applyLyricsBackground(text: string | null): void {
+  lyricsBackground = text ? parseLyricsBackground(text) : null;
+  const shown = lyricsBackdropOn() ? lyricsBackground : null;
+  document.documentElement.classList.toggle('lyrics-backdrop', !!shown);
+  if (shown?.kind === 'color') lyricsBackdrop.style.setProperty('--lyrics-veil', pageColor(shown.color, shown.alpha));
+  else lyricsBackdrop.style.removeProperty('--lyrics-veil');
+  lyricsArtBox.classList.toggle('opaque', shown?.kind === 'cover' && shown.alpha === null);
+  applyLyricsLook();
   artKey = undefined;
   applyTheme();
 }
@@ -139,185 +401,52 @@ const pageColor = (color: string, alpha: number) => {
 };
 
 // Written only on a change, since the theme is worked out again with the other settings about once a second
-let themeShown = '';
-function setTheme(variables: Record<string, string> | null): void {
+const themesShown = new Map<HTMLElement, string>();
+function setTheme(element: HTMLElement, variables: Record<string, string> | null): void {
   const shown = JSON.stringify(variables);
-  if (shown === themeShown) return;
-  themeShown = shown;
+  if (themesShown.get(element) === shown) return;
+  themesShown.set(element, shown);
   const names = ['--overlay-text', '--overlay-coming', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha'];
   for (const name of names) {
-    if (variables?.[name]) document.documentElement.style.setProperty(name, variables[name]);
-    else document.documentElement.style.removeProperty(name);
+    if (variables?.[name]) element.style.setProperty(name, variables[name]);
+    else element.style.removeProperty(name);
   }
 }
 
-const artFadeMs = () => number('--art-fade', 900) * (setting('--art-fade').endsWith('ms') ? 1 : 1000);
-
-// Fades the layers out and away; the newest stays when keep is given
-function fadeArt(keep: HTMLElement | null = null, layers: Iterable<HTMLElement> = art.querySelectorAll<HTMLCanvasElement>('canvas:not(.flow)')): void {
-  const fadeMs = artFadeMs();
-  for (const layer of layers) {
-    if (layer === keep) continue;
-    layer.classList.remove('shown');
-    window.setTimeout(() => layer.remove(), fadeMs + 100);
-  }
-}
-
-function clearArt(): void {
-  fadeArt();
-  fadeArt(null, artWhole.querySelectorAll('img'));
-  art.style.removeProperty('--cover-art-url');
-  artDrawn = '';
-  latestCover = null;
-  flow?.forgetCover();
-  document.documentElement.classList.remove('art');
-  coverColorsShown = null;
-  coverDetailShown = 0;
-  coverTint = null;
-  coverSample = null;
-  tintShown = undefined;
-  applyTint();
-  applyTheme();
-}
-
-// What the cover was drawn with (--art-size, --art-blur), read with the other settings: an edit to either, in the
-// stylesheet or by a display's style, draws it again rather than waiting for the next track
-let artDrawn = '';
-const artLook = () => `${artSize()} ${number('--art-blur', 6)}`;
-
-function redrawArtOnChange(): void {
-  if (artDrawn && artLook() !== artDrawn) {
-    artDrawn = '';
-    artKey = undefined;
-  }
-}
-
-// The cover drawn at --art-size and blurred (cropped to a square), faded in over the last, and the text colored for it
-function showArt(image: HTMLImageElement): void {
-  const size = artSize();
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const side = Math.min(image.naturalWidth, image.naturalHeight);
-  const blur = number('--art-blur', 6);
-  artDrawn = artLook();
-  // Drawn a little past the edges, so the blur does not fade them to transparent
-  const margin = blur * 2;
-  context.filter = blur > 0 ? `blur(${blur}px)` : 'none';
-  context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, -margin, -margin, size + 2 * margin, size + 2 * margin);
-  // sleeve-art-swirl-css draws the whole image itself, as Sunamu does
-  art.style.setProperty('--cover-art-url', `url("${image.src.replaceAll('"', '%22')}")`);
-  // --art-fit: contain shows the image itself, whole and sharp, faded in over the last
+// --art-fit: contain shows the image itself, whole and sharp, faded in over the last; only with the window's cover
+function showWhole(image: HTMLImageElement): void {
   const whole = new Image();
   whole.alt = '';
   whole.src = image.src;
   artWhole.append(whole);
   requestAnimationFrame(() => whole.classList.add('shown'));
-  fadeArt(whole, artWhole.querySelectorAll('img'));
-  art.append(canvas);
-  requestAnimationFrame(() => canvas.classList.add('shown'));
-  fadeArt(canvas);
-  document.documentElement.classList.add('art');
-  latestCover = canvas;
-  if (flowOn) flow?.setCover(canvas, performance.now(), artFadeMs());
-  const base = parseHex(setting('--bg')) ?? [15, 18, 24];
-  const sample = document.createElement('canvas');
-  sample.width = sample.height = COLOR_SAMPLE_SIZE;
-  const sampleContext = sample.getContext('2d', { willReadFrequently: true });
-  sampleContext?.drawImage(canvas, 0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE);
-  const detail = document.createElement('canvas');
-  detail.width = detail.height = DETAIL_SAMPLE_SIZE;
-  const detailContext = detail.getContext('2d', { willReadFrequently: true });
-  detailContext?.drawImage(canvas, 0, 0, DETAIL_SAMPLE_SIZE, DETAIL_SAMPLE_SIZE);
-  coverDetailShown = coverDetail(detailContext?.getImageData(0, 0, DETAIL_SAMPLE_SIZE, DETAIL_SAMPLE_SIZE).data ?? [], DETAIL_SAMPLE_SIZE);
-  const samplePixels = sampleContext?.getImageData(0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE).data ?? [];
-  coverSample = { pixels: samplePixels, base };
-  coverTint = darkVibrant(samplePixels);
-  tintShown = undefined;
-  applyTint();
-  applyTheme();
+  windowArt.fade(whole, artWhole.querySelectorAll('img'));
 }
 
+const clearWhole = () => windowArt.fade(null, artWhole.querySelectorAll('img'));
+
+// The track's cover, loaded once for every layer whose place shows one; the others are cleared
 function updateArt(state: NowState): void {
   const key = state.playback?.track?.key ?? null;
   if (key === artKey) return;
   artKey = key;
-  if (!key || !artWanted()) return clearArt();
+  const layers = [windowArt, lyricsArt];
+  const showing = key ? layers.filter(layer => layer.wanted()) : [];
+  for (const layer of layers) if (!showing.includes(layer)) layer.clear();
+  if (!showing.includes(windowArt)) clearWhole();
+  if (!key || !showing.length) return;
   const image = new Image();
-  image.onload = () => { if (artKey === key) showArt(image); };
-  image.onerror = () => { if (artKey === key) clearArt(); };
+  image.onload = () => {
+    if (artKey !== key) return;
+    for (const layer of showing) layer.show(image);
+    if (showing.includes(windowArt)) showWhole(image);
+  };
+  image.onerror = () => {
+    if (artKey !== key) return;
+    for (const layer of showing) layer.clear();
+    clearWhole();
+  };
   image.src = `/art/current?key=${encodeURIComponent(key)}`;
-}
-
-// --art-animation: sleeve-art-flow or sleeve-art-swirl (the shader), and their settings read about once a second, so
-// an edit to the stylesheet shows without a reload. The WebGL context is only made once it is wanted.
-// sleeve-art-swirl-css is the same swirl as Sunamu draws it, CSS filters and blend modes, kept to compare the two.
-
-const SETTINGS_READ_MS = 1000;
-let flow: CoverFlow | null = null;
-let flowOn = false;
-let flowMode: FlowMode = 'flow';
-let swirlEase: (progress: number) => number = progress => progress;
-let latestCover: HTMLCanvasElement | null = null;
-let flowTarget: FlowSettings | null = null;
-let flowView: FlowView | null = null;
-let settingsReadAt = -Infinity;
-
-const SHADER_LOOKS: Record<string, FlowMode> = { 'sleeve-art-flow': 'flow', 'sleeve-art-swirl': 'swirl' };
-let swirlBox: HTMLDivElement | null = null;
-// The cover's dark vibrant color (darkVibrant), worked out when it is drawn
-let coverTint: string | null = null;
-// The cover's color sample and the page's base color, kept so the colors behind the text can follow the tint
-let coverSample: { pixels: ArrayLike<number>; base: [number, number, number] } | null = null;
-// The tint the text colors were last worked out for (undefined: not yet), so they are worked out again only on a change
-let tintShown: string | null | undefined = undefined;
-
-// --swirl-tint as the color both swirls multiply their copies with: cover for the hue of the cover's dark vibrant at full
-// strength (fullTint, since 0.52.0), a #rrggbb color as given; none (or anything else) for no tint. The CSS swirl reads
-// it from --swirl-tint-color, the shader's from the flow (since 0.51.0)
-function applyTint(): void {
-  const value = setting('--swirl-tint');
-  const color = value === 'cover' ? (coverTint ? fullTint(coverTint) : null) : /^#[0-9a-f]{6}$/i.test(value) ? value : null;
-  if (color) art.style.setProperty('--swirl-tint-color', color);
-  else art.style.removeProperty('--swirl-tint-color');
-  flow?.setTint(color ? parseHex(color) : null);
-  // The text's colors from the cover as it shows, tinted: a strong tint can turn a light cover dark or a dark one bright
-  const tinting = color && /^sleeve-art-swirl/.test(setting('--art-animation').split(',')[0].trim()) ? color : null;
-  if (!coverSample || tinting === tintShown) return;
-  tintShown = tinting;
-  const pixels = tinting ? tintPixels(coverSample.pixels, tinting) : coverSample.pixels;
-  coverColorsShown = coverColors(pixels, { opacity: number('--art-opacity', 0.6), dim: number('--art-dim', 0.45), base: coverSample.base });
-  applyTheme();
-}
-
-function readFlow(now: number): void {
-  const look = setting('--art-animation').split(',')[0].trim();
-  const mode = artWanted() ? SHADER_LOOKS[look] : undefined;
-  if (mode) flow ??= new CoverFlow(art);
-  const on = !!mode && !!flow?.available;
-  if (on && !flowOn && latestCover) flow!.setCover(latestCover, now, 0);
-  flowOn = on;
-  flowMode = mode ?? 'flow';
-  swirlEase = timingFunction(setting('--swirl-timing') || 'ease-in-out');
-  document.documentElement.classList.toggle('flow', on);
-  flowTarget = on ? flowSettings(setting) : null;
-  if (flowTarget) flowView ??= { ...flowTarget, phase: 0, turn: 0 };
-  const swirlCss = artWanted() && look === 'sleeve-art-swirl-css';
-  if (swirlCss && !swirlBox) {
-    swirlBox = document.createElement('div');
-    swirlBox.className = 'swirl';
-    swirlBox.append(document.createElement('div'), document.createElement('div'));
-    art.prepend(swirlBox);
-  }
-  document.documentElement.classList.toggle('swirl-css', swirlCss);
-  applyTint();
-}
-
-function updateFlow(now: number, dt: number): void {
-  if (!flowOn || !flowTarget || !flowView || !document.documentElement.classList.contains('art')) return;
-  flowView = flowStep(flowView, flowTarget, dt);
-  flow!.draw(now, flowView, flowMode, swirlEase);
 }
 
 // The now-playing panel and the lyrics' alignment, read as often as the flow's settings
@@ -326,6 +455,7 @@ const pageParams = new URLSearchParams(location.search);
 const instance = pageParams.get('instance');
 let display: DisplaySettings | null = null;
 let backgroundShown: string | null | undefined = undefined;
+let lyricsBackgroundShown: string | null | undefined = undefined;
 let displaysSeen = 0;
 let thumbnailKey: string | null | undefined = undefined;
 let shownTimes = '';
@@ -341,14 +471,20 @@ function applyStyle(rule: string): void {
 function readDisplay(): void {
   const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance));
   const rule = styleRule(next.style);
-  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.visible === display.visible && rule === styleElement.textContent) return;
+  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
   applyStyle(rule);
   if (display && !display.visible && next.visible) snap = true;
+  // The lyrics' own cover goes with them (--lyrics-area none)
+  if (display && lyricsShown(display) !== lyricsShown(next)) artKey = undefined;
   display = next;
   document.documentElement.classList.toggle('page-hidden', !next.visible);
   if (next.background !== backgroundShown) {
     backgroundShown = next.background;
     applyBackground(next.background);
+  }
+  if (next.lyricsBackground !== lyricsBackgroundShown) {
+    lyricsBackgroundShown = next.lyricsBackground;
+    applyLyricsBackground(next.lyricsBackground);
   }
   const { dataset } = document.documentElement;
   dataset.now = next.preset;
@@ -571,15 +707,20 @@ function render(now: number): void {
     settingsReadAt = now;
     displaysSeen = connection.mirror.displaysSeen;
     readDisplay();
-    readFlow(now);
-    redrawArtOnChange();
+    applyLyricsLook();
+    windowArt.readFlow(now);
+    lyricsArt.readFlow(now);
+    // Both asked, so each forgets the look it was drawn with
+    if ([windowArt.lookChanged(), lyricsArt.lookChanged()].includes(true)) artKey = undefined;
     placeWholeCover();
     // Also --lyrics-color and --lyrics-color-coming, which a display's style can change
     applyTheme();
   }
   updateArt(state);
-  updateFlow(now, dt);
+  windowArt.updateFlow(now, dt);
   // Told to hide by whatever places this page: the background goes on, and no text to work out until it shows again
+  // (nor the lyrics' own cover, hidden with them)
+  if (display!.visible) lyricsArt.updateFlow(now, dt);
   if (!display!.visible) {
     requestAnimationFrame(render);
     return;

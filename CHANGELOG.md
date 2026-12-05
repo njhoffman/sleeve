@@ -6,6 +6,23 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-04
+
+### Added
+
+- `--lyrics-background` lays a background behind the lyrics area alone, over whatever the window shows: `none`, a veil
+  (`#rrggbb`, `#rrggbbaa`), or the cover (`cover`, `cover@0.6`), edged by `--lyrics-background-edge` and rounded by
+  `--lyrics-background-radius`. Set it in the stylesheet, on `sleeve shell`, with `?lyrics-background=`, or live with
+  `sleeve ctl display --lyrics-background`. Its cover is a layer of its own, sized by the lyrics area, with the window's
+  look unless `--lyrics-art-*`, `--lyrics-flow-*` or `--lyrics-swirl-*` say otherwise, so a sharp cover can stand behind
+  the lyrics over a blurred one in the window. A cover in one place still costs one layer; a second only draws when both
+  show one. The lyrics are colored for what they stand on, the panel keeps the window's colors, and the scrim gives way.
+
+### Fixed
+
+- `npm run typecheck` checks the page's own scripts (`main.ts`, `flow.ts`) again: the renderer's settings inherited the
+  root's exclusion of them, so they were never checked.
+
 ## [0.56.0] - 2026-12-04
 
 ### Added

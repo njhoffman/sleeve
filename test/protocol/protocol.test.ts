@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
-import { describeReport, parseBackground, parseCommand, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
+import { describeReport, parseBackground, parseCommand, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
 import { fromWire, SessionMirror } from '../../src/protocol/mirror.ts';
 
 const best: ScoredCandidate = {
@@ -48,6 +48,14 @@ describe('parseCommand', () => {
       expect((parseCommand(JSON.stringify({ type: 'display', background: fill })) as { error: string }).error, String(fill)).to.include('background').and.include(String(fill));
     }
     expect(parseBackground('#10203080')).to.deep.include({ kind: 'color', color: '#102030' });
+    // Behind the lyrics alone (0.57.0): the same fills, and none
+    for (const fill of ['none', 'transparent', '#102030', '#10203099', 'cover', 'cover@0.6']) expect(parseCommand(JSON.stringify({ type: 'display', lyricsBackground: fill })), fill).to.have.property('command');
+    for (const fill of ['clear', 'cover@2', '', 5]) {
+      expect((parseCommand(JSON.stringify({ type: 'display', lyricsBackground: fill })) as { error: string }).error, String(fill)).to.include('lyricsBackground');
+    }
+    expect(parseLyricsBackground('None')).to.deep.equal({ kind: 'transparent' });
+    expect(parseLyricsBackground('cover@0.5')).to.deep.equal({ kind: 'cover', alpha: 0.5 });
+    expect(parseLyricsBackground('auto')).to.equal(null);
     expect((parseBackground('#10203080') as { alpha: number }).alpha).to.be.closeTo(0.5, 0.01);
     expect(parseBackground('cover')).to.deep.equal({ kind: 'cover', alpha: null });
     expect(parseBackground('cover@.6')).to.deep.equal({ kind: 'cover', alpha: 0.6 });

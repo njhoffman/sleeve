@@ -197,6 +197,8 @@ describe('sleeved', () => {
     client.send({ type: 'display', instance: 'one', style: { '--art-blur': '', '--swirl-period': '30' }, id: 7 });
     await until(() => displays()?.one?.style?.['--swirl-period'] === '30');
     expect(displays()?.one?.style).to.deep.equal({ '--art-size': '512', '--swirl-period': '30' });
+    client.send({ type: 'display', instance: 'one', lyricsBackground: 'cover@0.5', id: 8 });
+    await until(() => displays()?.one?.lyricsBackground === 'cover@0.5');
 
     client.send({ type: 'display', instance: 'one', reset: true, id: 4 });
     await until(() => displays()?.one === undefined);

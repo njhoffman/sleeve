@@ -325,7 +325,7 @@ build items that depend on it, listed in the later projects.
       Done in 0.51.0: a `tint` uniform (white for none) multiplies each layer's sample before brightness and saturation;
       `applyTint` hands the color to the flow as well as `--swirl-tint-color`.
 
-- [~] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
+- [x] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
       (phase 6, its lyrics submenu): the window's `--background` (a color, `auto`, `cover`, `cover@0.6`) covers the whole
       page, and the scrim (0.45.0) is only what `coverDetail` asks for. A page should be able to put a background behind
       the lyrics area only, over whatever the window shows: the cover (blurred, sharp, flow or swirl, as the window's
@@ -333,6 +333,9 @@ build items that depend on it, listed in the later projects.
       (hard, or faded like `--lyrics-scrim-edge`) and the corner radius. Settable on `sleeve shell`, live through
       `sleeve ctl display` and `?`-parameters, such as `--lyrics-background cover@0.5`, and added to the contract in
       backdrop's `docs/specs/sleeve.md`. backdrop then offers it under the lyrics slot beside the window's veil.
+      Done in 0.57.0: `--lyrics-background` (`parseLyricsBackground`), a `CoverLayer` per place in `main.ts` (`#art`,
+      `#lyrics-art`), the lyrics layer's look from `--lyrics-art-*`/`--lyrics-flow-*`/`--lyrics-swirl-*` over the window's,
+      `--lyrics-background-edge` and `-radius`; the lyrics' text theme on `#lyrics-area`.
 - [x] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
       only `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*`, so a preset cannot change the text. Allow, through
       `--style` and live: the text size (a `--lyrics-scale` like `--now-scale`), the color of the sung and the coming

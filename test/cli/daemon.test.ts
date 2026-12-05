@@ -145,6 +145,15 @@ describe('sleeve daemon', () => {
       expect(await failure(['--art-blur'])).to.equal('Invalid --style: --art-blur is not NAME=VALUE');
     });
 
+    it('lays a background behind the lyrics alone, and refuses one a page does not take', async () => {
+      await startDaemon();
+      expect(await ctlCommand('display', [], { socket, instance: 'one', lyricsBackground: 'cover@0.5' }, io)).to.equal(0);
+      expect(out.at(-1)).to.equal('Display of one changed');
+      // sleeved refuses it: status 1, and its reason on stderr
+      expect(await ctlCommand('display', [], { socket, lyricsBackground: 'auto' }, io)).to.equal(1);
+      expect(err.at(-1)).to.include('lyricsBackground').and.include('auto');
+    });
+
     it('reports the lyrics shown, says what shows now, and forgets it', async () => {
       await startDaemon();
       expect(await ctlCommand('mistimed', [], { socket }, io)).to.equal(0);

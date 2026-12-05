@@ -1,6 +1,6 @@
 import type { LyricsResult, ScoredCandidate } from '../core/types.ts';
 import type { NowState } from '../now/state.ts';
-import { isLyricsArea, LYRICS_ALIGNS, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type NowPosition, type NowPreset } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
 
 // What the renderer shows, worked out without the DOM, so it is tested in Node.
@@ -94,6 +94,8 @@ export interface DisplaySettings {
   nowArea: string | null;
   // As given; null: the default for the mode (nothing on the overlay, the cover in a window)
   background: string | null;
+  // As given; null: nothing behind the lyrics area but the window's background (and the scrim)
+  lyricsBackground: string | null;
   // Stylesheet variables over the page's stylesheet: the URL's ?style=, then a live change's, name by name
   style: StyleVariables;
   visible: boolean;
@@ -127,6 +129,7 @@ export function displaySettings(read: (name: string) => string, params: { get(na
   const urlBackground = params.get('background') === 'none' ? 'transparent' : params.get('background');
   return {
     background: fill(given.background, urlBackground, read('--background')),
+    lyricsBackground: [given.lyricsBackground, params.get('lyrics-background'), read('--lyrics-background')].map(value => value?.trim()).find(value => !!value && parseLyricsBackground(value)) ?? null,
     lyricsArea: lyricsArea(given.lyricsArea, params.get('lyrics-area'), read('--lyrics-area')),
     nowArea: area(given.nowArea, params.get('now-area'), read('--now-area')),
     preset: choose(NOW_PRESETS, overlay ? 'lyrics' : 'minimal', given.preset, params.get('now'), read('--now-preset')),

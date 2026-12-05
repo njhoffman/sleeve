@@ -33,6 +33,9 @@ describe('the shell\'s managed mode', () => {
     expect(() => parseShellArgs(['--lyrics-area', 'rubbish'])).to.throw('Invalid --lyrics-area: rubbish');
     expect(() => parseShellArgs(['--background', 'clear'])).to.throw('Invalid --background: clear');
     expect(parseShellArgs(['--background', 'cover@0.6']).background).to.equal('cover@0.6');
+    expect(parseShellArgs(['--lyrics-background', 'cover@0.5']).lyricsBackground).to.equal('cover@0.5');
+    expect(parseShellArgs([]).lyricsBackground).to.equal(null);
+    expect(() => parseShellArgs(['--lyrics-background', 'auto'])).to.throw('Invalid --lyrics-background: auto');
     expect(() => parseShellArgs(['--now-area', '0x10+0+0'])).to.throw('Invalid --now-area: 0x10+0+0');
     expect(parseShellArgs(['--lyrics-area', '33%x100%+0+0'])).to.deep.include({ lyricsArea: '33%x100%+0+0', nowArea: null });
     expect(parseShellArgs(['--lyrics-area', 'none'])).to.deep.include({ lyricsArea: 'none' });
@@ -51,6 +54,7 @@ describe('the shell\'s managed mode', () => {
     expect(Object.fromEntries(url.searchParams)).to.deep.equal({ mode: 'overlay', instance: 'DP-3 lyrics', now: 'full', 'now-position': 'top-right', 'lyrics-align': 'right', 'lyrics-area': '33%x100%+0+0' });
     const styled = new URL(rendererUrl('http://127.0.0.1:6620/', 'window', false, { style: { '--art-size': '512', '--art-blur': '0' } }));
     expect(styled.searchParams.get('style')).to.equal('--art-size:512;--art-blur:0');
+    expect(new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { lyricsBackground: 'cover@0.5' })).searchParams.get('lyrics-background')).to.equal('cover@0.5');
   });
 });
 
