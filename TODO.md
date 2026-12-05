@@ -10,19 +10,19 @@ Reviewed: 2026-12-04
 Design questions raised in the stack review of 2026-11-02. Each is a decision to settle before the
 build items that depend on it, listed in the later projects.
 
-- [x] **Overlay text contrast against the wallpaper.** (p2) [chore] In overlay mode the lyrics sit on backdrop's
+- [x] **Overlay text contrast against the wallpaper.** (p2) [chore] (done 2026-11-02 18:03) In overlay mode the lyrics sit on backdrop's
       wallpaper, not the cover. Source settled: backdrop 2.41.0 writes `{ background, main }` per overlay
       into `state.json` (average shown after dim, main colors with shares), rewritten on loads and dim
       changes; it covers the whole overlay window, so ask for a sub-region later if that is too coarse.
       Still open: which contrast measure (APCA or WCAG 2) and the fallback (shadow, outline).
       Done in 0.11.0: WCAG 2 against every color covering 10% or more; the shadow (opposite color) and the
       dim lines' opacity grow as contrast falls. The shell passes the colors to its page (`preload.cjs`).
-- [x] **Window stacking ownership.** (p2) [chore] Settled 2026-11-02 with backdrop 2.41.0: sleeve marks its overlay
+- [x] **Window stacking ownership.** (p2) [chore] (done 2026-11-02 15:41) Settled 2026-11-02 with backdrop 2.41.0: sleeve marks its overlay
       window `_BACKDROP_OVERLAY` = `below` or `above` (per overlay, changeable at runtime) and runs
       `backdrop restack` when the window maps, when the mark changes, and when backdrop's daemon pid in
       `state.json` changes. backdrop detected = a live `state.json`; otherwise sleeve stacks itself.
       Contract: Overlays in `~/git/backdrop/docs/specs/visualizer.md`.
-- [x] **Seamless, cheap background animation.** (p2) [chore] CSS keyframes restart when edited and the
+- [x] **Seamless, cheap background animation.** (p2) [chore] (done 2026-11-04 01:34) CSS keyframes restart when edited and the
       `blur(180px)` layers cost GPU all day. Prototype a WebGL shader on a downscaled cover with
       parameters interpolated over the socket, and compare its GPU use against Sunamu's CSS.
       Measured 2026-11-04 on Iris Xe in Chrome, 1245x1205, render engine time of Chrome's GPU process from fdinfo, three
@@ -30,48 +30,48 @@ build items that depend on it, listed in the later projects.
       64 px cover at quarter resolution and 30 fps 4.9%, the same at full resolution and frame rate 12.4%. The blur that
       prompted this item is Sunamu's; sleeve's default already costs next to nothing.
       Done in 0.30.0: `sleeve-art-flow`, the quarter-resolution warp, opt-in; the still cover stays the default.
-- [x] **Weak lyrics sources and first-hit selection.** (p2) [chore] Musixmatch's token is unofficial, NetEase
+- [x] **Weak lyrics sources and first-hit selection.** (p2) [chore] (done 2026-11-22 04:37) Musixmatch's token is unofficial, NetEase
       mismatches, LRCLIB is missing, and Sunamu takes the first synced hit.
       Settle the scoring rules and provider order before porting providers.
       Settled by other items: LRCLIB provider and Candidate matching (0.1.0: every candidate scored, threshold 0.6,
       alternatives kept), Port the NetEase provider (scored the same, credits stripped, Latin only), and the order
       sidecar, embedded, LRCLIB, NetEase (`DEFAULT_PROVIDERS`). Musixmatch is its own item (Look into Musixmatch again).
-- [x] **MPD protocol versus MPRIS.** (p2) [chore] MPD gives idle events, exact elapsed time and the file path
+- [x] **MPD protocol versus MPRIS.** (p2) [chore] (done 2026-11-02 16:48) MPD gives idle events, exact elapsed time and the file path
       (needed for sidecar LRC, embedded lyrics, tag IDs and cover art). Confirm MPD direct as the primary
       player and MPRIS for Spotify and the rest.
       Confirmed in 0.5.0: MPD directly, MPRIS for Spotify (any other player by name); mpd's MPRIS bridge and
       playerctld are refused so MPD is not seen twice.
-- [x] **ID3 lyrics frame: USLT or SYLT.** (p2) [chore] USLT with LRC text is read by most players but is
+- [x] **ID3 lyrics frame: USLT or SYLT.** (p2) [chore] (done 2026-11-02 19:04) USLT with LRC text is read by most players but is
       officially unsynced; SYLT is synced but poorly supported. Proposed default: USLT with LRC text,
       SYLT as an option. Check what mpd, ncmpcpp and the phone player read.
       Decided 2026-11-02: USLT with LRC text (0.14.0). MPD serves no lyrics and ncmpcpp fetches its own; the phone
       (Android) plays Spotify so far, not the library. SYLT stays a possible option (see Write SYLT too).
-- [ ] **Write SYLT too.** (p3) [feature] `sleeve tag --sylt`: a SYLT frame next to the USLT, for players that read
+- [ ] **Write SYLT too.** (p3) [feature] (added 2026-11-02) `sleeve tag --sylt`: a SYLT frame next to the USLT, for players that read
       only synced frames. musicman's contract already allows it (node-id3 keeps several). Wait for a player that needs it.
-- [x] **MPL-2.0 obligations from Sunamu.** (p3) [docs] Files ported closely from Sunamu stay MPL-2.0 with their
+- [x] **MPL-2.0 obligations from Sunamu.** (p3) [docs] (done 2026-11-04 01:18) Files ported closely from Sunamu stay MPL-2.0 with their
       notice. Decide sleeve's license and mark ported files.
       Done 2026-11-04 in 0.29.2, with the item above.
 
 ## 3. Lyrics fetching
 
-- [x] **Provider interface and lyrics model.** (p1) [feature] One model for lines, optional word timings
+- [x] **Provider interface and lyrics model.** (p1) [feature] (done 2026-11-02 15:41) One model for lines, optional word timings
       (enhanced LRC), translations, provider, and a match score; providers return candidates, not one result.
       Done in 0.1.0: `src/core/types.ts`, `Provider` in `src/core/providers/provider.ts`.
-- [x] **LRCLIB provider.** (p1) [feature] lrclib.net is free, open, keyless and returns synced LRC with
+- [x] **LRCLIB provider.** (p1) [feature] (done 2026-11-02 15:41) lrclib.net is free, open, keyless and returns synced LRC with
       duration matching; Sunamu lacks it. Make it the first provider.
       Done in 0.1.0: `/api/get` with the duration, `/api/search` as fallback, retries on 503/429.
-- [x] **Candidate matching by duration and fuzzy title/artist.** (p1) [feature] Sunamu takes the first synced
+- [x] **Candidate matching by duration and fuzzy title/artist.** (p1) [feature] (done 2026-11-02 15:41) Sunamu takes the first synced
       result from the provider order, which picks wrong songs. Score candidates (duration within ~2 s,
       normalized title without "remaster"/"feat." noise) and keep the alternatives.
       Done in 0.1.0: `src/core/match.ts` (bigram similarity, duration window, vetoes, threshold 0.6).
-- [x] **Local sources: sidecar LRC and embedded tags.** (p1) [feature] Read `.lrc` next to the file and USLT/SYLT
+- [x] **Local sources: sidecar LRC and embedded tags.** (p1) [feature] (done 2026-11-02 15:41) Read `.lrc` next to the file and USLT/SYLT
       from ID3; needs the real file path, which MPD gives and MPRIS often does not.
       Done in 0.1.0: `sidecar` and `embedded` providers, through the `TagReader` adapter.
-- [x] **Fallback chain across all providers.** (p1) [feature] Decided 2026-11-02: use every available source,
+- [x] **Fallback chain across all providers.** (p1) [feature] (done 2026-11-02 15:41) Decided 2026-11-02: use every available source,
       each a fallback for the others. Query in parallel with a per-provider timeout, rank candidates
       by score (synced beats unsynced), and isolate failures so one dead provider never blocks the rest.
       Done in 0.1.0 for sidecar, embedded and LRCLIB: `src/core/fetchLyrics.ts`; more providers plug in.
-- [x] **LRCLIB is overloaded for uncached lookups.** (p2) [bug] In a 10-file sample of the library on 2026-11-02,
+- [x] **LRCLIB is overloaded for uncached lookups.** (p2) [bug] (done 2026-11-02 19:04) In a 10-file sample of the library on 2026-11-02,
       2 lookups failed with 503 "ServerOverloaded" after both retries; cached ones answer at once. Misses are
       what other providers and the cache are for: port Musixmatch/NetEase next, cache found and not-found
       results, and in batch tagging back off and retry later instead of failing the file.
@@ -82,7 +82,7 @@ build items that depend on it, listed in the later projects.
       providers again after 20 s, 1, 3 and 10 min (`takeLater` in `src/now/session.ts` decides whether the
       answer replaces what is shown). Batch tagging (0.14.0) defers such files in `tag_retries` (path,
       attempts, next attempt) and spaces online lookups with `--delay`, so a run skips and comes back.
-- [~] **A source of word timings.** (p2) [feature] Word-by-word highlight (0.12.0) needs `words`, and almost no
+- [~] **A source of word timings.** (p2) [feature] (added 2026-11-02) Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`
       sidecar gives them; the rest falls back to `?words=estimate`. Candidates, best first:
@@ -107,7 +107,7 @@ build items that depend on it, listed in the later projects.
       465 ms on Demucs vocals against 1845 ms for `?words=estimate`, but p90 5.8-8.5 s, and 230 s a song (487 s with
       Demucs) on CPU: days for the library. Parked as the fallback for songs neither LRCLIB nor Musixmatch times; run
       the 20-song trial (`align_trial.py`) before building it.
-- [x] **Word timing from LRCLIB's lyricsfile.** (p3) [feature] LRCLIB records now carry `hasWordSync` and a
+- [x] **Word timing from LRCLIB's lyricsfile.** (p3) [feature] (done 2026-12-04 21:46) LRCLIB records now carry `hasWordSync` and a
       `lyricsfile` (YAML: lines with `start_ms`/`end_ms`, words when word-synced). Parse it when
       `hasWordSync` is true for karaoke timing; needs a YAML parser and a recorded word-synced fixture.
       Sampled 2026-11-02: no word-synced record among 160, and 2026-11-03: none among 100 for five popular tracks
@@ -119,16 +119,16 @@ build items that depend on it, listed in the later projects.
       DLZ, Eulogy, Open Fire...), and on many records of each popular song. Words carry only `start_ms`.
       Done in 0.59.0: `wordSyncedLines` (the yaml package), blank LRC lines kept after a line's last word; schema 9
       forgets LRCLIB's stored answers so they come again with words. Fixture `get-word-synced.json` (placeholder words).
-- [x] **Queries without a duration cannot tell versions apart.** (p3) [feature] `sleeve lyrics -a -t` without `-d`
+- [x] **Queries without a duration cannot tell versions apart.** (p3) [feature] (done 2026-11-03 11:03) `sleeve lyrics -a -t` without `-d`
       scores live and album versions alike (all 1.0 for "Everything In Its Right Place"). Prefer the record
       whose album matches, or the most common duration among candidates, when no duration is given.
       Done in 0.19.0: `typicalDuration` (match.ts), the length at least two passing candidates share with no
       rival as common; candidates are scored against it without the veto. The album already counts (weight 0.05).
-- [x] **Port the NetEase provider.** (p1) [feature] Decided 2026-11-02: NetEase next, to cover LRCLIB's misses.
+- [x] **Port the NetEase provider.** (p1) [feature] (done 2026-11-02 16:01) Decided 2026-11-02: NetEase next, to cover LRCLIB's misses.
       Done in 0.3.0: `src/core/providers/netease.ts`; search results scored before fetching the
       best two lyrics, credit lines dropped. A 10-file library sample found synced lyrics for all 10, NetEase
       covering the 3 LRCLIB "server busy" answers.
-- [ ] **Lyrics for harmonic.** (p3) [feature] harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
+- [ ] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
       and wants timed lyrics for its scenes. It has just started, and its real separation waits on AWS GPU quota (noted
       2026-11-04), so nothing here is decided. Ideas, to settle with it: sleeve as its source of lyrics, instead of its
       planned "import line-timed lyrics" and `lyric_tracks` fetching a second time (`sleeve lyrics FILE --json` may be
@@ -137,12 +137,12 @@ build items that depend on it, listed in the later projects.
       by artist, title and length, in milliseconds. In the other direction, aligning lyrics to its vocal stem could give
       the word timings no provider has (see "A source of word timings"); untried. A contract goes in writing first, as
       with musicman.
-- [x] **Report lyrics as wrong or mistimed.** (p2) [feature] Tell sleeve the lyrics shown are not this song's, or are
+- [x] **Report lyrics as wrong or mistimed.** (p2) [feature] (done 2026-11-05 14:21) Tell sleeve the lyrics shown are not this song's, or are
       timed wrong, so it stops showing them and tries the next best. Only for this track, kept until taken back.
       Done in 0.39.0: `src/core/reports.ts`, schema 8; the `x` and `t` keys and the pick panel, `sleeve ctl wrong`,
       `mistimed`, `unreport`, `sleeve reports`, `sleeve tag --fix-reported`. Lyrics are caught by id and by content, since
       the file holds what LRCLIB gave. Nothing is sent to LRCLIB.
-- [x] **Look into Musixmatch again.** (p3) [feature] Wanted for word-level richsync and lookups by ISRC and
+- [x] **Look into Musixmatch again.** (p3) [feature] (done 2026-12-04 22:40) Wanted for word-level richsync and lookups by ISRC and
       Spotify id. Blocked 2026-11-02: `token.get` now gives anonymous clients a placeholder token of zeros,
       so Sunamu's approach no longer works, and getting past that by imitating the desktop app is out.
       Options: (1) the user's own token from their logged-in Musixmatch account, in a sleeve config file:
@@ -154,7 +154,7 @@ build items that depend on it, listed in the later projects.
       2026-12-04: the user's own key, Grow plan: matcher, richsync and subtitles answer (the free plan refused richsync and
       subtitles with 403). LRCLIB's word-synced records match Musixmatch's richsync times exactly (The Scientist), so they
       likely come from it. Done in 0.60.0: `src/core/providers/musixmatch.ts`, key from the config file or the env.
-- [x] **Match by IDs from the file's tags.** (p2) [feature] Files carry `sp_track_id`, `sp_isrc`/`TSRC`,
+- [x] **Match by IDs from the file's tags.** (p2) [feature] (done 2026-11-02 17:45) Files carry `sp_track_id`, `sp_isrc`/`TSRC`,
       `sp_duration_ms` and MusicBrainz IDs (not every file yet). Read them via the MPD path and pass
       them to providers that accept IDs; use the duration for scoring. Exact IDs beat fuzzy text.
       Done in 0.9.0 as track identity: no provider takes IDs (LRCLIB and NetEase search by text), so the
@@ -162,31 +162,31 @@ build items that depend on it, listed in the later projects.
       the MusicBrainz recording id is read into the query. In a 60-file sample on 2026-11-02, 85% of files had
       ISRC and Spotify id, 75% a MusicBrainz recording id. Looking tracks up by ID waits on a provider that
       takes one (see Look into Musixmatch again).
-- [x] **Lyrics cache in SQLite.** (p2) [feature] Replace Sunamu's file cache with `node:sqlite` (as backdrop does):
+- [x] **Lyrics cache in SQLite.** (p2) [feature] (done 2026-11-02 15:55) Replace Sunamu's file cache with `node:sqlite` (as backdrop does):
       track key, chosen candidate, alternatives, user offset, user-pinned flag.
       Done in 0.2.0: online answers found and not found in `$XDG_DATA_HOME/sleeve/sleeve.db`,
       `--no-cache`, `--refresh`, `sleeve cache [clear]`. The pick and offset parts moved to the next item.
-- [x] **Per-track timing offset and manual pick.** (p2) [feature] Let the user nudge sync and choose another
+- [x] **Per-track timing offset and manual pick.** (p2) [feature] (done 2026-11-02 16:11) Let the user nudge sync and choose another
       candidate, and remember both. Store them in `sleeve.db` (schema 2) next to the cached answers.
       Done in 0.4.0: `sleeve pick`, `sleeve offset`, `TrackPrefs` (`src/core/prefs.ts`); offsets belong to
       the candidate they were set for and come back as `offsetMs` for the display to apply.
-- [x] **"No correct lyrics" pick.** (p3) [feature] A negative pick: the user marks a track as having no right
+- [x] **"No correct lyrics" pick.** (p3) [feature] (done 2026-11-03 19:10) A negative pick: the user marks a track as having no right
       lyrics anywhere (or as instrumental), so the display stays empty instead of showing the ranking's wrong
       choice. Left out of 0.4.0.
       Done in 0.25.0: `TrackPrefs.setMark`, `sleeve pick --none`/`--instrumental`, `sleeve ctl mark`, the pick panel.
       Lyrics already in a marked file stay there; `sleeve tag` reports them. Emptying them could be a later flag.
-- [x] **Relative offset nudges for the daemon.** (p3) [feature] The display will nudge by steps (+/-100 ms);
+- [x] **Relative offset nudges for the daemon.** (p3) [feature] (done 2026-11-02 16:48) The display will nudge by steps (+/-100 ms);
       add `TrackPrefs.adjustOffset` (or a protocol message) when the daemon exists. `sleeve offset` sets
       absolute values only.
       Done in 0.5.0: `NowPlaying.nudge(deltaMs)`, bound to + and - in `sleeve now`; the daemon will expose it.
-- [x] **Recorded HTTP fixtures for provider tests.** (p1) [test] Providers must be testable offline; record real
+- [x] **Recorded HTTP fixtures for provider tests.** (p1) [test] (done 2026-11-02 15:41) Providers must be testable offline; record real
       responses once and replay them.
       Done in 0.1.0: `test/fixtures/lrclib/` replayed by `test/helpers/fetch.ts`.
-- [x] **CLI: fetch lyrics for one track.** (p1) [feature] `sleeve lyrics --artist A --title T --duration S [--json]`
+- [x] **CLI: fetch lyrics for one track.** (p1) [feature] (done 2026-11-02 15:41) `sleeve lyrics --artist A --title T --duration S [--json]`
       as the first usable piece, before any player or UI.
 
       Done in 0.1.0: `sleeve lyrics [file]` with --artist/--title/--duration, --format, --all, --json, --providers.
-- [x] **Lookups without a Musixmatch key are stored as "none" for a week.** (p2) [bug] `musixmatch.ts:143` returns `[]`
+- [x] **Lookups without a Musixmatch key are stored as "none" for a week.** (p2) [bug] (done 2026-12-04 23:23) `musixmatch.ts:143` returns `[]`
       with no key and `fetchLyrics` stores it as not found (NOT_FOUND_TTL_MS, 7 days): every track played or tagged
       before the key is added gets a Musixmatch miss, and after adding it those tracks do not ask Musixmatch for a week
       (`sleeve cache` also counts thousands of misses). sleeved also reads the key once per process (`known`), so a key
@@ -195,7 +195,7 @@ build items that depend on it, listed in the later projects.
       change. Reproduced on a scratch cache. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
       Done in 0.62.1: `Provider.unavailable()` leaves it out of the lookup (not asked, stored or reported; `-p` names the
       reason); the key file is read again when it changes (`watchedMusixmatchKey`); migration 11 drops stored misses.
-- [x] **A refused richsync or subtitle call throws away the fallbacks.** (p2) [bug] `musixmatch.ts:101`, `:108-129`
+- [x] **A refused richsync or subtitle call throws away the fallbacks.** (p2) [bug] (done 2026-12-04 23:23) `musixmatch.ts:101`, `:108-129`
       `call()` throws on any status but 200 and 404, and `lyricsFor` does not catch it, so a 402/403 on
       `track.richsync.get` (the free plan refuses it, see above) never tries `track.subtitle.get` or
       `track.lyrics.get`; errors are not cached, so each lookup of such a track spends two requests and fails again. A
@@ -206,7 +206,7 @@ build items that depend on it, listed in the later projects.
       fetch.
       Done in 0.62.1: 402/403 and an unparsable richsync body fall through; refused methods are remembered per process;
       with nothing else found the refusal is thrown (not stored). `sleeve musixmatch check` is left for later.
-- [x] **Musixmatch plain lyrics keep the API's trailer.** (p2) [bug] `musixmatch.ts:125-127`
+- [x] **Musixmatch plain lyrics keep the API's trailer.** (p2) [bug] (done 2026-12-04 23:42) `musixmatch.ts:125-127`
       `lyrics_body` from the official API can end with "...", "******* This Lyrics is NOT for Commercial use *******"
       and a numeric tracking line, and on restricted plans is about 30% of the text: shown, cached as found for 180
       days, and written to tags as unsynced lyrics. Strip the trailer, distrust a cut body, and record a
@@ -214,21 +214,21 @@ build items that depend on it, listed in the later projects.
       Grow-plan answer.
       Done in 0.63.1: a body with the commercial-use notice is an excerpt (`plainLines` gives null); a Grow-plan body was
       checked live (whole, no trailer); trailing blank lines dropped.
-- [x] **A malformed richsync body breaks the lyrics or the lookup.** (p3) [bug] `musixmatch.ts:69-87`
+- [x] **A malformed richsync body breaks the lyrics or the lookup.** (p3) [bug] (done 2026-12-05 00:17) `musixmatch.ts:69-87`
       A last line without `te` adds a blank line timed NaN (null after the cache's JSON), which `lineAt` reads as
       current for the rest of the song; a piece without `c`, or a line without `x` and words, throws a TypeError and
       fails the provider with no fallback to subtitles. Validate as `lrclib.ts` does (`isMs`) and drop to subtitles on
       bad data. Reproduced with `richsyncLines` on crafted input.
       Done in 0.67.1: `richsyncLine` validates each line; a line without `ts` makes the body none (subtitles next); a bad
       piece keeps the line's text; no `te`, no end or break; migration 13 drops stored answers with a null-timed line.
-- [x] **Musixmatch gives one candidate.** (p3) [bug] `musixmatch.ts:145-150`
+- [x] **Musixmatch gives one candidate.** (p3) [bug] (done 2026-12-05 00:23) `musixmatch.ts:145-150`
       `matcher.track.get` returns a single track; another edition (live, remaster, single edit) 10 s or more off is
       vetoed by `scoreCandidate` and Musixmatch adds nothing, cached as found but rejected. An ISRC match without lyrics
       also stops there. Fall back to artist and title when the ISRC match has none, or ask `track.search` for a few
       candidates to score. An ISRC match could also count as `exact`, like the Spotify id.
       Done in 0.67.2: an ISRC match is `exact`, and one without lyrics falls back to artist and title. Not done: `track.search`
       for several candidates (a call per lookup against the daily quota).
-- [x] **Two processes migrating sleeve.db at once.** (p3) [bug] `db.ts:201-205`, `:210`
+- [x] **Two processes migrating sleeve.db at once.** (p3) [bug] (done 2026-12-05 00:17) `db.ts:201-205`, `:210`
       `user_version` is read outside the transaction and `BEGIN` is deferred: sleeved restarting after `just install`
       while `sleeve tag` starts, both see the old version, and the second runs the migration again after busy_timeout.
       Migration 9 (a DELETE) is idempotent, but the next ALTER TABLE fails with "duplicate column name" and that process
@@ -238,7 +238,7 @@ build items that depend on it, listed in the later projects.
 
 ## 4. Tag writing
 
-- [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] `sleeve tag DIR [--missing-only] [--dry-run]` over the
+- [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] (done 2026-11-02 19:04) `sleeve tag DIR [--missing-only] [--dry-run]` over the
       library (7338 mp3 files in `~/Music`). Decide USLT with LRC text (widely read) versus SYLT (proper
       but poorly supported), rate-limit provider calls, and never overwrite user lyrics without a flag.
       Must preserve musicman's custom ID3 fields; see the musicman integration item in Planning.
@@ -256,14 +256,14 @@ build items that depend on it, listed in the later projects.
       keeps them through an update, and the audio and the other frames are unchanged. A preview of one album with
       beets lyrics: 9 of 9 would get synced lyrics. Written 2026-11-02 (La Roux, Trouble In Paradise): 9 of 9 in
       23 s, audio and every other frame identical to a backup, node-id3 reads the LRC, a second run passes them by.
-- [x] **Faster library runs.** (p2) [perf] `sleeve tag` took 73 s for 9 uncached files. Measured 2026-11-02:
+- [x] **Faster library runs.** (p2) [perf] (done 2026-11-02 19:27) `sleeve tag` took 73 s for 9 uncached files. Measured 2026-11-02:
       answers are fast (LRCLIB 180 ms, NetEase 650 ms for search and two lyrics); the cost was the 1 s pause
       per file and LRCLIB's retry, and LRCLIB's 503 for lookups it has not cached (half of a random sample)
       lasts minutes, so the retry a second later almost never helped. Done in 0.15.0: `--jobs` (2) files at once,
       requests to each host 300 ms apart across them (src/core/throttle.ts, `--delay`), reports in file order,
       `--limit` never overshot, LRCLIB without its retry in batch runs. 24 random files, no cache: 70-91 s before,
       22-33 s after; `-j 3` gave 19 s but 7 deferred instead of 3-4, so 2 stays the default.
-- [x] **Library dry run, 2026-11-02.** (p1) [chore] 7551 files (188 of them in `.musicman`, now left out): 5512
+- [x] **Library dry run, 2026-11-02.** (p1) [chore] (done 2026-11-05 19:01) 7551 files (188 of them in `.musicman`, now left out): 5512
       would write, 1762 deferred (all LRCLIB), 118 not found, 101 has lyrics, 58 instrumental; 410 NetEase answers
       were "纯音乐" stand-ins (provider fixed, cache rows deleted). An audit of the first 833 written from the
       cache: LRCLIB 203, none under 0.85; NetEase 630, about 50 under 0.85, 133 more than 2 s off, 36 ending early
@@ -282,7 +282,7 @@ build items that depend on it, listed in the later projects.
       Hill's "Bitter" have unsynced English ones on LRCLIB).
       Repeat runs for the deferred files followed. 2026-11-04 (7348 files): 900 written, 248 deferred, 23 waiting, 168 of the written from NetEase after LRCLIB kept failing.
       Done 2026-11-05 with `--retry-now`: 69 written (all LRCLIB, 39 replacing unsynced lyrics), 5694 has lyrics (355 of them unsynced), 528 instrumental, 859 not found, 198 doubtful, none deferred. About 5408 files have synced lyrics.
-- [x] **Honor LRCLIB's `Retry-After`.** (p1) [fix] Its docs say clients must: on a 429 (and a 503, usually 1 s)
+- [x] **Honor LRCLIB's `Retry-After`.** (p1) (done 2026-11-02 23:13) [fix] Its docs say clients must: on a 429 (and a 503, usually 1 s)
       wait at least that many seconds, with up to 30% jitter, or risk a temporary ban. sleeve ignores it: the
       daemon's retry waits a fixed second, and `sleeve tag` goes on with the next file. The throttle could hold
       the host until it runs out; lrclib.ts's retry could wait for it.
@@ -290,23 +290,23 @@ build items that depend on it, listed in the later projects.
       until Retry-After plus up to 30% jitter, during which requests fail at once (`LrclibHeldError`) unsent.
       0.16.2: a hold ending within 5 s is waited out; the third dry run showed 1 s holds after 503s deferring
       416 of the first 1000 files unasked.
-- [x] **Review the doubtful files.** (p2) [feature] 198 files after the 2026-11-05 run have synced lyrics held back as not fitting: 148 are 5 to 10 s off the file's length, 36 run past its end, 14 stop early.
+- [x] **Review the doubtful files.** (p2) [feature] (done 2026-11-05 20:04) 198 files after the 2026-11-05 run have synced lyrics held back as not fitting: 148 are 5 to 10 s off the file's length, 36 run past its end, 14 stop early.
       Done in 0.42.0: `sleeve review <paths>`, closest match first: accept, preview, another candidate, skip, or mark. `--list` prints them without asking.
-- [ ] **Register sleeve with LRCLIB.** (p2) [chore] An app in https://lrclib.net/developers gets an `Lrclib-App-Id`
+- [ ] **Register sleeve with LRCLIB.** (p2) [chore] (added 2026-11-02) An app in https://lrclib.net/developers gets an `Lrclib-App-Id`
       (public, safe to ship) and about 180 requests a minute instead of 90, and a way for them to reach us.
       sleeve would send the header when one is configured. LRCLIB still answered 429 about 180 times in the
       fourth dry run at about 85 requests a minute, below the 90 its docs give; the registered allowance would
       cover that. 0.29.0 sends the header when `~/.config/sleeve/lrclib-app-id` holds an id; registering is left.
-- [x] **Waited-out fallbacks.** (p3) [feature] Files written from NetEase after LRCLIB failed for a day (0.17.0) keep
+- [x] **Waited-out fallbacks.** (p3) [feature] (done 2026-11-03 19:11) Files written from NetEase after LRCLIB failed for a day (0.17.0) keep
       those lyrics even once LRCLIB answers. Could record them (their report says "failing since") and offer a
       run that asks LRCLIB again for just those, replacing the lyrics when LRCLIB's fit.
       Done in 0.26.0: `TagFallbacks` (schema 7), `sleeve tag --recheck-fallbacks`.
-- [x] **A library run with the network down defers everything.** (p2) [bug] On 2026-11-05 a run with Wi-Fi off gave 277 `lrclib: fetch failed`, each counted as a provider failure: 265 files moved to the longest wait, and such
+- [x] **A library run with the network down defers everything.** (p2) [bug] (done 2026-11-05 19:08) On 2026-11-05 a run with Wi-Fi off gave 277 `lrclib: fetch failed`, each counted as a provider failure: 265 files moved to the longest wait, and such
       failures also count toward taking a later provider's answer after a day and three tries. A run that finds the network down should stop rather than defer, without counting those attempts.
       Done in 0.40.0: no name resolved or no route means `offline`, with nothing recorded, and three within a minute stop the run. A connection that hangs still counts as the provider timing out, so it is deferred.
-- [x] **Stale rows in `tag_retries`.** (p3) [cleanup] 42 rows no run will ever clear: 28 for files in a dot-directory, which runs leave out, and 14 for files no longer on disk.
+- [x] **Stale rows in `tag_retries`.** (p3) (done 2026-11-05 19:08) [cleanup] 42 rows no run will ever clear: 28 for files in a dot-directory, which runs leave out, and 14 for files no longer on disk.
       Done in 0.40.0: `pruneRetries` forgets them at the start of a run over their directory.
-- [x] **LRCLIB's refusals in library runs.** (p3) [perf] About half the less-known tracks get a 503 from LRCLIB on
+- [x] **LRCLIB's refusals in library runs.** (p3) [perf] (done 2026-11-05 19:08) About half the less-known tracks get a 503 from LRCLIB on
       first ask and are deferred when NetEase has nothing synced; with the 10 min / 1 h / 6 h / 24 h backoff a
       library run needs several passes. Watch how many stay deferred after a full run before tuning the backoff
       or adding a `--until-done` that loops over deferred files.
@@ -316,7 +316,7 @@ build items that depend on it, listed in the later projects.
 
 Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
 
-- [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] `updateArt` (`src/renderer/main.ts`)
+- [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] (done 2026-12-04 20:38) `updateArt` (`src/renderer/main.ts`)
       captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
       display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first
       one's `onload` still passes and draws into the old list: say `?background=cover` then a stored `display --background
@@ -324,89 +324,89 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       `html.art` on until the next track, and running the cross-fade twice. Keep a load generation (or the pending `Image`)
       and drop any load but the newest; check `layer.wanted()` in `onload` too.
       Done in 0.57.1: `loadCover` keeps only the newest load; each layer draws what `updateArt` decides on its own.
-- [x] **One layer's change redraws the other's cover.** (p2) [perf] Both layers share `artKey`: turning the lyrics background on or
+- [x] **One layer's change redraws the other's cover.** (p2) [perf] (done 2026-12-04 20:38) Both layers share `artKey`: turning the lyrics background on or
       off, `--lyrics-area none`, or an edit to `--lyrics-art-size` reloads the cover and shows it again on the window's layer too,
       cross-fading it over itself (the `--art-fit: contain` image visibly dips to about 0.75), every time backdrop's lyrics menu
       toggles it. Mark layers stale one by one (`CoverLayer.stale`), redraw only those whose `wanted` or look changed, and keep
       the loaded image so the cover is not fetched again.
       Done in 0.57.1: `CoverLayer.key` per layer, the loaded image kept for the track (`cover`), `coverCheck` for when to look.
-- [x] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] `pageTheme` (`contrast.ts`)
+- [x] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] (done 2026-12-04 20:38) `pageTheme` (`contrast.ts`)
       returns the colors behind when the cover's are unknown, but `cover` without an alpha paints `--bg` at once
       (`html.cover-page`, and `#lyrics-art.opaque` since 0.57.0): over a light wallpaper, dark text on the dark `--bg` until the
       cover loads, or for good when the track has none. For an opaque cover with no colors, return `--bg`'s.
       Done in 0.57.1: `pageTheme` takes the page's base color for an opaque cover with no colors yet.
-- [x] **A fixed coming color skips the contrast check.** (p3) [bug] `textTheme` picks the shadow and its strength from the sung
+- [x] **A fixed coming color skips the contrast check.** (p3) [bug] (done 2026-12-04 20:40) `textTheme` picks the shadow and its strength from the sung
       color only: `--lyrics-color: #ffffff` with `--lyrics-color-coming: #202020` over a dark cover leaves the coming lines
       near black with a dark shadow. Take the worse contrast of the two, and the shadow for the weaker one (0.56.0 promised
       a fixed color still goes through the check).
       Done in 0.57.2: `textTheme` takes the weaker of the two colors' contrast, and the shadow furthest from it.
-- [x] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
+- [x] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] (done 2026-12-04 20:40) Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
       `--lyrics-area`, `--lyrics-align` and `--lyrics-background` among them, which `displaySettings` reads as fallbacks: a
       second way to set what their options set, past their own checks, and a second late since `readDisplay` reads before
       `applyStyle`. Refuse the three in `styleNameError` (a list of option names beside `STYLE_COMPUTED`).
       Done in 0.57.2: `STYLE_OPTIONS` in `messages.ts`, refused with a pointer to the option.
-- [x] **The lyrics layer's WebGL context is never let go.** (p3) [perf] Once the lyrics cover ran a shader, its `CoverFlow`, textures
+- [x] **The lyrics layer's WebGL context is never let go.** (p3) [perf] (done 2026-12-04 20:42) Once the lyrics cover ran a shader, its `CoverFlow`, textures
       and canvas live as long as the page, the CSS swirl's box too, though the lyrics background is off: a managed shell
       running all day under backdrop's preset changes keeps a second context. Add `CoverFlow.dispose()` (`WEBGL_lose_context`,
       remove the canvas) and call it from `readFlow` once a layer has been unwanted for a while.
       Done in 0.57.3: `CoverFlow.dispose()`, and `CoverLayer.release` after `--art-release` unused (the CSS swirl too).
-- [x] **A display for instance `__proto__` is lost.** (p3) [bug] `displays[instance] = ...` (`server.ts`) on a plain object sets
+- [x] **A display for instance `__proto__` is lost.** (p3) [bug] (done 2026-12-04 20:40) `displays[instance] = ...` (`server.ts`) on a plain object sets
       the prototype for `__proto__`: the command answers ok, and nothing is kept or sent. Refuse the name in `parseCommand`,
       or keep the displays in a `Map` (`mirror.ts` too).
       Done in 0.57.2: `parseCommand` refuses the name.
-- [x] **Shell options without a value.** (p3) [bug] `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
+- [x] **Shell options without a value.** (p3) [bug] (done 2026-12-04 20:40) `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
       `--style` throws `pair.trim is not a function`, a bare `--background` or `--lyrics-background` is dropped without a word,
       and `--title --managed` takes `--managed` as the title. Refuse a string option given as a flag or followed by another option.
       Done in 0.57.2: `parseShellArgs` refuses a known string option given no value or another option (but `--style`).
-- [x] **No test changes the lyrics background live.** (p3) [test] The page's browser cases set it only in the URL. Add one sending
+- [x] **No test changes the lyrics background live.** (p3) [test] (done 2026-12-04 20:38) The page's browser cases set it only in the URL. Add one sending
       `display` changes that turn it on and off, counting the canvases in `#art` and `#lyrics-art`, to hold the two above.
       Done in 0.57.1: a browser case sends `display` changes and checks the window's canvas is the same one.
-- [x] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] The refused style names in `docs/protocol.md` leave
+- [x] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] (done 2026-12-04 20:40) The refused style names in `docs/protocol.md` leave
       out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
       on `GET /art/current?key=` (the track playing only, raster types only). Document both.
       Done in 0.57.2: an HTTP part on `/art/current` and `/user.css`; `--lyrics-veil` among the refused names.
-- [x] **Cover colors for backdrop.** (p3) [feature] backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
+- [x] **Cover colors for backdrop.** (p3) [feature] (done 2026-12-04 20:50) backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
       and k-means on it (`palette.js`), where sleeve's page already samples the cover. A `GET /art/colors?key=` (or a `cover`
       message with a few main colors) would save the ffmpeg run per song and keep both sides' colors the same. Only if
       backdrop wants it: ask its session first.
       Done in 0.58.0: the page sends `coverColors`; sleeved keeps the first for the track, sends `cover` and serves
       `/art/colors?key=`. Only while a page is open, so backdrop keeps its ffmpeg path as the fallback.
-- [x] **A track key of its own on `lyrics`.** (p3) [feature] backdrop cuts the track's key out of the `lyrics` message's
+- [x] **A track key of its own on `lyrics`.** (p3) [feature] (done 2026-12-04 22:12) backdrop cuts the track's key out of the `lyrics` message's
       `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
       could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.
       Done in 0.59.1: `trackKey` on `lyrics` and `line`, in docs/protocol.md; backdrop told.
-- [x] **Electron 45.6 and the other updates.** (p2) [chore] The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
+- [x] **Electron 45.6 and the other updates.** (p2) [chore] (done 2026-12-04 20:43) The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
       fixes); x11 4.4.0, music-metadata 13 (a major: check the TagReader against its changelog), playwright-core 1.65.2 and
       @types/node also behind. `npm audit` finds nothing.
       Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
       stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
-- [x] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
+- [x] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] (done 2026-12-04 23:42) `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
       backdrop's contract (its docs/specs/sleeve.md): 0 done, 1 refused, 2 not running. A bad `--style` (`novalue`,
       `--color=red`) is thrown in the CLI and every thrown error maps to 2, so backdrop reads a refused style as
       "sleeved is gone"; `--preset bogus` is refused by the server and exits 1 as it should. `--hide --show` together
       is accepted and hide wins, exit 0. Map validation errors to 1 and refuse the conflicting flags. Reproduced against
       a scratch sleeved. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
       Done in 0.63.1: a refused `--style` and `--hide` with `--show` exit 1 with the reason.
-- [x] **An open page never picks up a new sleeved.** (p2) [bug] `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
+- [x] **An open page never picks up a new sleeved.** (p2) [bug] (done 2026-12-04 23:45) `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
       The mirror records `version` and `protocol` from hello but nothing acts on them: after `just install` and a
       restart of sleeved the long-running overlay reconnects with the old renderer code (new options missing, old code
       kept, an old protocol after a PROTOCOL_VERSION bump). Reload the page when a reconnect brings another version.
       Done in 0.64.0: `Connection.onUpgrade` hears a reconnect's hello with another version or protocol; main.ts reloads.
-- [x] **A crashed renderer leaves the window blank.** (p2) [bug] `shell/main.ts:36-54`
+- [x] **A crashed renderer leaves the window blank.** (p2) [bug] (done 2026-12-04 23:45) `shell/main.ts:36-54`
       Only `did-fail-load` is handled; no `render-process-gone` or `unresponsive`, so a page process that dies (memory
       after days of covers and WebGL, a GPU process crash) leaves the overlay empty while the shell process lives on,
       unseen by systemd or backdrop. Reload with a backoff and log it. No handler verified; the blank window is
       Electron's default, not reproduced.
       Done in 0.64.0: `render-process-gone` reloads after `crashDelay` (2 s doubling to 60 s, reset after 5 minutes
       steady); `unresponsive` for `HUNG_MS` (10 s) ends the renderer so it reloads. Not tried on a real crash.
-- [x] **Pages on another machine run on their own wall clock.** (p2) [bug] `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
+- [x] **Pages on another machine run on their own wall clock.** (p2) [bug] (done 2026-12-04 23:45) `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
       `fromWire` takes `playback.at` as the page's own wall time; backdrop's audio relay (`audio_relay.lyrics`) points
       pages at the other machine's sleeved over SSH, so any clock offset between the two shifts lines and word fills one
       for one. Send the daemon's `Date.now()` in hello and a periodic ping, and let the mirror estimate the offset from
       round trips.
       Done in 0.64.0: hello's `now`; `SessionMirror.skew` from it, applied in `fromWire`. Measured once per connection
       (off by the one-way latency); a periodic ping was not needed for the offset alone.
-- [x] **Any website can test whether a track is playing.** (p3) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
+- [x] **Any website can test whether a track is playing.** (p3) (done 2026-12-05 00:17) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
       `<img src="http://127.0.0.1:6620/art/current?key=...">` loads only for the playing track, and Spotify ids and MPD
       paths are guessable, so a site can probe a list (Firefox allows it; Chrome's local network access may prompt).
       `Cross-Origin-Resource-Policy: same-origin` on /art/*, a Host allowlist (127.0.0.1, localhost, [::1] with the port)
@@ -414,27 +414,27 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       in hello (backdrop's `web.json` model). Headers missing by reading; exploitability depends on the browser.
       Done in 0.67.1: CORP same-origin on /art/*, `hostAllowed` (localhost, IP literals, --host) on HTTP and upgrades
       (421 otherwise). Not done: a per-run token.
-- [x] **The /tmp socket directory can be taken by another user.** (p3) [security] `src/daemon/paths.ts`, `server.ts:442`
+- [x] **The /tmp socket directory can be taken by another user.** (p3) (done 2026-12-05 00:17) [security] `src/daemon/paths.ts`, `server.ts:442`
       Without XDG_RUNTIME_DIR (cron, ssh without pam_systemd) the socket lives in `os.tmpdir()/sleeve-<uid>`;
       `mkdirSync(..., { recursive: true, mode: 0o700 })` accepts a directory another user made first, who can then put
       their own socket there. lstat after mkdir and refuse it unless owned by this uid with mode 0700.
       Done in 0.67.1: `untrustedDirectory` checks the socket's directory and its parent (owner, writable without sticky).
-- [x] **Two daemons starting together can delete each other's socket.** (p3) [bug] `server.ts:443-444`
+- [x] **Two daemons starting together can delete each other's socket.** (p3) [bug] (done 2026-12-05 00:17) `server.ts:443-444`
       answers(), rmSync, listen is not atomic: started together (the unit and `just daemon`), B removes A's socket, then
       fails on the port and removes its own, leaving A with the WebSocket and no Unix socket (`sleeve now`, `ctl` and
       polybar see no daemon, and a new start fails on the port). The same rmSync removes a busy daemon's socket that
       does not answer within 500 ms. Take a lock first, or bind the port before touching the socket. Suspected.
       Done in 0.67.1: the port is bound before the socket is touched. With `--no-websocket` two daemons can still race.
-- [x] **A failed cover download is kept as "no cover".** (p3) [bug] `src/daemon/art.ts:94`
+- [x] **A failed cover download is kept as "no cover".** (p3) [bug] (done 2026-12-05 00:17) `src/daemon/art.ts:94`
       `this.find(track).catch(() => null)` goes into `kept`, so one CDN timeout or 5xx leaves the track without a cover
       and `/art/colors` for its play and replays while it stays among the last 8. Keep only definitive answers.
       Reproduced.
       Done in 0.67.1: a failure (throw, 5xx, 429) is not kept; 404 and refused images are.
-- [x] **WebSocket empty fragments are not limited.** (p3) [perf] `src/daemon/websocket.ts:232`
+- [x] **WebSocket empty fragments are not limited.** (p3) [perf] (done 2026-12-05 00:17) `src/daemon/websocket.ts:232`
       `fragmentBytes` counts payload only, so a text frame without FIN followed by endless zero-length continuations
       grows `fragments` without tripping the size check. Only allowed origins can do it. Cap the fragment count.
       Done in 0.67.1: `MAX_FRAGMENTS` (1024) frames per message; empty fragments not kept.
-- [x] **Tests that only wait for nothing to happen.** (p3) [test] `test/cli/line.test.ts:105`, `:120`;
+- [x] **Tests that only wait for nothing to happen.** (p3) [test] (done 2026-12-05 00:23) `test/cli/line.test.ts:105`, `:120`;
       `server.test.ts:127`; `mpris.test.ts:159`; `session.test.ts:452`, `:474` assert that nothing happened after a
       fixed 10-50 ms sleep: never a false failure, but vacuous on a slow machine. Wait for a positive signal first.
       Done in 0.67.2: `sleeve line`'s `seen` hook, message order, and the current answer after the late one; the session
@@ -448,7 +448,7 @@ out of the words once they are there.
 
 ### Getting and keeping them
 
-- [x] **Synced lyrics in the file keep word times away.** (p1) [bug] A file whose tags hold synced lyrics (`sleeve tag`
+- [x] **Synced lyrics in the file keep word times away.** (p1) [bug] (done 2026-12-04 23:09) A file whose tags hold synced lyrics (`sleeve tag`
       wrote thousands) is answered locally and nothing goes online (`haveSynced`, `fetchLyrics.ts`), so it never gets
       LRCLIB's or Musixmatch's word times, though they have them for its lines. When the local lyrics have no words, ask
       the online providers anyway (or only those with word times, cached as usual) and lay their words over the
@@ -456,44 +456,44 @@ out of the words once they are there.
       Done in 0.61.0: the providers with word times (`Provider.words`: LRCLIB, Musixmatch) are asked when the lyrics shown
       have none; they only lend their words (not ranked). Live: The Scientist from its tags took Musixmatch's words on
       all 26 lines.
-- [x] **Words over another source's lines.** (p2) [feature] The general case of the above: the lines shown come from one
+- [x] **Words over another source's lines.** (p2) [feature] (done 2026-12-04 23:09) The general case of the above: the lines shown come from one
       source (the user's pick, an offset tuned to them) and the words from another. Match lines by normalized text,
       shift the words by the difference in line start, and leave lines that do not match untimed. Say which source
       gave the words (`wordsFrom` on the result).
       Done in 0.61.0: `src/core/words.ts`, matched word by word (Dice 0.6 a line; "-in'" is "-ing", one letter apart in
       words of 4+), unmatched words spread between their neighbours; for picks and NetEase too; `wordsFrom`.
-- [x] **Tags drop the word times.** (p2) [feature] `sleeve tag` writes `formatLrc(..., { words: false })`, so word times
+- [x] **Tags drop the word times.** (p2) [feature] (done 2026-12-04 23:56) `sleeve tag` writes `formatLrc(..., { words: false })`, so word times
       fetched once are lost for the file. Keep plain LRC in `USLT` for players, and put the words where sleeve reads
       them back: a `SYLT` frame, a `TXXX:LYRICS_WORDS` field, or only sleeve.db. Any new frame goes into musicman's
       contract first (its `docs/09-contract.md`).
       Decided 2026-12-04: only sleeve.db. Its answers keep the words, and 0.61.0 lays them over a file's own lines, so no
       new frame and no change to musicman's contract.
-- [x] **Line ends.** (p2) [feature] A word ends where the next begins, and a line's last word where the next line
+- [x] **Line ends.** (p2) [feature] (done 2026-12-04 23:16) A word ends where the next begins, and a line's last word where the next line
       starts, so a held last note fills too slowly and a line before a break fills across the whole silence. Richsync
       (`te`) and the lyricsfile (`end_ms`) both give each line's end: carry it as `end` on `LyricLine` (protocol and
       `docs/protocol.md` with it) and end the last word there; use it for when a line goes dim, too.
       Done in 0.62.0: `LyricLine.end` from richsync `te`, the lyricsfile's `end_ms` and enhanced LRC's closing time (written
       back by `formatLrc`), carried by the overlay; `wordTimings` ends the last word (or an estimate) there. Not done: a
       line going dim at its end; the blank lines at breaks (richsync, LRC) already cover the long gaps.
-- [ ] **Words a little wrong, lines right.** (p3) [feature] Reporting `mistimed` (`t`) drops the whole lyrics' timing.
+- [ ] **Words a little wrong, lines right.** (p3) [feature] (added 2026-12-04) Reporting `mistimed` (`t`) drops the whole lyrics' timing.
       A third kind, `words`, would keep the lines and their times and drop only the word times (back to whole lines
       or `?words=estimate`), for sources whose words drift.
-- [x] **Word times out of order.** (p3) [bug] `wordTimings` keeps each start at or after the one before, but a word past
+- [x] **Word times out of order.** (p3) [bug] (done 2026-12-05 00:23) `wordTimings` keeps each start at or after the one before, but a word past
       the next line's start, or a line whose words begin long after the line, is kept as given. Check the data from
       both providers (the scan's 1,800-odd songs) for such cases and clamp or drop them in the provider, with a test.
       Checked 2026-12-05 on 500 LRCLIB records (23,778 word-timed lines): none run past the next line, 2 start more than
       1 s after their line (the fill waits for them, as it should). Richsync offsets are relative to the line. No clamp
       needed; closed without code.
-- [ ] **Rank word times closer to the score.** (p3) [feature] `rankCandidates` puts score before words, so a line-only
+- [ ] **Rank word times closer to the score.** (p3) [feature] (added 2026-12-04) `rankCandidates` puts score before words, so a line-only
       answer at 0.98 beats a word-timed one at 0.95 for the same song. Treat scores within a small margin (0.05?) as
       equal before preferring words; check with the cache which picks would change.
-- [x] **Musixmatch's quota.** (p2) [chore] The Grow plan's daily or monthly limit is not known here. Count requests per
+- [x] **Musixmatch's quota.** (p2) [chore] (done 2026-12-04 23:56) The Grow plan's daily or monthly limit is not known here. Count requests per
       day in sleeve.db, show them in `sleeve cache`, and back off for the day on the quota's status (402, or 429)
       instead of failing every lookup; `sleeve tag` over the library should stop early with a clear message.
       Done in 0.65.0: `ProviderQuota` (src/core/quota.ts, schema 12) counts calls per UTC day and kind; Grow's limits
       (20,000 calls, 2,000 lyrics calls; config.json for others); at a limit, 402 or 429 the provider is left out until
       00:00 UTC (`sleeve tag` goes on without it rather than stopping). 402 no longer means "not in the plan".
-- [x] **A lyricsfile word without a time drops out of the line's text.** (p2) [bug] `src/core/providers/lrclib.ts:84`
+- [x] **A lyricsfile word without a time drops out of the line's text.** (p2) [bug] (done 2026-12-04 23:42) `src/core/providers/lrclib.ts:84`
       Words without a valid `start_ms` are filtered and the line text is rebuilt from the rest, ignoring the
       lyricsfile's own `text`: "I love you" with "love " untimed shows (and `sleeve tag` writes) "I you". A line whose
       words are all empty becomes a blank line. When the joined words differ from the line text, keep the text and drop
@@ -503,24 +503,24 @@ out of the words once they are there.
       Done in 0.63.1: `wordsFit` (src/core/words.ts) in both providers: times present and in order, the first at most 1 s
       early, the words joined equal to the line text; otherwise the line keeps its text without words. Not done: counting
       them in a log or `sleeve cache`.
-- [x] **A word-timed candidate that overtakes the shown one drops the tuned offset.** (p2) [bug] `src/core/match.ts:151`, `src/core/fetchLyrics.ts:142`
+- [x] **A word-timed candidate that overtakes the shown one drops the tuned offset.** (p2) [bug] (done 2026-12-04 23:42) `src/core/match.ts:151`, `src/core/fetchLyrics.ts:142`
       Ranking prefers words among equal scores, and the offset applies only to the candidate it was set on: a track
       tuned +400 ms on LRCLIB record 1 shows a Musixmatch richsync or a word-timed LRCLIB sibling at offset 0, with no
       notice; schema 9 made every LRCLIB track ask again. Keep the offset's candidate first, or carry the offset to one
       whose line times match within ~150 ms (`sameTimes`), or at least report it. Reproduced at 0.60.0 with fake
       providers; check it against 0.61.0's words laid over other lines, which may cover part of it.
       Done in 0.63.1: the candidate the offset was set on goes first while it passes; others' words are laid over it.
-- [x] **Picks made before 0.59.0 never get word times.** (p3) [bug] `src/core/db.ts:180-184`, `fetchLyrics.ts:203`
+- [x] **Picks made before 0.59.0 never get word times.** (p3) [bug] (done 2026-12-05 00:23) `src/core/db.ts:180-184`, `fetchLyrics.ts:203`
       Migration 9 deletes only `answers`, and an online pick is its stored snapshot, so a picked LRCLIB record whose
       lyricsfile has words keeps the wordless copy unless `--all`. Refresh a pick's snapshot when its provider answers
       with the same id, keeping the pick.
       Done in 0.67.2: the picked provider's same record with words is shown and saved as the pick's snapshot.
-- [x] **Lines from the lyricsfile and richsync are not sorted.** (p3) [bug] `lrclib.ts:97`, `musixmatch.ts:69`
+- [x] **Lines from the lyricsfile and richsync are not sorted.** (p3) [bug] (done 2026-12-05 00:17) `lrclib.ts:97`, `musixmatch.ts:69`
       `parseLrc` sorts; these do not, while `lineAt` stops at the first later line and blank insertion uses
       `findIndex`: times [5000, 4000, 6000] at 4500 show nothing current. Sort stably in both. Mechanics reproduced;
       whether either source sends them out of order is unknown.
       Done in 0.67.1: both sorted stably by start.
-- [x] **Richsync punctuation becomes separately timed words.** (p3) [bug] `musixmatch.ts:66-75`
+- [x] **Richsync punctuation becomes separately timed words.** (p3) [bug] (done 2026-12-04 23:16) `musixmatch.ts:66-75`
       The comment says a piece without letters joins the word before, but only whitespace does: "don", "'", "t", ","
       give four words where one was sung, which throws off word counts for the count-in, `pop`/`word` styles and
       harmonic. Join pieces without `\p{L}\p{N}` to the previous word (or the next, for a leading "(" or quote). Also
@@ -528,73 +528,73 @@ out of the words once they are there.
       and joined they equal the line text, which clients rely on.
       Done in 0.62.0: a piece without letters joins the word before (a leading one the next), and a piece right after
       another without a space joins it; `words` and `end` documented in docs/protocol.md.
-- [x] **The extra LRCLIB search is wasted in `sleeve tag`.** (p3) [perf] `lrclib.ts:236-246`
+- [x] **The extra LRCLIB search is wasted in `sleeve tag`.** (p3) [perf] (done 2026-12-05 00:17) `lrclib.ts:236-246`
       Every get hit without word times now makes a second, serial /search (about 85 a minute), doubling a library-wide
       tag run's LRCLIB time, while the tagger writes `words: false`. Also :236 skips the search whenever
       `hasWordSync`, even when `wordSyncedLines` returned null. A `words: false` hint for tag runs (until "Tags drop the
       word times"), and test the parsed lines rather than the flag.
       Done in 0.67.1: `ProviderContext.words`/`partial()`; a partial answer is not stored. Parsed words, not the flag, skip
       the search.
-- [x] **Keep enhanced LRC's end tag.** (p3) [feature] `parseWords` (`src/core/lrc.ts`) drops a trailing `<mm:ss.xx>`
+- [x] **Keep enhanced LRC's end tag.** (p3) [feature] (done 2026-12-04 23:16) `parseWords` (`src/core/lrc.ts`) drops a trailing `<mm:ss.xx>`
       with no text, which enhanced (A2) LRC uses for the last word's end, and `formatLrc` never writes one: reading it
       into the planned `end` (Line ends, above) and writing it lets sidecar files carry line ends without a new format.
       Done in 0.62.0 with Line ends.
 
 ### Display
 
-- [x] **Word highlight styles.** (p2) [feature] One style today: the sung part of each word filled in the current
+- [x] **Word highlight styles.** (p2) [feature] (done 2026-12-05 00:04) One style today: the sung part of each word filled in the current
       color. Add `--lyrics-words: fill | word | pop | underline | none`: `fill` as now; `word` lights each word whole
       when it starts (no sweep, easier to read at a glance); `pop` lifts and brightens the word being sung for a moment;
       `underline` sweeps a bar under the line instead of recoloring it; `none` shows whole lines even with word times.
       A case for each in `page.browser.test.ts`.
       Done in 0.67.0: `WORD_STYLES` through the protocol (`display.words`), URL, stylesheet, shell and ctl; `styledFill` and
       `singingWord` in view.ts; a browser case for each style and a live change from none.
-- [x] **A color for the words sung.** (p3) [feature] The sung part takes `--lyrics-color`, the line's own color. A
+- [x] **A color for the words sung.** (p3) [feature] (done 2026-12-05 00:27) The sung part takes `--lyrics-color`, the line's own color. A
       `--lyrics-sung-color` (default: the same) and `--lyrics-sung-glow` would let the fill stand out from the rest of
       the current line, with the same contrast check as the other colors (`textTheme`).
       Done in 0.68.0: `--lyrics-sung-color` and `--lyrics-sung-glow` (the glow on the fill's copy; the underline bar takes
       the color only).
-- [x] **Ease the fill.** (p3) [feature] The fill moves at a steady rate through each word. Options: linear (now), a
+- [x] **Ease the fill.** (p3) [feature] (done 2026-12-05 00:46) The fill moves at a steady rate through each word. Options: linear (now), a
       quick start and slow finish per word, or a step per letter group. Needs the line ends above to look right on the
       last word.
       Done in 0.69.0: `--lyrics-word-ease` (`linear`, `ease-out`, `ease-in-out`, `steps`; `easedFill` in view.ts), as
       `wordEase` in `display`.
-- [ ] **A count-in after a break.** (p3) [feature] After a gap of several seconds (the blank lines at breaks), show
+- [ ] **A count-in after a break.** (p3) [feature] (added 2026-12-04) After a gap of several seconds (the blank lines at breaks), show
       three dots that fill in turn over the last seconds before the next line, as karaoke does. `--lyrics-count-in:
       3s | off`.
-- [ ] **Backing vocals.** (p3) [feature] Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
+- [ ] **Backing vocals.** (p3) [feature] (added 2026-12-04) Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
       sung over or after the lead. Draw them smaller and dimmer, and check whether richsync or the lyricsfile marks
       them, or the singer of a duet part, more precisely than the parentheses.
-- [ ] **Where the timing came from.** (p3) [feature] Nothing shows whether the words are timed by the source,
+- [ ] **Where the timing came from.** (p3) [feature] (added 2026-12-04) Nothing shows whether the words are timed by the source,
       estimated, or not at all. A small mark in the pick panel and `sleeve now` (`words: musixmatch`, `estimated`), and
       `wordsFrom` in `sleeve lyrics --json`.
-- [x] **Words in the terminal and status bars.** (p3) [feature] `sleeve line` prints the current line; `--word` could
+- [x] **Words in the terminal and status bars.** (p3) [feature] (done 2026-12-05 00:30) `sleeve line` prints the current line; `--word` could
       print the word being sung (or the line with the sung part marked), on each change, for a status bar or tmux.
       Done in 0.68.0: `sleeve line --word` (`wordAt` in lines.ts, every 50 ms; the line worked out locally too). Not done:
       the line with the sung part marked, and estimated words.
-- [x] **Click a word to seek.** (p3) [feature] A click on a line seeks to the line (0.28.0); with word times, a click
+- [x] **Click a word to seek.** (p3) [feature] (done 2026-12-05 00:28) A click on a line seeks to the line (0.28.0); with word times, a click
       on a word could seek to that word instead, through the same `seek` command.
       Done in 0.68.0: `clickStart` (view.ts), from the word's start as the fill has it; estimated words play from the line.
 
 ### Measuring
 
-- [x] **Tune `?words=estimate` on real word times.** (p2) [feature] The trial put the estimate's median error at
+- [x] **Tune `?words=estimate` on real word times.** (p2) [feature] (done 2026-12-04 23:39) The trial put the estimate's median error at
       1.8 s on one song. With 1,800-odd word-timed songs, measure it properly (like `align_trial.py`, in Node over the
       stored answers: no audio needed) and try better guesses: syllables instead of letters, a pause at commas, the
       line's end where known, the last word held longer. Keep the best as the default and the measure as a script.
       Done in 0.63.0: `src/bench/words.ts` (`just bench-words --grid`) over 500 records in ~/.cache/sleeve/word-truth;
       letters at 120 ms, pause 2 after punctuation, last word x1.5: median 248 -> 202 ms, p90 1221 -> 946, <=500 ms 71% -> 78%.
       Syllables (vowel groups) no better. Not tried: the line's end (estimated lines have none).
-- [ ] **A playlist of word-timed songs.** (p3) [chore] From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
+- [ ] **A playlist of word-timed songs.** (p3) [chore] (added 2026-12-04) From the scan (`~/.local/state/sleeve/wordsync-scan.jsonl` on
       charon) and Musixmatch, write an MPD playlist of songs with word times (`sleeve review --words`, or a just
       recipe), for trying the display on real songs.
-- [ ] **What word fill costs.** (p3) [perf] Each word of the current line is drawn twice (a clipped full-color copy);
+- [ ] **What word fill costs.** (p3) [perf] (added 2026-12-04) Each word of the current line is drawn twice (a clipped full-color copy);
       add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
       the overlay against whole lines.
-- [ ] **Word times for harmonic.** (p3) [feature] harmonic will want words with start and end for its effects. Check
+- [ ] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
-- [x] **`sleeve lyrics --words`.** (p3) [feature] One TSV or JSON row per word (start, end, line, text, offset applied)
+- [x] **`sleeve lyrics --words`.** (p3) [feature] (done 2026-12-05 00:32) One TSV or JSON row per word (start, end, line, text, offset applied)
       from `wordTimings`, for checking timing against the audio, for tuning `?words=estimate`, and as harmonic's input,
       without changing `--json`'s shape.
       Done in 0.68.0: `wordRows` (lines.ts) and `sleeve lyrics --words` (TSV, or a JSON array with `--json`).
@@ -603,7 +603,7 @@ out of the words once they are there.
 
 A word is 200-400 ms, so position errors that never showed per line now do. Found by the same review of 0.60.0.
 
-- [x] **MPRIS pause, resume and rate changes jump the clock.** (p1) [bug] `src/players/mpris.ts:198-207`, `:236-244`
+- [x] **MPRIS pause, resume and rate changes jump the clock.** (p1) [bug] (done 2026-12-04 23:23) `src/players/mpris.ts:198-207`, `:236-244`
       On a PlaybackStatus or Rate change the new state is emitted with the last sampled position (up to `resyncMs`, 5 s,
       old) until the async resync answers: on pause the lyrics snap back up to 5 s, on resume `positionAt` adds the whole
       pause (after 2 minutes paused, 2 minutes ahead), and a rate change applies to all the time since the last sample;
@@ -612,7 +612,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       on resume, 268000 after Rate=2); the existing fake answers at once.
       Done in 0.62.1: `changed()` sets the position to `positionAt(previous, now)` before emitting; tested with a fake bus
       that answers late or fails (the test fails without the fix: 10000 for 14000).
-- [x] **Positions are stamped after the round trips.** (p2) [bug] `src/players/mpd.ts:229-247`, `mpris.ts:215-226`
+- [x] **Positions are stamped after the round trips.** (p2) [bug] (done 2026-12-04 23:47) `src/players/mpd.ts:229-247`, `mpris.ts:215-226`
       MPD's `refresh` reads status, currentsong and playlistid, then stamps the elapsed from the first reply: with a
       remote MPD the lyrics run 2-3 round trips late. MPRIS stamps the reply time with no half round trip and snaps the
       clock at every 5 s resync, so fills can stutter by the D-Bus latency. Stamp right after status (the request's
@@ -620,48 +620,48 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       suspected.
       Done in 0.64.1: MPD stamps right after status; an MPRIS resync is stamped at the request's midpoint and ignored
       within 30 ms (SNAP_MS) of the running clock. No slewing: a larger difference still snaps.
-- [x] **Two players playing: the first listed wins.** (p3) [bug] `src/players/hub.ts:16`
+- [x] **Two players playing: the first listed wins.** (p3) [bug] (done 2026-12-05 00:17) `src/players/hub.ts:16`
       `playing[0]` keeps the lyrics on the player first in the configuration though the user just started the other
       (MPD and a `--mpris vlc`). Prefer the latest `changedAt` among playing players, keeping the Spotify rule if
       musicman needs it.
       Done in 0.67.1: Spotify first, else the latest `changedAt` (a track change counts as starting).
-- [x] **`MPD_HOST=@name` never connects.** (p3) [bug] `src/players/settings.ts:24`
+- [x] **`MPD_HOST=@name` never connects.** (p3) [bug] (done 2026-12-05 00:17) `src/players/settings.ts:24`
       An abstract socket needs a leading NUL (`'\0name'`) for Node; `@name` is passed as a path and fails with ENOENT.
       Reproduced. No test parses `@`.
       Done in 0.67.1: `socketPath` turns `@name` into `\0name`; `password@@name` parsed.
-- [x] **A fixed output latency.** (p2) [feature] Offsets are per track, but Bluetooth (150-250 ms), MPD's httpd or
+- [x] **A fixed output latency.** (p2) [feature] (done 2026-12-05 00:00) Offsets are per track, but Bluetooth (150-250 ms), MPD's httpd or
       snapcast and backdrop's relay (parec into pacat) delay every track alike, which word fills make visible:
       `--latency MS` per player or overall, or read the sink's latency from PulseAudio or PipeWire.
       Done in 0.66.0: per player in config.json, `PlayerHub` moves the active position back by it, `sleeve ctl latency`
       (protocol `latency`) tunes and saves it. Not done: reading the sink's latency from PulseAudio or PipeWire.
-- [x] **Tap to sync.** (p3) [feature] A key in the window and `sleeve ctl tap`, pressed when the current line or word
+- [x] **Tap to sync.** (p3) [feature] (done 2026-12-05 00:35) A key in the window and `sleeve ctl tap`, pressed when the current line or word
       starts, sets the track's offset from the difference: quicker than 100 ms nudges, and precise with word times.
       Done in 0.68.0: the `tap` command (`at`: the press on sleeved's clock), `tapOffset` (nearest start within 10 s),
       Space in the window, `sleeve ctl tap` (from Node's time origin). The nearest start can be the wrong one when the
       lyrics are off by more than half the gap between lines; a nudge or a second tap fixes that.
-- [x] **Wildcard MPRIS names.** (p3) [feature] `--mpris firefox*` or `chromium*` for instance-suffixed bus names
+- [x] **Wildcard MPRIS names.** (p3) [feature] (done 2026-12-05 00:44) `--mpris firefox*` or `chromium*` for instance-suffixed bus names
       (`org.mpris.MediaPlayer2.firefox.instance_1_88`) that change every run; goes with the newest-playing choice.
       Done in 0.69.0: one player per pattern, following the newest matching name (`watchNames` on the bus), named
       without its wildcards. Not done: preferring a playing instance over the newest when several run.
-- [ ] **A sync readout.** (p3) [feature] Each player's last resync error (sampled against interpolated position) and
+- [ ] **A sync readout.** (p3) [feature] (added 2026-12-04) Each player's last resync error (sampled against interpolated position) and
       round trip in `sleeve now --once`, `ctl` JSON and the page's status, so late words can be diagnosed.
 
 ## Completed
 
 ### 1. Planning (completed 2026-11-04)
 
-- [x] **Decide the stack.** (p1) [chore] Decided 2026-11-02: TypeScript run directly by Node 24 (no backend build
+- [x] **Decide the stack.** (p1) [chore] (done 2026-11-02 15:41) Decided 2026-11-02: TypeScript run directly by Node 24 (no backend build
       step), a headless daemon (`sleeved`) with one WebSocket protocol, a web renderer, Electron only as a
       thin shell for window and overlay modes, a CLI over the core library, mocha + chai + sinon.
-- [x] **Decide the backdrop integration boundary.** (p1) [chore] Decided 2026-11-02: backdrop places the overlay
+- [x] **Decide the backdrop integration boundary.** (p1) [chore] (done 2026-11-02 15:41) Decided 2026-11-02: backdrop places the overlay
       when it runs; without backdrop, sleeve stacks its own overlay; in window mode backdrop is not involved.
-- [x] **Decide which Sunamu features to drop.** (p2) [chore] Decided 2026-11-02: drop Discord RPC, Last.fm play
+- [x] **Decide which Sunamu features to drop.** (p2) [chore] (done 2026-11-02 15:41) Decided 2026-11-02: drop Discord RPC, Last.fm play
       counts, Spotify links, track logging, i18n and Windows support.
-- [x] **Salvage the uncommitted fork work.** (p2) [chore] `~/git/Sunamu` (origin njhoffman/lyricist) has 24 modified files
+- [x] **Salvage the uncommitted fork work.** (p2) [chore] (done 2026-11-02 15:41) `~/git/Sunamu` (origin njhoffman/lyricist) has 24 modified files
       (leveled logger, MPRIS fixes, provider logging) that are not committed or pushed; `~/git/lyricist`
       is a stale clone with only lockfile changes. Commit or stash them before they are lost, so they
       can be read for reference.
-- [x] **Decide the musicman integration.** (p2) [chore] `~/git/musicman` (v1.51.0, plain JS, pnpm workspace)
+- [x] **Decide the musicman integration.** (p2) [chore] (done 2026-11-02 16:48) `~/git/musicman` (v1.51.0, plain JS, pnpm workspace)
       already detects the active player across MPD and Spotify (`musicman status --format json`,
       `common/mpd/`), keeps a SQLite library and writes ID3 tags, including custom fields synced
       with Spotify playlists. Overlaps sleeve's player layer and tag writing. Decide whether sleeve
@@ -673,65 +673,65 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       so Spotify tracks get their library file. Tag writing is still open (see Batch-write lyrics).
       Tag writing settled 2026-11-02 in the contract's "Lyrics in the library's tags" (musicman 1.55.1):
       sleeve writes `USLT`/`SYLT` itself, not through musicman, and musicman's node-id3 rewrites carry both over.
-- [x] **Check license obligations.** (p3) [docs] Sunamu is MPL-2.0: any file copied or closely ported from it
+- [x] **Check license obligations.** (p3) [docs] (done 2026-11-04 01:18) Sunamu is MPL-2.0: any file copied or closely ported from it
       (LRC parser, Musixmatch client) stays MPL-2.0 with its notice. Pick sleeve's license with that in mind.
       Done 2026-11-04 in 0.29.2: MPL-2.0 for the whole project. Comparing every file with Sunamu's found at most
       2% of lines shared, all incidental, so no file needed its own notice.
 
 ### 5. Players (completed 2026-11-04)
 
-- [x] **Headless daemon over the session.** (p1) [feature] `sleeved`: `NowPlaying` (`src/now/session.ts`)
+- [x] **Headless daemon over the session.** (p1) [feature] (done 2026-11-02 17:10) `sleeved`: `NowPlaying` (`src/now/session.ts`)
       behind the WebSocket protocol the renderer and Electron shell will use (state, current line, nudge,
       pick). Decide the protocol messages and how the daemon is started (systemd user unit like musicman's).
       Done in 0.6.0: `src/daemon/` (own RFC 6455 server on `node:http`, NDJSON Unix socket), protocol in
       `src/protocol/` and `docs/protocol.md`, `just install-service`; `sleeve now` is a client when it runs.
-- [x] **Unit's node path goes stale.** (p3) [chore] `just install-service` writes the absolute path of the
+- [x] **Unit's node path goes stale.** (p3) [chore] (done 2026-11-03 11:15) `just install-service` writes the absolute path of the
       `node` on PATH (pnpm's) into the unit, as musicman's does; a node upgrade or a moved checkout breaks
       the service until it is run again. A wrapper that finds node at start would avoid it.
       Done in 0.19.1: `ExecStart=/usr/bin/env node ...`, node from the user manager's PATH (imported at login,
       pnpm's included). Without that import the default PATH has no pnpm; add a wrapper if that ever happens.
       A moved checkout still needs `just install-service` again.
-- [x] **`sleeve line` for status bars.** (p3) [feature] Print the current line each time it changes, from a
+- [x] **`sleeve line` for status bars.** (p3) [feature] (done 2026-11-04 00:04) Print the current line each time it changes, from a
       `subscribe` on the daemon's socket, so polybar/i3blocks need no socat and jq (docs/protocol.md showed
       that pipeline).
       Done in 0.27.0; it waits for sleeved and survives its restarts.
-- [x] **Prefetch the next track's lyrics.** (p3) [perf] MPD's queue (`playlistinfo`) and Spotify's (no MPRIS
+- [x] **Prefetch the next track's lyrics.** (p3) [perf] (done 2026-11-02 17:38) MPD's queue (`playlistinfo`) and Spotify's (no MPRIS
       queue; Web API only) could warm the cache, so lyrics are ready when a track starts. Lookups that wait
       on LRCLIB's "server busy" retries take several seconds today.
       Done in 0.8.0 for MPD: `nextsongid` and `playlistid` give the song queued next (random included), the
       session looks it up once the current track is settled and adopts the lookup when the track starts.
-- [x] **Prefetch for Spotify.** (p3) [perf] MPRIS has no queue. Spotify's Web API does (`/me/player/queue`),
+- [x] **Prefetch for Spotify.** (p3) [perf] (done 2026-11-03 16:34) MPRIS has no queue. Spotify's Web API does (`/me/player/queue`),
       which needs an OAuth token; musicman manages Spotify and may have one. Any such data would have to be
       added to musicman's contract (`docs/09-contract.md`) first, not read from its tables.
       Done in 0.24.0 with musicman's `spotify queue --format json` (its contract, version 1; musicman keeps the
       token): `spotifyNext` in src/players/musicman.ts, asked once per Spotify track by MprisPlayer's `next`
       option and given as `playback.next`, so the session prefetches it as it does MPD's. Needs the musicman
       release that has the command.
-- [x] **Native MPD client.** (p1) [feature] Use MPD's protocol directly (idle events, precise elapsed time, file
+- [x] **Native MPD client.** (p1) [feature] (done 2026-11-02 16:48) Use MPD's protocol directly (idle events, precise elapsed time, file
       path for local lyrics and cover art) instead of going through an MPRIS bridge.
       Done in 0.5.0: `src/players/mpd.ts` (`node:net`, `idle player`, reconnects with backoff, MPD_HOST forms).
-- [x] **MPRIS client for Spotify and others.** (p2) [feature] Port Sunamu's `mpris2.ts`, with the fork's fixes;
+- [x] **MPRIS client for Spotify and others.** (p2) [feature] (done 2026-11-02 16:48) Port Sunamu's `mpris2.ts`, with the fork's fixes;
       interpolate position between polls.
       Done in 0.5.0: `src/players/mpris.ts` on `@jellybrick/dbus-next` (Seeked, PropertiesChanged, a position
       read every 5 s while playing), written anew rather than ported.
 
 ### 6. Display (completed 2026-11-22)
 
-- [x] **Readable, colored command output.** (p2) [feature] Asked for 2026-11-05: color, alignment and gradient progress bars across the commands, with what scripts read left as it was.
+- [x] **Readable, colored command output.** (p2) [feature] (done 2026-11-05 19:23) Asked for 2026-11-05: color, alignment and gradient progress bars across the commands, with what scripts read left as it was.
       Done in 0.41.0: `src/cli/style.ts`. In a terminal only: status colors and a live progress bar in `sleeve tag`, aligned tables with score bars for candidates, a position bar in `sleeve now --once`, colored help. Piped output is byte for byte what it was.
-- [x] **Renderer as a web client of the daemon.** (p1) [refactor] One WebSocket protocol for both the browser and
+- [x] **Renderer as a web client of the daemon.** (p1) [refactor] (done 2026-11-02 17:25) One WebSocket protocol for both the browser and
       the Electron shell, dropping Sunamu's separate electron-npapi and browser-npapi paths.
       Done in 0.7.0: `src/renderer/` served by sleeved at `/`, types stripped on request (no build step);
       plain DOM, the line worked out per frame from the mirrored clock, scroll on a time-constant follow;
       keys for nudge, offset reset, pick, unpick and refresh.
-- [x] **Electron shell over the renderer.** (p1) [feature] A thin window loading `http://127.0.0.1:6620/`:
+- [x] **Electron shell over the renderer.** (p1) [feature] (done 2026-11-02 17:58) A thin window loading `http://127.0.0.1:6620/`:
       transparent, click-through and marked `_BACKDROP_OVERLAY` for overlay mode, plain for window mode (see
       Three window modes). No IPC: everything goes over the page's WebSocket, as in a browser. (Since 0.11.0
       one exception, one way: the wallpaper colors behind the overlay, which only the shell knows.)
       Done in 0.10.0: `shell/` (its own package, Electron 45, main process in TypeScript); the overlay is made
       override-redirect before it maps (`shell/x11.ts`), so i3 never manages it, and backdrop restacks it on
       map and on every daemon restart (watching `state.json`). `sleeve ctl` gives i3 bindings the keys.
-- [x] **Sandbox without a profile.** (p3) [chore] On Ubuntu 25.10 AppArmor blocks the user namespaces Chromium's
+- [x] **Sandbox without a profile.** (p3) [chore] (done 2026-11-03 11:15) On Ubuntu 25.10 AppArmor blocks the user namespaces Chromium's
       sandbox needs, so the shell runs only after `just shell-sandbox` (a profile, sudo) or with
       `--no-sandbox`. The profile names the binary's path, so it breaks when the checkout moves; Ubuntu's
       own Electron apps ship one per app. Revisit if Electron or Ubuntu change this.
@@ -739,37 +739,37 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       code profile globs its path, so moves and reinstalls keep it; `just shell` explains instead of letting
       Electron abort when namespaces are restricted and neither the profile nor a root SUID chrome-sandbox exists.
       The profile still takes one sudo; defaulting to --no-sandbox was turned down.
-- [x] **Start the overlay with the session.** (p3) [feature] Today it is `exec just -f .../justfile shell` in the i3
+- [x] **Start the overlay with the session.** (p3) [feature] (done 2026-11-03 11:32) Today it is `exec just -f .../justfile shell` in the i3
       config. A systemd user unit bound to graphical-session.target would restart it and order it after
       sleeved and backdrop.
       Done in 0.22.0: `just install-shell-service` (sleeve-shell.service: PartOf and WantedBy
       graphical-session.target, after and wanting sleeved, Restart=on-failure). backdrop is started by i3, not
       systemd, so the unit cannot be ordered after it: the shell's `--wait-backdrop 20` waits for backdrop's
       state.json to name a live pid before stacking the overlay itself. A backdrop unit would be cleaner.
-- [x] **Word-by-word highlight.** (p2) [feature] Lines carry `words` (enhanced LRC, later LRCLIB's lyricsfile and
+- [x] **Word-by-word highlight.** (p2) [feature] (done 2026-11-02 18:21) Lines carry `words` (enhanced LRC, later LRCLIB's lyricsfile and
       Musixmatch richsync); the renderer shows whole lines only. Fill each word as it comes due, from the same
       per-frame position.
       Done in 0.12.0: `wordTimings` in `src/now/lines.ts`; each word of the current line is drawn twice, a
       full-color copy clipped to how much is sung, so the overlay's shadow stays whole. `?words=estimate`
       (`--estimate-words`) times lines without words by word length, capped at 250 ms a letter. Few lyrics
       have word times yet (see A source of word timings).
-- [x] **Word highlight in the terminal.** (p3) [feature] `sleeve now` shows whole lines; it could color the sung
+- [x] **Word highlight in the terminal.** (p3) [feature] (done 2026-11-03 11:32) `sleeve now` shows whole lines; it could color the sung
       part of the current line with the same `wordTimings`.
       Done in 0.20.0: in a terminal (not NO_COLOR) the current line is redrawn in place, word by word as each
       starts, the rest dim (`LivePrinter`); `--estimate-words` for lines without word times; every other message
       ends the line first.
-- [x] **Mouse in the renderer.** (p3) [feature] Click a candidate in the pick panel, scroll back through the
+- [x] **Mouse in the renderer.** (p3) [feature] (done 2026-11-03 11:32) Click a candidate in the pick panel, scroll back through the
       lyrics by wheel (returning to the current line after a few seconds), click a line to seek (needs a seek
       command and player support).
       Done in 0.21.0 without the seek (see Click a line to seek): candidates take a click, and the wheel shifts
       the scroll target (`wheel`, `scrollBackOffset` in view.ts), kept between first and last line, until 4 s
       after the last turn. Window mode and browsers only; the overlay stays click-through.
-- [x] **Click a line to seek.** (p3) [feature] A `seek` protocol message (messages.ts and docs/protocol.md; an
+- [x] **Click a line to seek.** (p3) [feature] (done 2026-11-04 00:04) A `seek` protocol message (messages.ts and docs/protocol.md; an
       addition, so PROTOCOL_VERSION stays), sent to the active player: MPD `seekcur`, MPRIS `SetPosition`
       (Spotify supports it). Then a click on a line in the renderer seeks to its time, offset applied.
       Done in 0.28.0; tried in the renderer with a fake player and against the fake MPD, and on real Spotify
       and MPD on 2026-11-04 (both work).
-- [x] **Three window modes.** (p2) [feature] `overlay` under backdrop: backdrop places and stacks the window like a
+- [x] **Three window modes.** (p2) [feature] (done 2026-11-03 10:49) `overlay` under backdrop: backdrop places and stacks the window like a
       GLava instance. `overlay` without backdrop: sleeve stacks its own transparent, click-through,
       desktop-type window above the root. `window`: borderless, focusable, resizable, remembers its
       geometry; backdrop ignores it. Needs a way to detect backdrop (its daemon socket or `status --json`).
@@ -783,7 +783,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       managed window; override-redirect windows (menus, notifications) stay over it. `--stack auto|backdrop|self`;
       monitors from `xrandr --listactivemonitors`. Window mode is borderless, class `sleeve`. Not handled: a
       wallpaper window (xwinwrap, GLava without backdrop) that does not lower itself covers the overlay.
-- [x] **Album-art background without the GPU cost.** (p2) [perf] Sunamu rotates two 200vmax pseudo-elements with
+- [x] **Album-art background without the GPU cost.** (p2) [perf] (done 2026-11-03 12:05) Sunamu rotates two 200vmax pseudo-elements with
       `blur(180px)` all the time (`Background.css`). Draw a downscaled cover in WebGL or canvas instead,
       where blur is nearly free. Take the cover's palette from the same canvas, in the renderer: no sharp or
       node-vibrant (Sunamu's needed a rebuild hack), and nothing to install.
@@ -792,40 +792,40 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       blurred into a 64 px canvas, stretched and cross-faded, an optional animation on transform only; text
       colors from `coverColors` (view.ts) through contrast.ts, as over the wallpaper. Every setting is a CSS
       variable, overridable in ~/.config/sleeve/style.css (served at /user.css).
-- [x] **Live, seamless animation parameters.** (p2) [feature] Changing CSS keyframes restarts the animation.
+- [x] **Live, seamless animation parameters.** (p2) [feature] (done 2026-11-04 01:34) Changing CSS keyframes restarts the animation.
       Drive the animation from a clock with parameters pushed over the socket and interpolated, so edits
       from the config or a dev panel apply without a jump. The renderer's scroll already works this way
       (`follow` in `src/renderer/view.ts`); the line highlight is still a CSS transition.
       Done in 0.30.0 for `sleeve-art-flow`: `style.css` is watched by the page and values glide. CSS keyframes still
       restart when edited, and the line highlight is still a CSS transition; no dev panel.
-- [x] **Control how quickly the lyrics fade toward the edges.** (p3) [feature] Asked for 2026-11-04: `--lyrics-fade-top`, `--lyrics-fade-bottom`,
+- [x] **Control how quickly the lyrics fade toward the edges.** (p3) [feature] (done 2026-11-04 04:34) Asked for 2026-11-04: `--lyrics-fade-top`, `--lyrics-fade-bottom`,
       `--lyrics-clear-top` and `--lyrics-clear-bottom` in `style.css`, applied live. Done in 0.38.0.
-- [x] **Lyric colors by contrast against what is actually behind them.** (p2) [feature] Sunamu picks from the cover
+- [x] **Lyric colors by contrast against what is actually behind them.** (p2) [feature] (done 2026-11-03 12:05) Sunamu picks from the cover
       palette; in overlay mode the background is the wallpaper. Choose text color by APCA/WCAG contrast
       against the wallpaper region (from backdrop) or the cover, with a shadow as fallback.
       The overlay half is done in 0.11.0 (`src/renderer/contrast.ts`); the cover half in 0.23.0, from the cover
       as it shows (faded and dimmed, `coverColors` in view.ts).
-- [x] **Areas inside the window, for running as backdrop's wallpaper layer.** (p2) [feature] Asked for 2026-11-04: backdrop wants to give sleeve a whole
+- [x] **Areas inside the window, for running as backdrop's wallpaper layer.** (p2) [feature] (done 2026-11-04 03:46) Asked for 2026-11-04: backdrop wants to give sleeve a whole
       monitor and have the lyrics only in part of it (the left third, say), leaving the rest for GLava and whatever else. Spec in backdrop's `docs/specs/sleeve.md`:
       `--lyrics-area` and `--now-area` (`WxH+X+Y`, pixels or percent of the window) on `sleeve shell` and `sleeve ctl display`, text sized to its area.
       Done in 0.34.0.
-- [x] **A background for the window.** (p2) [feature] `--background transparent|#rrggbb|#rrggbbaa|cover|cover@0.6`, on the shell and over `ctl`, so sleeve can be the
+- [x] **A background for the window.** (p2) [feature] (done 2026-11-04 03:47) `--background transparent|#rrggbb|#rrggbbaa|cover|cover@0.6`, on the shell and over `ctl`, so sleeve can be the
       wallpaper with no mpv behind it, or a see-through layer over mpv with GLava above it. The alpha is the background's alone, text stays solid. `--hide` hides the content and keeps the
       background. Text colors follow it, blended over the stdin line when see-through. In backdrop's `docs/specs/sleeve.md`.
       Done in 0.35.0.
-- [x] **`--map-below`.** (p2) [feature] A full-monitor opaque window mapped on top covers every other window for the 2 s until backdrop places it. Map it at
+- [x] **`--map-below`.** (p2) [feature] (done 2026-11-04 03:47) A full-monitor opaque window mapped on top covers every other window for the 2 s until backdrop places it. Map it at
       the bottom of the stack once, as GLava does for itself, and still never restack after. In backdrop's `docs/specs/sleeve.md`, Stacking.
       Done in 0.36.0.
-- [x] **Measure a full-monitor transparent window.** (p3) [perf] It runs all day under the compositor. Measure on Iris Xe, repaint only the areas if it matters, and
+- [x] **Measure a full-monitor transparent window.** (p3) [perf] (done 2026-11-04 03:47) It runs all day under the compositor. Measure on Iris Xe, repaint only the areas if it matters, and
       put the figures in the contract in `~/git/backdrop/docs/specs/sleeve.md`.
       Measured 2026-11-04: figures in backdrop's `docs/specs/sleeve.md`, Cost; `just bench-gpu` measures them again. Electron's share is small;
       picom's could not be told from its noise.
-- [x] **A window the size of the screen comes out 1 px short.** (p3) [bug] Found from backdrop 2026-11-04 under Xvfb at 1280x720: `sleeve shell --managed --geometry 1280x720+0+0` gives a
+- [x] **A window the size of the screen comes out 1 px short.** (p3) [bug] (done 2026-11-05 16:21) Found from backdrop 2026-11-04 under Xvfb at 1280x720: `sleeve shell --managed --geometry 1280x720+0+0` gives a
       1279x719 window (xwininfo), while 858x720+422+0 beside it is exact. Nothing in `shell/main.ts` shrinks it, so it may be Electron treating it as fullscreen. An opaque window as the wallpaper would
       leave a 1 px seam on the right and bottom. Confirmed on the real desktop on 2026-11-05 (1919x1079 on a 1920x1080 monitor, 2559x1439 on 2560x1440); backdrop 2.50.1 works around it by sizing the window after it maps. When this is fixed, tell backdrop so it can drop the workaround (`resizes` in its `SleeveVisualizer.js`; its contract, `docs/specs/sleeve.md`, says so too).
       Done in 0.39.2: Chromium asks for 1 px less than any monitor-sized or larger window, for window managers that would make it fullscreen, and `setBounds` and `setContentSize` go the same way, so `overlayWindow` sets the size over X before it maps. 1920x1080 exact on the real desktop; `test/shell/exactSize.test.ts` runs the real window under Xvfb. backdrop told in its 2.50.6 contract, with its own item to drop the workaround.
 
-- [x] **A recognizable cover for `background: cover`.** (p2) [feature] Found 2026-11-22 with backdrop's `lyrics-stage`: the "cover as the whole
+- [x] **A recognizable cover for `background: cover`.** (p2) [feature] (done 2026-11-22 03:50) Found 2026-11-22 with backdrop's `lyrics-stage`: the "cover as the whole
       background" is a grey or colored smear. `showArt` (`src/renderer/main.ts`) always draws the cover onto a 64 px canvas (`ART_SIZE`), which the
       CSS layer stretches to 1.6x the viewport and `sleeve-art-flow` samples as its texture, so even `--art-blur: 0`, `--art-dim: 0` and no animation
       show only a wash. A square cover filling a 16:9 window also loses about 44% of its height. Decide: a sharp mode (full-resolution source, whole
@@ -833,22 +833,22 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       settings validation learn too), and how the text keeps its contrast over a detailed image.
       Done in 0.44.0: `--art-size` (16 to 1024 px) for the still layer and the shader's texture, colors still read from a 64 px
       copy; a stylesheet variable, so backdrop needs nothing. Checked on Muse's Resistance at 512 px with `--art-blur: 0`.
-- [x] **Sunamu's moving background.** (p2) [feature] Asked for 2026-11-22: Sunamu's two counter-turning, `blur(180px)`,
+- [x] **Sunamu's moving background.** (p2) [feature] (done 2026-11-22 03:50) Asked for 2026-11-22: Sunamu's two counter-turning, `blur(180px)`,
       exclusion-blended covers. Done in 0.44.0: `sleeve-art-swirl` in the WebGL shader (angles from `swirlLayers` and
       `timingFunction` in `view.ts`, gliding like the flow), and `sleeve-art-swirl-css` as Sunamu drew it, to compare.
       Defaults are Sunamu's: 60 s turns, 10 s apart, layers 2 vmax, brightness 0.5, ease-in-out.
-- [x] **Lyrics readable over a sharp cover.** (p2) [feature] With `--art-size: 512` and `--art-blur: 0` the lines are hard to
+- [x] **Lyrics readable over a sharp cover.** (p2) [feature] (done 2026-11-22 03:57) With `--art-size: 512` and `--art-blur: 0` the lines are hard to
       read over a detailed cover: the text's colors come from the cover's average and the dim is one flat layer. Options: a
       gradient or stronger dim under the lyrics area only, a text shadow or backing sized to the detail behind each line, or
       colors from the part of the cover under the lyrics area rather than the whole of it (`coverColors`, `src/renderer/view.ts`).
       Done in 0.45.0: `coverDetail` (neighboring pixels' brightness on a 128 px copy) drives a scrim behind the lyrics area
       (`--lyrics-scrim`, `--lyrics-scrim-blur`, `--lyrics-scrim-edge`) and counts as weak contrast in `textTheme`. Colors from
       the part under the lyrics left out: under flow and swirl that part keeps moving.
-- [x] **The cover's look per page, for backdrop's presets.** (p2) [feature] Asked for 2026-11-22: backdrop's presets
+- [x] **The cover's look per page, for backdrop's presets.** (p2) [feature] (done 2026-11-22 04:10) Asked for 2026-11-22: backdrop's presets
       could not pick the swirl or a sharp cover, which lived in the user's `style.css` alone. Done in 0.46.0: `style`
       (`--style NAME=VALUE`, `?style=`), limited to `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*` with values
       that cannot leave a declaration; contract in backdrop's `docs/specs/sleeve.md` (Style), used by its 3.1.0 presets.
-- [x] **NetEase lyrics cannot wrap.** (p1) [bug] Found 2026-11-22: NetEase's lines join their words with U+00A0 (59 of 61 lines
+- [x] **NetEase lyrics cannot wrap.** (p1) [bug] (done 2026-11-22 04:19) Found 2026-11-22: NetEase's lines join their words with U+00A0 (59 of 61 lines
       of Muse's Resistance), so a line wider than the lyrics area runs past its edge and is clipped instead of wrapping, which
       shows most in a narrow area such as backdrop's `lyrics-stage` (the left third). `parseWords` in `src/core/lrc.ts`
       collapses `\s` (U+00A0 included) only for lines with word times; a line without them returns `text.trim()`, and plain
@@ -856,22 +856,22 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.46.1: `normalizeLatin` (`src/core/script.ts`), which every candidate goes through before it is scored, stored
       answers and picks included, turns every Unicode space into a plain one. Muse's Resistance: 59 lines down to none, and
       every line wraps in a 305 px area.
-- [x] **AGENTS.md describes an older sleeve.** (p2) [docs] Its Project paragraph lists the daemon, the web renderer, the
+- [x] **AGENTS.md describes an older sleeve.** (p2) [docs] (done 2026-11-22 04:19) Its Project paragraph lists the daemon, the web renderer, the
       Electron shell and writing lyrics into tags as planned, all built, and names 5 of the 12 commands (not `daemon`,
       `ctl`, `shell`, `line`, `reports`, `review`, `tag`). Every agent starts from it. Rewrite it from `src/cli/index.ts`.
       Done in 0.46.1: what is where, by directory, every command named, and what is left pointed at TODO.md.
-- [x] **A word wider than the lyrics area is clipped.** (p3) [bug] `.line` wraps only at spaces, so a long URL or compound
+- [x] **A word wider than the lyrics area is clipped.** (p3) [bug] (done 2026-11-22 04:31) `.line` wraps only at spaces, so a long URL or compound
       in a narrow area (backdrop's left-third presets) runs past `#lyrics-area`'s `overflow: hidden`. `overflow-wrap: anywhere`
       on `.line` breaks it instead; check the word-by-word fill (`.word .fill`, `white-space: nowrap`) still lines up.
       Done in 0.47.0: `overflow-wrap: anywhere` on `.line`, `max-width: 100%` on `.word`, and the fill copy spans the word's box
       and wraps with it (checked: a 63-letter URL in a 305 px area, the fill exactly over the word). On a broken word the sweep
       covers its lines together rather than one after the other.
-- [x] **The shader fails silently.** (p3) [chore] `CoverFlow.setUp` (`src/renderer/flow.ts`) checks only the link status and
+- [x] **The shader fails silently.** (p3) [chore] (done 2026-11-22 04:31) `CoverFlow.setUp` (`src/renderer/flow.ts`) checks only the link status and
       logs nothing, so a GLSL mistake in a new look (as `sleeve-art-swirl` added) shows as the still cover with no clue why.
       Log the compile and link info once to the console when either fails.
       Done in 0.47.0: a compile or link failure logs the GL info log with `console.warn` (checked with a deliberate error:
       "'not_glsl_at_all' : undeclared identifier", and the still cover).
-- [x] **`--art-size` and `--art-blur` edits wait for the next track.** (p3) [feature] The stylesheet's other settings apply
+- [x] **`--art-size` and `--art-blur` edits wait for the next track.** (p3) [feature] (done 2026-11-22 04:31) The stylesheet's other settings apply
       within a second, and the same two sent by `style` draw the cover again at once, but an edit to `~/.config/sleeve/style.css`
       shows only when the cover changes. Read them with the flow's settings (`readFlow`) and draw the cover again on a change.
       Done in 0.47.0: the settings read compares both with what the cover was drawn at and draws it again on a change; this
@@ -879,7 +879,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 
 ### 7. Daemon, display and upkeep (completed 2026-12-04)
 
-- [x] **The cover is served as whatever type it claims.** (p2) [bug] `CoverArt.serve` (`src/daemon/art.ts`) answers
+- [x] **The cover is served as whatever type it claims.** (p2) [bug] (done 2026-11-22 04:46) `CoverArt.serve` (`src/daemon/art.ts`) answers
       `/art/current` with the type the cover came with: any `image/*` from the URL the player names (a CDN, or for
       another MPRIS player any https URL, browsers passing on a page's Media Session artwork) or from a tag's picture,
       `image/svg+xml` included, with no `X-Content-Type-Options` or CSP. An `<img>` runs no script, but the URL opened
@@ -888,24 +888,24 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.47.1: `rasterFormat` takes the format from the first bytes (JPEG, PNG, GIF, WebP) for every source, and
       the cover goes out with `nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. SVG refused from a URL, a
       tag and a file beside the track (tests); the live Spotify cover still served.
-- [x] **A cover download is read whole before its size is checked.** (p3) [perf] `download` in `src/daemon/art.ts` calls
+- [x] **A cover download is read whole before its size is checked.** (p3) [perf] (done 2026-11-22 04:46) `download` in `src/daemon/art.ts` calls
       `arrayBuffer()` and only then compares with `MAX_BYTES` (8 MB), so a huge or endless response is buffered first.
       Refuse on `Content-Length` over the cap, and read the body in chunks, stopping past it.
       Done in 0.47.1: refused by a `Content-Length` over 8 MB without reading the body, otherwise read in chunks and
       cancelled once past it (tested with an endless stream: stopped between 8 and 10 MB).
-- [x] **Dependencies behind.** (p3) [chore] Found 2026-11-22 (`npm outdated`, `npm audit`): music-metadata 12.3.4 (12.8.0
+- [x] **Dependencies behind.** (p3) [chore] (done 2026-11-22 04:46) Found 2026-11-22 (`npm outdated`, `npm audit`): music-metadata 12.3.4 (12.8.0
       out), whose fast-xml-parser has a low advisory (quadratic CPU on unterminated stop-node tags; `npm audit fix` has
       it); commander 15.0.0 (15.1.0); in `shell/`, electron 45.2.1 (45.4.1) and x11 4.3.3 (4.4.0). Update, `just check`,
       and run the shell once (`just shell-install`).
       Done in 0.47.1: music-metadata 12.8.0 (its fast-xml-parser advisory gone), commander 15.1.0, electron 45.4.1 and
       x11 4.4.0, floors raised in both package.json files. Left: mocha 12.0.3, the latest, pulls glob and minimatch with
       two moderate advisories that npm would fix only by going back to mocha 11; dev-only, globbing our own test paths.
-- [x] **No CI.** (p3) [chore] `just check` runs only by hand before a commit; backdrop has `.github/workflows/test.yml`.
+- [x] **No CI.** (p3) [chore] (done 2026-11-22 05:02) `just check` runs only by hand before a commit; backdrop has `.github/workflows/test.yml`.
       A workflow on push: Node 24, `npm ci`, `npm run test:brief`, `npm run typecheck` (the shell's typecheck skips itself
       without `shell/node_modules`). The tests are offline already.
       Done in 0.48.1: `.github/workflows/test.yml`, Node 24 and latest, `npm ci`, `npm run test:brief`, `npm run typecheck`;
       the browser test uses the runner's Chrome. The suite passes with an empty HOME and no display (432 tests).
-- [x] **The page itself is never loaded by a test.** (p3) [test] `src/renderer/main.ts` and `flow.ts` (DOM and WebGL)
+- [x] **The page itself is never loaded by a test.** (p3) [test] (done 2026-11-22 05:02) `src/renderer/main.ts` and `flow.ts` (DOM and WebGL)
       are checked by hand: in 0.44.0 to 0.47.0 the swirl, the scrim, `style`, long words and the shader warning were all
       looked at in Chrome. A headless-Chrome smoke test like backdrop's `test/web/pages.browser.test.js` (playwright-core,
       skipped without Chrome): sleeved on a fake session, `/` with and without `?style=`, failing on a script error, a
@@ -914,7 +914,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       shaders compile): sleeved on a fake player with synced lyrics and a real PNG; the lyrics, the whole cover's place, the
       flow and swirl shaders and the CSS swirl, failing on a page error, a console error (CSP), a `sleeve:` warning or a
       failed request. Checked against a deliberate GLSL error: it fails naming it.
-- [x] **The whole cover, not a crop of it.** (p3) [feature] A sharp cover fills the window as a square `--art-scale`
+- [x] **The whole cover, not a crop of it.** (p3) [feature] (done 2026-11-22 04:54) A sharp cover fills the window as a square `--art-scale`
       vmax wide, so a 16:9 window cuts about 44% of its height, often where its title is (backdrop's `lyrics-stage` and
       `lyrics-cover`). An `--art-fit: contain` would place it whole, beside the lyrics, over a blurred copy filling the
       rest, as players' now-playing screens do; backdrop's presets could then pick it through `style`.
@@ -922,19 +922,19 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.48.0: `--art-fit: contain` with `--art-fit-position` (auto, left, center, right), `--art-fit-margin`,
       `--art-fit-radius` and `--art-fit-shadow`; placed by `wholeCoverRect` (`view.ts`), over the background as set.
       backdrop's `lyrics-cover` uses it (its 3.2.0).
-- [x] **The shell test runs Electron in the real profile.** (p3) [test] `test/shell/exactSize.test.ts` starts the real
+- [x] **The shell test runs Electron in the real profile.** (p3) [test] (done 2026-12-04 20:09) `test/shell/exactSize.test.ts` starts the real
       shell under Xvfb, and `shell/main.ts` puts Electron's data in `appData/sleeve-shell`, so a test run writes into
       `~/.config/sleeve-shell`, the profile the overlay itself uses (seen 2026-11-22 running the suite with an empty HOME).
       Electron's `appData` follows `XDG_CONFIG_HOME` on Linux: start the test's Electron with it set to a temporary folder.
       Done in 0.55.1: `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` in a temporary folder, removed after.
-- [x] **Leave the lyrics out.** (p2) [feature] Asked for by backdrop on 2026-11-28: its `cover-radials` preset is the
+- [x] **Leave the lyrics out.** (p2) [feature] (done 2026-11-28 06:34) Asked for by backdrop on 2026-11-28: its `cover-radials` preset is the
       cover with a `card` and two visualizer rings, for songs without lyrics, but a song with lyrics draws them across
       the rings. There is no way to drop them: `--lyrics-area` needs a size above zero, and every `--now` keeps them. A
       `--lyrics-area none` (and `display --lyrics-area none`) or `--no-lyrics` would let a preset show only the panel.
 
       Done in 0.54.0: `--lyrics-area none` (`isLyricsArea` in `messages.ts`, `lyricsShown` in `view.ts`), live through
       `display` too; `nowArea` never takes it.
-- [x] **More now-playing layouts.** (p3) [feature] The panel has two forms besides none: `minimal` (one line) and `full`
+- [x] **More now-playing layouts.** (p3) [feature] (done 2026-11-28 04:41) The panel has two forms besides none: `minimal` (one line) and `full`
       (a row: small cover beside title, artist and album, then the seek bar). backdrop's lyrics presets would use more:
       a card with a large cover and the text beneath it (the panel as the centrepiece, where backdrop's lyrics-now puts
       it), and a strip across the window's bottom edge (title, artist and seek bar on one line, for a preset whose
@@ -944,17 +944,17 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 
       Done in 0.53.0: `card` and `strip` (`panelPosition`, `nowShowsProgress`, `nowShowsCover` in `view.ts`), and a
       `center` position, which reserves nothing from the lyrics. backdrop's `docs/specs/sleeve.md` lists them.
-- [x] **The seek bar does not grow with --now-scale.** (p3) [bug] `#seek` draws its track and fill 3px high at a fixed
+- [x] **The seek bar does not grow with --now-scale.** (p3) [bug] (done 2026-12-04 20:09) `#seek` draws its track and fill 3px high at a fixed
       offset (`style.css`), so at backdrop's scale 2 to 3 on 1440p the card's text and cover grow and the bar stays a hairline.
       Size both with `calc(3px * var(--now-scale))`, and the hit area with them in a window.
       Done in 0.55.1: track, fill and padding scale; a browser case checks them at scale 2.
-- [x] **--swirl-tint in the shader swirl.** (p3) [feature] 0.50.0 tints only `sleeve-art-swirl-css`; the shader's
+- [x] **--swirl-tint in the shader swirl.** (p3) [feature] (done 2026-11-28 02:28) 0.50.0 tints only `sleeve-art-swirl-css`; the shader's
       `sleeve-art-swirl` (backdrop's swirl look) has no multiply. Pass the tint color as a uniform and multiply each layer's
       sample before brightness, as the CSS does with background-blend-mode, so both looks can match Sunamu.
       Done in 0.51.0: a `tint` uniform (white for none) multiplies each layer's sample before brightness and saturation;
       `applyTint` hands the color to the flow as well as `--swirl-tint-color`.
 
-- [x] **A background for the lyrics area alone.** (p3) [feature] Asked for 2026-12-04 by backdrop's visualizer menu
+- [x] **A background for the lyrics area alone.** (p3) [feature] (done 2026-12-04 20:27) Asked for 2026-12-04 by backdrop's visualizer menu
       (phase 6, its lyrics submenu): the window's `--background` (a color, `auto`, `cover`, `cover@0.6`) covers the whole
       page, and the scrim (0.45.0) is only what `coverDetail` asks for. A page should be able to put a background behind
       the lyrics area only, over whatever the window shows: the cover (blurred, sharp, flow or swirl, as the window's
@@ -965,7 +965,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.57.0: `--lyrics-background` (`parseLyricsBackground`), a `CoverLayer` per place in `main.ts` (`#art`,
       `#lyrics-art`), the lyrics layer's look from `--lyrics-art-*`/`--lyrics-flow-*`/`--lyrics-swirl-*` over the window's,
       `--lyrics-background-edge` and `-radius`; the lyrics' text theme on `#lyrics-area`.
-- [x] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
+- [x] **Lyric text options a page can set.** (p3) [feature] (done 2026-12-04 20:19) Asked for 2026-12-04, with the item above: `--style` takes
       only `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*`, so a preset cannot change the text. Allow, through
       `--style` and live: the text size (a `--lyrics-scale` like `--now-scale`), the color of the sung and the coming
       lines (fixed `#rrggbb`, or `auto` for today's `textTheme`), the active line's emphasis (weight, glow), and the
