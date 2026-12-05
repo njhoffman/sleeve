@@ -107,7 +107,8 @@ describe('SleeveDatabase', () => {
       child.stderr.on('data', chunk => { stderr += chunk; });
       child.on('close', code => resolve({ code, stderr }));
     });
-    const results = await Promise.all([run(), run(), run(), run()]);
+    // Eight: four caught a lock taken before the wait was set (turning the file to WAL) only now and then
+    const results = await Promise.all(Array.from({ length: 8 }, run));
     expect(results).to.deep.equal(results.map(() => ({ code: 0, stderr: '' })));
     const database = new SleeveDatabase(file);
     expect((database.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version).to.equal(SCHEMA_VERSION);

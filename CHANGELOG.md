@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Several sleeve processes opening a new `sleeve.db` at once could still fail with "database is locked": the wait for
+  the lock now starts before the file is turned to WAL.
+
 ### Added
 
 - Where the word times come from is shown: the page's source line says `words: lrclib` (or the provider they are

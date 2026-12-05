@@ -223,8 +223,9 @@ export class SleeveDatabase {
     this.file = file;
     if (file !== ':memory:') mkdirSync(path.dirname(file), { recursive: true });
     this.db = new DatabaseSync(file);
-    if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
+    // The wait first: turning a new file to WAL takes a lock, which another process opening it too may hold
     this.db.exec('PRAGMA busy_timeout = 5000');
+    if (file !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL');
     this.migrate();
   }
 
