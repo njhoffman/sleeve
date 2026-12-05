@@ -186,6 +186,45 @@ build items that depend on it, listed in the later projects.
       as the first usable piece, before any player or UI.
 
       Done in 0.1.0: `sleeve lyrics [file]` with --artist/--title/--duration, --format, --all, --json, --providers.
+- [ ] **Lookups without a Musixmatch key are stored as "none" for a week.** (p2) [bug] `musixmatch.ts:143` returns `[]`
+      with no key and `fetchLyrics` stores it as not found (NOT_FOUND_TTL_MS, 7 days): every track played or tagged
+      before the key is added gets a Musixmatch miss, and after adding it those tracks do not ask Musixmatch for a week
+      (`sleeve cache` also counts thousands of misses). sleeved also reads the key once per process (`known`), so a key
+      file made after start is ignored until a restart. A provider without credentials should be skipped, not cached
+      (a flag on Provider, or an "unconfigured" error neither stored nor reported); re-read the key file on mtime
+      change. Reproduced on a scratch cache. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
+- [ ] **A refused richsync or subtitle call throws away the fallbacks.** (p2) [bug] `musixmatch.ts:101`, `:108-129`
+      `call()` throws on any status but 200 and 404, and `lyricsFor` does not catch it, so a 402/403 on
+      `track.richsync.get` (the free plan refuses it, see above) never tries `track.subtitle.get` or
+      `track.lyrics.get`; errors are not cached, so each lookup of such a track spends two requests and fails again. A
+      `richsync_body` that does not parse does the same. The test (`musixmatch.test.ts:86-94`) asserts the throw, so this
+      is a design call. Treat 402/403 there as "not in the plan", fall through, and remember it for the session; a
+      `sleeve musixmatch check` (one request: key valid, which methods the plan allows, kept in sleeve.db, a warning when
+      the key file is readable by others) would let lookups skip refused methods from the start. Reproduced with a fake
+      fetch.
+- [ ] **Musixmatch plain lyrics keep the API's trailer.** (p2) [bug] `musixmatch.ts:125-127`
+      `lyrics_body` from the official API can end with "...", "******* This Lyrics is NOT for Commercial use *******"
+      and a numeric tracking line, and on restricted plans is about 30% of the text: shown, cached as found for 180
+      days, and written to tags as unsynced lyrics. Strip the trailer, distrust a cut body, and record a
+      `track.lyrics.get` fixture (none exists). Suspected from the API's documented behavior; not checked against a
+      Grow-plan answer.
+- [ ] **A malformed richsync body breaks the lyrics or the lookup.** (p3) [bug] `musixmatch.ts:69-87`
+      A last line without `te` adds a blank line timed NaN (null after the cache's JSON), which `lineAt` reads as
+      current for the rest of the song; a piece without `c`, or a line without `x` and words, throws a TypeError and
+      fails the provider with no fallback to subtitles. Validate as `lrclib.ts` does (`isMs`) and drop to subtitles on
+      bad data. Reproduced with `richsyncLines` on crafted input.
+- [ ] **Musixmatch gives one candidate.** (p3) [bug] `musixmatch.ts:145-150`
+      `matcher.track.get` returns a single track; another edition (live, remaster, single edit) 10 s or more off is
+      vetoed by `scoreCandidate` and Musixmatch adds nothing, cached as found but rejected. An ISRC match without lyrics
+      also stops there. Fall back to artist and title when the ISRC match has none, or ask `track.search` for a few
+      candidates to score. An ISRC match could also count as `exact`, like the Spotify id.
+- [ ] **Two processes migrating sleeve.db at once.** (p3) [bug] `db.ts:201-205`, `:210`
+      `user_version` is read outside the transaction and `BEGIN` is deferred: sleeved restarting after `just install`
+      while `sleeve tag` starts, both see the old version, and the second runs the migration again after busy_timeout.
+      Migration 9 (a DELETE) is idempotent, but the next ALTER TABLE fails with "duplicate column name" and that process
+      cannot open the db. `BEGIN IMMEDIATE`, then read `user_version` again inside it. Reproduced by simulating the
+      interleave.
+
 ## 4. Tag writing
 
 - [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] `sleeve tag DIR [--missing-only] [--dry-run]` over the
@@ -330,6 +369,51 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       @types/node also behind. `npm audit` finds nothing.
       Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
       stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
+- [ ] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
+      backdrop's contract (its docs/specs/sleeve.md): 0 done, 1 refused, 2 not running. A bad `--style` (`novalue`,
+      `--color=red`) is thrown in the CLI and every thrown error maps to 2, so backdrop reads a refused style as
+      "sleeved is gone"; `--preset bogus` is refused by the server and exits 1 as it should. `--hide --show` together
+      is accepted and hide wins, exit 0. Map validation errors to 1 and refuse the conflicting flags. Reproduced against
+      a scratch sleeved. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
+- [ ] **An open page never picks up a new sleeved.** (p2) [bug] `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
+      The mirror records `version` and `protocol` from hello but nothing acts on them: after `just install` and a
+      restart of sleeved the long-running overlay reconnects with the old renderer code (new options missing, old code
+      kept, an old protocol after a PROTOCOL_VERSION bump). Reload the page when a reconnect brings another version.
+- [ ] **A crashed renderer leaves the window blank.** (p2) [bug] `shell/main.ts:36-54`
+      Only `did-fail-load` is handled; no `render-process-gone` or `unresponsive`, so a page process that dies (memory
+      after days of covers and WebGL, a GPU process crash) leaves the overlay empty while the shell process lives on,
+      unseen by systemd or backdrop. Reload with a backoff and log it. No handler verified; the blank window is
+      Electron's default, not reproduced.
+- [ ] **Pages on another machine run on their own wall clock.** (p2) [bug] `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
+      `fromWire` takes `playback.at` as the page's own wall time; backdrop's audio relay (`audio_relay.lyrics`) points
+      pages at the other machine's sleeved over SSH, so any clock offset between the two shifts lines and word fills one
+      for one. Send the daemon's `Date.now()` in hello and a periodic ping, and let the mirror estimate the offset from
+      round trips.
+- [ ] **Any website can test whether a track is playing.** (p3) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
+      `<img src="http://127.0.0.1:6620/art/current?key=...">` loads only for the playing track, and Spotify ids and MPD
+      paths are guessable, so a site can probe a list (Firefox allows it; Chrome's local network access may prompt).
+      `Cross-Origin-Resource-Policy: same-origin` on /art/*, a Host allowlist (127.0.0.1, localhost, [::1] with the port)
+      on every HTTP route against DNS rebinding of `/user.css` and the page, and perhaps a per-run token the page gets
+      in hello (backdrop's `web.json` model). Headers missing by reading; exploitability depends on the browser.
+- [ ] **The /tmp socket directory can be taken by another user.** (p3) [security] `src/daemon/paths.ts`, `server.ts:442`
+      Without XDG_RUNTIME_DIR (cron, ssh without pam_systemd) the socket lives in `os.tmpdir()/sleeve-<uid>`;
+      `mkdirSync(..., { recursive: true, mode: 0o700 })` accepts a directory another user made first, who can then put
+      their own socket there. lstat after mkdir and refuse it unless owned by this uid with mode 0700.
+- [ ] **Two daemons starting together can delete each other's socket.** (p3) [bug] `server.ts:443-444`
+      answers(), rmSync, listen is not atomic: started together (the unit and `just daemon`), B removes A's socket, then
+      fails on the port and removes its own, leaving A with the WebSocket and no Unix socket (`sleeve now`, `ctl` and
+      polybar see no daemon, and a new start fails on the port). The same rmSync removes a busy daemon's socket that
+      does not answer within 500 ms. Take a lock first, or bind the port before touching the socket. Suspected.
+- [ ] **A failed cover download is kept as "no cover".** (p3) [bug] `src/daemon/art.ts:94`
+      `this.find(track).catch(() => null)` goes into `kept`, so one CDN timeout or 5xx leaves the track without a cover
+      and `/art/colors` for its play and replays while it stays among the last 8. Keep only definitive answers.
+      Reproduced.
+- [ ] **WebSocket empty fragments are not limited.** (p3) [perf] `src/daemon/websocket.ts:232`
+      `fragmentBytes` counts payload only, so a text frame without FIN followed by endless zero-length continuations
+      grows `fragments` without tripping the size check. Only allowed origins can do it. Cap the fragment count.
+- [ ] **Tests that only wait for nothing to happen.** (p3) [test] `test/cli/line.test.ts:105`, `:120`;
+      `server.test.ts:127`; `mpris.test.ts:159`; `session.test.ts:452`, `:474` assert that nothing happened after a
+      fixed 10-50 ms sleep: never a false failure, but vacuous on a slow machine. Wait for a positive signal first.
 
 ## 9. Timed words
 
@@ -373,6 +457,41 @@ out of the words once they are there.
 - [ ] **Musixmatch's quota.** (p2) [chore] The Grow plan's daily or monthly limit is not known here. Count requests per
       day in sleeve.db, show them in `sleeve cache`, and back off for the day on the quota's status (402, or 429)
       instead of failing every lookup; `sleeve tag` over the library should stop early with a clear message.
+- [ ] **A lyricsfile word without a time drops out of the line's text.** (p2) [bug] `src/core/providers/lrclib.ts:84`
+      Words without a valid `start_ms` are filtered and the line text is rebuilt from the rest, ignoring the
+      lyricsfile's own `text`: "I love you" with "love " untimed shows (and `sleeve tag` writes) "I you". A line whose
+      words are all empty becomes a blank line. When the joined words differ from the line text, keep the text and drop
+      the words; one shared check in both providers (missing or unordered times, a word far outside its line, an empty
+      word, text mismatch), counted in the debug log or `sleeve cache`, would make bad source data visible. Reproduced
+      with `wordSyncedLines`. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
+- [ ] **A word-timed candidate that overtakes the shown one drops the tuned offset.** (p2) [bug] `src/core/match.ts:151`, `src/core/fetchLyrics.ts:142`
+      Ranking prefers words among equal scores, and the offset applies only to the candidate it was set on: a track
+      tuned +400 ms on LRCLIB record 1 shows a Musixmatch richsync or a word-timed LRCLIB sibling at offset 0, with no
+      notice; schema 9 made every LRCLIB track ask again. Keep the offset's candidate first, or carry the offset to one
+      whose line times match within ~150 ms (`sameTimes`), or at least report it. Reproduced at 0.60.0 with fake
+      providers; check it against 0.61.0's words laid over other lines, which may cover part of it.
+- [ ] **Picks made before 0.59.0 never get word times.** (p3) [bug] `src/core/db.ts:180-184`, `fetchLyrics.ts:203`
+      Migration 9 deletes only `answers`, and an online pick is its stored snapshot, so a picked LRCLIB record whose
+      lyricsfile has words keeps the wordless copy unless `--all`. Refresh a pick's snapshot when its provider answers
+      with the same id, keeping the pick.
+- [ ] **Lines from the lyricsfile and richsync are not sorted.** (p3) [bug] `lrclib.ts:97`, `musixmatch.ts:69`
+      `parseLrc` sorts; these do not, while `lineAt` stops at the first later line and blank insertion uses
+      `findIndex`: times [5000, 4000, 6000] at 4500 show nothing current. Sort stably in both. Mechanics reproduced;
+      whether either source sends them out of order is unknown.
+- [ ] **Richsync punctuation becomes separately timed words.** (p3) [bug] `musixmatch.ts:66-75`
+      The comment says a piece without letters joins the word before, but only whitespace does: "don", "'", "t", ","
+      give four words where one was sung, which throws off word counts for the count-in, `pop`/`word` styles and
+      harmonic. Join pieces without `\p{L}\p{N}` to the previous word (or the next, for a leading "(" or quote). Also
+      document `words` in docs/protocol.md:98: `{ time, text }`, ms from the track start, `offsetMs` applies to them,
+      and joined they equal the line text, which clients rely on.
+- [ ] **The extra LRCLIB search is wasted in `sleeve tag`.** (p3) [perf] `lrclib.ts:236-246`
+      Every get hit without word times now makes a second, serial /search (about 85 a minute), doubling a library-wide
+      tag run's LRCLIB time, while the tagger writes `words: false`. Also :236 skips the search whenever
+      `hasWordSync`, even when `wordSyncedLines` returned null. A `words: false` hint for tag runs (until "Tags drop the
+      word times"), and test the parsed lines rather than the flag.
+- [ ] **Keep enhanced LRC's end tag.** (p3) [feature] `parseWords` (`src/core/lrc.ts`) drops a trailing `<mm:ss.xx>`
+      with no text, which enhanced (A2) LRC uses for the last word's end, and `formatLrc` never writes one: reading it
+      into the planned `end` (Line ends, above) and writing it lets sidecar files carry line ends without a new format.
 
 ### Display
 
@@ -416,6 +535,43 @@ out of the words once they are there.
 - [ ] **Word times for harmonic.** (p3) [feature] harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
+- [ ] **`sleeve lyrics --words`.** (p3) [feature] One TSV or JSON row per word (start, end, line, text, offset applied)
+      from `wordTimings`, for checking timing against the audio, for tuning `?words=estimate`, and as harmonic's input,
+      without changing `--json`'s shape.
+
+### The clock under the words
+
+A word is 200-400 ms, so position errors that never showed per line now do. Found by the same review of 0.60.0.
+
+- [ ] **MPRIS pause, resume and rate changes jump the clock.** (p1) [bug] `src/players/mpris.ts:198-207`, `:236-244`
+      On a PlaybackStatus or Rate change the new state is emitted with the last sampled position (up to `resyncMs`, 5 s,
+      old) until the async resync answers: on pause the lyrics snap back up to 5 s, on resume `positionAt` adds the whole
+      pause (after 2 minutes paused, 2 minutes ahead), and a rate change applies to all the time since the last sample;
+      if `position()` throws it stays wrong until the next resync. Freeze `this.position` to `positionAt(previous, now)`
+      before emitting, then resync. Reproduced with a fake bus that answers late (true 14000 ms: 10000 on pause, 134000
+      on resume, 268000 after Rate=2); the existing fake answers at once.
+- [ ] **Positions are stamped after the round trips.** (p2) [bug] `src/players/mpd.ts:229-247`, `mpris.ts:215-226`
+      MPD's `refresh` reads status, currentsong and playlistid, then stamps the elapsed from the first reply: with a
+      remote MPD the lyrics run 2-3 round trips late. MPRIS stamps the reply time with no half round trip and snaps the
+      clock at every 5 s resync, so fills can stutter by the D-Bus latency. Stamp right after status (the request's
+      midpoint for MPRIS) and ignore or slew towards differences under ~30 ms. MPD part by reading; the MPRIS jitter is
+      suspected.
+- [ ] **Two players playing: the first listed wins.** (p3) [bug] `src/players/hub.ts:16`
+      `playing[0]` keeps the lyrics on the player first in the configuration though the user just started the other
+      (MPD and a `--mpris vlc`). Prefer the latest `changedAt` among playing players, keeping the Spotify rule if
+      musicman needs it.
+- [ ] **`MPD_HOST=@name` never connects.** (p3) [bug] `src/players/settings.ts:24`
+      An abstract socket needs a leading NUL (`'\0name'`) for Node; `@name` is passed as a path and fails with ENOENT.
+      Reproduced. No test parses `@`.
+- [ ] **A fixed output latency.** (p2) [feature] Offsets are per track, but Bluetooth (150-250 ms), MPD's httpd or
+      snapcast and backdrop's relay (parec into pacat) delay every track alike, which word fills make visible:
+      `--latency MS` per player or overall, or read the sink's latency from PulseAudio or PipeWire.
+- [ ] **Tap to sync.** (p3) [feature] A key in the window and `sleeve ctl tap`, pressed when the current line or word
+      starts, sets the track's offset from the difference: quicker than 100 ms nudges, and precise with word times.
+- [ ] **Wildcard MPRIS names.** (p3) [feature] `--mpris firefox*` or `chromium*` for instance-suffixed bus names
+      (`org.mpris.MediaPlayer2.firefox.instance_1_88`) that change every run; goes with the newest-playing choice.
+- [ ] **A sync readout.** (p3) [feature] Each player's last resync error (sampled against interpolated position) and
+      round trip in `sleeve now --once`, `ctl` JSON and the page's status, so late words can be diagnosed.
 
 ## Completed
 
