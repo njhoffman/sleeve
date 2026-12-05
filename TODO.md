@@ -559,9 +559,11 @@ out of the words once they are there.
       last word.
       Done in 0.69.0: `--lyrics-word-ease` (`linear`, `ease-out`, `ease-in-out`, `steps`; `easedFill` in view.ts), as
       `wordEase` in `display`.
-- [ ] **A count-in after a break.** (p3) [feature] (added 2026-12-04) After a gap of several seconds (the blank lines at breaks), show
+- [x] **A count-in after a break.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 01:15) After a gap of several seconds (the blank lines at breaks), show
       three dots that fill in turn over the last seconds before the next line, as karaoke does. `--lyrics-count-in:
       3s | off`.
+      Done in 0.70.0: `countIn` (view.ts), dots over the next line, `--lyrics-count-in` (3s default, or off); after 5 s
+      without singing, counted from the line before's end or a blank line; the song's first line too. Page only.
 - [ ] **Backing vocals.** (p3) [feature] (added 2026-12-04) Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
       sung over or after the lead. Draw them smaller and dimmer, and check whether richsync or the lyricsfile marks
       them, or the singer of a duet part, more precisely than the parentheses.

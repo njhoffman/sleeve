@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { candidateEntries, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -344,6 +344,43 @@ describe('renderer view', () => {
     expect(lineStart({ time: 100 }, -250)).to.equal(0);
     expect(lineStart({ time: null }, 0)).to.equal(null);
     expect(lineStart(undefined, 0)).to.equal(null);
+  });
+
+  it('reads the count-in\'s length: seconds, milliseconds or off', () => {
+    expect(['3s', '2.5s', '800ms', 'off', '0', 'none', '', 'soon'].map(value => parseCountIn(value))).to.deep.equal([3000, 2500, 800, 0, 0, 0, 3000, 3000]);
+  });
+
+  it('counts in a line after 5 s without singing, the dots filling in turn over the last seconds', () => {
+    const lyrics = { synced: true, instrumental: false, lines: [
+      { time: 0, text: 'hi' },
+      { time: 2000, text: 'close behind' },
+      { time: 12_000, text: 'after a gap' },
+      { time: 14_000, text: ' ' },
+      { time: 20_000, text: 'after a blank line' },
+      { time: 22_000, text: 'one', end: 25_000 },
+      { time: 29_000, text: 'four seconds on' }
+    ] };
+    // Before the first line, which starts too soon after the track does; between close lines: nothing
+    expect(countIn(lyrics, 0, 0, 3000)).to.equal(null);
+    expect(countIn(lyrics, 0, 1500, 3000)).to.equal(null);
+    // Over the last 3 s before 12 s: nothing at 8.9 s, then a dot a second
+    expect(countIn(lyrics, 0, 8900, 3000)).to.equal(null);
+    expect(countIn(lyrics, 0, 9000, 3000)).to.deep.equal({ line: 2, dots: [0, 0, 0] });
+    expect(countIn(lyrics, 0, 10_500, 3000)).to.deep.equal({ line: 2, dots: [1, 0.5, 0] });
+    expect(countIn(lyrics, 0, 11_999, 3000)?.dots[2]).to.be.closeTo(1, 0.01);
+    expect(countIn(lyrics, 0, 12_000, 3000)).to.equal(null);
+    // A blank line at 14 s ends the singing there: 6 s before the next
+    expect(countIn(lyrics, 0, 18_000, 3000)?.line).to.equal(4);
+    // A line that says it ends at 25 s: 4 s before the next, too short
+    expect(countIn(lyrics, 0, 27_000, 3000)).to.equal(null);
+    // The offset moves it all; off shows nothing
+    expect(countIn(lyrics, 1000, 10_000, 3000)).to.deep.equal({ line: 2, dots: [0, 0, 0] });
+    expect(countIn(lyrics, 0, 10_500, 0)).to.equal(null);
+    // A song whose first line comes 6 s in is counted in too; a lead longer than the gap is cut to it
+    const late = { ...lyrics, lines: [{ time: 6000, text: 'late start' }] };
+    expect(countIn(late, 0, 4500, 3000)).to.deep.equal({ line: 0, dots: [1, 0.5, 0] });
+    expect(countIn(late, 0, 0, 10_000)).to.deep.equal({ line: 0, dots: [0, 0, 0] });
+    expect(countIn({ ...late, synced: false }, 0, 4500, 3000)).to.equal(null);
   });
 
   it('plays from a word clicked when the line has word times, else from the line', () => {

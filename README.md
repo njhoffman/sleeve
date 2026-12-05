@@ -213,6 +213,7 @@ across its area, along the top edge for a `top-*` position and the bottom one ot
   --now-position: bottom-left;   /* top-left (default), top-center, top-right, center-left, center, center-right, bottom-left, bottom-center, bottom-right */
   --lyrics-align: center;        /* left (default), center or right */
   --lyrics-words: pop;           /* words being sung: fill (default, a sweep), word (each lit whole), pop (lit, the one sung lifts), underline (a bar sweeps under the line) or none (whole lines) */
+  --lyrics-count-in: 3s;         /* after 5 s or more without singing, three dots over the next line fill in turn over its last 3 s: or 2.5s, 800ms, off */
   --lyrics-word-ease: linear;    /* how fill and underline move through a word: linear (default, steady), ease-out (quick, then slowing), ease-in-out (slow at both ends) or steps (a jump per two letters) */
   --now-scale: 1;                /* the panel's size; also --now-margin */
   --lyrics-fade-top: 20%;        /* how far the lyrics take to fade out toward the top, in percent of their height; lower is quicker */

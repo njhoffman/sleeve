@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A count-in: after 5 s or more without singing (a break, or a song's start), three dots over the next line fill in
+  turn over the last 3 s before it, as karaoke does. `--lyrics-count-in` sets how long (`2.5s`, `800ms`) or turns it
+  `off`, in the stylesheet or with `--style`.
+
 ## [0.69.0] - 2026-12-05
 
 ### Added

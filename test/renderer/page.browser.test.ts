@@ -69,6 +69,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   let browser: Browser;
   let dir: string;
   let session: NowPlaying;
+  // What the lookup answers; a test may change it and refresh the session
+  let answer: LyricsResult;
   let daemon: SleeveDaemon;
   let base: string;
   // Every page a test opened, closed before sleeved is, so none is left reconnecting into the next test
@@ -93,12 +95,12 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       provider: 'lrclib', id: '1', track: { artist: 'Artist', title: 'Title' }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null },
       lyrics: { synced: true, instrumental: false, lines }
     };
-    const result: LyricsResult = { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 };
+    answer = { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 };
     const playback: Playback = {
       player: 'mpd', state: 'playing', positionMs: 5000, at: Date.now(), rate: 1, changedAt: Date.now(),
       track: { key: '/m/song.mp3', artist: 'Artist', title: 'Title', file: '/m/song.mp3', durationMs: 60_000 }
     };
-    session = new NowPlaying(new PlayerHub([fakePlayer('mpd', { playback })]), { lookup: async () => result });
+    session = new NowPlaying(new PlayerHub([fakePlayer('mpd', { playback })]), { lookup: async () => answer });
     session.start();
     const cover = png(64, 64, [40, 120, 200]);
     daemon = new SleeveDaemon(session, {
@@ -420,6 +422,34 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       const steps = Math.ceil(word.letters / 2);
       expect(Math.abs(word.fill * steps - Math.round(word.fill * steps)), JSON.stringify(word)).to.be.below(0.01);
     }
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('counts in the line after a break with three dots that fill in turn, and drops them as it starts', async () => {
+    // Playing from 5 s: after "first" at 0, nothing until 10 s, so the dots show over "after the break" from 7 s
+    const lines = [{ time: 0, text: 'first' }, { time: 10_000, text: 'after the break' }, { time: 12_000, text: 'and on' }];
+    answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
+    await session.refresh();
+    const { page, problems } = await open();
+    type Dots = { document: { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; textContent: string }> } };
+    const dots = () => page.evaluate(() => {
+      const root = globalThis as unknown as Dots;
+      const line = Array.from(root.document.querySelectorAll('#lines .line')).find(each => each.textContent === 'after the break');
+      return Array.from((line as unknown as { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string } }> } | undefined)?.querySelectorAll('.count-in .dot') ?? [])
+        .map(dot => Number(dot.style.getPropertyValue('--dot') || 0));
+    });
+    await page.waitForSelector('#lines .line .count-in', { timeout: 10_000 });
+    // Some way in: the first dot fills before the second, the second before the third
+    await page.waitForFunction(() => {
+      const dot = (globalThis as unknown as { document: { querySelector(selector: string): { style: { getPropertyValue(name: string): string } } | null } }).document.querySelector('.count-in .dot:nth-child(2)');
+      return Number(dot?.style.getPropertyValue('--dot') || 0) > 0;
+    }, undefined, { timeout: 10_000 });
+    const filled = await dots();
+    expect(filled).to.have.length(3);
+    expect(filled[0]).to.equal(1);
+    expect(filled[1]).to.be.at.least(filled[2]);
+    // Gone once the line starts
+    await page.waitForSelector('#lines .count-in', { state: 'detached', timeout: 10_000 });
     expect(problems).to.deep.equal([]);
   });
 

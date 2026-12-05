@@ -1,4 +1,4 @@
-import type { LyricLine, LyricsResult, ScoredCandidate } from '../core/types.ts';
+import type { LyricLine, Lyrics, LyricsResult, ScoredCandidate } from '../core/types.ts';
 import { wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { isLyricsArea, LYRICS_ALIGNS, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
@@ -398,6 +398,49 @@ export function wholeCoverRect(window: { width: number; height: number }, lyrics
 // Where a click on a line plays from (ms into the track, offset applied); null for a line without a time
 export function lineStart(line: { time: number | null } | undefined, offsetMs: number): number | null {
   return typeof line?.time === 'number' ? Math.max(0, line.time + offsetMs) : null;
+}
+
+// The count-in: after singing stops for COUNT_IN_GAP_MS or more (from the end of the line before, or the start of the
+// track), COUNT_IN_DOTS dots over the next line fill in turn over the last leadMs before it starts, as karaoke does.
+// --lyrics-count-in sets leadMs: 3s by default, 2.5s, 800ms, or off.
+export const COUNT_IN_GAP_MS = 5000;
+export const COUNT_IN_DOTS = 3;
+export const COUNT_IN_MS = 3000;
+
+export function parseCountIn(value: string, fallback = COUNT_IN_MS): number {
+  const text = value.trim().toLowerCase();
+  if (text === 'off' || text === 'none' || text === '0') return 0;
+  const match = /^(\d+(?:\.\d+)?)(s|ms)$/.exec(text);
+  return match ? Math.round(Number(match[1]) * (match[2] === 's' ? 1000 : 1)) : fallback;
+}
+
+export interface CountIn {
+  // The line counted in (an index into the lyrics' lines), and each dot's fill, 0 to 1
+  line: number;
+  dots: number[];
+}
+
+export function countIn(lyrics: Lyrics, offsetMs: number, positionMs: number, leadMs: number, gapMs = COUNT_IN_GAP_MS): CountIn | null {
+  if (!lyrics.synced || leadMs <= 0) return null;
+  const lines = lyrics.lines;
+  const sung = (line: LyricLine) => line.time !== null && !!line.text.trim();
+  const next = lines.findIndex(line => sung(line) && line.time! + offsetMs > positionMs);
+  if (next < 0) return null;
+  const start = lines[next].time! + offsetMs;
+  if (positionMs < start - leadMs) return null;
+  // When singing stopped: a blank line's time after the line before, else that line's end (its own, its last word's,
+  // or estimated from its length); the start of the track before the first
+  let previous = -1;
+  for (let at = next - 1; at >= 0; at--) if (sung(lines[at])) { previous = at; break; }
+  let ended = 0;
+  if (previous >= 0) {
+    const blank = lines.slice(previous + 1, next).find(line => line.time !== null && !line.text.trim());
+    ended = blank ? blank.time! + offsetMs : Math.max(...wordTimings(lines[previous], offsetMs, start).map(word => word.end), lines[previous].time! + offsetMs);
+  }
+  if (start - ended < gapMs) return null;
+  const lead = Math.min(leadMs, start - ended);
+  const progress = (positionMs - (start - lead)) / lead;
+  return { line: next, dots: Array.from({ length: COUNT_IN_DOTS }, (_, at) => Math.round(Math.min(1, Math.max(0, progress * COUNT_IN_DOTS - at)) * 1000) / 1000) };
 }
 
 // Where a click on a line plays from: the word clicked (its index in wordTexts(line), -1 for none) when the line has

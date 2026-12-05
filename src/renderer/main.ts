@@ -1,11 +1,11 @@
-import type { LyricLine, LyricsResult, ReportKind, ScoredCandidate, TrackMark } from '../core/types.ts';
+import type { LyricLine, Lyrics, LyricsResult, ReportKind, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { nextLineTime, wordFill, wordTexts, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type TapReply } from '../protocol/messages.ts';
-import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { candidateEntries, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -778,6 +778,29 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
   });
 }
 
+// The count-in's dots (view.ts countIn): one element, moved onto the line counted in, hidden otherwise
+const countInBox = document.createElement('div');
+countInBox.className = 'count-in';
+countInBox.setAttribute('aria-hidden', 'true');
+const countInDots = Array.from({ length: COUNT_IN_DOTS }, () => {
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  return dot;
+});
+countInBox.append(...countInDots);
+let countInMs = parseCountIn('');
+
+function showCountIn(lyrics: Lyrics, offsetMs: number, positionMs: number): void {
+  const shown = countIn(lyrics, offsetMs, positionMs, countInMs);
+  const line = shown ? lineElements[shown.line] : undefined;
+  if (!shown || !line) {
+    countInBox.remove();
+    return;
+  }
+  if (countInBox.parentElement !== line) line.append(countInBox);
+  shown.dots.forEach((fill, at) => countInDots[at].style.setProperty('--dot', String(fill)));
+}
+
 function mark(index: number): void {
   if (index === currentIndex) return;
   lineElements.forEach((line, at) => {
@@ -796,6 +819,7 @@ function render(now: number): void {
     settingsReadAt = now;
     displaysSeen = connection.mirror.displaysSeen;
     readDisplay();
+    countInMs = parseCountIn(setting('--lyrics-count-in'));
     applyLyricsLook();
     windowArt.readFlow(now);
     lyricsArt.readFlow(now);
@@ -840,6 +864,7 @@ function render(now: number): void {
     const index = connection.mirror.line(now).index;
     mark(index);
     if (index >= 0) fillWords(state, index, position);
+    showCountIn(lyrics, offsetMs, position);
     target = anchor - centers[Math.max(0, index)];
   } else if (lyrics && centers.length) {
     // Unsynced: drift through the text as the track plays
