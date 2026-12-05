@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.67.2] - 2026-12-05
+
+### Fixed
+
+- A pick made before its provider gave word times (LRCLIB records picked before 0.59.0) now takes them when the
+  provider answers the same record with words; the pick and its offset are kept.
+- Musixmatch: a track matched by ISRC counts as the same recording, so another edition's length no longer rejects it,
+  and when that track has no lyrics the artist and title are asked as well.
+
 ## [0.67.1] - 2026-12-05
 
 ### Fixed

@@ -221,11 +221,13 @@ build items that depend on it, listed in the later projects.
       bad data. Reproduced with `richsyncLines` on crafted input.
       Done in 0.67.1: `richsyncLine` validates each line; a line without `ts` makes the body none (subtitles next); a bad
       piece keeps the line's text; no `te`, no end or break; migration 13 drops stored answers with a null-timed line.
-- [ ] **Musixmatch gives one candidate.** (p3) [bug] `musixmatch.ts:145-150`
+- [x] **Musixmatch gives one candidate.** (p3) [bug] `musixmatch.ts:145-150`
       `matcher.track.get` returns a single track; another edition (live, remaster, single edit) 10 s or more off is
       vetoed by `scoreCandidate` and Musixmatch adds nothing, cached as found but rejected. An ISRC match without lyrics
       also stops there. Fall back to artist and title when the ISRC match has none, or ask `track.search` for a few
       candidates to score. An ISRC match could also count as `exact`, like the Spotify id.
+      Done in 0.67.2: an ISRC match is `exact`, and one without lyrics falls back to artist and title. Not done: `track.search`
+      for several candidates (a call per lookup against the daily quota).
 - [x] **Two processes migrating sleeve.db at once.** (p3) [bug] `db.ts:201-205`, `:210`
       `user_version` is read outside the transaction and `BEGIN` is deferred: sleeved restarting after `just install`
       while `sleeve tag` starts, both see the old version, and the second runs the migration again after busy_timeout.
@@ -432,9 +434,11 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       `fragmentBytes` counts payload only, so a text frame without FIN followed by endless zero-length continuations
       grows `fragments` without tripping the size check. Only allowed origins can do it. Cap the fragment count.
       Done in 0.67.1: `MAX_FRAGMENTS` (1024) frames per message; empty fragments not kept.
-- [ ] **Tests that only wait for nothing to happen.** (p3) [test] `test/cli/line.test.ts:105`, `:120`;
+- [x] **Tests that only wait for nothing to happen.** (p3) [test] `test/cli/line.test.ts:105`, `:120`;
       `server.test.ts:127`; `mpris.test.ts:159`; `session.test.ts:452`, `:474` assert that nothing happened after a
       fixed 10-50 ms sleep: never a false failure, but vacuous on a slow machine. Wait for a positive signal first.
+      Done in 0.67.2: `sleeve line`'s `seen` hook, message order, and the current answer after the late one; the session
+      tests' sleeps are past their retry timers (timers run in order), commented.
 
 ## 9. Timed words
 
@@ -474,9 +478,12 @@ out of the words once they are there.
 - [ ] **Words a little wrong, lines right.** (p3) [feature] Reporting `mistimed` (`t`) drops the whole lyrics' timing.
       A third kind, `words`, would keep the lines and their times and drop only the word times (back to whole lines
       or `?words=estimate`), for sources whose words drift.
-- [ ] **Word times out of order.** (p3) [bug] `wordTimings` keeps each start at or after the one before, but a word past
+- [x] **Word times out of order.** (p3) [bug] `wordTimings` keeps each start at or after the one before, but a word past
       the next line's start, or a line whose words begin long after the line, is kept as given. Check the data from
       both providers (the scan's 1,800-odd songs) for such cases and clamp or drop them in the provider, with a test.
+      Checked 2026-12-05 on 500 LRCLIB records (23,778 word-timed lines): none run past the next line, 2 start more than
+      1 s after their line (the fill waits for them, as it should). Richsync offsets are relative to the line. No clamp
+      needed; closed without code.
 - [ ] **Rank word times closer to the score.** (p3) [feature] `rankCandidates` puts score before words, so a line-only
       answer at 0.98 beats a word-timed one at 0.95 for the same song. Treat scores within a small margin (0.05?) as
       equal before preferring words; check with the cache which picks would change.
@@ -503,10 +510,11 @@ out of the words once they are there.
       whose line times match within ~150 ms (`sameTimes`), or at least report it. Reproduced at 0.60.0 with fake
       providers; check it against 0.61.0's words laid over other lines, which may cover part of it.
       Done in 0.63.1: the candidate the offset was set on goes first while it passes; others' words are laid over it.
-- [ ] **Picks made before 0.59.0 never get word times.** (p3) [bug] `src/core/db.ts:180-184`, `fetchLyrics.ts:203`
+- [x] **Picks made before 0.59.0 never get word times.** (p3) [bug] `src/core/db.ts:180-184`, `fetchLyrics.ts:203`
       Migration 9 deletes only `answers`, and an online pick is its stored snapshot, so a picked LRCLIB record whose
       lyricsfile has words keeps the wordless copy unless `--all`. Refresh a pick's snapshot when its provider answers
       with the same id, keeping the pick.
+      Done in 0.67.2: the picked provider's same record with words is shown and saved as the pick's snapshot.
 - [x] **Lines from the lyricsfile and richsync are not sorted.** (p3) [bug] `lrclib.ts:97`, `musixmatch.ts:69`
       `parseLrc` sorts; these do not, while `lineAt` stops at the first later line and blank insertion uses
       `findIndex`: times [5000, 4000, 6000] at 4500 show nothing current. Sort stably in both. Mechanics reproduced;
