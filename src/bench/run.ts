@@ -11,7 +11,7 @@ import { NowPlaying } from '../now/session.ts';
 import { monotonic } from '../players/clock.ts';
 import { PlayerHub } from '../players/hub.ts';
 import { Listeners, type Playback, type Player } from '../players/types.ts';
-import { averages, averagesTable, loadMeasurements, renderNanoseconds, saveMeasurement, sharePercent, type Measurement } from './gpu.ts';
+import { averages, averagesTable, cpuSeconds, descendants, loadMeasurements, pmonShares, pssKb, renderNanoseconds, saveMeasurement, sharePercent, type Measurement } from './gpu.ts';
 
 // `just bench-gpu`: what each background costs the GPU, on this machine, in the real shell. It serves itself with a throwaway
 // daemon (a fake player, placeholder lyrics and a made-up cover), so it needs no music and the same scene means the same
@@ -30,9 +30,14 @@ interface Scene {
   idle?: boolean;
   band?: boolean;
   below?: boolean;
+  // A plain window (--window), floated at WINDOW_SIZE in the middle of the monitor under i3, rather than the overlay
+  window?: boolean;
   background?: string;
+  lyricsBackground?: string;
   css?: string;
 }
+
+const WINDOW_SIZE = { width: 1280, height: 720 };
 
 const LEFT_THIRD = '33%x100%+0+0';
 const SCENES: Scene[] = [
@@ -43,8 +48,21 @@ const SCENES: Scene[] = [
   { name: 'monitor, still cover', below: true, background: 'cover' },
   { name: 'monitor, CSS drift', below: true, background: 'cover', css: '--art-animation: sleeve-art-drift;' },
   { name: 'monitor, flow', below: true, background: 'cover', css: '--art-animation: sleeve-art-flow;' },
-  { name: 'monitor, flow at full size', below: true, background: 'cover', css: '--art-animation: sleeve-art-flow; --flow-resolution: 1; --flow-fps: 60;' }
+  { name: 'monitor, flow at full size', below: true, background: 'cover', css: '--art-animation: sleeve-art-flow; --flow-resolution: 1; --flow-fps: 60;' },
+  // Since 0.58.1
+  { name: 'monitor, swirl', below: true, background: 'cover', css: '--art-animation: sleeve-art-swirl;' },
+  { name: 'monitor, CSS swirl', below: true, background: 'cover', css: '--art-animation: sleeve-art-swirl-css;' },
+  { name: 'monitor, whole cover beside the lyrics', below: true, background: 'cover', css: '--art-fit: contain;' },
+  { name: 'monitor, lyrics color veil', background: 'transparent', lyricsBackground: '#10203099' },
+  { name: 'monitor, lyrics cover only', background: 'transparent', lyricsBackground: 'cover' },
+  { name: 'monitor, lyrics flow only', background: 'transparent', lyricsBackground: 'cover', css: '--lyrics-art-animation: sleeve-art-flow;' },
+  { name: 'monitor, flow and a sharp lyrics cover', below: true, background: 'cover', lyricsBackground: 'cover', css: '--art-animation: sleeve-art-flow; --lyrics-art-size: 512; --lyrics-art-blur: 0;' },
+  { name: 'window, still cover', window: true, background: 'cover' },
+  { name: 'window, flow', window: true, background: 'cover', css: '--art-animation: sleeve-art-flow;' },
+  { name: 'window, swirl', window: true, background: 'cover', css: '--art-animation: sleeve-art-swirl;' },
+  { name: 'window, CSS swirl', window: true, background: 'cover', css: '--art-animation: sleeve-art-swirl-css;' }
 ];
+
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const command = (file: string, ...args: string[]) => {
@@ -69,15 +87,54 @@ function renderTime(pid: string): number {
 }
 
 const pidsOf = (pattern: string) => command('pgrep', '--full', pattern).split('\n').filter(Boolean);
+const TICKS = Number(command('getconf', 'CLK_TCK')) || 100;
+const read = (file: string) => {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return '';
+  }
+};
 
-async function sample(seconds: number, renderers: string[], compositor: string | null) {
+// The shell's processes: the one started and every process below it (Electron's GPU, renderer and utility processes)
+function treeOf(root: number): number[] {
+  const parents = new Map<number, number>();
+  for (const name of readdirSync('/proc')) {
+    if (!/^\d+$/.test(name)) continue;
+    const stat = read(`/proc/${name}/stat`);
+    if (stat) parents.set(Number(name), Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]));
+  }
+  return descendants(root, parents);
+}
+
+const cpuOf = (pids: number[]) => pids.reduce((sum, pid) => sum + (read(`/proc/${pid}/stat`) ? cpuSeconds(read(`/proc/${pid}/stat`), TICKS) : 0), 0);
+const memoryOf = (pids: number[]) => pids.reduce((sum, pid) => sum + pssKb(read(`/proc/${pid}/smaps_rollup`)), 0) / 1024;
+
+// The GPU of this machine: NVIDIA's own driver keeps no render time in fdinfo, so nvidia-smi pmon samples it instead
+const NVIDIA = /NVIDIA/.test(command('glxinfo', '-B'));
+
+async function sample(seconds: number, renderers: string[], compositor: string | null, root: number | null = null) {
   const pids = [...renderers, ...(compositor ? [compositor] : [])];
   const before = new Map(pids.map(pid => [pid, renderTime(pid)]));
+  const tree = root === null ? [] : treeOf(root);
+  const cpuBefore = cpuOf(tree);
+  let pmon = '';
+  const sampler = NVIDIA ? spawn('nvidia-smi', ['pmon', '-s', 'u', '-d', '1', '-c', String(Math.max(1, Math.floor(seconds)))], { stdio: ['ignore', 'pipe', 'ignore'] }) : null;
+  sampler?.stdout!.on('data', (chunk: Buffer) => { pmon += chunk.toString(); });
   const start = performance.now();
   await sleep(seconds * 1000);
   const elapsed = (performance.now() - start) / 1000;
-  const share = (pid: string) => sharePercent(renderTime(pid) - before.get(pid)!, elapsed);
-  return { renderer: renderers.reduce((sum, pid) => sum + share(pid), 0), compositor: compositor ? share(compositor) : null };
+  if (sampler && sampler.exitCode === null) await new Promise(resolve => sampler.once('exit', resolve));
+  const shares = pmonShares(pmon);
+  const share = (pid: string) => {
+    if (!NVIDIA) return sharePercent(renderTime(pid) - before.get(pid)!, elapsed);
+    const samples = shares.get(Number(pid)) ?? [];
+    return samples.length ? samples.reduce((sum, value) => sum + value, 0) / samples.length : 0;
+  };
+  return {
+    renderer: renderers.reduce((sum, pid) => sum + share(pid), 0), compositor: compositor ? share(compositor) : null,
+    cpu: root === null ? null : (cpuOf(tree) - cpuBefore) / elapsed * 100, memory: root === null ? null : memoryOf(treeOf(root))
+  };
 }
 
 // A little PNG with the colors spread, so a cover has something to show
@@ -131,7 +188,9 @@ function benchPlayer(cover: string): Player {
 }
 
 function primaryMonitor(): string {
-  const line = command('xrandr', '--listactivemonitors').split('\n').find(text => /\*/.test(text));
+  // The primary (marked *), else the first: xrandr marks none when no output was made primary
+  const monitors = command('xrandr', '--listactivemonitors').split('\n').filter(text => /^\s*\d+:/.test(text));
+  const line = monitors.find(text => /\*/.test(text)) ?? monitors[0];
   const match = line && /(\d+)\/\d+x(\d+)\/\d+\+(\d+)\+(\d+)/.exec(line);
   return match ? `${match[1]}x${match[2]}+${match[3]}+${match[4]}` : '1920x1080+0+0';
 }
@@ -143,34 +202,48 @@ function bandOf(geometry: string): string {
 
 async function runScene(scene: Scene, seconds: number, monitor: string, styleFile: string, settle: number): Promise<Omit<Measurement, 'at' | 'version' | 'host' | 'gpu' | 'runner'>> {
   const compositor = pidsOf('^(/usr/local/bin/|/usr/bin/)?picom')[0] ?? null;
+  // See-through overlays and windows are drawn over the desktop, so the compositor's share means something
   const onTop = !scene.below;
   writeFileSync(styleFile, `:root { ${scene.css ?? ''} }\n`);
   if (scene.idle) {
     const { compositor: share } = await sample(seconds, [], compositor);
     return { scene: scene.name, geometry: '-', rendererPercent: 0, compositorPercent: share, startMs: null, stopMs: null };
   }
-  const geometry = scene.band ? bandOf(monitor) : monitor;
+  let geometry = scene.band ? bandOf(monitor) : monitor;
   const title = `sleeve-bench-${process.pid}`;
   const known = new Set(pidsOf('electron.*--type=gpu-process'));
+  const windowsBefore = new Set(command('xdotool', 'search', '--class', '^sleeve$|^electron$').split('\n').filter(Boolean));
   const started = performance.now();
-  const args = ['--managed', '--geometry', geometry, '--title', title, '--url', `http://127.0.0.1:${PORT}/`, '--instance', 'bench',
-    ...(scene.band ? [] : ['--lyrics-area', LEFT_THIRD]), ...(scene.background ? ['--background', scene.background] : []), ...(scene.below ? ['--map-below'] : [])];
+  const page = ['--url', `http://127.0.0.1:${PORT}/`, '--instance', 'bench', ...(scene.band ? [] : ['--lyrics-area', LEFT_THIRD]),
+    ...(scene.background ? ['--background', scene.background] : []), ...(scene.lyricsBackground ? ['--lyrics-background', scene.lyricsBackground] : [])];
+  const args = scene.window ? ['--window', ...page] : ['--managed', '--geometry', geometry, '--title', title, ...page, ...(scene.below ? ['--map-below'] : [])];
   const child = spawn(path.join(SHELL_ROOT, 'node_modules/.bin/electron'), [SHELL_ROOT, ...args], { stdio: 'ignore' });
   let startMs: number | null = null;
+  let window: string | null = null;
   for (let tries = 0; tries < 150 && startMs === null; tries++) {
-    if (command('xdotool', 'search', '--name', `^${title}$`)) startMs = performance.now() - started;
+    window = scene.window
+      ? command('xdotool', 'search', '--onlyvisible', '--class', '^sleeve$|^electron$').split('\n').find(id => id && !windowsBefore.has(id)) ?? null
+      : command('xdotool', 'search', '--name', `^${title}$`) || null;
+    if (window) startMs = performance.now() - started;
     else await sleep(100);
+  }
+  if (scene.window && window) {
+    // Under i3 a new window is tiled to whatever space is free: float it at one size, so runs compare
+    command('i3-msg', `[id=${window}] floating enable, resize set ${WINDOW_SIZE.width} ${WINDOW_SIZE.height}, move position center`);
+    await sleep(300);
+    const shape = Object.fromEntries(command('xdotool', 'getwindowgeometry', '--shell', window).split('\n').map(line => line.split('=')));
+    geometry = `${shape.WIDTH}x${shape.HEIGHT}+${shape.X}+${shape.Y}`;
   }
   await sleep(settle * 1000);
   const renderers = pidsOf('electron.*--type=gpu-process').filter(pid => !known.has(pid));
-  const { renderer, compositor: share } = await sample(seconds, renderers, onTop ? compositor : null);
+  const { renderer, compositor: share, cpu, memory } = await sample(seconds, renderers, onTop ? compositor : null, child.pid ?? null);
   const stopping = performance.now();
   const exited = new Promise(resolve => child.once('exit', resolve));
   child.kill('SIGTERM');
   await exited;
   const stopMs = performance.now() - stopping;
   await sleep(1000);
-  return { scene: scene.name, geometry, rendererPercent: renderer, compositorPercent: share, startMs, stopMs };
+  return { scene: scene.name, geometry, rendererPercent: renderer, compositorPercent: share, cpuPercent: cpu, memoryMb: memory, startMs, stopMs };
 }
 
 async function main(): Promise<number> {
@@ -210,8 +283,10 @@ async function main(): Promise<number> {
     for (let round = 1; round <= rounds; round++) {
       for (const scene of scenes) {
         const result = await runScene(scene, seconds, monitor, style, settle);
-        const measurement: Measurement = { at: new Date().toISOString(), version: pkg.version, host: os.hostname(), gpu, runner: 'electron', ...result };
-        console.error(`round ${round}: ${scene.name}: ${(result.rendererPercent ?? 0).toFixed(1)}%${result.compositorPercent === null ? '' : `, compositor ${result.compositorPercent.toFixed(1)}%`}`);
+        const measurement: Measurement = { at: new Date().toISOString(), version: pkg.version, host: os.hostname(), gpu, runner: 'electron', gpuSource: NVIDIA ? 'nvidia-smi' : 'fdinfo', ...result };
+        const extra = [result.compositorPercent === null ? null : `compositor ${result.compositorPercent.toFixed(1)}%`,
+          typeof result.cpuPercent === 'number' ? `cpu ${result.cpuPercent.toFixed(1)}%` : null, typeof result.memoryMb === 'number' ? `${result.memoryMb.toFixed(0)} MB` : null].filter(Boolean);
+        console.error(`round ${round}: ${scene.name}: gpu ${(result.rendererPercent ?? 0).toFixed(1)}%${extra.length ? `, ${extra.join(', ')}` : ''} at ${result.geometry}`);
         if (!values['no-save']) saveMeasurement(FILE, measurement);
       }
     }

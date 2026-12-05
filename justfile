@@ -109,7 +109,8 @@ shell-install:
     # shell-sandbox and install-shell-service need that binary before anything has run it
     cd shell && node node_modules/electron/install.js
 
-# What each background costs the GPU in the real shell, kept in benchmarks/gpu.jsonl, with the average of every run so far.
+# What each background costs the GPU, the CPU and memory in the real shell (overlays, and a floated 1280x720 --window), kept in
+# benchmarks/gpu.jsonl, with the average of every run so far. NVIDIA's driver is sampled with nvidia-smi pmon.
 # Placeholder lyrics show on the desktop while it runs, ignoring clicks. E.g. just bench-gpu --rounds 3; --show only prints
 # the averages; --no-save tries it without keeping the result; --scene flow runs only the scenes with that in their name
 bench-gpu *args:

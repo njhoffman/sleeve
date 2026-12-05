@@ -6,6 +6,19 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.58.1] - 2026-12-04
+
+### Changed
+
+- `just bench-gpu` measures more: the CPU (all of the shell's processes) and memory of each scene beside the GPU, and
+  new scenes for the shader and CSS swirls, the whole cover, the lyrics area's color veil, cover and flow, a sharp lyrics
+  cover over the flow, and a 1280x720 window (still, flow and both swirls). The table shows the new columns.
+
+### Fixed
+
+- `just bench-gpu` measures the GPU on NVIDIA's own driver too (with `nvidia-smi pmon`), where it showed 0%, and finds
+  the monitor's size when xrandr marks none as primary, instead of assuming 1920x1080.
+
 ## [0.58.0] - 2026-12-04
 
 ### Added

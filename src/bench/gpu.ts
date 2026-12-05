@@ -13,14 +13,43 @@ export interface Measurement {
   runner: 'electron' | 'chrome';
   scene: string;
   geometry: string;
-  // Share of the GPU's render engine time, percent, from /proc/PID/fdinfo
-  // null when only the start and stop were timed
+  // Share of the GPU's render engine time, percent, from /proc/PID/fdinfo; on NVIDIA's driver, whose fdinfo has none,
+  // the average of nvidia-smi pmon's per-second SM share (gpuSource). null when only the start and stop were timed
   rendererPercent: number | null;
   compositorPercent: number | null;
   // Milliseconds from starting the shell to its window existing, and from SIGTERM to its exit
   startMs: number | null;
   stopMs: number | null;
+  // Since 0.58.1: CPU time of the shell's processes (all cores summed: 100 is one core), percent, and their memory
+  // (proportional set size, shared pages split between them), MB, at the end of the sample; absent before
+  cpuPercent?: number | null;
+  memoryMb?: number | null;
+  // Where the GPU shares came from (since 0.58.1; fdinfo before)
+  gpuSource?: 'fdinfo' | 'nvidia-smi';
   note?: string;
+}
+
+// CPU time in seconds a process has used, from /proc/PID/stat (utime and stime, in clock ticks)
+export function cpuSeconds(stat: string, ticksPerSecond = 100): number {
+  // The command name may hold spaces and parentheses: the fields start after the last ')'
+  const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+  // Fields 14 and 15 of stat, counted from 1 with pid and comm as 1 and 2
+  return (Number(fields[11]) + Number(fields[12])) / ticksPerSecond;
+}
+
+// Memory in kB a process holds, its proportional set size, from /proc/PID/smaps_rollup
+export function pssKb(rollup: string): number {
+  const match = /^Pss:\s+(\d+) kB/m.exec(rollup);
+  return match ? Number(match[1]) : 0;
+}
+
+// Every process below root (root included), from a map of pid to its parent
+export function descendants(root: number, parents: Map<number, number>): number[] {
+  const found = [root];
+  for (let at = 0; at < found.length; at++) {
+    for (const [pid, parent] of parents) if (parent === found[at]) found.push(pid);
+  }
+  return found;
 }
 
 // The render engine time in nanoseconds a process has used, from its /proc/PID/fdinfo files: one client can show through
@@ -33,6 +62,18 @@ export function renderNanoseconds(fdinfos: string[]): number {
     if (client && render) clients.set(client[1], Number(render[1]));
   }
   return [...clients.values()].reduce((sum, value) => sum + value, 0);
+}
+
+// Each process's SM share, percent, in every sample of `nvidia-smi pmon -s u` (a dash, nothing measured, counts as 0)
+export function pmonShares(text: string): Map<number, number[]> {
+  const shares = new Map<number, number[]>();
+  for (const line of text.split('\n')) {
+    if (line.startsWith('#')) continue;
+    const [, pid, , sm] = line.trim().split(/\s+/);
+    if (!/^\d+$/.test(pid ?? '')) continue;
+    shares.set(Number(pid), [...(shares.get(Number(pid)) ?? []), /^\d+$/.test(sm ?? '') ? Number(sm) : 0]);
+  }
+  return shares;
 }
 
 export const sharePercent = (nanoseconds: number, seconds: number) => nanoseconds / (seconds * 1e9) * 100;
@@ -56,6 +97,8 @@ export interface Average {
   rendererLow: number | null;
   rendererHigh: number | null;
   compositor: number | null;
+  cpu: number | null;
+  memoryMb: number | null;
   startMs: number | null;
   stopMs: number | null;
 }
@@ -84,6 +127,8 @@ export function averages(measurements: Measurement[]): Average[] {
       rendererLow: percents.length ? Math.min(...percents) : null,
       rendererHigh: percents.length ? Math.max(...percents) : null,
       compositor: mean(group.map(item => item.compositorPercent)),
+      cpu: mean(group.map(item => item.cpuPercent)),
+      memoryMb: mean(group.map(item => item.memoryMb)),
       startMs: mean(group.map(item => item.startMs)),
       stopMs: mean(group.map(item => item.stopMs))
     };
@@ -94,10 +139,10 @@ export function averages(measurements: Measurement[]): Average[] {
 export function averagesTable(rows: Average[]): string[] {
   const cell = (value: number | null, digits: number, unit = '') => (value === null ? '-' : `${value.toFixed(digits)}${unit}`);
   const table = [
-    ['runner', 'scene', 'size', 'runs', 'gpu avg', 'low-high', 'compositor', 'start', 'stop'],
+    ['runner', 'scene', 'size', 'runs', 'gpu avg', 'low-high', 'compositor', 'cpu', 'memory', 'start', 'stop'],
     ...rows.map(row => [
       row.runner, row.scene, row.geometry, String(row.runs), cell(row.renderer, 1, '%'), row.rendererLow === null ? '-' : `${row.rendererLow.toFixed(1)}-${row.rendererHigh!.toFixed(1)}`,
-      cell(row.compositor, 1, '%'), cell(row.startMs, 0, ' ms'), cell(row.stopMs, 0, ' ms')
+      cell(row.compositor, 1, '%'), cell(row.cpu, 1, '%'), cell(row.memoryMb, 0, ' MB'), cell(row.startMs, 0, ' ms'), cell(row.stopMs, 0, ' ms')
     ])
   ];
   const widths = table[0].map((_, at) => Math.max(...table.map(line => line[at].length)));
