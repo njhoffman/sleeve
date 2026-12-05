@@ -201,7 +201,7 @@ describe('sleeve daemon', () => {
     it('says when there is nothing to move, and refuses bad usage and a missing daemon', async () => {
       const failure = async (action: string, args: string[]) => (await ctlCommand(action, args, { socket }, io).catch(error => error)).message;
       expect(await failure('nudge', ['+100'])).to.equal(`sleeved is not running (nothing answers at ${socket})`);
-      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)');
+      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, tap, pick, mark, unpick, wrong, mistimed, unreport, refresh, candidates, display, latency)');
       expect(await failure('wrong', ['x'])).to.equal('Usage: sleeve ctl wrong');
       expect(await failure('nudge', [])).to.equal('Usage: sleeve ctl nudge <ms>');
       expect(await failure('refresh', ['x'])).to.equal('Usage: sleeve ctl refresh');

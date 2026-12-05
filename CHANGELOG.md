@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.68.0] - 2026-12-05
+
 ### Added
 
 - `--lyrics-sung-color` and `--lyrics-sung-glow` color the current line's words as they are sung, apart from the rest of
