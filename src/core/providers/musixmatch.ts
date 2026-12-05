@@ -104,13 +104,38 @@ export function trackOf(track: MusixmatchTrack): MatchedTrack {
 // "don", "'", "t" between the letters) joins the word before it, or the next when it leads ("(" before "ooh"); a piece
 // that follows another without a space joins it too, so a word is what was sung between spaces. The words concatenated
 // are the line's text; the line ends at its `te`; a blank line marks each gap of BREAK_MS or more.
-export function richsyncLines(body: RichsyncLine[]): LyricLine[] {
+const isSeconds = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+// A body line as richsync should give it, or null: ts a time; te, x and pieces whatever they are, checked as used
+function richsyncLine(item: unknown): RichsyncLine | null {
+  const line = (item ?? {}) as Partial<Record<keyof RichsyncLine, unknown>>;
+  if (!isSeconds(line.ts)) return null;
+  const pieces = Array.isArray(line.l) ? line.l.map(piece => (piece ?? {}) as Record<string, unknown>) : [];
+  // A piece without its text or offset: the line's words cannot be trusted, so it keeps its own text
+  const whole = pieces.every(piece => typeof piece.c === 'string' && typeof piece.o === 'number' && Number.isFinite(piece.o));
+  return {
+    ts: line.ts, te: isSeconds(line.te) ? line.te : NaN,
+    x: typeof line.x === 'string' ? line.x : whole ? pieces.map(piece => piece.c as string).join('') : '',
+    l: whole ? pieces as RichsyncLine['l'] : []
+  };
+}
+
+// The lines of a richsync body, in time order, or null when it is not one (a line without a start): the caller falls
+// back to the synced lines then. A line without a usable end gets no end and no break after it.
+export function richsyncLines(items: unknown[]): LyricLine[] | null {
+  const body: RichsyncLine[] = [];
+  for (const item of items) {
+    const line = richsyncLine(item);
+    if (!line) return null;
+    body.push(line);
+  }
+  body.sort((a, b) => a.ts - b.ts);
   const lines: LyricLine[] = [];
   body.forEach((line, at) => {
     const start = Math.round(line.ts * 1000);
     const words: LyricWord[] = [];
     let lead = '';
-    for (const piece of line.l ?? []) {
+    for (const piece of line.l) {
       const spoken = /[\p{L}\p{N}]/u.test(piece.c);
       const last = words[words.length - 1];
       if (!spoken && !last) lead += piece.c.trimStart();
@@ -123,12 +148,12 @@ export function richsyncLines(body: RichsyncLine[]): LyricLine[] {
     if (wordsFit({ time: start, text: line.x }, words)) {
       words[words.length - 1].text = words[words.length - 1].text.trimEnd();
       const end = Math.round(line.te * 1000);
-      lines.push({ time: start, text: words.map(word => word.text).join(''), words, ...(end >= words[words.length - 1].time ? { end } : {}) });
+      lines.push({ time: start, text: words.map(word => word.text).join(''), words, ...(Number.isFinite(end) && end >= words[words.length - 1].time ? { end } : {}) });
     } else {
       lines.push({ time: start, text: line.x.trim() });
     }
     const next = body[at + 1];
-    if (!next || (next.ts - line.te) * 1000 >= BREAK_MS) lines.push({ time: Math.round(line.te * 1000), text: '' });
+    if (Number.isFinite(line.te) && (!next || (next.ts - line.te) * 1000 >= BREAK_MS)) lines.push({ time: Math.round(line.te * 1000), text: '' });
   });
   return lines;
 }
@@ -204,8 +229,8 @@ async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderC
       // Not richsync as it should be: the synced lines below
     }
     if (Array.isArray(parsed)) {
-      const lines = richsyncLines(parsed as RichsyncLine[]);
-      if (lines.some(line => line.text)) return { synced: true, instrumental: false, lines };
+      const lines = richsyncLines(parsed);
+      if (lines?.some(line => line.text)) return { synced: true, instrumental: false, lines };
     }
   }
   if (track.has_subtitles) {

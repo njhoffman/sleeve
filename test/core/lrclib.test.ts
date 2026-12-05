@@ -190,6 +190,12 @@ describe('LRCLIB provider', () => {
     expect(untimed[1].words).to.deep.equal([{ time: 3000, text: 'Other' }]);
   });
 
+  it('puts lyricsfile lines in time order', () => {
+    const line = (text: string, ms: number) => [`- text: ${text}`, `  start_ms: ${ms}`, '  words:', `  - text: ${text}`, `    start_ms: ${ms}`];
+    const lines = wordSyncedLines(['lines:', ...line('five', 5000), ...line('four', 4000), ...line('six', 6000)].join('\n'))!;
+    expect(lines.map(each => each.time)).to.deep.equal([4000, 5000, 6000]);
+  });
+
   it('does not retry other errors, and reports a body that is not JSON', async () => {
     const broken = context([{ match: /\/api\/get\?/, status: 500, body: 'Internal error' }]);
     expect((await provider.search(query, broken.context).catch(caught => caught)).message).to.equal('LRCLIB answered 500: Internal error');

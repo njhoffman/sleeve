@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks.
 
-export const SCHEMA_VERSION = 12;
+export const SCHEMA_VERSION = 13;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -206,6 +206,11 @@ const MIGRATIONS: Record<number, string> = {
       until INTEGER NOT NULL,
       reason TEXT NOT NULL
     );
+  `,
+  // Before 0.67.1 a richsync line without an end added a break line timed NaN, stored as null, read as current for the
+  // rest of the song: Musixmatch's answers with such a line are asked again.
+  13: `
+    DELETE FROM answers WHERE provider = 'musixmatch' AND candidates LIKE '%"synced":true%' AND candidates LIKE '%"time":null%';
   `
 };
 

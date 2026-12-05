@@ -95,6 +95,8 @@ export function wordSyncedLines(lyricsfile: string, synced: LyricLine[] = []): L
     }
   }
   if (!lines.some(line => line.words)) return null;
+  // In time order (a stable sort keeps lines at the same time as given): lineAt and the blanks below expect it
+  lines.sort((a, b) => a.time! - b.time!);
   const sungUntil = (line: LyricLine) => line.words?.at(-1)?.time ?? line.time!;
   for (const blank of synced.filter(line => line.time !== null && !line.text.trim())) {
     const at = lines.findIndex(line => line.time! > blank.time!);

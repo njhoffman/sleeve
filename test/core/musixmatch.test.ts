@@ -157,7 +157,25 @@ describe('Musixmatch provider', () => {
 
   it('keeps a richsync line\'s own text, without words, when its pieces do not make it up', () => {
     const lines = richsyncLines([{ ts: 1, te: 2, x: 'I love you', l: [{ c: 'I', o: 0 }, { c: ' ', o: 0.1 }, { c: 'you', o: 0.4 }] }]);
-    expect(lines[0]).to.deep.equal({ time: 1000, text: 'I love you' });
+    expect(lines![0]).to.deep.equal({ time: 1000, text: 'I love you' });
+  });
+
+  it('takes a malformed richsync body for none, keeps a line with a bad piece as text, and sorts the lines', () => {
+    // A line without a start: not richsync (the subtitles are asked instead)
+    expect(richsyncLines([{ te: 2, x: 'a', l: [] }])).to.equal(null);
+    expect(richsyncLines([null])).to.equal(null);
+    expect(richsyncLines([
+      { ts: 5, te: 6, x: 'late', l: [{ c: 'late', o: 0 }] },
+      // A piece without its text: the line keeps x, without words; no te: no end and no blank after it
+      { ts: 1, x: 'early one', l: [{ o: 0 }, { c: 'one', o: 0.3 }] },
+      // No x: the pieces make the text
+      { ts: 3, te: 4, l: [{ c: 'mid', o: 0 }] }
+    ])).to.deep.equal([
+      { time: 1000, text: 'early one' },
+      { time: 3000, text: 'mid', words: [{ time: 3000, text: 'mid' }], end: 4000 },
+      { time: 5000, text: 'late', words: [{ time: 5000, text: 'late' }], end: 6000 },
+      { time: 6000, text: '' }
+    ]);
   });
 
   it('joins spaces and punctuation to the words, ends each line at its te, and marks long gaps with a blank line', () => {
