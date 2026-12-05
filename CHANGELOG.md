@@ -14,6 +14,7 @@ All notable changes to sleeve are recorded here. The format follows
   and `--json` gives it whole. A new protocol command, `sync`.
 - `just words-playlist [scan.jsonl]`: an MPD playlist of the songs the word-time scan found word-timed LRCLIB records
   for, to try the word display on real songs.
+- `just bench-gpu` measures word fill: scenes with every line filled word by word, on short lines and twelve-word ones.
 
 ## [0.71.0] - 2026-12-05
 

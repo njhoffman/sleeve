@@ -35,6 +35,10 @@ interface Scene {
   background?: string;
   lyricsBackground?: string;
   css?: string;
+  // Every line filled word by word (?words=estimate): each word drawn twice, the sung part a clipped copy
+  words?: boolean;
+  // Lines of twelve words rather than four, so a word fill has a whole line to draw
+  long?: boolean;
 }
 
 const WINDOW_SIZE = { width: 1280, height: 720 };
@@ -57,6 +61,11 @@ const SCENES: Scene[] = [
   { name: 'monitor, lyrics cover only', background: 'transparent', lyricsBackground: 'cover' },
   { name: 'monitor, lyrics flow only', background: 'transparent', lyricsBackground: 'cover', css: '--lyrics-art-animation: sleeve-art-flow;' },
   { name: 'monitor, flow and a sharp lyrics cover', below: true, background: 'cover', lyricsBackground: 'cover', css: '--art-animation: sleeve-art-flow; --lyrics-art-size: 512; --lyrics-art-blur: 0;' },
+  // Since 0.72.0: what word fill costs against whole lines, on short lines and long ones
+  { name: 'monitor, transparent, words', background: 'transparent', words: true },
+  { name: 'monitor, transparent, long lines', background: 'transparent', long: true },
+  { name: 'monitor, transparent, long lines, words', background: 'transparent', long: true, words: true },
+  { name: 'monitor, flow, long lines, words', below: true, background: 'cover', long: true, words: true, css: '--art-animation: sleeve-art-flow;' },
   { name: 'window, still cover', window: true, background: 'cover' },
   { name: 'window, flow', window: true, background: 'cover', css: '--art-animation: sleeve-art-flow;' },
   { name: 'window, swirl', window: true, background: 'cover', css: '--art-animation: sleeve-art-swirl;' },
@@ -214,7 +223,7 @@ async function runScene(scene: Scene, seconds: number, monitor: string, styleFil
   const known = new Set(pidsOf('electron.*--type=gpu-process'));
   const windowsBefore = new Set(command('xdotool', 'search', '--class', '^sleeve$|^electron$').split('\n').filter(Boolean));
   const started = performance.now();
-  const page = ['--url', `http://127.0.0.1:${PORT}/`, '--instance', 'bench', ...(scene.band ? [] : ['--lyrics-area', LEFT_THIRD]),
+  const page = ['--url', `http://127.0.0.1:${PORT}/${scene.words ? '?words=estimate' : ''}`, '--instance', 'bench', ...(scene.band ? [] : ['--lyrics-area', LEFT_THIRD]),
     ...(scene.background ? ['--background', scene.background] : []), ...(scene.lyricsBackground ? ['--lyrics-background', scene.lyricsBackground] : [])];
   const args = scene.window ? ['--window', ...page] : ['--managed', '--geometry', geometry, '--title', title, ...page, ...(scene.below ? ['--map-below'] : [])];
   const child = spawn(path.join(SHELL_ROOT, 'node_modules/.bin/electron'), [SHELL_ROOT, ...args], { stdio: 'ignore' });
@@ -268,11 +277,24 @@ async function main(): Promise<number> {
   const cover = path.join(home, 'cover.png');
   coverPng(cover);
   process.env.XDG_CONFIG_HOME = home;
-  const lines = Array.from({ length: 900 }, (_, index) => ({ time: index * 4000, text: `Placeholder line number ${index + 1}` }));
-  const best = { provider: 'bench', id: '1', track: { artist: 'Placeholder Artist', title: 'Placeholder Title', durationMs: 3_600_000 }, lyrics: { synced: true, instrumental: false, lines }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null } };
+  // A line every 4 s, so a word of a long line lasts about a third of a second, as sung
+  const lyricsOf = (text: (index: number) => string) => ({
+    provider: 'bench', id: '1', track: { artist: 'Placeholder Artist', title: 'Placeholder Title', durationMs: 3_600_000 }, score: 1, detail: { title: 1, artist: 1, album: null, duration: null },
+    lyrics: { synced: true, instrumental: false, lines: Array.from({ length: 900 }, (_, index) => ({ time: index * 4000, text: text(index + 1) })) }
+  });
+  const short = lyricsOf(number => `Placeholder line number ${number}`);
+  const long = lyricsOf(number => `Placeholder line number ${number} goes on and on for a while longer here`);
+  let best = short;
   const hub = new PlayerHub([benchPlayer(cover)]);
   hub.start();
   const session = new NowPlaying(hub, { prefetch: false, lookup: (async () => ({ best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 })) as never });
+  // The lyrics a scene asks for, looked up again when they change
+  const lyricsFor = async (scene: Scene) => {
+    const wanted = scene.long ? long : short;
+    if (wanted === best) return;
+    best = wanted;
+    await session.refresh();
+  };
   session.start();
   const daemon = new SleeveDaemon(session, { port: PORT, socketPath: null, log: () => {} });
   await daemon.listen();
@@ -282,6 +304,7 @@ async function main(): Promise<number> {
   try {
     for (let round = 1; round <= rounds; round++) {
       for (const scene of scenes) {
+        if (!scene.idle) await lyricsFor(scene);
         const result = await runScene(scene, seconds, monitor, style, settle);
         const measurement: Measurement = { at: new Date().toISOString(), version: pkg.version, host: os.hostname(), gpu, runner: 'electron', gpuSource: NVIDIA ? 'nvidia-smi' : 'fdinfo', ...result };
         const extra = [result.compositorPercent === null ? null : `compositor ${result.compositorPercent.toFixed(1)}%`,

@@ -603,6 +603,8 @@ out of the words once they are there.
 - [ ] **What word fill costs.** (p3) [perf] (added 2026-12-04) Each word of the current line is drawn twice (a clipped full-color copy);
       add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
       the overlay against whole lines.
+      Scenes added in 0.72.0 (`words`: `?words=estimate`; `long`: twelve-word lines); waiting on a run:
+      `just bench-gpu --scene transparent` (the baseline and three of them, about 2 minutes).
 - [ ] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
