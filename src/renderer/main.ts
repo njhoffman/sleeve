@@ -2,7 +2,7 @@ import type { LyricLine, Lyrics, LyricsResult, ReportKind, ScoredCandidate, Trac
 import { nextLineTime, wordFill, wordTexts, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { Connection } from './connection.ts';
-import { pageTheme, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
+import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply } from '../protocol/messages.ts';
 import { backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
@@ -348,11 +348,19 @@ function applyLyricsLook(): void {
 // own, for it over the window's (on #lyrics-area, over the root's), and the panel keeps the window's.
 const fixedColor = (name: string) => {
   const value = setting(name);
-  return /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+  return parseLyricColor(value) ? value : null;
 };
+// Whether a fixed color is a gradient: the lines are then painted with gradients (style.css, html.gradients)
+let gradients = false;
 function applyTheme(): void {
   const fixed = { text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming'), sung: fixedColor('--lyrics-sung-color') };
   const anyFixed = !!(fixed.text || fixed.coming || fixed.sung);
+  const wanted = [fixed.text, fixed.coming, fixed.sung].some(value => value && parseLyricColor(value)!.angle !== null);
+  if (wanted !== gradients) {
+    gradients = wanted;
+    document.documentElement.classList.toggle('gradients', gradients);
+    alignGradients();
+  }
   const backdrop = lyricsBackdropOn();
   const plain: OverlayColors = { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] };
   const windowColors = pageTheme(background, windowArt.colors, colorsBehind, plain.background);
@@ -705,6 +713,32 @@ function showToast(text: string): void {
 
 function measure(): void {
   centers = lineElements.map(line => line.offsetTop + line.offsetHeight / 2);
+  alignGradients();
+}
+
+// With gradients, each word's sung copy gets its row's gradient, sized to the row and moved by where the word sits in
+// it, so the sweep shows the colors of the text under it (each row of a line has the whole gradient: style.css)
+function alignGradients(): void {
+  if (!gradients) return;
+  lineElements.forEach((line, at) => {
+    const words = wordElements[at];
+    const text = line.querySelector<HTMLElement>(':scope > .text');
+    if (!words?.length || !text) return;
+    // Rows are measured on screen, transformed; the variables are in the line's own pixels
+    const scale = line.offsetWidth ? line.getBoundingClientRect().width / line.offsetWidth : 1;
+    if (!scale) return;
+    const rows = Array.from(text.getClientRects());
+    for (const word of words) {
+      const box = word.getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      const row = rows.find(each => middle >= each.top && middle <= each.bottom) ?? rows[0];
+      if (!row) continue;
+      word.style.setProperty('--gx', `${((box.left - row.left) / scale).toFixed(1)}px`);
+      word.style.setProperty('--gy', `${((box.top - row.top) / scale).toFixed(1)}px`);
+      word.style.setProperty('--gw', `${(row.width / scale).toFixed(1)}px`);
+      word.style.setProperty('--gh', `${(row.height / scale).toFixed(1)}px`);
+    }
+  });
 }
 
 // The lines for what is shown now; nothing when a message stands in for them
@@ -723,12 +757,16 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
   lineElements = lines.map((line, at) => {
     const div = document.createElement('div');
     div.className = line.text.trim() ? 'line' : 'line blank';
+    // The words in a box of their own, which a gradient paints (style.css), the translation outside it
+    const text = document.createElement('span');
+    text.className = 'text';
     if (wordElements[at].length) {
       div.classList.add('worded');
-      div.append(...wordNodes(line, wordElements[at]));
+      text.append(...wordNodes(line, wordElements[at]));
     } else {
-      div.append(...backingParts(line.text).map(part => part.backing ? Object.assign(document.createElement('span'), { className: 'backing', textContent: part.text }) : document.createTextNode(part.text)));
+      text.append(...backingParts(line.text).map(part => part.backing ? Object.assign(document.createElement('span'), { className: 'backing', textContent: part.text }) : document.createTextNode(part.text)));
     }
+    div.append(text);
     if (line.translation) {
       const translation = document.createElement('span');
       translation.className = 'translation';

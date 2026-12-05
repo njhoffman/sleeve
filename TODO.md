@@ -610,6 +610,11 @@ out of the words once they are there.
       Done in 0.72.0 as `just words-playlist` over the scan (2,476 songs on charon, musicman's `.musicman/`
       working directories left out: MPD indexes them too, but they are not the library).
       Musixmatch is left out: knowing which songs it has richsync for costs a call per song.
+- [x] **Gradient lyric colors.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 04:47) backdrop's lyrics menu wants gradient
+      choices for `--lyrics-color`, `--lyrics-sung-color` and `--lyrics-color-coming` (asked from backdrop's session).
+      Done in 0.76.0: 2 to 4 stops and an optional angle, across each row of a line (`box-decoration-break: clone`),
+      the sung copies aligned to their row (`alignGradients`); drop-shadows stand in for text-shadow, which paints over
+      a clipped background.
 - [ ] **What word fill costs.** (p3) [perf] (added 2026-12-04) Each word of the current line is drawn twice (a clipped full-color copy);
       add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
       the overlay against whole lines.

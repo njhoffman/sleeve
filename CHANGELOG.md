@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.76.0] - 2026-12-05
+
+### Added
+
+- Gradient lyric colors: `--lyrics-color`, `--lyrics-color-coming` and `--lyrics-sung-color` each take 2 to 4 `#rrggbb`
+  stops, left to right across each row of a line, with an optional angle first (`#ff9a8b #ff6a88 #ff99ac`, `135deg
+  #a18cd1 #fbc2eb`). A sung gradient sweeps in with `fill`, lights words with `word` and `pop`, and colors
+  `underline`'s bar, each word showing the part of its row's gradient it sits under. The shadow follows the stop
+  that reads worst. Backing vocals keep their size but not their fainter color in a gradient.
+
 ## [0.75.0] - 2026-12-05
 
 ### Added

@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { pageTheme, contrastRatio, DARK, LIGHT, luminance, parseHex, textTheme, THEME_VARIABLES, themeVariables, validColors } from '../../src/renderer/contrast.ts';
+import { pageTheme, contrastRatio, DARK, LIGHT, luminance, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors } from '../../src/renderer/contrast.ts';
 
 const rgb = (hex: string) => parseHex(hex)!;
 
@@ -57,6 +57,41 @@ describe('overlay contrast', () => {
     });
   });
 
+  it('reads a lyric color: one, or a gradient of 2 to 4 stops with an optional angle', () => {
+    expect(parseLyricColor('#ff8000')).to.deep.equal({ stops: [[255, 128, 0]], angle: null });
+    expect(parseLyricColor(' #ff9a8b  #ff6a88 #ff99ac ')).to.deep.equal({ stops: [[255, 154, 139], [255, 106, 136], [255, 153, 172]], angle: 90 });
+    expect(parseLyricColor('135deg #000000 #ffffff')).to.deep.equal({ stops: [[0, 0, 0], [255, 255, 255]], angle: 135 });
+    expect(parseLyricColor('-45.5DEG #000000 #ffffff')!.angle).to.equal(-45.5);
+    for (const bad of ['auto', '', 'red', '135deg #000000', '#000000 #111111 #222222 #333333 #444444', '#000000 red', '45 #000000 #ffffff', 'ff8000']) {
+      expect(parseLyricColor(bad), bad).to.equal(null);
+    }
+  });
+
+  it('paints every role with a gradient when a fixed color is one, the stop that reads worst deciding the shadow', () => {
+    const behind = { background: '#000000', main: [] };
+    const theme = textTheme(behind, 0, { text: '#ffffff #202020' });
+    // The dark stop reads worst over black: light shadow, strong
+    expect(theme.shadow).to.equal(rgb(LIGHT).join(', '));
+    expect(theme.contrast).to.be.below(1.5);
+    expect(theme.text).to.equal('144, 144, 144');
+    expect(theme.gradients).to.deep.equal({
+      text: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(32, 32, 32))',
+      coming: `linear-gradient(90deg, rgba(255, 255, 255, ${theme.upcomingAlpha}), rgba(32, 32, 32, ${theme.upcomingAlpha}))`,
+      sung: 'linear-gradient(90deg, rgb(255, 255, 255), rgb(32, 32, 32))',
+      past: `linear-gradient(90deg, rgba(255, 255, 255, ${theme.pastAlpha}), rgba(32, 32, 32, ${theme.pastAlpha}))`
+    });
+    // A plain role beside a gradient one becomes a gradient of one color; an angle carries over
+    const sung = textTheme(behind, 0, { text: '#ffffff', sung: '135deg #ffd27a #ffffff' });
+    expect(sung.gradients!.text).to.equal('linear-gradient(90deg, rgb(255, 255, 255), rgb(255, 255, 255))');
+    expect(sung.gradients!.sung).to.equal('linear-gradient(135deg, rgb(255, 210, 122), rgb(255, 255, 255))');
+    expect(themeVariables(sung)['--overlay-sung-gradient']).to.equal(sung.gradients!.sung);
+    // A fixed coming gradient is shown as given, not faded
+    expect(textTheme(behind, 0, { coming: '#ffffff #eeeeee' }).gradients!.coming).to.equal('linear-gradient(90deg, rgb(255, 255, 255), rgb(238, 238, 238))');
+    // No gradient: none of the variables
+    expect(textTheme(behind, 0, { text: '#ffffff' }).gradients).to.equal(undefined);
+    expect(Object.keys(themeVariables(textTheme(behind, 0, { text: '#ffffff' })))).to.not.include('--overlay-text-gradient');
+  });
+
   it('keeps a fixed text color, the shadow and its strength following its contrast', () => {
     const black = { background: '#000000', main: [] };
     // Yellow on black reads well: a dark shadow, at its calm strength
@@ -92,7 +127,9 @@ describe('overlay contrast', () => {
     expect(dark.contrast).to.be.below(1.5);
     expect(themeVariables(dark)['--overlay-sung']).to.equal('32, 0, 32');
     // Every name the page sets (and clears) is one themeVariables gives, and the other way round
-    expect(Object.keys(themeVariables(dark)).sort()).to.deep.equal([...THEME_VARIABLES].sort());
+    // (the gradient ones only with a gradient)
+    expect(Object.keys(themeVariables(dark)).sort()).to.deep.equal(THEME_VARIABLES.filter(name => !name.endsWith('-gradient')).sort());
+    expect(Object.keys(themeVariables(textTheme({ background: '#000000', main: [] }, 0, { text: '#ffffff #eeeeee' }))).sort()).to.deep.equal([...THEME_VARIABLES].sort());
   });
 });
 

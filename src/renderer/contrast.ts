@@ -26,6 +26,48 @@ export interface TextTheme {
   pastAlpha: number;
   // The worst contrast of the text against what is behind it (1 to 21)
   contrast: number;
+  // When a fixed color is a gradient: every role as a CSS linear-gradient (a plain one as a gradient of one color), the
+  // alphas above in its stops; text, coming and sung are then each one's mean color, for what takes one color (glow,
+  // status). past: text's at pastAlpha.
+  gradients?: { text: string; coming: string; sung: string; past: string };
+}
+
+type Rgb = [number, number, number];
+
+// A lyric color a page fixes: one color, or a gradient across each line (stops left to right, or along angle)
+export interface LyricColor {
+  stops: Rgb[];
+  // Degrees, CSS's: 90 runs left to right; null for one color
+  angle: number | null;
+}
+
+export const MAX_STOPS = 4;
+
+// '#rrggbb', or a gradient: an optional angle (135deg) and 2 to MAX_STOPS #rrggbb stops, spaces between; null for
+// anything else ('auto' included)
+export function parseLyricColor(text: string): LyricColor | null {
+  const parts = text.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 1) {
+    const one = parts[0].startsWith('#') ? parseHex(parts[0]) : null;
+    return one ? { stops: [one], angle: null } : null;
+  }
+  let angle = 90;
+  const turn = /^(-?\d+(?:\.\d+)?)deg$/i.exec(parts[0] ?? '');
+  if (turn) {
+    angle = Number(turn[1]);
+    parts.shift();
+  }
+  if (parts.length < 2 || parts.length > MAX_STOPS || !parts.every(part => part.startsWith('#'))) return null;
+  const stops = parts.map(parseHex);
+  return stops.every((stop): stop is Rgb => stop !== null) ? { stops, angle } : null;
+}
+
+const mean = (stops: Rgb[]): Rgb => [0, 1, 2].map(at => Math.round(stops.reduce((sum, stop) => sum + stop[at], 0) / stops.length)) as Rgb;
+
+// A color as a CSS gradient, every stop at alpha
+function cssGradient(color: LyricColor, alpha: number): string {
+  const stops = color.stops.length === 1 ? [color.stops[0], color.stops[0]] : color.stops;
+  return `linear-gradient(${color.angle ?? 90}deg, ${stops.map(stop => alpha >= 1 ? `rgb(${triplet(stop)})` : `rgba(${triplet(stop)}, ${alpha})`).join(', ')})`;
 }
 
 export const LIGHT = '#f4f6fb';
@@ -89,11 +131,13 @@ export function pageTheme(background: PageBackground | null, cover: OverlayColor
   return { background: over(cover.background, alpha, behind.background), main: cover.main.map(entry => ({ ...entry, color: over(entry.color, alpha, behind.background) })) };
 }
 
-const triplet = (rgb: [number, number, number]) => rgb.join(', ');
+function triplet(rgb: [number, number, number]): string {
+  return rgb.join(', ');
+}
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-// Colors a page fixes for the text (--lyrics-color, --lyrics-color-coming, --lyrics-sung-color), #rrggbb; null or
-// absent: worked out here (the sung part: the text's color)
+// Colors a page fixes for the text (--lyrics-color, --lyrics-color-coming, --lyrics-sung-color), as parseLyricColor
+// reads them (#rrggbb or a gradient); null or absent: worked out here (the sung part: the text's color)
 export interface FixedText {
   text?: string | null;
   coming?: string | null;
@@ -108,19 +152,25 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   const lightContrast = worst(light), darkContrast = worst(dark);
   // Ties go to light text, the renderer's own look
   const useLight = lightContrast >= darkContrast;
-  // A fixed color is kept whatever its contrast; the shadow, the one of light and dark further from it, makes up for it
-  const fixedText = fixed.text ? parseHex(fixed.text) : null;
-  const fixedComing = fixed.coming ? parseHex(fixed.coming) : null;
-  const fixedSung = fixed.sung ? parseHex(fixed.sung) : null;
+  // A fixed color is kept whatever its contrast; the shadow, the one of light and dark further from it, makes up for it.
+  // A gradient counts as its stops.
+  const fixedTextColor = fixed.text ? parseLyricColor(fixed.text) : null;
+  const fixedComingColor = fixed.coming ? parseLyricColor(fixed.coming) : null;
+  const fixedSungColor = fixed.sung ? parseLyricColor(fixed.sung) : null;
+  const fixedText = fixedTextColor ? mean(fixedTextColor.stops) : null;
+  const fixedComing = fixedComingColor ? mean(fixedComingColor.stops) : null;
+  const fixedSung = fixedSungColor ? mean(fixedSungColor.stops) : null;
   const text = fixedText ?? (useLight ? light : dark);
   const coming = fixedComing ?? text;
   const sung = fixedSung ?? text;
-  // The weakest of the colors shown decides: its contrast, and the shadow furthest from it
-  const textContrast = fixedText ? worst(fixedText) : useLight ? lightContrast : darkContrast;
+  // The weakest of the colors shown decides, every stop of a gradient among them: its contrast, and the shadow furthest
+  // from it
+  const worked = useLight ? lightContrast : darkContrast;
+  const stopsOf = (color: LyricColor | null) => (color?.stops ?? []).map(stop => ({ color: stop, contrast: worst(stop) }));
   const shown = [
-    { color: text, contrast: textContrast },
-    { color: coming, contrast: fixedComing ? worst(fixedComing) : textContrast },
-    { color: sung, contrast: fixedSung ? worst(fixedSung) : textContrast }
+    ...(fixedTextColor ? stopsOf(fixedTextColor) : [{ color: text, contrast: worked }]),
+    ...(fixedComingColor ? stopsOf(fixedComingColor) : fixedTextColor ? [] : [{ color: coming, contrast: worked }]),
+    ...(fixedSungColor ? stopsOf(fixedSungColor) : [])
   ];
   const weakest = shown.reduce((weak, each) => each.contrast < weak.contrast ? each : weak);
   const shadow = fixedText || fixedComing || fixedSung
@@ -129,6 +179,11 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   const contrast = weakest.contrast;
   // 0 when contrast is good and the picture calm, 1 when either is as bad as it gets
   const weakness = Math.max(clamp((GOOD_CONTRAST - contrast) / (GOOD_CONTRAST - 1), 0, 1), clamp(detail, 0, 1));
+  const upcomingAlpha = fixedComing ? 1 : Math.round((0.5 + 0.2 * weakness) * 100) / 100;
+  const pastAlpha = Math.round((0.32 + 0.18 * weakness) * 100) / 100;
+  const gradient = [fixedTextColor, fixedComingColor, fixedSungColor].some(color => color && color.angle !== null);
+  const textColor: LyricColor = fixedTextColor ?? { stops: [text], angle: null };
+  const comingColor = fixedComingColor ?? textColor;
   return {
     text: triplet(text),
     // A fixed color for what is to come is shown as given, not faded as the worked-out one is
@@ -136,14 +191,21 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
     sung: triplet(sung),
     shadow: triplet(shadow),
     shadowAlpha: Math.round((0.45 + 0.4 * weakness) * 100) / 100,
-    upcomingAlpha: fixedComing ? 1 : Math.round((0.5 + 0.2 * weakness) * 100) / 100,
-    pastAlpha: Math.round((0.32 + 0.18 * weakness) * 100) / 100,
-    contrast: Math.round(contrast * 100) / 100
+    upcomingAlpha,
+    pastAlpha,
+    contrast: Math.round(contrast * 100) / 100,
+    ...(gradient ? { gradients: {
+      text: cssGradient(textColor, 1),
+      coming: cssGradient(comingColor, upcomingAlpha),
+      sung: cssGradient(fixedSungColor ?? textColor, 1),
+      past: cssGradient(textColor, pastAlpha)
+    } } : {})
   };
 }
 
 // The names themeVariables gives, every one of them: what a page sets, and removes when there is no theme
-export const THEME_VARIABLES = ['--overlay-text', '--overlay-coming', '--overlay-sung', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha'] as const;
+export const THEME_VARIABLES = ['--overlay-text', '--overlay-coming', '--overlay-sung', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha',
+  '--overlay-text-gradient', '--overlay-coming-gradient', '--overlay-sung-gradient', '--overlay-past-gradient'] as const;
 
 // The CSS variables the overlay's style reads
 export function themeVariables(theme: TextTheme): Record<string, string> {
@@ -154,6 +216,12 @@ export function themeVariables(theme: TextTheme): Record<string, string> {
     '--overlay-shadow': theme.shadow,
     '--overlay-shadow-alpha': String(theme.shadowAlpha),
     '--overlay-upcoming-alpha': String(theme.upcomingAlpha),
-    '--overlay-past-alpha': String(theme.pastAlpha)
+    '--overlay-past-alpha': String(theme.pastAlpha),
+    ...(theme.gradients ? {
+      '--overlay-text-gradient': theme.gradients.text,
+      '--overlay-coming-gradient': theme.gradients.coming,
+      '--overlay-sung-gradient': theme.gradients.sung,
+      '--overlay-past-gradient': theme.gradients.past
+    } : {})
   };
 }

@@ -526,6 +526,51 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     for (const each of [fill, underline]) expect(each.problems).to.deep.equal([]);
   });
 
+  it('paints gradients across each line, the sung copies showing the part of it they sit under', async () => {
+    type Painted = {
+      document: { documentElement: { classList: { contains(name: string): boolean } }; querySelector(selector: string): unknown; querySelectorAll(selector: string): ArrayLike<unknown> };
+      getComputedStyle(element: unknown, pseudo?: string): { color: string; backgroundImage: string; backgroundSize: string; backgroundPosition: string; filter: string; textShadow: string; getPropertyValue(name: string): string };
+    };
+    const style = encodeURIComponent('--lyrics-color:#ff0000 #0000ff;--lyrics-sung-color:135deg #00ff00 #ffffff #00ff00');
+    const fill = await open(`?words=estimate&style=${style}`);
+    await wordsShown(fill.page);
+    await fill.page.waitForFunction(() => (globalThis as unknown as Painted).document.documentElement.classList.contains('gradients'));
+    const painted = await fill.page.evaluate(() => {
+      const root = globalThis as unknown as Painted;
+      const look = (selector: string) => root.getComputedStyle(root.document.querySelector(selector));
+      const words = Array.from(root.document.querySelectorAll('#lines .line.current .word')).map(word => root.getComputedStyle(word).getPropertyValue('--gx'));
+      const fill = look('#lines .line.current .word .fill');
+      return {
+        current: look('#lines .line.current > .text').backgroundImage, coming: look('#lines .line:not(.current):not(.past) > .text').backgroundImage,
+        textColor: look('#lines .line.current > .text').color, line: look('#lines .line.current'), words,
+        fill: { image: fill.backgroundImage, color: fill.color, size: fill.backgroundSize, position: fill.backgroundPosition }
+      };
+    });
+    // A worded current line: the words still to come under it (coming: the text's gradient, faded), the sung copy over it
+    expect(painted.current).to.match(/^linear-gradient\(90deg, rgba\(255, 0, 0, [0-9.]+\), rgba\(0, 0, 255, [0-9.]+\)\)$/);
+    expect(painted.coming).to.equal(painted.current);
+    expect(painted.textColor).to.equal('rgba(0, 0, 0, 0)');
+    expect(painted.line.filter).to.include('drop-shadow');
+    expect(painted.line.textShadow).to.equal('none');
+    expect(painted.fill).to.deep.include({ image: 'linear-gradient(135deg, rgb(0, 255, 0), rgb(255, 255, 255), rgb(0, 255, 0))', color: 'rgba(0, 0, 0, 0)' });
+    // Sized to the row, each word moved by where it sits: the first at 0, the next further in
+    expect(painted.fill.size).to.match(/^[0-9.]+px [0-9.]+px$/);
+    expect(painted.words[0]).to.equal('0.0px');
+    expect(parseFloat(painted.words[1])).to.be.above(0);
+
+    const underline = await open(`?words=estimate&lyrics-words=underline&style=${style}`);
+    await wordsShown(underline.page);
+    await underline.page.waitForFunction(() => {
+      const root = globalThis as unknown as Painted;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current .word'), '::after').backgroundImage.startsWith('linear-gradient(135deg');
+    });
+    // A plain color beside a gradient one is a gradient of one color; no gradient at all leaves the page as it was
+    const plain = await open(`?style=${encodeURIComponent('--lyrics-color:#ff0000')}`);
+    await plain.page.waitForSelector('#lines .line.current');
+    expect(await plain.page.locator('html.gradients').count()).to.equal(0);
+    for (const each of [fill, underline, plain]) expect(each.problems).to.deep.equal([]);
+  });
+
   it('tells sleeved the cover\'s own colors, though it draws no cover', async () => {
     const { page, problems } = await open('?background=transparent');
     await page.waitForSelector('#lines .line.current');

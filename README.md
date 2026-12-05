@@ -223,9 +223,9 @@ or `unsynced`; the source line under the title says where the word times come fr
   --lyrics-fade-top: 20%;        /* how far the lyrics take to fade out toward the top, in percent of their height; lower is quicker */
   --lyrics-fade-bottom: 24%;     /* the same toward the bottom; also --lyrics-clear-top (8%) and --lyrics-clear-bottom (0%), the empty strips past them */
   --lyrics-scale: 1;             /* the lyric text's size, over what the area's width gives it */
-  --lyrics-color: auto;          /* the current line and the words sung: auto (light or dark by what is behind) or #rrggbb */
-  --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded) or #rrggbb, as given */
-  --lyrics-sung-color: auto;     /* the current line's words as they are sung: auto (--lyrics-color) or #rrggbb, as given */
+  --lyrics-color: auto;          /* the current line and the words sung: auto (light or dark by what is behind), #rrggbb or a gradient */
+  --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded), a color or a gradient, as given */
+  --lyrics-sung-color: auto;     /* the current line's words as they are sung: auto (--lyrics-color), a color or a gradient, as given */
   --lyrics-sung-glow: 0px;       /* a glow around the words sung in their color, this wide */
   --lyrics-backing-size: 0.8em;  /* backing vocals, the parts of a line in parentheses: smaller (1em: as the line) */
   --lyrics-backing-opacity: 0.7; /* and dimmer (1: as the line) */
@@ -234,9 +234,15 @@ or `unsynced`; the source line under the title says where the word times come fr
 }
 ```
 
+Each of the three also takes a gradient: 2 to 4 `#rrggbb` stops, left to right across each row of a line, with an angle
+first for another direction (`--lyrics-color: #ff9a8b #ff6a88 #ff99ac`, `--lyrics-sung-color: 135deg #a18cd1 #fbc2eb`).
+A sung gradient sweeps in with `fill`, lights words with `word` and `pop`, and colors `underline`'s bar, each word
+showing the part of its row's gradient it sits under. Backing vocals keep their size but not their fainter color in a
+gradient.
+
 A fixed `--lyrics-color` is kept whatever is behind it; the shadow takes the one of light and dark further from it, and
 grows as its contrast falls, as it does for the colors worked out. With several fixed colors, the one that reads worst
-decides.
+decides, every stop of a gradient counted.
 
 `--lyrics-area` and `--now-area` (`WxH+X+Y`, in pixels or percent of the window, so `33%x100%+0+0` is the left third) put them in
 part of the window, with text wrapped and sized to its area. `--lyrics-area: none` leaves the lyrics out altogether, for a page that
