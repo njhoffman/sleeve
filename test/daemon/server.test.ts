@@ -2,13 +2,14 @@ import { expect } from 'chai';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
+import { request } from 'node:http';
 import { connect, type Socket } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../../src/core/types.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';
-import { originAllowed, SleeveDaemon, untrustedDirectory } from '../../src/daemon/server.ts';
+import { hostAllowed, originAllowed, SleeveDaemon, untrustedDirectory } from '../../src/daemon/server.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
@@ -172,6 +173,23 @@ describe('sleeved', () => {
     // Kept on screen while it reloads, then the pick
     expect(lyrics.map(message => [message.loading, message.result?.best?.provider])).to.deep.equal([[true, 'lrclib'], [false, 'netease']]);
     expect(client.messages.at(-1)).to.deep.equal({ type: 'reply', id: 'p', ok: true, data: { ref: 'netease:9' } });
+  });
+
+  it('answers only requests for localhost or an IP address, so a rebound domain cannot read it', async () => {
+    expect(['127.0.0.1:6620', 'localhost:9000', '[::1]:6620', '192.168.1.5', 'app.localhost'].map(host => hostAllowed(host))).to.deep.equal([true, true, true, true, true]);
+    expect(['evil.example:6620', 'localhost.evil.example', '', undefined].map(host => hostAllowed(host))).to.deep.equal([false, false, false, false]);
+    expect(hostAllowed('box.lan:6620', 'box.lan')).to.equal(true);
+    await start();
+    const status = (host: string) => new Promise<{ code: number | undefined; corp: unknown }>((resolve, reject) => {
+      request({ host: '127.0.0.1', port: daemon.port!, path: '/art/colors?key=k1', headers: { Host: host } }, response => {
+        response.resume();
+        resolve({ code: response.statusCode, corp: response.headers['cross-origin-resource-policy'] });
+      }).on('error', reject).end();
+    });
+    expect(await status('evil.example')).to.deep.include({ code: 421 });
+    expect(await status(`localhost:${daemon.port}`)).to.deep.include({ code: 404 });
+    const refused = await rawClient(daemon.port!, { headers: { Host: 'evil.example' } }).catch(error => error);
+    expect(String(refused.response ?? refused.message)).to.match(/421/);
   });
 
   it('keeps the first page\'s cover colors for the track playing, hands them on, and drops them on the next track', async () => {

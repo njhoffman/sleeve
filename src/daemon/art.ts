@@ -24,7 +24,8 @@ const FETCH_TIMEOUT_MS = 5000;
 const KEEP = 8;
 const IMAGE_TYPES: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 // What a cover is sent with: it is an image and nothing else, and a page it is opened as gets no script and no origin
-const SERVED_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" };
+// CORP: another site's <img> cannot load the cover, which would tell it which track plays (the key is guessable)
+const SERVED_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' };
 
 const startsWith = (data: Uint8Array, bytes: number[], at = 0) => bytes.every((byte, index) => data[at + index] === byte);
 const ascii = (text: string) => [...text].map(char => char.charCodeAt(0));

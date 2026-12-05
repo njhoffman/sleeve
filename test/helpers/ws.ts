@@ -103,7 +103,7 @@ export async function rawClient(port: number, { path = '/ws', headers = {} as Re
   const socket = connect(port, '127.0.0.1');
   await new Promise<void>((resolve, reject) => { socket.once('connect', resolve); socket.once('error', reject); });
   const lines = [
-    `GET ${path} HTTP/1.1`, `Host: 127.0.0.1:${port}`, 'Upgrade: websocket', 'Connection: Upgrade',
+    `GET ${path} HTTP/1.1`, ...('Host' in headers ? [] : [`Host: 127.0.0.1:${port}`]), 'Upgrade: websocket', 'Connection: Upgrade',
     `Sec-WebSocket-Key: ${key}`, 'Sec-WebSocket-Version: 13',
     ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`), '', ''
   ];

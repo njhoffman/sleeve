@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
-import { connect, createServer as createNetServer, type Server as NetServer, type Socket } from 'node:net';
+import { connect, createServer as createNetServer, isIP, type Server as NetServer, type Socket } from 'node:net';
 import path from 'node:path';
 import pkg from '../../package.json' with { type: 'json' };
 import { formatRef, parseRef } from '../core/prefs.ts';
@@ -87,6 +87,22 @@ export function originAllowed(origin: string | undefined, allowed: string[] = []
 
 export function trackKey(playback: Playback | null): string | null {
   return playback?.track ? `${playback.player}:${playback.track.key}` : null;
+}
+
+// Whether a request's Host names sleeved as only a local page or a forwarded port would: localhost, an IP address (any
+// port, for SSH forwards), or the host sleeved was told to listen on. A site using DNS rebinding sends its own domain
+// name, so it cannot read the page, /user.css or the cover through a name that points here.
+export function hostAllowed(host: string | undefined, listening: string = DEFAULT_HOST): boolean {
+  if (!host) return false;
+  let name: string;
+  try {
+    name = new URL(`http://${host}`).hostname;
+  } catch {
+    return false;
+  }
+  const bare = name.replace(/^\[|\]$/g, '');
+  if (bare === 'localhost' || name.endsWith('.localhost') || isIP(bare)) return true;
+  return bare.toLowerCase() === listening.replace(/^\[|\]$/g, '').toLowerCase();
 }
 
 // Why a directory the socket lives in cannot be trusted, or null: it (or a link to it) must belong to this user or root,
@@ -426,7 +442,7 @@ export class SleeveDaemon {
       return true;
     }
     const body = JSON.stringify(this.coverColors.colors);
-    response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
+    response.writeHead(200, { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store', 'Cross-Origin-Resource-Policy': 'same-origin' });
     response.end(request.method === 'HEAD' ? undefined : body);
     return true;
   }
@@ -437,6 +453,10 @@ export class SleeveDaemon {
     const files = this.options.renderer === null ? null : this.options.renderer ?? new StaticFiles();
     const art = files ? this.options.art ?? new CoverArt() : null;
     const server = createHttpServer(async (request, response) => {
+      if (!hostAllowed(request.headers.host, this.options.host)) {
+        response.writeHead(421, { 'Content-Type': 'text/plain' }).end('sleeved answers to localhost and IP addresses only\n');
+        return;
+      }
       if (files && await files.serve(request, response)) return;
       if (art && await art.serve(request, response, this.session.current().playback)) return;
       if (files && this.serveCoverColors(request, response)) return;
@@ -446,6 +466,7 @@ export class SleeveDaemon {
       socket.on('error', () => socket.destroy());
       const url = new URL(request.url ?? '/', 'http://localhost');
       if (url.pathname !== WEBSOCKET_PATH) return refuseUpgrade(socket, 404, 'Not Found');
+      if (!hostAllowed(request.headers.host, this.options.host)) return refuseUpgrade(socket, 421, 'Misdirected Request');
       const problem = handshakeProblem(request);
       if (problem) return refuseUpgrade(socket, 400, 'Bad Request');
       const origin = request.headers.origin;

@@ -144,7 +144,7 @@ describe('cover art', () => {
     });
     try {
       expect(await get(`/art/current?key=${encodeURIComponent('/m/song.mp3')}`)).to.deep.equal({ status: 200, type: 'image/png', size: PNG.length });
-      expect(headers).to.include({ 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" });
+      expect(headers).to.include({ 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox", 'cross-origin-resource-policy': 'same-origin' });
       expect((await get('/art/current?key=other')).status).to.equal(404);
       expect((await get('/art/current')).status).to.equal(404);
     } finally {
