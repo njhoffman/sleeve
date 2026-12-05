@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.74.0] - 2026-12-05
+
 ### Added
 
 - `sleeve line --split`, for a status bar that draws the line itself: `KIND<TAB>SUNG<TAB>REST` on every change, KIND
