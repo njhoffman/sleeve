@@ -270,7 +270,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
 
   it('styles the now panel: sizes, colors, glow, weights and a backing its text is colored for', async () => {
     const style = '--now-text-scale:1.5;--now-cover-scale:0.5;--now-color:#ffd000;--now-color-dim:#80c0ff;--now-glow:6px;--now-weight:500;--now-title-weight:800;'
-      + '--now-background:#f0f0f0e6;--now-background-radius:12px;--now-background-edge:10px';
+      + '--now-background:#f0f0f0e6;--now-background-radius:12px;--now-background-edge:10px;--now-halo:0.5;--now-halo-size:0.3em';
     const { page, problems } = await open(`?now=card&now-position=center&style=${encodeURIComponent(style)}`);
     await page.waitForSelector('#now-art:not([hidden])');
     await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('title').textContent === 'Title');
@@ -286,6 +286,15 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       const before = root.getComputedStyle(root.document.querySelector('#status'), '::before');
       return [before.display, before.borderTopLeftRadius];
     })).to.deep.equal(['block', '12px']);
+    // A halo on each line of text and the times, the line's text in a span of its own
+    for (const selector of ['#title > .halo', '#source > .halo', '#elapsed']) {
+      const halo = await computed(page, selector, ['backgroundColor', 'boxDecorationBreak']);
+      expect(halo.backgroundColor, selector).to.match(/^rgba\(\d+, \d+, \d+, 0\.5\)$/);
+      expect(halo.boxDecorationBreak, selector).to.equal('clone');
+    }
+    expect(await page.locator('#title > .halo').textContent()).to.equal('Title');
+    // No line for an empty album, as before
+    expect(await page.locator('#album').evaluate(album => album.childNodes.length)).to.equal(0);
     // A light backing: dark text worked out for the panel (its album, with no color given, shows it)
     for (let tries = 0; (await computed(page, '#now-area', ['--overlay-text']))['--overlay-text'] !== '18, 21, 28'; tries++) {
       if (tries > 50) throw new Error(`the panel kept ${JSON.stringify(await computed(page, '#now-area', ['--overlay-text']))}`);
@@ -322,7 +331,9 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const changed = Date.now();
     player.set({ ...player.current()!, at: changed, changedAt: changed, track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Other');
-    expect(await page.evaluate(() => (globalThis as unknown as Faded).document.getElementById('status').getAnimations().length)).to.equal(0);
+    // No dip (a color transition from the page's first theme may still be running)
+    expect(await page.evaluate(() => (globalThis as unknown as { document: { getElementById(id: string): { getAnimations(): Array<{ effect: { getKeyframes(): Array<Record<string, unknown>> } | null }> } } }).document
+      .getElementById('status').getAnimations().filter(animation => animation.effect?.getKeyframes().some(frame => 'filter' in frame)).length)).to.equal(0);
     expect(problems).to.deep.equal([]);
   });
 

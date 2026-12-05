@@ -101,7 +101,7 @@ describe('parseCommand', () => {
     // The parts' opacities, since 0.78.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-opacity': '0.5', '--now-cover-opacity': '0', '--now-text-opacity': '80%', '--background-opacity': '0.3', '--lyrics-past-opacity': '0.2', '--lyrics-background-opacity': '0.5' } }))).to.have.property('command');
     // The panel's look, since 0.80.0
-    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-text-scale': '1.4', '--now-color': '#ffd000', '--now-background': '#000000a0', '--now-background-shape': 'ellipse', '--now-title-weight': '800' } }))).to.have.property('command');
+    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-text-scale': '1.4', '--now-color': '#ffd000', '--now-background': '#000000a0', '--now-background-shape': 'ellipse', '--now-title-weight': '800', '--now-halo': '0.5', '--now-halo-size': '0.4em' } }))).to.have.property('command');
     // The song fade, since 0.81.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--song-fade': '1.2s' } }))).to.have.property('command');
     // The lyric text, since 0.56.0

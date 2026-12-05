@@ -408,6 +408,7 @@ function applyTheme(): void {
   root.classList.toggle('now-color-dim', !!parseHex(setting('--now-color-dim')));
   root.classList.toggle('now-glow', parseFloat(setting('--now-glow')) > 0);
   root.classList.toggle('now-ellipse', setting('--now-background-shape').trim() === 'ellipse');
+  root.classList.toggle('now-halo', number('--now-halo', 0) > 0);
   applyScrim();
 }
 
@@ -672,6 +673,19 @@ function reservePanel(): void {
   style.setProperty('--reserve-right', `${insets.right}px`);
   style.setProperty('--reserve-bottom', `${insets.bottom}px`);
   style.setProperty('--reserve-left', `${insets.left}px`);
+}
+
+// A line of the panel's text, in a span of its own that --now-halo backs (style.css); empty when there is none, so
+// :empty hides the line
+function panelLine(line: HTMLElement, text: string): void {
+  if (!text) {
+    line.replaceChildren();
+    return;
+  }
+  const span = document.createElement('span');
+  span.className = 'halo';
+  span.textContent = text;
+  line.replaceChildren(span);
 }
 
 function updateThumbnail(key: string | null): void {
@@ -1142,10 +1156,10 @@ function render(now: number): void {
   const text = `${shown.title}\n${shown.artist}\n${shown.album}\n${view.source}`;
   if (text !== statusText && !held) {
     statusText = text;
-    title.textContent = shown.title;
-    artistLine.textContent = shown.artist;
-    albumLine.textContent = shown.album;
-    source.textContent = view.source;
+    panelLine(title, shown.title);
+    panelLine(artistLine, shown.artist);
+    panelLine(albumLine, shown.album);
+    panelLine(source, view.source);
   }
   if (nowShowsCover(display!.preset) && !held) updateThumbnail(key);
   if (nowShowsProgress(display!.preset)) {

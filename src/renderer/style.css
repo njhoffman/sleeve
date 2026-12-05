@@ -119,6 +119,9 @@
   --now-background-radius: 8px;
   --now-background-edge: 0px;    /* how far in from each side it fades in (a length or a percentage): 0 a hard edge */
   --now-background-shape: rect;  /* rect, or ellipse: the largest in its box, fading over the edge */
+  --now-halo: 0;                 /* a soft backing hugging each line of the panel's text and the times, in the shadow's color,
+                                    this strong (0 to 1; 0 none; since 0.82.0) */
+  --now-halo-size: 0.35em;       /* how far past the text it reaches, fading over twice that */
   --song-fade: 800ms;            /* on a change of song: the panel dips out and back over this, its text and cover swapped
                                     at the bottom, its colors ease over it, and the new lyrics fade in over half; 0 for the
                                     cut (since 0.81.0; the window's cover crossfades over --art-fade) */
@@ -270,6 +273,25 @@ html[data-now-position="center"] #status { left: 50%; translate: -50% -50%; text
   mask-composite: intersect;
 }
 html.now-backed #status::before { display: block; }
+/* --now-halo: as the lyrics' (.line > .halo), on each line of text (main.ts panelLine) and the times */
+/* Where each line clips its text to an ellipsis (full, card, strip), the halo's span clips it instead, so the line no
+   longer cuts the halo's edges (an element's own shadow is never clipped by its overflow) */
+html.now-halo:is([data-now="full"], [data-now="card"], [data-now="strip"]) #now-text > * { overflow: visible; }
+html.now-halo:is([data-now="full"], [data-now="card"], [data-now="strip"]) #now-text .halo {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: top;
+}
+html.now-halo #now-text .halo, html.now-halo #elapsed, html.now-halo #total {
+  background: rgba(var(--overlay-shadow, 0, 0, 0), var(--now-halo));
+  box-shadow: 0 0 calc(2 * var(--now-halo-size)) var(--now-halo-size) rgba(var(--overlay-shadow, 0, 0, 0), var(--now-halo));
+  border-radius: var(--now-halo-size);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 html.now-ellipse #status::before {
   border-radius: 0;
   mask-image: radial-gradient(closest-side, #000 calc(100% - var(--now-background-edge)), transparent 100%);

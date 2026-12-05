@@ -48,7 +48,7 @@ names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--a
 page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, since 0.78.0 `--now-opacity`, `--now-cover-opacity`,
 `--now-text-opacity` and `--background-opacity`, since 0.80.0 the panel's look `--now-text-scale`, `--now-cover-scale`, `--now-color`,
 `--now-color-dim`, `--now-glow`, `--now-weight`, `--now-title-weight`, `--now-background`, `--now-background-padding`,
-`--now-background-radius`, `--now-background-edge` and `--now-background-shape`, since 0.81.0 `--song-fade`, and since 0.56.0 any name starting `--lyrics-` (the lyric
+`--now-background-radius`, `--now-background-edge` and `--now-background-shape`, since 0.81.0 `--song-fade`, since 0.82.0 `--now-halo` and `--now-halo-size`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
 `--lyrics-current-glow`, since 0.68.0 `--lyrics-sung-color` and `--lyrics-sung-glow`, since 0.77.0 `--lyrics-current-color`,
 `--lyrics-word-color`, `--lyrics-word-glow`, `--lyrics-word-scale`, `--lyrics-word-lift`, `--lyrics-pulse-glow` and `--lyrics-swell-size`, since 0.78.0 the

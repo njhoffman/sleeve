@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.82.0] - 2026-12-05
+
+### Added
+
+- A halo for the now panel, like the lyrics': `--now-halo` (0 to 1, `0` none) backs each line of its text and the
+  times with a soft pill in the shadow's color, reaching `--now-halo-size` (`0.35em`) past the text. Lines cut short
+  with an ellipsis keep it.
+
 ## [0.81.0] - 2026-12-05
 
 ### Added

@@ -467,6 +467,10 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.80.0 (`--now-opacity` in 0.78.0). Colors only, no gradients: the panel's lines end in an ellipsis,
       which a gradient clipped to the text does not draw. `--now-background` is a color (a cover would need a third
       cover layer); `--now-title-weight` beside `--now-weight`.
+- [x] **A halo for the now panel.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:23)
+      `--now-halo` and `--now-halo-size`, as the lyrics' halo, per line of the panel's text and the times. Done in
+      0.82.0: the text in a span of its own (panelLine); where lines end in an ellipsis the span clips instead of the
+      line, which cut the halo's edges.
 - [x] **Crossfade on a song change.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:11) Asked from backdrop's session: the cover
       background, the now panel's cover and text and the colors worked out from the cover change at once today. Fade
       the old cover layer out over the new and ease the colors, over `--song-fade` (ms, about 800 by default, 0 for

@@ -263,7 +263,8 @@ The panel has a look of its own, since 0.80.0: `--now-text-scale` and `--now-cov
 `--now-glow` (`0px`), `--now-weight` (`400`) and `--now-title-weight` (`600`), and a backing: `--now-background`
 (`none`, `#rrggbb` or `#rrggbbaa`; the text's auto colors are worked out for it), `--now-background-padding`
 (`0.75em`), `--now-background-radius` (`8px`), `--now-background-edge` (`0px`, a hard edge) and
-`--now-background-shape` (`rect` or `ellipse`).
+`--now-background-shape` (`rect` or `ellipse`). Since 0.82.0 the panel also takes a halo like the lyrics':
+`--now-halo` (0 to 1, `0` none) behind each line of its text and the times, reaching `--now-halo-size` (`0.35em`).
 
 `--song-fade` (`800ms`; `0` for the cut, since 0.81.0) eases a change of song: the panel dips out and back, its text
 and cover swapped at the bottom of the dip, its colors ease over the same time, and the new song's lyrics fade in over
