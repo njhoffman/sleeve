@@ -5,7 +5,7 @@ import path from 'node:path';
 import { main } from '../../src/cli/index.ts';
 import { defaultDatabasePath } from '../../src/core/db.ts';
 import { ProviderQuota } from '../../src/core/quota.ts';
-import { lyricsCommand, parseDuration, type Io } from '../../src/cli/lyrics.ts';
+import { describeCandidate, lyricsCommand, parseDuration, type Io } from '../../src/cli/lyrics.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { writeTaggedMp3 } from '../helpers/id3.ts';
 
@@ -26,6 +26,16 @@ describe('sleeve lyrics', () => {
 
   const lrclib = (routes: Parameters<typeof fakeFetch>[0]) => fakeFetch(routes);
   const deathCab = fixture('lrclib/get-death-cab-interior-decorator.json');
+
+  it('says where a candidate\'s word times come from: its own, lent, or estimated', () => {
+    const base = { provider: 'netease', id: '2', track: { artist: 'A', title: 'T', durationMs: 185_000 }, score: 0.9, detail: { title: 1, artist: 1, album: null, duration: null } };
+    const lines = [{ time: 1000, text: 'one' }];
+    const worded = [{ time: 1000, text: 'one', words: [{ time: 1000, text: 'one' }] }];
+    expect(describeCandidate({ ...base, lyrics: { synced: true, instrumental: false, lines } })).to.equal('netease: A - T 3:05, synced, 1 line, score 0.90');
+    expect(describeCandidate({ ...base, lyrics: { synced: true, instrumental: false, lines } }, undefined, true)).to.equal('netease: A - T 3:05, synced, 1 line, words estimated, score 0.90');
+    expect(describeCandidate({ ...base, lyrics: { synced: true, instrumental: false, lines: worded } })).to.equal('netease: A - T 3:05, synced, 1 line, word timing, score 0.90');
+    expect(describeCandidate({ ...base, lyrics: { synced: true, instrumental: false, lines: worded }, wordsFrom: { provider: 'lrclib', id: '5' } })).to.equal('netease: A - T 3:05, synced, 1 line, word timing from lrclib, score 0.90');
+  });
 
   it('parses durations in seconds or m:ss', () => {
     expect(parseDuration('177')).to.equal(177000);

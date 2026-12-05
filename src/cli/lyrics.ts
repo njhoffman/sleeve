@@ -3,7 +3,7 @@ import { formatLrc, plainText } from '../core/lrc.ts';
 import { THRESHOLD } from '../core/match.ts';
 import { formatRef } from '../core/prefs.ts';
 import { shiftLyrics } from '../core/timing.ts';
-import { wordRows } from '../now/lines.ts';
+import { wordRows, wordSource } from '../now/lines.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../core/types.ts';
 import type { TagReader } from '../core/tags/reader.ts';
 import { openStores } from './stores.ts';
@@ -85,17 +85,20 @@ function decisions(result: LyricsResult): string {
   return `${result.pinned ? ', pinned' : ''}${result.offsetMs ? `, offset ${formatOffset(result.offsetMs)}` : ''}`;
 }
 
-function candidateKind({ lyrics }: ScoredCandidate): string {
+// estimate: lines without word times are filled by word length (sleeve now --estimate-words)
+function candidateKind(candidate: ScoredCandidate, estimate = false): string {
+  const { lyrics } = candidate;
   const kind = lyrics.instrumental ? 'instrumental' : `${lyrics.synced ? 'synced' : 'unsynced'}, ${lyrics.lines.length} line${lyrics.lines.length === 1 ? '' : 's'}`;
-  return `${kind}${lyrics.lines.some(line => line.words?.length) ? ', word timing' : ''}`;
+  const timed = wordSource(candidate, estimate);
+  return `${kind}${timed === 'estimated' ? ', words estimated' : timed ? `, word timing${timed === candidate.provider ? '' : ` from ${timed}`}` : ''}`;
 }
 
 const candidateTrack = ({ track }: ScoredCandidate) => `${track.artist} - ${track.title}${track.album ? ` (${track.album})` : ''}`;
 
-export function describeCandidate(candidate: ScoredCandidate, paints?: Paint): string {
+export function describeCandidate(candidate: ScoredCandidate, paints?: Paint, estimate = false): string {
   const { track } = candidate;
   const name = candidateTrack(candidate);
-  const after = ` ${clock(track.durationMs)}, ${candidateKind(candidate)}, score ${candidate.score.toFixed(2)}${candidate.cachedAt ? ', cached' : ''}`;
+  const after = ` ${clock(track.durationMs)}, ${candidateKind(candidate, estimate)}, score ${candidate.score.toFixed(2)}${candidate.cachedAt ? ', cached' : ''}`;
   const reported = candidate.reported ? `, reported ${candidate.reported}` : '';
   if (!paints) return `${candidate.provider}: ${name}${after}${reported}`;
   return `${paints.cyan(`${candidate.provider}:`)} ${paints.bold(name)}${paints.dim(after)}${reported ? paints.red(reported) : ''}`;

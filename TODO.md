@@ -571,9 +571,11 @@ out of the words once they are there.
 - [ ] **Backing vocals.** (p3) [feature] (added 2026-12-04) Lines often carry backing vocals in parentheses ("(Come up to meet you)"),
       sung over or after the lead. Draw them smaller and dimmer, and check whether richsync or the lyricsfile marks
       them, or the singer of a duet part, more precisely than the parentheses.
-- [ ] **Where the timing came from.** (p3) [feature] (added 2026-12-04) Nothing shows whether the words are timed by the source,
+- [x] **Where the timing came from.** (p3) [feature] (added 2026-12-04) (done 2026-12-05 01:45) Nothing shows whether the words are timed by the source,
       estimated, or not at all. A small mark in the pick panel and `sleeve now` (`words: musixmatch`, `estimated`), and
       `wordsFrom` in `sleeve lyrics --json`.
+      Done in 0.71.0: `wordSource` (lines.ts) in the page's source line, the pick panel, `sleeve lyrics` and `sleeve now`;
+      `wordsFrom` was already in `--json`.
 - [x] **Words in the terminal and status bars.** (p3) [feature] (done 2026-12-05 00:30) `sleeve line` prints the current line; `--word` could
       print the word being sung (or the line with the sung part marked), on each change, for a status bar or tmux.
       Done in 0.68.0: `sleeve line --word` (`wordAt` in lines.ts, every 50 ms; the line worked out locally too). Not done:

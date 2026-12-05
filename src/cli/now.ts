@@ -64,11 +64,11 @@ function failures(result: LyricsResult | null): string[] {
   return errors.filter(error => !result?.best || error.provider === 'prefs').map(error => `${error.provider} failed: ${error.message}`);
 }
 
-function sourceLine(result: LyricsResult | null, paints?: Paint): string {
+function sourceLine(result: LyricsResult | null, paints?: Paint, estimate = false): string {
   if (result?.marked) return result.marked === 'none' ? 'marked as having no correct lyrics' : 'marked as instrumental';
   if (!result?.best) return 'no lyrics found';
   const decided = `${result.pinned ? ', pinned' : ''}${result.offsetMs ? `, offset ${formatOffset(result.offsetMs)}` : ''}`;
-  return `${describeCandidate(result.best, paints)}${decided}`;
+  return `${describeCandidate(result.best, paints, estimate)}${decided}`;
 }
 
 // Prints what changed since it last printed: the track, where its lyrics came from, pauses, and each line as it
@@ -130,7 +130,7 @@ export class LivePrinter {
     if (!state.loading && !this.looked) {
       this.looked = true;
       const rich = outStyle(this.io).rich ? this.paints : undefined;
-      this.say(`${this.paints.dim('--')} ${state.error ? this.paints.red(`lookup failed: ${state.error}`) : state.query ? sourceLine(state.result, rich) : 'no artist or title to look up'}`);
+      this.say(`${this.paints.dim('--')} ${state.error ? this.paints.red(`lookup failed: ${state.error}`) : state.query ? sourceLine(state.result, rich, this.live?.estimateWords) : 'no artist or title to look up'}`);
       for (const failure of failures(state.result)) this.say(this.paints.yellow(`-- ${failure}`));
       const lyrics = state.result?.best?.lyrics;
       if (lyrics?.instrumental) this.say('(instrumental)');

@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Where the word times come from is shown: the page's source line says `words: lrclib` (or the provider they are
+  borrowed from, or `words estimated` with `?words=estimate`), the pick panel says `word timing` or `word timing from
+  musixmatch`, and so do `sleeve lyrics` and `sleeve now` (`words estimated` with `--estimate-words`).
+
 ## [0.70.0] - 2026-12-05
 
 ### Added

@@ -838,7 +838,7 @@ function render(now: number): void {
     requestAnimationFrame(render);
     return;
   }
-  const view = status(state, connection.connected);
+  const view = status(state, connection.connected, estimateWords);
   const shown = nowText(state, display!.preset, view.title);
   const text = `${shown.title}\n${shown.artist}\n${shown.album}\n${view.source}`;
   if (text !== statusText) {

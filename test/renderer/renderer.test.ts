@@ -417,6 +417,11 @@ describe('renderer view', () => {
     expect(status(state({ playback: null }), true).message).to.equal('Nothing playing');
     expect(status(state(), true)).to.deep.equal({ title: 'A - T', source: 'lrclib', message: null });
     expect(status(state({ result: result({ pinned: true, offsetMs: -300 }) }), true).source).to.equal('lrclib · pinned · -300 ms');
+    // Where the word times come from: the lyrics' own, lent, or estimated by the page
+    const worded = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'one', words: [{ time: 1000, text: 'one' }] }] };
+    expect(status(state({ result: result({ best: candidate('lrclib', '1', { lyrics: worded }) }) }), true).source).to.equal('lrclib · words: lrclib');
+    expect(status(state({ result: result({ best: candidate('netease', '1', { lyrics: worded, wordsFrom: { provider: 'musixmatch', id: '7' } }) }) }), true).source).to.equal('netease · words: musixmatch');
+    expect(status(state(), true, true).source).to.equal('lrclib · words estimated');
     expect(status(state({ result: null, loading: true }), true).message).to.equal('Looking up lyrics');
     expect(status(state({ result: result({ best: null, marked: 'none' }) }), true)).to.deep.equal({ title: 'A - T', source: 'marked', message: 'No correct lyrics' });
     expect(status(state({ result: result({ best: null, marked: 'instrumental' }) }), true).message).to.equal('Instrumental');
@@ -487,6 +492,16 @@ describe('renderer view', () => {
     expect(tintPixels([10, 20, 30, 255], 'none')).to.deep.equal([10, 20, 30, 255]);
     const white = Array.from({ length: 16 }, () => [255, 255, 255, 255]).flat();
     expect(coverColors(tintPixels(white, '#0086ff'), { opacity: 1, dim: 0, base: [0, 0, 0] }).background).to.equal('#0086ff');
+  });
+
+  it('marks the candidates with word times, and where they come from', () => {
+    const worded = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'one', words: [{ time: 1000, text: 'one' }] }] };
+    const own = candidate('lrclib', '1', { lyrics: worded });
+    const lent = candidate('netease', '2', { lyrics: worded, wordsFrom: { provider: 'musixmatch' } });
+    expect(candidateEntries(result({ candidates: [own, lent] }), own).map(entry => entry.label)).to.deep.equal([
+      'lrclib: A - T (Al) 3:05, synced, 1 lines, word timing, score 0.90',
+      'netease: A - T (Al) 3:05, synced, 1 lines, word timing from musixmatch, score 0.90'
+    ]);
   });
 
   it('lists candidates as sleeve lyrics --all numbers them, leaving out those without an id', () => {

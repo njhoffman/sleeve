@@ -1,5 +1,5 @@
 import type { LyricLine, Lyrics, LyricsResult, ScoredCandidate } from '../core/types.ts';
-import { wordTimings } from '../now/lines.ts';
+import { wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import { isLyricsArea, LYRICS_ALIGNS, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
@@ -30,7 +30,11 @@ export interface Status {
   message: string | null;
 }
 
-export function status(state: NowState, connected: boolean): Status {
+// The source line's part about word times: 'words estimated', 'words: musixmatch', or nothing
+const words = (source: string | null) => source === 'estimated' ? 'words estimated' : source ? `words: ${source}` : null;
+
+// estimate: the page fills lines without word times by word length (?words=estimate)
+export function status(state: NowState, connected: boolean, estimate = false): Status {
   if (!connected) return { title: '', source: '', message: 'Waiting for sleeved' };
   const track = state.playback?.track;
   if (!track) return { title: '', source: '', message: 'Nothing playing' };
@@ -38,7 +42,7 @@ export function status(state: NowState, connected: boolean): Status {
   const result = state.result;
   const best = result?.best;
   const source = best
-    ? [best.provider, best.lyrics.synced ? null : 'unsynced', result!.pinned ? 'pinned' : null, result!.offsetMs ? formatOffset(result!.offsetMs) : null]
+    ? [best.provider, best.lyrics.synced ? null : 'unsynced', words(wordSource(best, estimate)), result!.pinned ? 'pinned' : null, result!.offsetMs ? formatOffset(result!.offsetMs) : null]
       .filter(Boolean).join(' · ')
     : result?.marked ? 'marked' : '';
   let message: string | null = null;
@@ -69,7 +73,8 @@ export function candidateEntries(result: LyricsResult, shown: ScoredCandidate | 
   const describe = (candidate: ScoredCandidate) => {
     const { track, lyrics } = candidate;
     const length = track.durationMs ? ` ${Math.floor(track.durationMs / 60_000)}:${String(Math.floor(track.durationMs / 1000) % 60).padStart(2, '0')}` : '';
-    const kind = lyrics.instrumental ? 'instrumental' : `${lyrics.synced ? 'synced' : 'unsynced'}, ${lyrics.lines.length} lines`;
+    const timed = wordSource(candidate);
+    const kind = lyrics.instrumental ? 'instrumental' : `${lyrics.synced ? 'synced' : 'unsynced'}, ${lyrics.lines.length} lines${timed ? `, word timing${timed === candidate.provider ? '' : ` from ${timed}`}` : ''}`;
     return `${candidate.provider}: ${track.artist} - ${track.title}${track.album ? ` (${track.album})` : ''}${length}, ${kind}, score ${candidate.score.toFixed(2)}${candidate.reported ? `, reported ${candidate.reported}` : ''}`;
   };
   const same = (a: ScoredCandidate, b: ScoredCandidate | null) => !!b && a.provider === b.provider && a.id === b.id;

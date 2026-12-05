@@ -1,4 +1,4 @@
-import type { LyricLine, LyricsResult } from '../core/types.ts';
+import type { LyricLine, LyricsResult, ScoredCandidate } from '../core/types.ts';
 
 // Which line of synced lyrics plays at a position, with the user's offset applied. Free of Node imports, so the
 // daemon, the CLI and a browser client share it.
@@ -31,6 +31,13 @@ export function nextLineTime(result: LyricsResult | null, positionMs: number): n
   if (!lyrics?.synced) return null;
   const next = lyrics.lines[lineAt(result, positionMs).index + 1];
   return next ? next.time! + result!.offsetMs : null;
+}
+
+// Where the words' times come from, for showing: the provider of the lyrics shown when they are its own, the one lending
+// them (wordsFrom), 'estimated' when synced lines are filled by word length (estimate), or null for whole lines
+export function wordSource(candidate: ScoredCandidate, estimate = false): string | null {
+  if (candidate.lyrics.lines.some(line => line.words?.length)) return candidate.wordsFrom?.provider ?? candidate.provider;
+  return estimate && candidate.lyrics.synced && !candidate.lyrics.instrumental ? 'estimated' : null;
 }
 
 // Word-by-word timing for the line playing. A line with its own word times (enhanced LRC) uses them; any other line
