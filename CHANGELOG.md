@@ -6,6 +6,27 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.67.1] - 2026-12-05
+
+### Fixed
+
+- A Musixmatch richsync body with a line missing its start now falls back to the synced lines, a line with a broken
+  word keeps its own text, and a line without an end no longer leaves a blank line that stayed current for the rest of
+  the song (answers stored with one are asked again). Richsync and LRCLIB word-timed lines are put in time order.
+- Two sleeve processes opening the database for the first time after an upgrade no longer fail on a migration run
+  twice.
+- `MPD_HOST=@name` (an abstract socket) connects, and so does `password@@name`.
+- A cover download that failed for now (the network, a timeout, a 5xx or 429) is tried again at the next request
+  instead of leaving the track without a cover.
+- A second sleeved started on the same port no longer removes the running one's socket; sleeved refuses a socket
+  directory another user could write to (in /tmp without `XDG_RUNTIME_DIR`).
+- Other websites can no longer tell which track plays by loading the cover, and sleeved answers only requests
+  addressed to localhost, an IP address or its own `--host` (against DNS rebinding).
+- A WebSocket message split into more than 1,024 frames is refused.
+- With two players playing and neither Spotify, the one started last is followed, not the first configured.
+- `sleeve tag` no longer makes an extra LRCLIB search per track for word times it does not write (and does not store
+  that partial answer, so sleeved still finds the words).
+
 ## [0.67.0] - 2026-12-05
 
 ### Added

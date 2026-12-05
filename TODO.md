@@ -214,22 +214,25 @@ build items that depend on it, listed in the later projects.
       Grow-plan answer.
       Done in 0.63.1: a body with the commercial-use notice is an excerpt (`plainLines` gives null); a Grow-plan body was
       checked live (whole, no trailer); trailing blank lines dropped.
-- [ ] **A malformed richsync body breaks the lyrics or the lookup.** (p3) [bug] `musixmatch.ts:69-87`
+- [x] **A malformed richsync body breaks the lyrics or the lookup.** (p3) [bug] `musixmatch.ts:69-87`
       A last line without `te` adds a blank line timed NaN (null after the cache's JSON), which `lineAt` reads as
       current for the rest of the song; a piece without `c`, or a line without `x` and words, throws a TypeError and
       fails the provider with no fallback to subtitles. Validate as `lrclib.ts` does (`isMs`) and drop to subtitles on
       bad data. Reproduced with `richsyncLines` on crafted input.
+      Done in 0.67.1: `richsyncLine` validates each line; a line without `ts` makes the body none (subtitles next); a bad
+      piece keeps the line's text; no `te`, no end or break; migration 13 drops stored answers with a null-timed line.
 - [ ] **Musixmatch gives one candidate.** (p3) [bug] `musixmatch.ts:145-150`
       `matcher.track.get` returns a single track; another edition (live, remaster, single edit) 10 s or more off is
       vetoed by `scoreCandidate` and Musixmatch adds nothing, cached as found but rejected. An ISRC match without lyrics
       also stops there. Fall back to artist and title when the ISRC match has none, or ask `track.search` for a few
       candidates to score. An ISRC match could also count as `exact`, like the Spotify id.
-- [ ] **Two processes migrating sleeve.db at once.** (p3) [bug] `db.ts:201-205`, `:210`
+- [x] **Two processes migrating sleeve.db at once.** (p3) [bug] `db.ts:201-205`, `:210`
       `user_version` is read outside the transaction and `BEGIN` is deferred: sleeved restarting after `just install`
       while `sleeve tag` starts, both see the old version, and the second runs the migration again after busy_timeout.
       Migration 9 (a DELETE) is idempotent, but the next ALTER TABLE fails with "duplicate column name" and that process
       cannot open the db. `BEGIN IMMEDIATE`, then read `user_version` again inside it. Reproduced by simulating the
       interleave.
+      Done in 0.67.1: each step under `BEGIN IMMEDIATE`, the version read again inside; tested with four processes.
 
 ## 4. Tag writing
 
@@ -401,28 +404,34 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       round trips.
       Done in 0.64.0: hello's `now`; `SessionMirror.skew` from it, applied in `fromWire`. Measured once per connection
       (off by the one-way latency); a periodic ping was not needed for the offset alone.
-- [ ] **Any website can test whether a track is playing.** (p3) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
+- [x] **Any website can test whether a track is playing.** (p3) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
       `<img src="http://127.0.0.1:6620/art/current?key=...">` loads only for the playing track, and Spotify ids and MPD
       paths are guessable, so a site can probe a list (Firefox allows it; Chrome's local network access may prompt).
       `Cross-Origin-Resource-Policy: same-origin` on /art/*, a Host allowlist (127.0.0.1, localhost, [::1] with the port)
       on every HTTP route against DNS rebinding of `/user.css` and the page, and perhaps a per-run token the page gets
       in hello (backdrop's `web.json` model). Headers missing by reading; exploitability depends on the browser.
-- [ ] **The /tmp socket directory can be taken by another user.** (p3) [security] `src/daemon/paths.ts`, `server.ts:442`
+      Done in 0.67.1: CORP same-origin on /art/*, `hostAllowed` (localhost, IP literals, --host) on HTTP and upgrades
+      (421 otherwise). Not done: a per-run token.
+- [x] **The /tmp socket directory can be taken by another user.** (p3) [security] `src/daemon/paths.ts`, `server.ts:442`
       Without XDG_RUNTIME_DIR (cron, ssh without pam_systemd) the socket lives in `os.tmpdir()/sleeve-<uid>`;
       `mkdirSync(..., { recursive: true, mode: 0o700 })` accepts a directory another user made first, who can then put
       their own socket there. lstat after mkdir and refuse it unless owned by this uid with mode 0700.
-- [ ] **Two daemons starting together can delete each other's socket.** (p3) [bug] `server.ts:443-444`
+      Done in 0.67.1: `untrustedDirectory` checks the socket's directory and its parent (owner, writable without sticky).
+- [x] **Two daemons starting together can delete each other's socket.** (p3) [bug] `server.ts:443-444`
       answers(), rmSync, listen is not atomic: started together (the unit and `just daemon`), B removes A's socket, then
       fails on the port and removes its own, leaving A with the WebSocket and no Unix socket (`sleeve now`, `ctl` and
       polybar see no daemon, and a new start fails on the port). The same rmSync removes a busy daemon's socket that
       does not answer within 500 ms. Take a lock first, or bind the port before touching the socket. Suspected.
-- [ ] **A failed cover download is kept as "no cover".** (p3) [bug] `src/daemon/art.ts:94`
+      Done in 0.67.1: the port is bound before the socket is touched. With `--no-websocket` two daemons can still race.
+- [x] **A failed cover download is kept as "no cover".** (p3) [bug] `src/daemon/art.ts:94`
       `this.find(track).catch(() => null)` goes into `kept`, so one CDN timeout or 5xx leaves the track without a cover
       and `/art/colors` for its play and replays while it stays among the last 8. Keep only definitive answers.
       Reproduced.
-- [ ] **WebSocket empty fragments are not limited.** (p3) [perf] `src/daemon/websocket.ts:232`
+      Done in 0.67.1: a failure (throw, 5xx, 429) is not kept; 404 and refused images are.
+- [x] **WebSocket empty fragments are not limited.** (p3) [perf] `src/daemon/websocket.ts:232`
       `fragmentBytes` counts payload only, so a text frame without FIN followed by endless zero-length continuations
       grows `fragments` without tripping the size check. Only allowed origins can do it. Cap the fragment count.
+      Done in 0.67.1: `MAX_FRAGMENTS` (1024) frames per message; empty fragments not kept.
 - [ ] **Tests that only wait for nothing to happen.** (p3) [test] `test/cli/line.test.ts:105`, `:120`;
       `server.test.ts:127`; `mpris.test.ts:159`; `session.test.ts:452`, `:474` assert that nothing happened after a
       fixed 10-50 ms sleep: never a false failure, but vacuous on a slow machine. Wait for a positive signal first.
@@ -498,10 +507,11 @@ out of the words once they are there.
       Migration 9 deletes only `answers`, and an online pick is its stored snapshot, so a picked LRCLIB record whose
       lyricsfile has words keeps the wordless copy unless `--all`. Refresh a pick's snapshot when its provider answers
       with the same id, keeping the pick.
-- [ ] **Lines from the lyricsfile and richsync are not sorted.** (p3) [bug] `lrclib.ts:97`, `musixmatch.ts:69`
+- [x] **Lines from the lyricsfile and richsync are not sorted.** (p3) [bug] `lrclib.ts:97`, `musixmatch.ts:69`
       `parseLrc` sorts; these do not, while `lineAt` stops at the first later line and blank insertion uses
       `findIndex`: times [5000, 4000, 6000] at 4500 show nothing current. Sort stably in both. Mechanics reproduced;
       whether either source sends them out of order is unknown.
+      Done in 0.67.1: both sorted stably by start.
 - [x] **Richsync punctuation becomes separately timed words.** (p3) [bug] `musixmatch.ts:66-75`
       The comment says a piece without letters joins the word before, but only whitespace does: "don", "'", "t", ","
       give four words where one was sung, which throws off word counts for the count-in, `pop`/`word` styles and
@@ -510,11 +520,13 @@ out of the words once they are there.
       and joined they equal the line text, which clients rely on.
       Done in 0.62.0: a piece without letters joins the word before (a leading one the next), and a piece right after
       another without a space joins it; `words` and `end` documented in docs/protocol.md.
-- [ ] **The extra LRCLIB search is wasted in `sleeve tag`.** (p3) [perf] `lrclib.ts:236-246`
+- [x] **The extra LRCLIB search is wasted in `sleeve tag`.** (p3) [perf] `lrclib.ts:236-246`
       Every get hit without word times now makes a second, serial /search (about 85 a minute), doubling a library-wide
       tag run's LRCLIB time, while the tagger writes `words: false`. Also :236 skips the search whenever
       `hasWordSync`, even when `wordSyncedLines` returned null. A `words: false` hint for tag runs (until "Tags drop the
       word times"), and test the parsed lines rather than the flag.
+      Done in 0.67.1: `ProviderContext.words`/`partial()`; a partial answer is not stored. Parsed words, not the flag, skip
+      the search.
 - [x] **Keep enhanced LRC's end tag.** (p3) [feature] `parseWords` (`src/core/lrc.ts`) drops a trailing `<mm:ss.xx>`
       with no text, which enhanced (A2) LRC uses for the last word's end, and `formatLrc` never writes one: reading it
       into the planned `end` (Line ends, above) and writing it lets sidecar files carry line ends without a new format.
@@ -592,13 +604,15 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       suspected.
       Done in 0.64.1: MPD stamps right after status; an MPRIS resync is stamped at the request's midpoint and ignored
       within 30 ms (SNAP_MS) of the running clock. No slewing: a larger difference still snaps.
-- [ ] **Two players playing: the first listed wins.** (p3) [bug] `src/players/hub.ts:16`
+- [x] **Two players playing: the first listed wins.** (p3) [bug] `src/players/hub.ts:16`
       `playing[0]` keeps the lyrics on the player first in the configuration though the user just started the other
       (MPD and a `--mpris vlc`). Prefer the latest `changedAt` among playing players, keeping the Spotify rule if
       musicman needs it.
-- [ ] **`MPD_HOST=@name` never connects.** (p3) [bug] `src/players/settings.ts:24`
+      Done in 0.67.1: Spotify first, else the latest `changedAt` (a track change counts as starting).
+- [x] **`MPD_HOST=@name` never connects.** (p3) [bug] `src/players/settings.ts:24`
       An abstract socket needs a leading NUL (`'\0name'`) for Node; `@name` is passed as a path and fails with ENOENT.
       Reproduced. No test parses `@`.
+      Done in 0.67.1: `socketPath` turns `@name` into `\0name`; `password@@name` parsed.
 - [x] **A fixed output latency.** (p2) [feature] Offsets are per track, but Bluetooth (150-250 ms), MPD's httpd or
       snapcast and backdrop's relay (parec into pacat) delay every track alike, which word fills make visible:
       `--latency MS` per player or overall, or read the sink's latency from PulseAudio or PipeWire.
