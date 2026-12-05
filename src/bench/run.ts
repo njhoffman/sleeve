@@ -39,6 +39,8 @@ interface Scene {
   words?: boolean;
   // Lines of twelve words rather than four, so a word fill has a whole line to draw
   long?: boolean;
+  // --lyrics-word-effects, since 0.77.0
+  wordEffects?: string;
 }
 
 const WINDOW_SIZE = { width: 1280, height: 720 };
@@ -65,6 +67,9 @@ const SCENES: Scene[] = [
   { name: 'monitor, transparent, words', background: 'transparent', words: true },
   { name: 'monitor, transparent, long lines', background: 'transparent', long: true },
   { name: 'monitor, transparent, long lines, words', background: 'transparent', long: true, words: true },
+  // Since 0.77.0: the word effects over word fill, all at once, and spotlight alone (it blurs every other line)
+  { name: 'monitor, transparent, long lines, words, every effect', background: 'transparent', long: true, words: true, wordEffects: 'pulse,ripple,wave,swell,spotlight,bounce,rise,trail' },
+  { name: 'monitor, transparent, long lines, words, spotlight', background: 'transparent', long: true, words: true, wordEffects: 'spotlight' },
   { name: 'monitor, flow, long lines, words', below: true, background: 'cover', long: true, words: true, css: '--art-animation: sleeve-art-flow;' },
   { name: 'window, still cover', window: true, background: 'cover' },
   { name: 'window, flow', window: true, background: 'cover', css: '--art-animation: sleeve-art-flow;' },
@@ -224,7 +229,8 @@ async function runScene(scene: Scene, seconds: number, monitor: string, styleFil
   const windowsBefore = new Set(command('xdotool', 'search', '--class', '^sleeve$|^electron$').split('\n').filter(Boolean));
   const started = performance.now();
   const page = ['--url', `http://127.0.0.1:${PORT}/${scene.words ? '?words=estimate' : ''}`, '--instance', 'bench', ...(scene.band ? [] : ['--lyrics-area', LEFT_THIRD]),
-    ...(scene.background ? ['--background', scene.background] : []), ...(scene.lyricsBackground ? ['--lyrics-background', scene.lyricsBackground] : [])];
+    ...(scene.background ? ['--background', scene.background] : []), ...(scene.lyricsBackground ? ['--lyrics-background', scene.lyricsBackground] : []),
+    ...(scene.wordEffects ? ['--lyrics-word-effects', scene.wordEffects] : [])];
   const args = scene.window ? ['--window', ...page] : ['--managed', '--geometry', geometry, '--title', title, ...page, ...(scene.below ? ['--map-below'] : [])];
   const child = spawn(path.join(SHELL_ROOT, 'node_modules/.bin/electron'), [SHELL_ROOT, ...args], { stdio: 'ignore' });
   let startMs: number | null = null;

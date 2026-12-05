@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.77.1] - 2026-12-05
+
+### Added
+
+- `just bench-gpu` scenes for the word effects: every effect at once, and spotlight alone, over word fill on long lines.
+
 ## [0.77.0] - 2026-12-05
 
 ### Added
