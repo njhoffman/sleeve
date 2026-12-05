@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, rmSync, statSync } from 'node:fs';
 import { createServer as createHttpServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import { connect, createServer as createNetServer, type Server as NetServer, type Socket } from 'node:net';
 import path from 'node:path';
@@ -89,6 +89,23 @@ export function trackKey(playback: Playback | null): string | null {
   return playback?.track ? `${playback.player}:${playback.track.key}` : null;
 }
 
+// Why a directory the socket lives in cannot be trusted, or null: it (or a link to it) must belong to this user or root,
+// and others may write to it only when it is sticky (/tmp), so nobody else can put their own socket there
+export function untrustedDirectory(directory: string, uid: number = process.getuid?.() ?? -1): string | null {
+  if (uid < 0) return null;
+  let link;
+  try {
+    link = lstatSync(directory);
+  } catch {
+    return null;
+  }
+  for (const stats of link.isSymbolicLink() ? [link, statSync(directory)] : [link]) {
+    if (stats.uid !== uid && stats.uid !== 0) return `${directory} belongs to another user (uid ${stats.uid})`;
+    if (!stats.isSymbolicLink() && stats.mode & 0o022 && !(stats.mode & 0o1000)) return `${directory} can be written by other users`;
+  }
+  return null;
+}
+
 export class SleeveDaemon {
   private session: DaemonSession;
   private options: DaemonOptions;
@@ -131,8 +148,9 @@ export class SleeveDaemon {
     this.problemTimer = setInterval(() => this.checkProblems(), PROBLEM_CHECK_MS);
     this.problemTimer.unref();
     try {
-      if (this.options.socketPath !== null) await this.listenUnix(this.options.socketPath ?? defaultSocketPath());
+      // The port first: a second sleeved on it fails there, before it can take the first one's socket away
       if (this.options.port !== null) await this.listenWebSocket();
+      if (this.options.socketPath !== null) await this.listenUnix(this.options.socketPath ?? defaultSocketPath());
     } catch (error) {
       await this.close();
       throw error;
@@ -461,6 +479,9 @@ export class SleeveDaemon {
       throw new Error(`Socket path too long for a Unix socket (${Buffer.byteLength(socketPath)} bytes, at most ${MAX_SOCKET_PATH}): ${socketPath}`);
     }
     mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
+    // mkdir takes a directory that is already there: in /tmp another user may have made it, to answer for sleeved
+    const unsafe = untrustedDirectory(path.dirname(socketPath)) ?? untrustedDirectory(path.dirname(path.dirname(socketPath)));
+    if (unsafe) throw new Error(`Not listening on ${socketPath}: ${unsafe}`);
     if (await answers(socketPath)) throw new Error(`sleeved is already running (${socketPath})`);
     rmSync(socketPath, { force: true });
     const server = createNetServer(socket => this.acceptUnix(socket));

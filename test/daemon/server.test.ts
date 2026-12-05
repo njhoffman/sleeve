@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { connect, type Socket } from 'node:net';
 import os from 'node:os';
@@ -8,7 +8,7 @@ import path from 'node:path';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../../src/core/types.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';
-import { originAllowed, SleeveDaemon } from '../../src/daemon/server.ts';
+import { originAllowed, SleeveDaemon, untrustedDirectory } from '../../src/daemon/server.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
@@ -332,6 +332,38 @@ describe('sleeved', () => {
     expect(existsSync(daemon.socketPath!)).to.equal(true);
     const long = new SleeveDaemon(session, { port: null, socketPath: path.join(dir, 'x'.repeat(120)) });
     await long.listen().then(() => expect.fail('started'), error => expect(error.message).to.match(/^Socket path too long/));
+  });
+
+  it('leaves a running sleeved\'s socket alone when a second one cannot have its port', async () => {
+    await start();
+    const second = new SleeveDaemon(session, { port: daemon.port!, socketPath: daemon.socketPath! });
+    await second.listen().then(() => expect.fail('started'), error => expect(error.code).to.equal('EADDRINUSE'));
+    const client = await DaemonClient.connect(daemon.socketPath!);
+    expect(client).to.not.equal(null);
+    client!.close();
+  });
+
+  it('will not listen in a socket directory another user could write to', async () => {
+    await start();
+    const uid = process.getuid!();
+    const open = path.join(dir, 'open');
+    mkdirSync(open, { mode: 0o700 });
+    chmodSync(open, 0o777);
+    expect(untrustedDirectory(open, uid)).to.equal(`${open} can be written by other users`);
+    chmodSync(open, 0o1777);
+    expect(untrustedDirectory(open, uid)).to.equal(null);
+    chmodSync(open, 0o700);
+    expect(untrustedDirectory(open, uid)).to.equal(null);
+    expect(untrustedDirectory(open, uid + 1)).to.equal(`${open} belongs to another user (uid ${uid})`);
+    const link = path.join(dir, 'link');
+    symlinkSync(open, link);
+    expect(untrustedDirectory(link, uid)).to.equal(null);
+    chmodSync(open, 0o777);
+    expect(untrustedDirectory(link, uid)).to.equal(`${link} can be written by other users`);
+    chmodSync(open, 0o700);
+    const refused = new SleeveDaemon(session, { port: null, socketPath: path.join(open, 'sub', 'd.sock') });
+    chmodSync(open, 0o777);
+    await refused.listen().then(() => expect.fail('started'), error => expect(error.message).to.equal(`Not listening on ${path.join(open, 'sub', 'd.sock')}: ${open} can be written by other users`));
   });
 
   it('takes over a socket left behind, and removes its own on close', async () => {
