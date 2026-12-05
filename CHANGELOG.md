@@ -6,6 +6,18 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-04
+
+### Fixed
+
+- With Spotify (MPRIS), pausing, resuming or changing the speed no longer throws the lyrics off until the next resync:
+  after a long pause they ran ahead by the whole pause, and a pause could snap them back several seconds.
+- Without a Musixmatch key, lookups stored "Musixmatch has nothing" for a week, so tracks played before the key was added
+  did not ask it once it was. Musixmatch is now left out until there is a key, a key added or changed later counts at the
+  next lookup without restarting sleeved, and those stored misses are asked again once.
+- A Musixmatch call the plan refuses (word times on the free plan) no longer loses the synced lines and words it does
+  allow: it falls back to them, and is not asked again.
+
 ## [0.62.0] - 2026-12-04
 
 ### Added

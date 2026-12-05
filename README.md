@@ -88,10 +88,12 @@ A file's duration is measured from its audio, since synced lyrics are timed agai
 `TXXX:sp_track_id`) are read for providers that look tracks up by them: Musixmatch asks by ISRC first; LRCLIB does not.
 
 Musixmatch is asked only with an API key of your own, from <https://developer.musixmatch.com>: put it in
-`~/.config/sleeve/musixmatch-api-key` (readable only by you; restart sleeved to have it read), or set
-`MUSIXMATCH_API_KEY`, which wins over the file. Without one it is left out. Word times (richsync) and synced lines
-come only with the plans that include them; on others a lookup reports `track.richsync.get is not in the plan`, and a
-key it does not accept reports `the API key was refused`. A lookup costs two requests: the match, then the lyrics.
+`~/.config/sleeve/musixmatch-api-key` (readable only by you; a running sleeved reads it at its next lookup), or set
+`MUSIXMATCH_API_KEY`, which wins over the file. Without one it is left out of every lookup (nothing is stored for it),
+and `-p musixmatch` says so. Word times (richsync) and synced lines come only with the plans that include them: what
+the plan refuses is skipped for the next best (synced lines, then the words) and not asked again until sleeved
+restarts; a track with nothing else reports `track.richsync.get is not in the plan`. A key it does not accept reports
+`the API key was refused`. A lookup costs two requests: the match, then the lyrics.
 
 ## Stored answers
 

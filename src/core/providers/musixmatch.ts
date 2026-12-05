@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseLrc } from '../lrc.ts';
@@ -20,6 +20,24 @@ export const BREAK_MS = 4000;
 // Where the key is kept, for sleeved (a service, without the user's shell environment) and the commands alike
 export function musixmatchKeyFile(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'sleeve', 'musixmatch-api-key');
+}
+
+// The key as readMusixmatchKey gives it, the file read again only when it changes (sleeved runs for days; a key added,
+// replaced or removed after it started counts at the next lookup)
+export function watchedMusixmatchKey(env: NodeJS.ProcessEnv = process.env, file: string = musixmatchKeyFile(env)): () => string | null {
+  let seen: { stamp: string; key: string | null } | null = null;
+  return () => {
+    if (env.MUSIXMATCH_API_KEY?.trim()) return env.MUSIXMATCH_API_KEY.trim();
+    let stamp = 'none';
+    try {
+      const stat = statSync(file);
+      stamp = `${stat.mtimeMs}:${stat.size}:${stat.ino}`;
+    } catch {
+      // No file: no key
+    }
+    if (seen?.stamp !== stamp) seen = { stamp, key: stamp === 'none' ? null : readMusixmatchKey(env, file) };
+    return seen.key;
+  };
 }
 
 // MUSIXMATCH_API_KEY when set, else the file's first line; null without either
@@ -115,39 +133,71 @@ async function call(method: string, params: Record<string, string>, key: string,
   return (message.body ?? {}) as Record<string, unknown>;
 }
 
-async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderContext): Promise<Lyrics | null> {
+const refusedByPlan = (error: unknown) => error instanceof ProviderHttpError && (error.status === 402 || error.status === 403);
+
+// The best lyrics the track has: word times, else synced lines, else the words. A method the plan refuses (402, 403)
+// falls through to the next and is not asked again by this process (refused); a richsync body that does not parse
+// falls through too. When nothing is found and something was refused, the refusal is thrown, so the lookup is not
+// stored as "none" and is asked again once the plan allows it.
+async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderContext, refused: Set<string>): Promise<Lyrics | null> {
   const id = { track_id: String(track.track_id) };
   if (track.instrumental) return { synced: false, instrumental: true, lines: [] };
+  let refusal: unknown = null;
+  const ask = async (method: string, params: Record<string, string>) => {
+    if (refused.has(method)) {
+      refusal ??= new ProviderHttpError('Musixmatch', 403, `${method} is not in the plan`);
+      return null;
+    }
+    try {
+      return await call(method, params, key, context);
+    } catch (error) {
+      if (!refusedByPlan(error)) throw error;
+      refused.add(method);
+      refusal = error;
+      return null;
+    }
+  };
   if (track.has_richsync) {
-    const body = await call('track.richsync.get', id, key, context);
+    const body = await ask('track.richsync.get', id);
     const text = (body?.richsync as { richsync_body?: string } | undefined)?.richsync_body;
-    if (text) {
-      const lines = richsyncLines(JSON.parse(text) as RichsyncLine[]);
+    let parsed: unknown = null;
+    try {
+      parsed = text ? JSON.parse(text) : null;
+    } catch {
+      // Not richsync as it should be: the synced lines below
+    }
+    if (Array.isArray(parsed)) {
+      const lines = richsyncLines(parsed as RichsyncLine[]);
       if (lines.some(line => line.text)) return { synced: true, instrumental: false, lines };
     }
   }
   if (track.has_subtitles) {
-    const body = await call('track.subtitle.get', { ...id, subtitle_format: 'lrc' }, key, context);
+    const body = await ask('track.subtitle.get', { ...id, subtitle_format: 'lrc' });
     const text = (body?.subtitle as { subtitle_body?: string } | undefined)?.subtitle_body;
     if (text?.trim()) return { ...parseLrc(text), instrumental: false };
   }
   if (track.has_lyrics) {
-    const body = await call('track.lyrics.get', id, key, context);
+    const body = await ask('track.lyrics.get', id);
     const text = (body?.lyrics as { lyrics_body?: string } | undefined)?.lyrics_body;
     if (text?.trim()) return { synced: false, instrumental: false, lines: text.split(/\r?\n/).map(line => ({ time: null, text: line.trim() })) };
   }
+  if (refusal) throw refusal;
   return null;
 }
 
-export function createMusixmatch({ key = () => readMusixmatchKey() }: { key?: () => string | null } = {}): Provider {
-  // Read at the first lookup, so importing the provider touches no file
-  let known: string | null | undefined;
-  const apiKey = () => (known === undefined ? (known = key()) : known);
+// key gives the key at each lookup (by default from the env or the key file, read again when it changes); without one
+// the provider is unavailable, so it is left out rather than answering "none"
+export function createMusixmatch({ key }: { key?: () => string | null } = {}): Provider {
+  // Made at the first lookup, so importing the provider touches no file
+  let read = key;
+  const apiKey = () => (read ??= watchedMusixmatchKey())();
+  const refused = new Set<string>();
   return {
     name: 'musixmatch',
     local: false,
     words: true,
     rateLimit: MUSIXMATCH_RATE_LIMIT,
+    unavailable: () => apiKey() ? null : `musixmatch has no API key: set MUSIXMATCH_API_KEY or put one in ${musixmatchKeyFile()}`,
 
     async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {
       const secret = apiKey();
@@ -156,7 +206,7 @@ export function createMusixmatch({ key = () => readMusixmatchKey() }: { key?: ()
       const found = byIsrc ?? await call('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context);
       const track = found?.track as MusixmatchTrack | undefined;
       if (!track) return [];
-      const lyrics = await lyricsFor(track, secret, context);
+      const lyrics = await lyricsFor(track, secret, context, refused);
       return lyrics ? [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics }] : [];
     }
   };

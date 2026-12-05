@@ -127,7 +127,11 @@ export function pickProviders(names: string | undefined): FetchOptions['provider
   const wanted = names.split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   const unknown = wanted.filter(name => !DEFAULT_PROVIDERS.some(provider => provider.name === name));
   if (unknown.length) throw new Error(`Unknown provider: ${unknown.join(', ')} (known: ${DEFAULT_PROVIDERS.map(provider => provider.name).join(', ')})`);
-  return DEFAULT_PROVIDERS.filter(provider => wanted.includes(provider.name));
+  const picked = DEFAULT_PROVIDERS.filter(provider => wanted.includes(provider.name));
+  // Named on purpose: say why it cannot be asked rather than leave it out quietly
+  const missing = picked.map(provider => provider.unavailable?.()).filter((reason): reason is string => Boolean(reason));
+  if (missing.length) throw new Error(missing.join('; '));
+  return picked;
 }
 
 export async function buildQuery(file: string | undefined, options: LyricsOptions, tags?: TagReader): Promise<TrackQuery> {

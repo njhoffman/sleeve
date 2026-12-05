@@ -83,6 +83,17 @@ describe('fetchLyrics word times', () => {
 });
 
 describe('fetchLyrics', () => {
+  it('leaves out a provider that cannot be asked now, storing nothing for it', async () => {
+    const cache = new LyricsCache(':memory:');
+    let asked = 0;
+    const keyless: Provider = { ...provider('keyless', false, async () => { asked++; return []; }), unavailable: () => 'keyless has no API key' };
+    const result = await fetchLyrics(query, { cache, providers: [keyless, provider('online', false, async () => [answer('online', synced)])] });
+    expect(asked).to.equal(0);
+    expect(result.errors).to.deep.equal([]);
+    expect(cache.get('keyless', query)).to.equal(null);
+    expect(cache.get('online', query)).to.not.equal(null);
+  });
+
   it('stops at a local file\'s synced lyrics, and asks everyone with all', async () => {
     const asked: string[] = [];
     const providers = [

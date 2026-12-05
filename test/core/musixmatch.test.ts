@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BREAK_MS, createMusixmatch, musixmatchKeyFile, readMusixmatchKey, richsyncLines, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
+import { BREAK_MS, createMusixmatch, musixmatchKeyFile, readMusixmatchKey, richsyncLines, watchedMusixmatchKey, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
 import type { ProviderContext } from '../../src/core/providers/provider.ts';
 import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
 
@@ -75,21 +75,44 @@ describe('Musixmatch provider', () => {
     expect(none.calls).to.have.length(1);
   });
 
-  it('has nothing for a track it does not know, or without a key, and asks nothing then', async () => {
+  it('has nothing for a track it does not know, and is unavailable without a key, asking nothing then', async () => {
     const { context: ctx } = context([{ match: /matcher\.track\.get/, body: miss }]);
     expect(await provider.search(query, ctx)).to.deep.equal([]);
-    const keyless = context([]);
-    expect(await createMusixmatch({ key: () => null }).search(query, keyless.context)).to.deep.equal([]);
-    expect(keyless.calls).to.have.length(0);
+    expect(provider.unavailable!()).to.equal(null);
+    const keyless = createMusixmatch({ key: () => null });
+    expect(keyless.unavailable!()).to.match(/^musixmatch has no API key: set MUSIXMATCH_API_KEY or put one in .*musixmatch-api-key$/);
+    const none = context([]);
+    expect(await keyless.search(query, none.context)).to.deep.equal([]);
+    expect(none.calls).to.have.length(0);
   });
 
-  it('says what a refused key or a call outside the plan means', async () => {
+  it('says what a refused key means', async () => {
     const refused = context([{ match: /matcher/, body: status(401) }]);
     await provider.search(query, refused.context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('Musixmatch answered 401: the API key was refused'));
-    const plan = context([{ match: /matcher/, body: matcher }, { match: /richsync/, body: status(403) }]);
-    await provider.search(query, plan.context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('Musixmatch answered 403: track.richsync.get is not in the plan'));
     const down = context([{ match: /matcher/, status: 503, body: 'busy' }]);
     await provider.search(query, down.context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.match(/^Musixmatch answered 503/));
+  });
+
+  it('falls back past what the plan refuses, asks for it no more, and fails rather than say "none" when that was all', async () => {
+    const own = createMusixmatch({ key: () => 'test-key' });
+    const routes = [{ match: /matcher/, body: matcher }, { match: /richsync/, body: status(403) }, { match: /subtitle/, body: subtitle }];
+    const first = context(routes);
+    const [found] = await own.search(query, first.context);
+    expect(found.lyrics.lines[0]).to.deep.equal({ time: 28130, text: 'word1 word2 word3 word4 word5, word6 word5 word7 word8' });
+    expect(first.paths()).to.deep.equal(['matcher.track.get', 'track.richsync.get', 'track.subtitle.get']);
+    const again = context(routes);
+    await own.search(query, again.context);
+    expect(again.paths()).to.deep.equal(['matcher.track.get', 'track.subtitle.get']);
+    // Nothing but what the plan refuses: an error, not stored
+    const only = context([{ match: /matcher/, body: withTrack({ has_subtitles: 0, has_lyrics: 0 }) }, { match: /richsync/, body: status(402) }]);
+    await createMusixmatch({ key: () => 'test-key' }).search(query, only.context)
+      .then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('Musixmatch answered 402: track.richsync.get is not in the plan'));
+    // A richsync body that does not parse: the synced lines instead
+    const broken = { message: { header: { status_code: 200 }, body: { richsync: { richsync_body: '{not json' } } } };
+    const odd = context([{ match: /matcher/, body: matcher }, { match: /richsync/, body: broken }, { match: /subtitle/, body: subtitle }]);
+    const [lines] = await createMusixmatch({ key: () => 'test-key' }).search(query, odd.context);
+    expect(lines.lyrics.lines[0].time).to.equal(28130);
+    expect(lines.lyrics.lines[0].words).to.equal(undefined);
   });
 
   it('joins spaces and punctuation to the words, ends each line at its te, and marks long gaps with a blank line', () => {
@@ -122,6 +145,13 @@ describe('Musixmatch provider', () => {
     await writeFile(file, '  from-file \n');
     expect(readMusixmatchKey(env)).to.equal('from-file');
     expect(readMusixmatchKey({ ...env, MUSIXMATCH_API_KEY: ' from-env ' })).to.equal('from-env');
+    // Read again when the file changes, gone when it goes
+    const watched = watchedMusixmatchKey(env);
+    expect(watched()).to.equal('from-file');
+    await writeFile(file, 'a-longer-key\n');
+    expect(watched()).to.equal('a-longer-key');
+    await rm(file);
+    expect(watched()).to.equal(null);
     await rm(folder, { recursive: true });
   });
 });

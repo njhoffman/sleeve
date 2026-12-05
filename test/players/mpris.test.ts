@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { positionAt } from '../../src/players/clock.ts';
 import { MprisPlayer, spotifyIdOf, trackFromMetadata, type MprisBus, type MprisProxy, type Properties } from '../../src/players/mpris.ts';
 import type { Playback } from '../../src/players/types.ts';
 import { until } from '../helpers/fakeMpd.ts';
@@ -19,12 +20,18 @@ function fakeBus(initial: Properties) {
   const changed: Array<(changed: Properties) => void> = [];
   const seeked: Array<(positionUs: number) => void> = [];
   const setPositions: Array<{ trackId: string; us: number }> = [];
+  // How position() answers: at once (as a local player mostly does), never (late: held until the test lets it go), or
+  // with an error
+  let answer: 'now' | 'late' | 'fail' = 'now';
+  const held: Array<() => void> = [];
   const bus: MprisBus = {
     async watchName(_name, listener) { nameListener = listener; return owned; },
     async open(): Promise<MprisProxy> {
       return {
         properties: async () => ({ ...props, Position: positionUs }),
-        position: async () => positionUs,
+        position: () => answer === 'now' ? Promise.resolve(positionUs)
+          : answer === 'fail' ? Promise.reject(new Error('no position'))
+          : new Promise<number>(resolve => { held.push(() => resolve(positionUs)); }),
         setPosition: async (trackId, us) => {
           setPositions.push({ trackId, us });
           positionUs = us;
@@ -40,6 +47,8 @@ function fakeBus(initial: Properties) {
     bus,
     setPositions,
     setPosition(us: number) { positionUs = us; },
+    answer(how: 'now' | 'late' | 'fail') { answer = how; },
+    release() { for (const resolve of held.splice(0)) resolve(); },
     change(values: Properties) { Object.assign(props, values); for (const listener of changed) listener(values); },
     seek(us: number) { positionUs = us; for (const listener of seeked) listener(us); },
     owner(now: boolean) { owned = now; nameListener(now); }
@@ -65,6 +74,36 @@ describe('MprisPlayer', () => {
       player: 'spotify', state: 'playing', positionMs: 121_644, at: 100, rate: 1, changedAt: 100,
       track: { key: `/com/spotify/track/${ID1}`, artist: 'The Lagoons', title: 'California', album: 'California', durationMs: 258_004, spotifyId: ID1 }
     });
+  });
+
+  it('keeps the clock where it was on pause, resume and rate changes, before the player answers or when it fails', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 10_000_000 });
+    await open(fake.bus);
+    fake.answer('late');
+    // Paused 4 s after the sample: at 14 s, not back at 10 s
+    time = 4_100;
+    fake.change({ PlaybackStatus: 'Paused' });
+    expect(player.current()).to.include({ state: 'paused', positionMs: 14_000, at: 4_100 });
+    // Resumed after 2 minutes paused: still 14 s, not 2 minutes on
+    time = 124_100;
+    fake.change({ PlaybackStatus: 'Playing' });
+    expect(positionAt(player.current()!, 124_100)).to.equal(14_000);
+    expect(positionAt(player.current()!, 126_100)).to.equal(16_000);
+    // Double speed from 18 s on: the 4 s before at the old rate
+    time = 128_100;
+    fake.change({ Rate: 2 });
+    expect(player.current()).to.include({ positionMs: 18_000, rate: 2 });
+    expect(positionAt(player.current()!, 129_100)).to.equal(20_000);
+    // A failed resync leaves it right
+    fake.answer('fail');
+    time = 130_100;
+    fake.change({ PlaybackStatus: 'Paused' });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(player.current()).to.include({ state: 'paused', positionMs: 22_000 });
+    // The player's own answer, when it comes, still wins
+    fake.setPosition(22_500_000);
+    fake.release();
+    await until(() => player.current()!.positionMs === 22_500);
   });
 
   it('seeks with the track id in microseconds, and reads the position back', async () => {

@@ -70,6 +70,9 @@ describe('sleeve lyrics', () => {
     expect(out).to.deep.equal(['[00:02.00]Sidecar']);
     const error = await lyricsCommand(file, { providers: 'sidecar,spotify' }, io).catch(caught => caught);
     expect(error.message).to.equal('Unknown provider: spotify (known: sidecar, embedded, lrclib, musixmatch, netease)');
+    // Named, but without its key (the tests run with none)
+    const keyless = await lyricsCommand(file, { providers: 'musixmatch' }, io).catch(caught => caught);
+    expect(keyless.message).to.match(/^musixmatch has no API key: set MUSIXMATCH_API_KEY or put one in /);
   });
 
   it('exits 1 with the reasons when nothing matches', async () => {

@@ -194,7 +194,8 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
 }
 
 export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {}): Promise<LyricsResult> {
-  const providers = options.providers ?? DEFAULT_PROVIDERS;
+  // A provider that cannot be asked now (no API key) is left out, so nothing it would answer is stored as "none"
+  const providers = (options.providers ?? DEFAULT_PROVIDERS).filter(provider => !provider.unavailable?.());
   const settings: RunOptions = {
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     fetch: options.fetch ?? globalThis.fetch,

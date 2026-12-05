@@ -24,6 +24,9 @@ export interface Provider {
   rateLimit?: RateLimit;
   // It can give word times: asked for them when the lyrics shown are synced without words (src/core/words.ts)
   words?: boolean;
+  // Why it cannot be asked now (no API key), or null when it can: a provider that cannot is left out of the lookup,
+  // neither asked, stored nor reported, so the answers it would have given are not stored as "none"
+  unavailable?(): string | null;
 }
 
 export interface RateLimit {

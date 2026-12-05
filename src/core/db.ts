@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports.
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -186,6 +186,11 @@ const MIGRATIONS: Record<number, string> = {
   // are asked for again as each track comes up. Answers without words lose nothing and stay.
   10: `
     DELETE FROM answers WHERE provider IN ('lrclib', 'musixmatch') AND candidates LIKE '%"words":[{%';
+  `,
+  // Before 0.62.1 a lookup without a Musixmatch key was stored as Musixmatch having nothing, kept a week: those, and the
+  // real misses with them, are asked again.
+  11: `
+    DELETE FROM answers WHERE provider = 'musixmatch' AND found = 0;
   `
 };
 

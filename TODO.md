@@ -186,14 +186,16 @@ build items that depend on it, listed in the later projects.
       as the first usable piece, before any player or UI.
 
       Done in 0.1.0: `sleeve lyrics [file]` with --artist/--title/--duration, --format, --all, --json, --providers.
-- [ ] **Lookups without a Musixmatch key are stored as "none" for a week.** (p2) [bug] `musixmatch.ts:143` returns `[]`
+- [x] **Lookups without a Musixmatch key are stored as "none" for a week.** (p2) [bug] `musixmatch.ts:143` returns `[]`
       with no key and `fetchLyrics` stores it as not found (NOT_FOUND_TTL_MS, 7 days): every track played or tagged
       before the key is added gets a Musixmatch miss, and after adding it those tracks do not ask Musixmatch for a week
       (`sleeve cache` also counts thousands of misses). sleeved also reads the key once per process (`known`), so a key
       file made after start is ignored until a restart. A provider without credentials should be skipped, not cached
       (a flag on Provider, or an "unconfigured" error neither stored nor reported); re-read the key file on mtime
       change. Reproduced on a scratch cache. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
-- [ ] **A refused richsync or subtitle call throws away the fallbacks.** (p2) [bug] `musixmatch.ts:101`, `:108-129`
+      Done in 0.62.1: `Provider.unavailable()` leaves it out of the lookup (not asked, stored or reported; `-p` names the
+      reason); the key file is read again when it changes (`watchedMusixmatchKey`); migration 11 drops stored misses.
+- [x] **A refused richsync or subtitle call throws away the fallbacks.** (p2) [bug] `musixmatch.ts:101`, `:108-129`
       `call()` throws on any status but 200 and 404, and `lyricsFor` does not catch it, so a 402/403 on
       `track.richsync.get` (the free plan refuses it, see above) never tries `track.subtitle.get` or
       `track.lyrics.get`; errors are not cached, so each lookup of such a track spends two requests and fails again. A
@@ -202,6 +204,8 @@ build items that depend on it, listed in the later projects.
       `sleeve musixmatch check` (one request: key valid, which methods the plan allows, kept in sleeve.db, a warning when
       the key file is readable by others) would let lookups skip refused methods from the start. Reproduced with a fake
       fetch.
+      Done in 0.62.1: 402/403 and an unparsable richsync body fall through; refused methods are remembered per process;
+      with nothing else found the refusal is thrown (not stored). `sleeve musixmatch check` is left for later.
 - [ ] **Musixmatch plain lyrics keep the API's trailer.** (p2) [bug] `musixmatch.ts:125-127`
       `lyrics_body` from the official API can end with "...", "******* This Lyrics is NOT for Commercial use *******"
       and a numeric tracking line, and on restricted plans is about 30% of the text: shown, cached as found for 180
@@ -549,13 +553,15 @@ out of the words once they are there.
 
 A word is 200-400 ms, so position errors that never showed per line now do. Found by the same review of 0.60.0.
 
-- [ ] **MPRIS pause, resume and rate changes jump the clock.** (p1) [bug] `src/players/mpris.ts:198-207`, `:236-244`
+- [x] **MPRIS pause, resume and rate changes jump the clock.** (p1) [bug] `src/players/mpris.ts:198-207`, `:236-244`
       On a PlaybackStatus or Rate change the new state is emitted with the last sampled position (up to `resyncMs`, 5 s,
       old) until the async resync answers: on pause the lyrics snap back up to 5 s, on resume `positionAt` adds the whole
       pause (after 2 minutes paused, 2 minutes ahead), and a rate change applies to all the time since the last sample;
       if `position()` throws it stays wrong until the next resync. Freeze `this.position` to `positionAt(previous, now)`
       before emitting, then resync. Reproduced with a fake bus that answers late (true 14000 ms: 10000 on pause, 134000
       on resume, 268000 after Rate=2); the existing fake answers at once.
+      Done in 0.62.1: `changed()` sets the position to `positionAt(previous, now)` before emitting; tested with a fake bus
+      that answers late or fails (the test fails without the fix: 10000 for 14000).
 - [ ] **Positions are stamped after the round trips.** (p2) [bug] `src/players/mpd.ts:229-247`, `mpris.ts:215-226`
       MPD's `refresh` reads status, currentsong and playlistid, then stamps the elapsed from the first reply: with a
       remote MPD the lyrics run 2-3 round trips late. MPRIS stamps the reply time with no half round trip and snaps the

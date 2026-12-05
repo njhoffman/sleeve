@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { monotonic } from './clock.ts';
+import { monotonic, positionAt } from './clock.ts';
 import { Listeners, settle, type Playback, type PlaybackState, type Player, type PlayingTrack } from './types.ts';
 
 // An MPRIS player (Spotify by default) on the session bus. Properties come in once and then as
@@ -202,8 +202,15 @@ export class MprisPlayer implements Player {
       this.emit();
       return;
     }
-    // A new track starts at 0 until the player says otherwise
+    // A new track starts at 0 until the player says otherwise. On a pause, resume or rate change of the same track the
+    // position is where the state before put it, now: the last sample may be seconds old, and the new state or rate
+    // would otherwise apply to all the time since it (a whole pause added on resume) until the resync answers, or for
+    // good when it fails
     if (newTrack) this.position = { ms: 0, at: this.now() };
+    else if (('PlaybackStatus' in changed || 'Rate' in changed) && this.playback) {
+      const now = this.now();
+      this.position = { ms: Math.round(positionAt(this.playback, now)), at: now };
+    }
     this.emit();
     void this.resync();
     if (newTrack && this.settleMs > 0) {
