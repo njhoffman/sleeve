@@ -423,6 +423,23 @@ html.overlay #viewport .line { cursor: default; }
   display: none;
 }
 .line.current .word .fill { display: inline; }
+/* --lyrics-words (html[data-lyrics-words], set from the page's options): fill sweeps as above; word lights each word
+   whole as it starts (the page sets --fill to 0 or 1); pop does too and lifts the word being sung (.singing);
+   underline leaves the line in its own color and sweeps a bar under each word as it is sung; none builds no words. */
+html[data-lyrics-words="pop"] .word { transition: transform 160ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 160ms ease; }
+html[data-lyrics-words="pop"] .line.current .word.singing { transform: translateY(-0.08em) scale(1.08); filter: brightness(1.25); }
+html[data-lyrics-words="underline"] .line.current.worded { color: var(--text); }
+html[data-lyrics-words="underline"] .line.current .word .fill { display: none; }
+html[data-lyrics-words="underline"] .line.current .word::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -0.06em;
+  height: 0.07em;
+  width: calc(var(--fill) * 100%);
+  background: currentColor;
+  border-radius: 0.04em;
+}
 .line .translation { display: block; font-size: 0.55em; font-weight: 500; opacity: 0.75; }
 
 .unsynced .line { color: var(--text); transform: none; font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.75); }

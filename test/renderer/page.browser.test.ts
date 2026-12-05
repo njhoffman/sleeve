@@ -357,6 +357,57 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  // The current line's words as the page draws them: each --fill, whether it lifts (.singing), and what lies under it
+  type WordRoot = { document: { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; classList: { contains(name: string): boolean } }> }; getComputedStyle(element: unknown, pseudo?: string): { content: string; display: string; transform: string } };
+  const currentWords = (page: Page) => page.evaluate(() => {
+    const root = globalThis as unknown as WordRoot;
+    return Array.from(root.document.querySelectorAll('#lines .line.current .word')).map(word => ({
+      fill: Number(word.style.getPropertyValue('--fill') || 0),
+      singing: word.classList.contains('singing'),
+      bar: root.getComputedStyle(word, '::after').content !== 'none',
+      copy: root.getComputedStyle((word as unknown as { querySelector(selector: string): unknown }).querySelector('.fill')).display
+    }));
+  });
+  const wordsShown = (page: Page) => page.waitForFunction(() => {
+    const words = Array.from((globalThis as unknown as WordRoot).document.querySelectorAll('#lines .line.current .word'));
+    return words.some(word => Number(word.style.getPropertyValue('--fill') || 0) > 0);
+  });
+
+  it('fills the words of the current line in each --lyrics-words style, and none of them for none', async () => {
+    // Estimated words, at 5 s: the third line (4-6 s) half sung
+    const fill = await open('?words=estimate');
+    await wordsShown(fill.page);
+    const sweep = await currentWords(fill.page);
+    expect(sweep).to.have.length(5);
+    expect(sweep.every(word => word.copy !== 'none' && !word.bar && !word.singing), JSON.stringify(sweep)).to.equal(true);
+
+    const word = await open('?words=estimate&lyrics-words=word');
+    await wordsShown(word.page);
+    const whole = await currentWords(word.page);
+    expect(whole.every(each => each.fill === 0 || each.fill === 1)).to.equal(true);
+    expect(whole[0].fill).to.equal(1);
+
+    const pop = await open('?words=estimate&lyrics-words=pop');
+    await pop.page.waitForSelector('#lines .line.current .word.singing');
+    const popped = await currentWords(pop.page);
+    expect(popped.filter(each => each.singing)).to.have.length(1);
+    expect(popped.every(each => each.fill === 0 || each.fill === 1)).to.equal(true);
+
+    const underline = await open('?words=estimate&lyrics-words=underline');
+    await wordsShown(underline.page);
+    const barred = await currentWords(underline.page);
+    expect(barred.every(each => each.bar && each.copy === 'none')).to.equal(true);
+
+    const none = await open('?words=estimate&lyrics-words=none&instance=plain');
+    await none.page.waitForSelector('#lines .line.current');
+    expect(await none.page.locator('#lines .word').count()).to.equal(0);
+    // Changed live, the words come back without a reload
+    await display({ instance: 'plain', words: 'fill' });
+    await wordsShown(none.page);
+    await display({ instance: 'plain', reset: true });
+    for (const each of [fill, word, pop, underline, none]) expect(each.problems).to.deep.equal([]);
+  });
+
   it('tells sleeved the cover\'s own colors, though it draws no cover', async () => {
     const { page, problems } = await open('?background=transparent');
     await page.waitForSelector('#lines .line.current');

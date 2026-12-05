@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -62,6 +62,9 @@ describe('renderer view', () => {
       expect(displaySettings(css, params(), true)).to.deep.include({ preset: 'full', position: 'bottom-right', align: 'center', visible: true });
       expect(displaySettings(css, params('now=minimal&now-position=center-left&lyrics-align=right'), true)).to.deep.include({ preset: 'minimal', position: 'center-left', align: 'right', visible: true });
       expect(displaySettings(css, params('now=huge&now-position=middle'), true)).to.deep.include({ preset: 'full', position: 'bottom-right' });
+      expect(displaySettings(reading(), params(), true).words).to.equal('fill');
+      expect(displaySettings(reading({ '--lyrics-words': 'pop' }), params('lyrics-words=loud'), true).words).to.equal('pop');
+      expect(displaySettings(reading({ '--lyrics-words': 'pop' }), params('lyrics-words=underline'), true, { words: 'none' }).words).to.equal('none');
       expect(displaySettings(css, params('now=minimal'), true, { preset: 'lyrics', visible: false })).to.deep.include({ preset: 'lyrics', visible: false });
     });
 
@@ -439,6 +442,16 @@ describe('renderer view', () => {
       { ref: 'lrclib:1', label: 'lrclib: A - T (Al) 3:05, synced, 1 lines, score 0.90', shown: true, rejected: false },
       { ref: 'netease:9', label: 'netease: A - T (Al) 3:05, synced, 1 lines, score 0.30', shown: false, rejected: true }
     ]);
+  });
+
+  it('lights words whole for word and pop, and finds the word being sung', () => {
+    expect([0, 0.3, 1].map(fill => styledFill('fill', fill))).to.deep.equal([0, 0.3, 1]);
+    expect([0, 0.3, 1].map(fill => styledFill('underline', fill))).to.deep.equal([0, 0.3, 1]);
+    expect([0, 0.01, 1].map(fill => styledFill('word', fill))).to.deep.equal([0, 1, 1]);
+    expect([0, 0.5, 1].map(fill => styledFill('pop', fill))).to.deep.equal([0, 1, 1]);
+    expect(singingWord([1, 1, 0.4, 0])).to.equal(2);
+    expect(singingWord([1, 1, 1])).to.equal(-1);
+    expect(singingWord([0, 0])).to.equal(-1);
   });
 
   it('backs off reconnecting up to five seconds', () => {

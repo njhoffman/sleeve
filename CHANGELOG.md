@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.67.0] - 2026-12-05
+
+### Added
+
+- Word highlight styles, `--lyrics-words`: `fill` (as before, a sweep through each word), `word` (each word lit whole
+  as it starts, easier to read at a glance), `pop` (lit whole, and the word being sung lifts and brightens),
+  `underline` (the line keeps its color and a bar sweeps under it) and `none` (whole lines, even with word times). Set
+  in the stylesheet, as `?lyrics-words=` in the URL, `sleeve shell --lyrics-words` or live with
+  `sleeve ctl display --words` (protocol: `display`'s `words`).
+
 ## [0.66.0] - 2026-12-05
 
 ### Added

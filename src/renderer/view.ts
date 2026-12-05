@@ -1,6 +1,6 @@
 import type { LyricsResult, ScoredCandidate } from '../core/types.ts';
 import type { NowState } from '../now/state.ts';
-import { isLyricsArea, LYRICS_ALIGNS, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type NowPosition, type NowPreset } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
 
 // What the renderer shows, worked out without the DOM, so it is tested in Node.
@@ -89,6 +89,8 @@ export interface DisplaySettings {
   preset: NowPreset;
   position: NowPosition;
   align: LyricsAlign;
+  // How the current line shows its words being sung (WORD_STYLES)
+  words: WordStyle;
   // As given, whole window when null; see resolveArea. none: no lyrics (lyricsShown)
   lyricsArea: string | null;
   nowArea: string | null;
@@ -135,6 +137,7 @@ export function displaySettings(read: (name: string) => string, params: { get(na
     preset: choose(NOW_PRESETS, overlay ? 'lyrics' : 'minimal', given.preset, params.get('now'), read('--now-preset')),
     position: choose(NOW_POSITIONS, 'top-left', given.position, params.get('now-position'), read('--now-position')),
     align: choose(LYRICS_ALIGNS, 'left', given.align, params.get('lyrics-align'), read('--lyrics-align')),
+    words: choose(WORD_STYLES, 'fill', given.words, params.get('lyrics-words'), read('--lyrics-words')),
     style: pageStyle(params.get('style'), given.style),
     visible: given.visible ?? true
   };
@@ -565,4 +568,17 @@ export function tintPixels(pixels: ArrayLike<number>, tint: string): number[] {
 // How long to wait before reconnecting, after `attempt` failures in a row
 export function reconnectDelay(attempt: number): number {
   return Math.min(5000, 250 * 2 ** Math.max(0, attempt));
+}
+
+// A word's fill as the style draws it: fill and underline sweep (as sung), word and pop light it whole once it starts
+export function styledFill(style: WordStyle, fill: number): number {
+  return style === 'word' || style === 'pop' ? (fill > 0 ? 1 : 0) : fill;
+}
+
+// The word being sung, for pop: the last one started that is not yet over (-1 for none)
+export function singingWord(fills: number[]): number {
+  for (let at = fills.length - 1; at >= 0; at--) {
+    if (fills[at] > 0) return fills[at] < 1 ? at : -1;
+  }
+  return -1;
 }

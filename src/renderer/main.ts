@@ -5,7 +5,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, textTheme, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply } from '../protocol/messages.ts';
-import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, status, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { candidateEntries, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -545,12 +545,15 @@ function applyStyle(rule: string): void {
 function readDisplay(): void {
   const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance));
   const rule = styleRule(next.style);
-  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
+  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.words === display.words && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
   applyStyle(rule);
   if (display && !display.visible && next.visible) snap = true;
   // The lyrics' own cover goes with them (--lyrics-area none)
   if (display && lyricsShown(display) !== lyricsShown(next)) coverCheck = true;
+  // Word spans come and go with none: the lines are built again
+  const rewords = display !== null && (display.words === 'none') !== (next.words === 'none');
   display = next;
+  if (rewords) rebuild(shownLyrics ?? null, shownMessage);
   document.documentElement.classList.toggle('page-hidden', !next.visible);
   if (next.background !== backgroundShown) {
     backgroundShown = next.background;
@@ -564,6 +567,8 @@ function readDisplay(): void {
   dataset.now = next.preset;
   dataset.nowPosition = panelPosition(next.preset, next.position);
   dataset.lyricsAlign = next.align;
+  dataset.lyricsWords = next.words;
+  wordFills = [];
   statusText = '';
   thumbnailKey = undefined;
   placeAreas();
@@ -711,7 +716,8 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
   const lyrics = text ? null : best?.lyrics;
   viewport.classList.toggle('unsynced', !!lyrics && !lyrics.synced);
   const lines = lyrics?.lines ?? [];
-  wordElements = lines.map(line => lyrics?.synced && (line.words?.length || estimateWords) ? wordTexts(line).map(() => document.createElement('span')) : []);
+  const byWord = display?.words !== 'none';
+  wordElements = lines.map(line => byWord && lyrics?.synced && (line.words?.length || estimateWords) ? wordTexts(line).map(() => document.createElement('span')) : []);
   wordFills = [];
   lineElements = lines.map((line, at) => {
     const div = document.createElement('div');
@@ -757,11 +763,18 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
   const elements = wordElements[index];
   if (!line || !elements?.length) return;
   const timings = wordTimings(line, state.result!.offsetMs, nextLineTime(state.result, positionMs));
-  timings.forEach((timing, at) => {
-    const fill = Math.round(wordFill(timing, positionMs) * 1000) / 1000;
-    if (wordFills[at] === fill || !elements[at]) return;
+  const sung = timings.map(timing => Math.round(wordFill(timing, positionMs) * 1000) / 1000);
+  const style = display?.words ?? 'fill';
+  // pop: the word being sung lifts (its class), the rest only light
+  const singing = style === 'pop' ? singingWord(sung) : -1;
+  sung.forEach((raw, at) => {
+    const element = elements[at];
+    if (!element) return;
+    element.classList.toggle('singing', at === singing);
+    const fill = styledFill(style, raw);
+    if (wordFills[at] === fill) return;
     wordFills[at] = fill;
-    elements[at].style.setProperty('--fill', String(fill));
+    element.style.setProperty('--fill', String(fill));
   });
 }
 

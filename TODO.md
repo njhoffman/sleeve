@@ -522,11 +522,13 @@ out of the words once they are there.
 
 ### Display
 
-- [ ] **Word highlight styles.** (p2) [feature] One style today: the sung part of each word filled in the current
+- [x] **Word highlight styles.** (p2) [feature] One style today: the sung part of each word filled in the current
       color. Add `--lyrics-words: fill | word | pop | underline | none`: `fill` as now; `word` lights each word whole
       when it starts (no sweep, easier to read at a glance); `pop` lifts and brightens the word being sung for a moment;
       `underline` sweeps a bar under the line instead of recoloring it; `none` shows whole lines even with word times.
       A case for each in `page.browser.test.ts`.
+      Done in 0.67.0: `WORD_STYLES` through the protocol (`display.words`), URL, stylesheet, shell and ctl; `styledFill` and
+      `singingWord` in view.ts; a browser case for each style and a live change from none.
 - [ ] **A color for the words sung.** (p3) [feature] The sung part takes `--lyrics-color`, the line's own color. A
       `--lyrics-sung-color` (default: the same) and `--lyrics-sung-glow` would let the fill stand out from the rest of
       the current line, with the same contrast check as the other colors (`textTheme`).

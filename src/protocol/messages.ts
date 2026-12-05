@@ -14,6 +14,11 @@ export const PROTOCOL_VERSION = 1;
 export const NOW_PRESETS = ['lyrics', 'minimal', 'full', 'card', 'strip'] as const;
 export const NOW_POSITIONS = ['top-left', 'top-center', 'top-right', 'center-left', 'center', 'center-right', 'bottom-left', 'bottom-center', 'bottom-right'] as const;
 export const LYRICS_ALIGNS = ['left', 'center', 'right'] as const;
+// How the current line shows its words being sung (lines with word times, or estimated ones): fill sweeps through each
+// word, word lights each whole as it starts, pop lights each whole and lifts the one being sung, underline sweeps a bar
+// under the line, none shows whole lines (since 0.67.0)
+export const WORD_STYLES = ['fill', 'word', 'pop', 'underline', 'none'] as const;
+export type WordStyle = typeof WORD_STYLES[number];
 export type NowPreset = typeof NOW_PRESETS[number];
 export type NowPosition = typeof NOW_POSITIONS[number];
 export type LyricsAlign = typeof LYRICS_ALIGNS[number];
@@ -89,7 +94,7 @@ export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale
 
 // The page's own options, which it also reads from its stylesheet: set through their options (lyricsArea, align,
 // lyricsBackground), which check them, never through style
-const STYLE_OPTIONS = ['--lyrics-area', '--lyrics-align', '--lyrics-background'];
+const STYLE_OPTIONS = ['--lyrics-area', '--lyrics-align', '--lyrics-background', '--lyrics-words'];
 
 export function styleNameError(name: string): string | null {
   if (STYLE_OPTIONS.includes(name)) return `${name} is the page's own option, not a stylesheet variable a page takes: give it as one (${name.slice(2)})`;
@@ -134,6 +139,7 @@ export interface DisplayChange {
   preset?: NowPreset;
   position?: NowPosition;
   align?: LyricsAlign;
+  words?: WordStyle;
   // Where the lyrics lay out, and where the now-playing panel stands, inside the window (see parseArea)
   lyricsArea?: string;
   nowArea?: string;
@@ -357,6 +363,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.preset !== undefined && !(NOW_PRESETS as readonly unknown[]).includes(record.preset)) return failed(`display needs preset to be ${NOW_PRESETS.join(', ')}`);
     if (record.position !== undefined && !(NOW_POSITIONS as readonly unknown[]).includes(record.position)) return failed(`display needs position to be ${NOW_POSITIONS.join(', ')}`);
     if (record.align !== undefined && !(LYRICS_ALIGNS as readonly unknown[]).includes(record.align)) return failed(`display needs align to be ${LYRICS_ALIGNS.join(', ')}`);
+    if (record.words !== undefined && !(WORD_STYLES as readonly unknown[]).includes(record.words)) return failed(`display needs words to be ${WORD_STYLES.join(', ')}`);
     if (record.lyricsArea !== undefined && (typeof record.lyricsArea !== 'string' || !isLyricsArea(record.lyricsArea))) return failed(`display needs lyricsArea to be WxH+X+Y, in pixels or percent, or none, not ${String(record.lyricsArea)}`);
     if (record.nowArea !== undefined && (typeof record.nowArea !== 'string' || !parseArea(record.nowArea))) return failed(`display needs nowArea to be WxH+X+Y, in pixels or percent, not ${String(record.nowArea)}`);
     if (record.background !== undefined && (typeof record.background !== 'string' || !parseBackground(record.background))) return failed(`display needs background to be transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, not ${String(record.background)}`);
@@ -367,7 +374,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     }
     if (record.visible !== undefined && typeof record.visible !== 'boolean') return failed('display needs visible to be true or false');
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
-    if (['preset', 'position', 'align', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
+    if (['preset', 'position', 'align', 'words', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
   }
   if (type === 'subscribe' && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
   if (type === 'coverColors') {

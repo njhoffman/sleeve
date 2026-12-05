@@ -56,8 +56,8 @@ describe('the shell\'s managed mode', () => {
   });
 
   it('hands the page its instance and look in the URL', () => {
-    const url = new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { instance: 'DP-3 lyrics', now: 'full', nowPosition: 'top-right', lyricsAlign: 'right', lyricsArea: '33%x100%+0+0' }));
-    expect(Object.fromEntries(url.searchParams)).to.deep.equal({ mode: 'overlay', instance: 'DP-3 lyrics', now: 'full', 'now-position': 'top-right', 'lyrics-align': 'right', 'lyrics-area': '33%x100%+0+0' });
+    const url = new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { instance: 'DP-3 lyrics', now: 'full', nowPosition: 'top-right', lyricsAlign: 'right', lyricsWords: 'pop', lyricsArea: '33%x100%+0+0' }));
+    expect(Object.fromEntries(url.searchParams)).to.deep.equal({ mode: 'overlay', instance: 'DP-3 lyrics', now: 'full', 'now-position': 'top-right', 'lyrics-align': 'right', 'lyrics-words': 'pop', 'lyrics-area': '33%x100%+0+0' });
     const styled = new URL(rendererUrl('http://127.0.0.1:6620/', 'window', false, { style: { '--art-size': '512', '--art-blur': '0' } }));
     expect(styled.searchParams.get('style')).to.equal('--art-size:512;--art-blur:0');
     expect(new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { lyricsBackground: 'cover@0.5' })).searchParams.get('lyrics-background')).to.equal('cover@0.5');

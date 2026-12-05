@@ -30,7 +30,7 @@ echo '{"type":"subscribe","lines":true}' | socat -t 86400 - UNIX-CONNECT:$XDG_RU
 For a status bar, `sleeve line` prints the current line's text each time it changes, and survives sleeved restarting.
 
 After a `display` command, every client gets `{ "type": "display", "displays": { "*": { ... }, "<instance>": { ... } } }`, each
-entry holding `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style` and `visible` as changed; a client that connects later gets it too, before
+entry holding `preset`, `position`, `align`, `words` (since 0.67.0), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style` and `visible` as changed; a client that connects later gets it too, before
 `players`, when there are any. An instance's entry wins over `*`. They last until sleeved restarts.
 
 `preset` is `lyrics`, `minimal`, `full`, and since 0.53.0 `card` and `strip`; `position` is `top-left`, `top-center`,
@@ -48,8 +48,8 @@ names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--a
 page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
 `--lyrics-current-glow`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
-but since 0.57.2 not `--lyrics-area`, `--lyrics-align` or `--lyrics-background`, the page's own options, given as `lyricsArea`,
-`align` and `lyricsBackground`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
+but since 0.57.2 not `--lyrics-area`, `--lyrics-align`, `--lyrics-background` or `--lyrics-words`, the page's own options, given as `lyricsArea`,
+`align`, `lyricsBackground` and `words`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges
 over `*`'s the same way. A page takes the same from its URL as `?style=NAME:VALUE;NAME:VALUE`, under any change.
 
@@ -136,7 +136,7 @@ back. Replies may come after the broadcasts the command caused.
 | `unreport`   |                     | forgets what was reported about the track and reloads                                        | `{ removed }`          |
 | `seek`       | `ms`                | plays from `ms` into the track, kept within it, in the player playing it                     | `{ positionMs }`       |
 | `latency`    | `player`?, `ms`? or `nudge`? | a player's output latency (the active player's without `player`): given, set to `ms`, or moved by `nudge`; saved in config.json. Playback positions are sent moved back by it. Since 0.66.0 | `{ player, latencyMs }` |
-| `display`    | any of `instance`, `preset`, `position`, `align`, `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
+| `display`    | any of `instance`, `preset`, `position`, `align`, `words` (`fill`, `word`, `pop`, `underline`, `none`), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
 | `unpick`     |                     | forgets the pick or mark and reloads                                                         | `{ removed }`          |
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |
 | `state`      |                     | sends `playback`, `lyrics` and `players` again (and `line`, to a subscriber)                 |                        |

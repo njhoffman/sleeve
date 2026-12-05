@@ -2,7 +2,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type NowPosition, type NowPreset, type LatencyReply, type ReportReply } from '../protocol/messages.ts';
+import { describeReport, parseStylePairs, type ClientCommand, type DisplayCommand, type LyricsAlign, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type ReportReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 
@@ -18,6 +18,7 @@ export interface CtlOptions {
   preset?: string;
   position?: string;
   align?: string;
+  words?: string;
   lyricsArea?: string;
   nowArea?: string;
   background?: string;
@@ -138,6 +139,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
           ...(options.preset ? { preset: options.preset as NowPreset } : {}),
           ...(options.position ? { position: options.position as NowPosition } : {}),
           ...(options.align ? { align: options.align as LyricsAlign } : {}),
+          ...(options.words ? { words: options.words as WordStyle } : {}),
           ...(options.lyricsArea ? { lyricsArea: options.lyricsArea } : {}),
           ...(options.nowArea ? { nowArea: options.nowArea } : {}),
           ...(options.background ? { background: options.background } : {}),
