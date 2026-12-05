@@ -1,5 +1,5 @@
 import { sessionBus, Variant, type ClientInterface, type MessageBus } from '@jellybrick/dbus-next';
-import type { MprisBus, MprisProxy, Properties } from './mpris.ts';
+import { MPRIS_PREFIX, type MprisBus, type MprisProxy, type Properties } from './mpris.ts';
 
 // MprisBus on the real session bus. The only file that imports the D-Bus library.
 
@@ -37,6 +37,14 @@ export function dbusMprisBus(bus: MessageBus = sessionBus()): MprisBus {
         if (changed === name) listener(Boolean(owner));
       });
       return Boolean(await dbus.NameHasOwner(name));
+    },
+
+    async watchNames(listener) {
+      const dbus = await daemon;
+      dbus.on('NameOwnerChanged', (changed, _old, owner) => {
+        if (typeof changed === 'string' && changed.startsWith(MPRIS_PREFIX)) listener(changed, Boolean(owner));
+      });
+      return ((await dbus.ListNames()) as string[]).filter(name => name.startsWith(MPRIS_PREFIX));
     },
 
     async open(name): Promise<MprisProxy> {

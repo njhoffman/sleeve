@@ -138,7 +138,10 @@ does that for every line, timing the words by their length. Piped output and `NO
   without its Spotify login, Spotify's tracks are simply not prefetched.
 - **Spotify** (or any MPRIS player, `--mpris spotify,vlc`) is read over D-Bus: its track, play state and
   position, read again on every change and seek and every 5 seconds while playing. `--no-mpd` and
-  `--no-mpris` leave one side out.
+  `--no-mpris` leave one side out. A name with `*` or `?` (`--mpris 'spotify,firefox*'`) is for players whose bus
+  name changes every run (`org.mpris.MediaPlayer2.firefox.instance_1_88`): it follows the newest one running, then
+  the next newest when that goes, and is called by the name without the wildcard (`firefox`, also in config.json's
+  `latency`).
 - **musicman**, when installed (1.55.0 or later), tells sleeve where MPD and the library are
   (`~/.local/state/musicman/paths.json`) and which library file a Spotify track is. The file's lyrics and tags
   are used if its length is within 2 seconds of Spotify's, since a different master would put them out of

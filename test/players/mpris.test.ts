@@ -17,6 +17,10 @@ function fakeBus(initial: Properties) {
   let positionUs = Number(initial.Position ?? 0);
   const props: Properties = { ...initial };
   let nameListener: (owned: boolean) => void = () => {};
+  // Every MPRIS bus name there (for a wildcard), what comes and goes, and the names opened
+  let names: string[] = [];
+  let namesListener: (name: string, owned: boolean) => void = () => {};
+  const opened: string[] = [];
   const changed: Array<(changed: Properties) => void> = [];
   const seeked: Array<(positionUs: number) => void> = [];
   const setPositions: Array<{ trackId: string; us: number }> = [];
@@ -26,7 +30,9 @@ function fakeBus(initial: Properties) {
   const held: Array<() => void> = [];
   const bus: MprisBus = {
     async watchName(_name, listener) { nameListener = listener; return owned; },
-    async open(): Promise<MprisProxy> {
+    async watchNames(listener) { namesListener = listener; return [...names]; },
+    async open(name): Promise<MprisProxy> {
+      opened.push(name);
       return {
         properties: async () => ({ ...props, Position: positionUs }),
         position: () => answer === 'now' ? Promise.resolve(positionUs)
@@ -51,7 +57,11 @@ function fakeBus(initial: Properties) {
     release() { for (const resolve of held.splice(0)) resolve(); },
     change(values: Properties) { Object.assign(props, values); for (const listener of changed) listener(values); },
     seek(us: number) { positionUs = us; for (const listener of seeked) listener(us); },
-    owner(now: boolean) { owned = now; nameListener(now); }
+    owner(now: boolean) { owned = now; nameListener(now); },
+    opened,
+    setNames(list: string[]) { names = list; },
+    appear(name: string) { names.push(name); namesListener(name, true); },
+    vanish(name: string) { names = names.filter(each => each !== name); namesListener(name, false); }
   };
 }
 
@@ -184,6 +194,46 @@ describe('MprisPlayer', () => {
     expect(player.problem()).to.equal(null);
     fake.owner(false);
     expect(player.current()).to.equal(null);
+  });
+
+  it('follows the newest player a wildcard name matches, and the next newest when it goes', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    const first = 'org.mpris.MediaPlayer2.firefox.instance_1_10';
+    const second = 'org.mpris.MediaPlayer2.firefox.instance_1_88';
+    fake.setNames(['org.mpris.MediaPlayer2.spotify', first, 'org.mpris.MediaPlayer2.playerctld']);
+    player = new MprisPlayer(fake.bus, 'firefox*', { now: () => time, resyncMs: 0, settleMs: 0 });
+    expect(player.name).to.equal('firefox');
+    player.start();
+    await player.ready();
+    expect(fake.opened).to.deep.equal([first]);
+    expect(player.current()).to.deep.include({ player: 'firefox', state: 'playing' });
+
+    // A newer one: the one followed stays, until it goes
+    fake.appear(second);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(fake.opened).to.deep.equal([first]);
+    fake.vanish(first);
+    await until(() => fake.opened.length === 2);
+    expect(fake.opened[1]).to.equal(second);
+    await until(() => player.current()?.state === 'playing');
+
+    // Others are not followed, and none left is no playback
+    fake.appear('org.mpris.MediaPlayer2.vlc');
+    fake.vanish(second);
+    await until(() => player.current() === null);
+    expect(player.problem()).to.equal('no firefox* is running');
+    expect(fake.opened).to.have.length(2);
+  });
+
+  it('starts with no match and takes the first to appear', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Paused', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    player = new MprisPlayer(fake.bus, 'chromium*', { now: () => time, resyncMs: 0, settleMs: 0 });
+    player.start();
+    await player.ready();
+    expect(player.problem()).to.equal('no chromium* is running');
+    fake.appear('org.mpris.MediaPlayer2.chromium.instance42');
+    await until(() => player.current()?.state === 'paused');
+    expect(player.problem()).to.equal(null);
   });
 
   it('reports a bus it cannot reach', async () => {

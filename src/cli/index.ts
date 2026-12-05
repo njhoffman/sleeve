@@ -44,7 +44,7 @@ function sessionOptions(command: Command): Command {
     .option('--mpd <address>', 'MPD as host, host:port, password@host:port or a socket path (default: MPD_HOST, then musicman\'s paths.json, then localhost:6600)')
     .option('--no-mpd', 'leave MPD out')
     .option('--music-dir <dir>', 'MPD\'s music directory, to find the files it plays (default: musicman\'s)')
-    .option('--mpris <names>', 'comma-separated MPRIS players to follow (default: spotify)')
+    .option('--mpris <names>', 'comma-separated MPRIS players to follow (default: spotify); * and ? match names that change every run, as firefox*')
     .option('--no-mpris', 'leave MPRIS players (Spotify) out')
     .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics')
     .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)')

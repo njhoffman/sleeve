@@ -10,12 +10,29 @@ const SNAP_MS = 30;
 // track, on Seeked, and every resyncMs while playing, and runs on in between (clock.ts). The player coming and
 // going (Spotify started or quit) is followed through the bus name's owner.
 //
+// A name with wildcards (`firefox*`, for org.mpris.MediaPlayer2.firefox.instance_1_88, whose suffix changes every run)
+// follows one matching player at a time: the newest to appear, and when it goes, the newest of those left. It is named
+// without its wildcards (firefox), for its playback and its latency in config.json.
+//
 // The bus is behind MprisBus, so tests need no D-Bus; mprisDbus.ts is the real one.
 
 export const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.';
 // Names that are not players of their own: playerctld proxies the others, and mpd's MPRIS bridge would show
 // MPD twice next to the direct client
 export const NOT_PLAYERS = ['playerctld', 'mpd'];
+
+// The pattern of a name with wildcards (* any run of characters, ? one), matched against the part of the bus name
+// after MPRIS_PREFIX; null for a plain name
+export function mprisPattern(identity: string): RegExp | null {
+  if (!/[*?]/.test(identity)) return null;
+  const source = identity.split('').map(char => char === '*' ? '.*' : char === '?' ? '.' : char.replace(/[\\^$.|+()[\]{}]/g, '\\$&')).join('');
+  return new RegExp(`^${source}$`);
+}
+
+// What a player with this identity is called: a pattern without its wildcards and the dots before them
+export function mprisPlayerName(identity: string): string {
+  return mprisPattern(identity) ? identity.replace(/[.*?]+$/, '').replace(/[*?]/g, '') || identity : identity;
+}
 
 // Property values as plain JavaScript: variants unwrapped, 64-bit integers as numbers
 export type Properties = Record<string, unknown>;
@@ -35,6 +52,8 @@ export interface MprisProxy {
 export interface MprisBus {
   // Calls listener with whether the name has an owner each time that changes; resolves to whether it has one now
   watchName(name: string, listener: (owned: boolean) => void): Promise<boolean>;
+  // Calls listener with each MPRIS bus name (MPRIS_PREFIX and the rest) that comes or goes; resolves to those there now
+  watchNames(listener: (name: string, owned: boolean) => void): Promise<string[]>;
   open(name: string): Promise<MprisProxy>;
   close(): void;
 }
@@ -99,6 +118,11 @@ export class MprisPlayer implements Player {
   private resyncMs: number;
   private settleMs: number;
   private proxy: MprisProxy | null = null;
+  // A name with wildcards: its pattern, the matching bus names there now (oldest first), and the one followed
+  private identity: string;
+  private pattern: RegExp | null;
+  private present: string[] = [];
+  private attachedTo: string | null = null;
   private attaching: Promise<void> | null = null;
   private props: Properties = {};
   private position = { ms: 0, at: 0 };
@@ -117,7 +141,9 @@ export class MprisPlayer implements Player {
   constructor(bus: MprisBus, identity: string, options: MprisPlayerOptions = {}) {
     this.bus = bus;
     this.nextOf = options.next;
-    this.name = identity;
+    this.identity = identity;
+    this.pattern = mprisPattern(identity);
+    this.name = mprisPlayerName(identity);
     this.now = options.now ?? monotonic;
     this.resyncMs = options.resyncMs ?? 5000;
     this.settleMs = options.settleMs ?? 400;
@@ -143,7 +169,22 @@ export class MprisPlayer implements Player {
     return this.listeners.add(listener);
   }
 
+  private notRunning(): string {
+    return this.pattern ? `no ${this.identity} is running` : `${this.name} is not running`;
+  }
+
+  // The bus name to follow: the plain one, or the newest matching the pattern
+  private target(): string | null {
+    return this.pattern ? this.present.at(-1) ?? null : MPRIS_PREFIX + this.name;
+  }
+
+  private matches(busName: string): boolean {
+    const rest = busName.startsWith(MPRIS_PREFIX) ? busName.slice(MPRIS_PREFIX.length) : null;
+    return rest !== null && !NOT_PLAYERS.includes(rest.split('.')[0]) && this.pattern!.test(rest);
+  }
+
   private async watch(): Promise<void> {
+    if (this.pattern) return this.watchPattern();
     try {
       const owned = await this.bus.watchName(MPRIS_PREFIX + this.name, now => {
         if (now) void this.attach();
@@ -158,16 +199,42 @@ export class MprisPlayer implements Player {
     }
   }
 
+  private async watchPattern(): Promise<void> {
+    try {
+      const names = await this.bus.watchNames((busName, owned) => {
+        if (!this.matches(busName)) return;
+        this.present = this.present.filter(name => name !== busName);
+        if (owned) {
+          this.present.push(busName);
+          void this.attach();
+        } else if (this.attachedTo === busName) {
+          this.detach(this.notRunning());
+          void this.attach();
+        }
+      });
+      // Names heard while asking are the newest
+      this.present = [...names.filter(name => this.matches(name) && !this.present.includes(name)), ...this.present];
+      if (this.present.length) await this.attach();
+      else this.lastProblem = this.notRunning();
+    } catch (error) {
+      this.lastProblem = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.first.resolve();
+    }
+  }
+
   private attach(): Promise<void> {
-    if (this.proxy || this.closed) return Promise.resolve();
+    const target = this.target();
+    if (this.proxy || this.closed || !target) return Promise.resolve();
     this.attaching ??= (async () => {
       try {
-        const proxy = await this.bus.open(MPRIS_PREFIX + this.name);
+        const proxy = await this.bus.open(target);
         if (this.closed) {
           proxy.close();
           return;
         }
         this.proxy = proxy;
+        this.attachedTo = target;
         proxy.onChanged(changed => this.changed(changed));
         proxy.onSeeked(positionUs => this.moved(positionUs));
         this.props = await proxy.properties();
@@ -188,6 +255,7 @@ export class MprisPlayer implements Player {
   private detach(problem: string): void {
     this.proxy?.close();
     this.proxy = null;
+    this.attachedTo = null;
     this.props = {};
     if (this.resyncTimer) clearInterval(this.resyncTimer);
     this.resyncTimer = null;

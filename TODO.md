@@ -637,8 +637,10 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.68.0: the `tap` command (`at`: the press on sleeved's clock), `tapOffset` (nearest start within 10 s),
       Space in the window, `sleeve ctl tap` (from Node's time origin). The nearest start can be the wrong one when the
       lyrics are off by more than half the gap between lines; a nudge or a second tap fixes that.
-- [ ] **Wildcard MPRIS names.** (p3) [feature] `--mpris firefox*` or `chromium*` for instance-suffixed bus names
+- [x] **Wildcard MPRIS names.** (p3) [feature] `--mpris firefox*` or `chromium*` for instance-suffixed bus names
       (`org.mpris.MediaPlayer2.firefox.instance_1_88`) that change every run; goes with the newest-playing choice.
+      Done in 0.69.0: one player per pattern, following the newest matching name (`watchNames` on the bus), named
+      without its wildcards. Not done: preferring a playing instance over the newest when several run.
 - [ ] **A sync readout.** (p3) [feature] Each player's last resync error (sampled against interpolated position) and
       round trip in `sleeve now --once`, `ctl` JSON and the page's status, so late words can be diagnosed.
 
