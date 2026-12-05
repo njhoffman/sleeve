@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.69.0] - 2026-12-05
+
 ### Added
 
 - `--mpris` takes names with `*` and `?` (`firefox*`, `chromium*`) for players whose bus name changes every run:
