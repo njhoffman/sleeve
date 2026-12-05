@@ -55,11 +55,14 @@ describe('parseCommand', () => {
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--art-animation': 'sleeve-art-swirl', '--swirl-timing': 'cubic-bezier(0.4, 0, 0.6, 1)', '--lyrics-scrim': '', '--flow-zoom': '1.4' } }))).to.have.property('command');
     // The now-playing panel's size and margin, since 0.49.0; its other variables stay the page's own
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-scale': '2.5', '--now-margin': '48px' } }))).to.have.property('command');
+    // The lyric text, since 0.56.0
+    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--lyrics-scale': '1.5', '--lyrics-color': '#ffd000', '--lyrics-color-coming': 'auto', '--lyrics-weight': '500', '--lyrics-current-weight': '800', '--lyrics-current-glow': '12px', '--lyrics-fade-top': '10%', '--lyrics-clear-bottom': '4%' } }))).to.have.property('command');
     for (const [style, wrong] of [
       [{ '--now-preset': 'full' }, '--now-preset'],
       [{ '--now-scale-x': '2' }, '--now-scale-x'],
       [{ '--now-area': '33%x100%+0+0' }, '--now-area'],
       [{ '--lyrics-scrim-alpha': '1' }, '--lyrics-scrim-alpha'],
+      [{ '--lyrics': '1' }, '--lyrics'],
       [{ '--swirl-tint-color': '#102030' }, '--swirl-tint-color'],
       [{ '--art-layer-opacity': '1' }, '--art-layer-opacity'],
       [{ color: 'red' }, 'color'],

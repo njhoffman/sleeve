@@ -333,13 +333,15 @@ build items that depend on it, listed in the later projects.
       (hard, or faded like `--lyrics-scrim-edge`) and the corner radius. Settable on `sleeve shell`, live through
       `sleeve ctl display` and `?`-parameters, such as `--lyrics-background cover@0.5`, and added to the contract in
       backdrop's `docs/specs/sleeve.md`. backdrop then offers it under the lyrics slot beside the window's veil.
-- [~] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
+- [x] **Lyric text options a page can set.** (p3) [feature] Asked for 2026-12-04, with the item above: `--style` takes
       only `--art-*`, `--flow-*`, `--swirl-*` and `--lyrics-scrim*`, so a preset cannot change the text. Allow, through
       `--style` and live: the text size (a `--lyrics-scale` like `--now-scale`), the color of the sung and the coming
       lines (fixed `#rrggbb`, or `auto` for today's `textTheme`), the active line's emphasis (weight, glow), and the
       edge fades that are only in `style.css` today (`--lyrics-fade-top`/`-bottom`, `--lyrics-clear-top`/`-bottom`,
       0.38.0). Keep the value check that stops a value leaving its declaration; a fixed color still goes through the
       contrast check (shadow as contrast falls).
+      Done in 0.56.0: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`,
+      `--lyrics-current-weight`, `--lyrics-current-glow`; `--style` takes any `--lyrics-*` (`textTheme`'s `FixedText`).
 
 ## Completed
 

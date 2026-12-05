@@ -41,7 +41,9 @@ never `none`.
 
 `style` is stylesheet variables over the page's stylesheet, as `{ "--art-animation": "sleeve-art-swirl", "--art-size": "512" }`:
 names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--art-layer-opacity`, `--lyrics-scrim-alpha` or `--swirl-tint-color`, which the
-page works out itself), and since 0.49.0 `--now-scale` and `--now-margin`, values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
+page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
+text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
+`--lyrics-current-glow`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges
 over `*`'s the same way. A page takes the same from its URL as `?style=NAME:VALUE;NAME:VALUE`, under any change.
 

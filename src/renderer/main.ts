@@ -81,10 +81,19 @@ let coverColorsShown: OverlayColors | null = null;
 let coverDetailShown = 0;
 const artWanted = () => (background ? background.kind === 'cover' : !overlay && setting('--art-background') !== 'off');
 
-// The text's colors for what it stands on
+// The text's colors for what it stands on, and the colors a page fixes for it (--lyrics-color, --lyrics-color-coming).
+// A fixed color needs a theme even where nothing is known of what is behind (a window's plain --bg, the overlay
+// before backdrop's colors): it is worked out against --bg then.
+const fixedColor = (name: string) => {
+  const value = setting(name);
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : null;
+};
 function applyTheme(): void {
-  const colors = pageTheme(background, coverColorsShown, colorsBehind);
-  setTheme(colors ? themeVariables(textTheme(colors, coverColorsShown ? coverDetailShown : 0)) : null);
+  const fixed = { text: fixedColor('--lyrics-color'), coming: fixedColor('--lyrics-color-coming') };
+  const anyFixed = !!(fixed.text || fixed.coming);
+  const colors = pageTheme(background, coverColorsShown, colorsBehind) ?? (anyFixed ? { background: parseHex(setting('--bg')) ? setting('--bg') : '#0f1218', main: [] } : null);
+  document.documentElement.classList.toggle('themed', anyFixed);
+  setTheme(colors ? themeVariables(textTheme(colors, coverColorsShown ? coverDetailShown : 0, fixed)) : null);
   applyScrim();
 }
 
@@ -129,8 +138,13 @@ const pageColor = (color: string, alpha: number) => {
   return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
 };
 
+// Written only on a change, since the theme is worked out again with the other settings about once a second
+let themeShown = '';
 function setTheme(variables: Record<string, string> | null): void {
-  const names = ['--overlay-text', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha'];
+  const shown = JSON.stringify(variables);
+  if (shown === themeShown) return;
+  themeShown = shown;
+  const names = ['--overlay-text', '--overlay-coming', '--overlay-shadow', '--overlay-shadow-alpha', '--overlay-upcoming-alpha', '--overlay-past-alpha'];
   for (const name of names) {
     if (variables?.[name]) document.documentElement.style.setProperty(name, variables[name]);
     else document.documentElement.style.removeProperty(name);
@@ -560,7 +574,8 @@ function render(now: number): void {
     readFlow(now);
     redrawArtOnChange();
     placeWholeCover();
-    applyScrim();
+    // Also --lyrics-color and --lyrics-color-coming, which a display's style can change
+    applyTheme();
   }
   updateArt(state);
   updateFlow(now, dt);

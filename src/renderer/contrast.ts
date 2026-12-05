@@ -14,8 +14,9 @@ export interface OverlayColors {
 }
 
 export interface TextTheme {
-  // "r, g, b", for rgba() in CSS
+  // "r, g, b", for rgba() in CSS: the current line and the words sung (past lines too, fainter), then the lines and words to come
   text: string;
+  coming: string;
   shadow: string;
   shadowAlpha: number;
   // Opacity of lines still to come and of lines already sung
@@ -88,7 +89,13 @@ export function pageTheme(background: PageBackground | null, cover: OverlayColor
 const triplet = (rgb: [number, number, number]) => rgb.join(', ');
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export function textTheme(colors: OverlayColors, detail = 0): TextTheme {
+// Colors a page fixes for the text (--lyrics-color, --lyrics-color-coming), #rrggbb; null or absent: worked out here
+export interface FixedText {
+  text?: string | null;
+  coming?: string | null;
+}
+
+export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = {}): TextTheme {
   const behind = [colors.background, ...colors.main.filter(entry => entry.share >= SIGNIFICANT_SHARE).map(entry => entry.color)]
     .map(parseHex).filter((rgb): rgb is [number, number, number] => rgb !== null);
   const light = parseHex(LIGHT)!, dark = parseHex(DARK)!;
@@ -96,14 +103,21 @@ export function textTheme(colors: OverlayColors, detail = 0): TextTheme {
   const lightContrast = worst(light), darkContrast = worst(dark);
   // Ties go to light text, the renderer's own look
   const useLight = lightContrast >= darkContrast;
-  const contrast = useLight ? lightContrast : darkContrast;
+  // A fixed color is kept whatever its contrast; the shadow, the one of light and dark further from it, makes up for it
+  const fixedText = fixed.text ? parseHex(fixed.text) : null;
+  const fixedComing = fixed.coming ? parseHex(fixed.coming) : null;
+  const text = fixedText ?? (useLight ? light : dark);
+  const shadow = fixedText ? (contrastRatio(fixedText, dark) >= contrastRatio(fixedText, light) ? dark : light) : useLight ? dark : light;
+  const contrast = fixedText ? worst(fixedText) : useLight ? lightContrast : darkContrast;
   // 0 when contrast is good and the picture calm, 1 when either is as bad as it gets
   const weakness = Math.max(clamp((GOOD_CONTRAST - contrast) / (GOOD_CONTRAST - 1), 0, 1), clamp(detail, 0, 1));
   return {
-    text: triplet(useLight ? light : dark),
-    shadow: triplet(useLight ? dark : light),
+    text: triplet(text),
+    // A fixed color for what is to come is shown as given, not faded as the worked-out one is
+    coming: triplet(fixedComing ?? text),
+    shadow: triplet(shadow),
     shadowAlpha: Math.round((0.45 + 0.4 * weakness) * 100) / 100,
-    upcomingAlpha: Math.round((0.5 + 0.2 * weakness) * 100) / 100,
+    upcomingAlpha: fixedComing ? 1 : Math.round((0.5 + 0.2 * weakness) * 100) / 100,
     pastAlpha: Math.round((0.32 + 0.18 * weakness) * 100) / 100,
     contrast: Math.round(contrast * 100) / 100
   };
@@ -113,6 +127,7 @@ export function textTheme(colors: OverlayColors, detail = 0): TextTheme {
 export function themeVariables(theme: TextTheme): Record<string, string> {
   return {
     '--overlay-text': theme.text,
+    '--overlay-coming': theme.coming,
     '--overlay-shadow': theme.shadow,
     '--overlay-shadow-alpha': String(theme.shadowAlpha),
     '--overlay-upcoming-alpha': String(theme.upcomingAlpha),

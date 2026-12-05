@@ -52,9 +52,29 @@ describe('overlay contrast', () => {
     expect(busy).to.deep.include({ text: calm.text, contrast: calm.contrast, shadowAlpha: 0.85, upcomingAlpha: 0.7, pastAlpha: 0.5 });
     expect(textTheme({ background: '#000000', main: [] }, 0.5).shadowAlpha).to.be.greaterThan(calm.shadowAlpha).and.lessThan(0.85);
     expect(themeVariables(textTheme({ background: '#000000', main: [] }))).to.deep.equal({
-      '--overlay-text': '244, 246, 251', '--overlay-shadow': '18, 21, 28', '--overlay-shadow-alpha': '0.45',
+      '--overlay-text': '244, 246, 251', '--overlay-coming': '244, 246, 251', '--overlay-shadow': '18, 21, 28', '--overlay-shadow-alpha': '0.45',
       '--overlay-upcoming-alpha': '0.5', '--overlay-past-alpha': '0.32'
     });
+  });
+
+  it('keeps a fixed text color, the shadow and its strength following its contrast', () => {
+    const black = { background: '#000000', main: [] };
+    // Yellow on black reads well: a dark shadow, at its calm strength
+    const yellow = textTheme(black, 0, { text: '#ffd000' });
+    expect(yellow).to.deep.include({ text: '255, 208, 0', coming: '255, 208, 0', shadow: '18, 21, 28', shadowAlpha: 0.45, upcomingAlpha: 0.5 });
+    // Dark blue on black reads badly: a light shadow, nearly as strong as it gets
+    const navy = textTheme(black, 0, { text: '#101040' });
+    expect(navy).to.deep.include({ text: '16, 16, 64', shadow: '244, 246, 251' });
+    expect(navy.shadowAlpha).to.be.above(0.8);
+    expect(navy.contrast).to.be.below(1.5);
+  });
+
+  it('shows a fixed color for what is to come as given, beside the worked-out or fixed one for what is sung', () => {
+    const black = { background: '#000000', main: [] };
+    expect(textTheme(black, 0, { coming: '#808080' })).to.deep.include({ text: '244, 246, 251', coming: '128, 128, 128', upcomingAlpha: 1 });
+    expect(textTheme(black, 0, { text: '#ffffff', coming: '#ff0000' })).to.deep.include({ text: '255, 255, 255', coming: '255, 0, 0', upcomingAlpha: 1 });
+    // Anything but #rrggbb is ignored: worked out as without it
+    expect(textTheme(black, 0, { text: 'red', coming: 'auto' })).to.deep.equal(textTheme(black));
   });
 });
 

@@ -54,6 +54,13 @@
                                     cover is (none over the blurred default, 0.6 over a sharp one); 0 to 1 sets it */
   --lyrics-scrim-blur: 0px;      /* blur of the cover behind that layer, frosted glass; costs GPU every frame under a moving cover */
   --lyrics-scrim-edge: 12%;      /* how far in from each side of the lyrics area it fades in */
+  --lyrics-scale: 1;             /* size of the lyric text, over what the area's width gives it */
+  --lyrics-color: auto;          /* the current line and the words sung (past lines too, fainter): auto (light or dark by what is
+                                    behind) or #rrggbb, kept whatever its contrast; the shadow grows as that contrast falls */
+  --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded) or #rrggbb, shown as given */
+  --lyrics-weight: 700;          /* every line's font weight */
+  --lyrics-current-weight: var(--lyrics-weight);
+  --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
   --now-scale: 1;                /* size of the panel */
   --now-margin: 24px;            /* its distance from the window's edge */
 
@@ -343,10 +350,10 @@ html.swirl-css #art canvas { display: none; }
 }
 
 .line {
-  font-size: var(--line-size);
+  font-size: calc(var(--line-size) * var(--lyrics-scale));
   /* A word wider than the area (a URL, a long compound) breaks rather than running past its edge */
   overflow-wrap: anywhere;
-  font-weight: 700;
+  font-weight: var(--lyrics-weight);
   line-height: 1.25;
   padding: 0.28em 0;
   color: var(--dim);
@@ -358,7 +365,7 @@ html.swirl-css #art canvas { display: none; }
 #viewport:not(.unsynced) .line { cursor: pointer; }
 html.overlay #viewport .line { cursor: default; }
 .line.past { color: var(--past); }
-.line.current { color: var(--text); transform: scale(1); }
+.line.current { color: var(--text); transform: scale(1); font-weight: var(--lyrics-current-weight); text-shadow: 0 0 var(--lyrics-current-glow) currentColor; }
 .line.blank { min-height: 1em; }
 /* Word by word: the current line keeps the upcoming color, and each word's full-color copy is clipped to how much
    of it is sung (--fill, 0 to 1, set every frame). Other lines hide the copies. */
@@ -379,7 +386,7 @@ html.overlay #viewport .line { cursor: default; }
 .line.current .word .fill { display: inline; }
 .line .translation { display: block; font-size: 0.55em; font-weight: 500; opacity: 0.75; }
 
-.unsynced .line { color: var(--text); transform: none; font-size: calc(var(--line-size) * 0.75); }
+.unsynced .line { color: var(--text); transform: none; font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.75); }
 
 #message {
   position: absolute;
@@ -387,7 +394,7 @@ html.overlay #viewport .line { cursor: default; }
   right: 8cqw;
   top: calc(var(--anchor) * 100%);
   transform: translateY(-50%);
-  font-size: calc(var(--line-size) * 0.8);
+  font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.8);
   font-weight: 600;
   color: var(--dim);
 }
@@ -459,7 +466,7 @@ kbd {
 /* Overlay mode (the Electron shell over backdrop's wallpaper): transparent, lyrics only. The colors come from
    the wallpaper behind the window when the shell passes them (contrast.ts); these defaults are light text.
    Over a cover (html.art) the text is colored the same way, from the cover's colors. */
-html.overlay, html.art, html.solid {
+html.overlay, html.art, html.solid, html.themed {
   --overlay-text: 244, 246, 251;
   --overlay-shadow: 18, 21, 28;
   --overlay-shadow-alpha: 0.55;
@@ -471,18 +478,21 @@ html.solid, html.solid body { background: var(--page-background); }
 html.cover-page, html.cover-page body { background: var(--bg); }
 html.see-through, html.see-through body { background: transparent; }
 html.overlay #message { display: none; }
-html.overlay #status, html.art #status, html.solid #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)); }
-html.overlay #source, html.art #source, html.solid #source { color: rgba(var(--overlay-text), 0.65); }
+html.overlay #status, html.art #status, html.solid #status, html.themed #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)); }
+html.overlay #source, html.art #source, html.solid #source, html.themed #source { color: rgba(var(--overlay-text), 0.65); }
 html[data-lyrics-align="center"] #lines, html[data-lyrics-align="center"] #message { text-align: center; }
 html[data-lyrics-align="center"] .line { transform-origin: center center; }
 html[data-lyrics-align="right"] #lines, html[data-lyrics-align="right"] #message { text-align: right; }
 html[data-lyrics-align="right"] .line { transform-origin: right center; }
-html.overlay .line, html.art .line, html.solid .line {
-  color: rgba(var(--overlay-text), var(--overlay-upcoming-alpha));
+html.overlay .line, html.art .line, html.solid .line, html.themed .line {
+  color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha));
   text-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7));
   transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), text-shadow 600ms ease;
 }
-html.overlay .line.past, html.art .line.past, html.solid .line.past { color: rgba(var(--overlay-text), var(--overlay-past-alpha)); }
-html.overlay .line.current, html.art .line.current, html.solid .line.current { color: rgb(var(--overlay-text)); }
-html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded { color: rgba(var(--overlay-text), var(--overlay-upcoming-alpha)); }
-html.overlay .word .fill, html.art .word .fill, html.solid .word .fill { color: rgb(var(--overlay-text)); }
+html.overlay .line.past, html.art .line.past, html.solid .line.past, html.themed .line.past { color: rgba(var(--overlay-text), var(--overlay-past-alpha)); }
+html.overlay .line.current, html.art .line.current, html.solid .line.current, html.themed .line.current {
+  color: rgb(var(--overlay-text));
+  text-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7)), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-text), 0.6);
+}
+html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded, html.themed .line.current.worded { color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha)); }
+html.overlay .word .fill, html.art .word .fill, html.solid .word .fill, html.themed .word .fill { color: rgb(var(--overlay-text)); }

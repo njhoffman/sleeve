@@ -191,8 +191,16 @@ across its area, along the top edge for a `top-*` position and the bottom one ot
   --now-scale: 1;                /* the panel's size; also --now-margin */
   --lyrics-fade-top: 20%;        /* how far the lyrics take to fade out toward the top, in percent of their height; lower is quicker */
   --lyrics-fade-bottom: 24%;     /* the same toward the bottom; also --lyrics-clear-top (8%) and --lyrics-clear-bottom (0%), the empty strips past them */
+  --lyrics-scale: 1;             /* the lyric text's size, over what the area's width gives it */
+  --lyrics-color: auto;          /* the current line and the words sung: auto (light or dark by what is behind) or #rrggbb */
+  --lyrics-color-coming: auto;   /* the lines and words still to come: auto (the color above, faded) or #rrggbb, as given */
+  --lyrics-weight: 700;          /* every line's weight; also --lyrics-current-weight for the current line alone */
+  --lyrics-current-glow: 0px;    /* a glow around the current line in its color, this wide */
 }
 ```
+
+A fixed `--lyrics-color` is kept whatever is behind it; the shadow takes the one of light and dark further from it, and
+grows as its contrast falls, as it does for the colors worked out.
 
 `--lyrics-area` and `--now-area` (`WxH+X+Y`, in pixels or percent of the window, so `33%x100%+0+0` is the left third) put them in
 part of the window, with text wrapped and sized to its area. `--lyrics-area: none` leaves the lyrics out altogether, for a page that
@@ -200,8 +208,8 @@ shows only the panel or the cover. `--background` fills the window: `transparent
 `cover` or `cover@0.6`, where the alpha is the background's alone and text stays solid.
 
 `?now=full&now-position=bottom-left&lyrics-align=center&lyrics-area=...&background=...` in the URL does the same for one page and wins over the
-stylesheet, and `?style=--art-animation:sleeve-art-swirl;--art-size:512` sets the cover's, the animation's and the scrim's variables
-(`--art-*`, `--flow-*`, `--swirl-*`, `--lyrics-scrim*`, `--now-scale`, `--now-margin`) over it. On the overlay the seek bar only shows, since the overlay takes no mouse.
+stylesheet, and `?style=--art-animation:sleeve-art-swirl;--art-size:512` sets the cover's, the animation's and the lyrics' variables
+(`--art-*`, `--flow-*`, `--swirl-*`, `--lyrics-*`, `--now-scale`, `--now-margin`) over it. On the overlay the seek bar only shows, since the overlay takes no mouse.
 
 `src/renderer/style.css` lists every variable with its default; `?background=none` in the URL turns the cover off
 for one page. The overlay never shows a cover.

@@ -182,6 +182,32 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('takes the lyric text\'s size, colors, weight and glow from ?style=', async () => {
+    const style = '--lyrics-scale:2;--lyrics-color:#ffd000;--lyrics-color-coming:#4080c0;--lyrics-weight:400;--lyrics-current-weight:800;--lyrics-current-glow:10px';
+    const { page, problems } = await open(`?style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#lines .line.current');
+    type Styled = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { color: string; fontWeight: string; fontSize: string; textShadow: string } };
+    const look = (selector: string) => page.evaluate(wanted => {
+      const root = globalThis as unknown as Styled;
+      const { color, fontWeight, fontSize, textShadow } = root.getComputedStyle(root.document.querySelector(wanted));
+      return { color, fontWeight, fontSize, textShadow };
+    }, selector);
+    // The colors are applied with the other settings, within about a second
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as Styled;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current')).color === 'rgb(255, 208, 0)';
+    });
+    const current = await look('#lines .line.current');
+    const coming = await look('#lines .line.current ~ .line:not(.blank)');
+    expect(current.fontWeight).to.equal('800');
+    // The glow in the line's own color, over the shadow (its width eases in with the shadow's transition)
+    expect(current.textShadow).to.include('rgba(255, 208, 0');
+    expect(coming).to.deep.include({ color: 'rgb(64, 128, 192)', fontWeight: '400' });
+    // Twice the size the 1280 px window gives a line (3.4cqw, at most 44 px)
+    expect(Number.parseFloat(coming.fontSize)).to.be.closeTo(88, 1);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('shows the strip along the bottom edge on one line, the lyrics kept above it', async () => {
     const { page, problems } = await open('?now=strip&now-position=center-left');
     await page.waitForSelector('#lines .line.current');

@@ -6,6 +6,18 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-04
+
+### Added
+
+- Lyric text options a page can set, in its stylesheet, through `--style` and `?style=`, and live through
+  `sleeve ctl display --style`: `--lyrics-scale` (the text's size), `--lyrics-color` (the current line and the words
+  sung) and `--lyrics-color-coming` (the lines and words to come), each `auto` or `#rrggbb`, `--lyrics-weight`,
+  `--lyrics-current-weight` and `--lyrics-current-glow`. A fixed color is kept whatever is behind it; its shadow takes
+  the one of light and dark further from it, and grows as its contrast falls.
+- `--style` takes any `--lyrics-*` variable, so the edge fades (`--lyrics-fade-top`, `--lyrics-fade-bottom`,
+  `--lyrics-clear-top`, `--lyrics-clear-bottom`) can be set live too.
+
 ## [0.55.1] - 2026-12-04
 
 ### Fixed
