@@ -7,10 +7,11 @@ import { cacheClearCommand, cacheStatsCommand, type CacheOptions, type ClearComm
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { DEFAULT_DELAY_MS, DEFAULT_JOBS } from '../core/tagger.ts';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
-import { ctlCommand, type CtlOptions } from './ctl.ts';
+import { CTL_ACTIONS, ctlCommand, type CtlOptions } from './ctl.ts';
 import { lineCommand, type LineOptions } from './line.ts';
 import { shellCommand } from './shell.ts';
 import { daemonCommand, type DaemonCommandOptions } from './daemon.ts';
+import { bashCompletion, manPage, zshCompletion } from './docs.ts';
 import { errStyle, FORMATS, lyricsCommand, outStyle, type Io, type LyricsOptions } from './lyrics.ts';
 import { nowCommand, type NowOptions } from './now.ts';
 import { offsetCommand, pickCommand, type TrackCommandOptions } from './prefs.ts';
@@ -114,8 +115,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   program.command('ctl')
-    .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; --shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player], sync (how far the player is from the lyrics\' clock)')
-    .argument('<action>', 'nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency or sync')
+    .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; --shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, mark <none|instrumental>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player], sync (how far the player is from the lyrics\' clock)')
+    .argument('<action>', `${CTL_ACTIONS.slice(0, -1).join(', ')} or ${CTL_ACTIONS.at(-1)}`)
     .argument('[args...]', 'for nudge and offset, milliseconds or seconds (+100, -250, 2.5s; offset reset forgets it, falling back to the shared one), a candidate for pick, for latency milliseconds (200, +50) and a player')
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .option('--json', 'with candidates, sync, nudge, offset or offsets, print the answer as JSON')
@@ -233,6 +234,25 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--not-found', 'only the answers without lyrics')
     .action((options: ClearCommandOptions) => {
       setExit(cacheClearCommand(options, io));
+    });
+
+  program.command('completion')
+    .description('Print the shell completion script for zsh or bash (just install-docs puts both in place)')
+    .argument('<shell>', 'zsh or bash')
+    .action((shell: string) => {
+      if (shell !== 'zsh' && shell !== 'bash') {
+        io.err(`Unknown shell: ${shell} (zsh or bash)`);
+        setExit(2);
+        return;
+      }
+      io.out((shell === 'zsh' ? zshCompletion(program) : bashCompletion(program)).trimEnd());
+    });
+
+  // The manpage, for just man and just install-docs (docs/sleeve.1)
+  program.command('manpage', { hidden: true })
+    .description('Print the manpage, in roff')
+    .action(() => {
+      io.out(manPage(program).trimEnd());
     });
 
   return program;

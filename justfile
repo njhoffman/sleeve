@@ -45,8 +45,8 @@ now *args:
 daemon *args:
     node src/cli/index.ts daemon "$@"
 
-# Dependencies (npm ci), ~/.local/bin/sleeve -> src/cli/index.ts, the sleeved unit (install-service), enabled and started; the Electron shell stays separate (shell-install, install-shell-service: it needs sudo once for AppArmor)
-install: && install-service install-enable
+# Dependencies (npm ci), ~/.local/bin/sleeve -> src/cli/index.ts, the sleeved unit (install-service), the manpage and completions (install-docs), enabled and started; the Electron shell stays separate (shell-install, install-shell-service: it needs sudo once for AppArmor)
+install: && install-service install-docs install-enable
     #!/usr/bin/env bash
     set -euo pipefail
     npm ci --no-audit --no-fund
@@ -101,6 +101,21 @@ install-service:
     for dir in "${dirs[@]}"; do [ -x "$dir/node" ] && { found="$dir/node"; break; }; done
     echo "Wrote $unit (node from systemd's PATH: $found)"
     echo "Start it now and at login: systemctl --user enable --now sleeved"
+
+# Write docs/sleeve.1 again from the program (a test fails while it differs)
+man:
+    node src/cli/index.ts manpage > docs/sleeve.1
+
+# The manpage and the zsh and bash completions, made from this checkout's program, where each looks for them
+install-docs:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    mkdir -p "$data/man/man1" "$data/zsh/site-functions" "$data/bash-completion/completions"
+    node src/cli/index.ts manpage > "$data/man/man1/sleeve.1"
+    node src/cli/index.ts completion zsh > "$data/zsh/site-functions/_sleeve"
+    node src/cli/index.ts completion bash > "$data/bash-completion/completions/sleeve"
+    echo "Wrote $data/man/man1/sleeve.1, $data/zsh/site-functions/_sleeve and $data/bash-completion/completions/sleeve"
 
 # Install the Electron shell (shell/, ~100 MB; the daemon and CLI never need it)
 shell-install:

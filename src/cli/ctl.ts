@@ -88,6 +88,9 @@ export function parseLatencyArgs(args: string[]): { player?: string; ms?: number
   return out;
 }
 
+// Every action sleeve ctl takes, for its help, its errors and the completions (docs.ts)
+export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark', 'unpick', 'wrong', 'mistimed', 'words', 'unreport', 'refresh', 'candidates', 'display', 'latency', 'sync'] as const;
+
 export async function ctlCommand(action: string, args: string[], options: CtlOptions, io: Io): Promise<number> {
   const needs = (count: number, usage: string) => {
     if (args.length !== count) throw new Error(`Usage: sleeve ctl ${action}${usage ? ` ${usage}` : ''}`);
@@ -100,7 +103,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'mark': needs(1, '<none | instrumental>'); break;
     case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
-    default: throw new Error(`Unknown action: ${action} (nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync)`);
+    default: throw new Error(`Unknown action: ${action} (${CTL_ACTIONS.join(', ')})`);
   }
   const latency = action === 'latency' ? parseLatencyArgs(args) : null;
   const reset = action === 'offset' && args[0] === 'reset';

@@ -1,0 +1,83 @@
+import { expect } from 'chai';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { bashCompletion, describeProgram, manPage, zshCompletion } from '../../src/cli/docs.ts';
+import { buildProgram } from '../../src/cli/index.ts';
+import { CTL_ACTIONS } from '../../src/cli/ctl.ts';
+import { NOW_PRESETS, WORD_EFFECTS } from '../../src/protocol/messages.ts';
+import { SHELL_HELP } from '../../src/shell/layout.ts';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const io = { out: () => {}, err: () => {} };
+const program = () => buildProgram(io as never, () => {});
+const has = (shell: string) => spawnSync(shell, ['-c', 'true']).status === 0;
+
+describe('the manpage and the completions', () => {
+  it('keep docs/sleeve.1 as the program makes it (just man writes it again)', () => {
+    expect(readFileSync(path.join(ROOT, 'docs/sleeve.1'), 'utf8')).to.equal(manPage(program()));
+  });
+
+  it('cover every command and option the help shows, and the shell\'s own options', () => {
+    const page = manPage(program());
+    const { commands } = describeProgram(program());
+    const every = (list: typeof commands): typeof commands => list.flatMap(command => [command, ...every(command.commands)]);
+    for (const command of every(commands)) {
+      expect(page, command.path.join(' ')).to.include(`.SS "sleeve ${command.path.join(' ').replace(/-/g, '\\-')}`);
+      for (const option of command.options) expect(page, `${command.path.join(' ')} ${option.long}`).to.include(option.long.replace(/-/g, '\\-'));
+    }
+    for (const name of Object.keys(SHELL_HELP)) expect(page).to.include(`\\-\\-${name.replace(/-/g, '\\-')}`);
+    // The hidden manpage command is not a command to list
+    expect(commands.map(command => command.path[0])).to.not.include('manpage');
+    expect(page).to.include('MUSIXMATCH_API_KEY');
+  });
+
+  it('write a zsh script zsh reads, offering the code\'s own values', function () {
+    const script = zshCompletion(program());
+    expect(script).to.match(/^#compdef sleeve/);
+    expect(script).to.include(`(${CTL_ACTIONS.join(' ')})`);
+    expect(script).to.include(`(${NOW_PRESETS.join(' ')})`);
+    expect(script).to.include(`_values -s , effects none ${WORD_EFFECTS.join(' ')}`);
+    expect(script).to.include('_sleeve_cache_clear()');
+    if (!has('zsh')) this.skip();
+    expect(spawnSync('zsh', ['-n'], { input: script }).status).to.equal(0);
+  });
+
+  describe('bash', () => {
+    let dir: string;
+    before(async function () {
+      if (!has('bash')) this.skip();
+      dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-completion-'));
+      writeFileSync(path.join(dir, 'sleeve.bash'), bashCompletion(program()));
+    });
+    after(async () => { if (dir) await rm(dir, { recursive: true, force: true }); });
+
+    // What _sleeve offers for the words typed, the last being the one completed
+    const complete = (...words: string[]) => {
+      const script = `source ${JSON.stringify(path.join(dir, 'sleeve.bash'))}\nCOMP_WORDS=(${words.map(word => JSON.stringify(word)).join(' ')}); COMP_CWORD=${words.length - 1}; _sleeve; printf '%s\\n' "\${COMPREPLY[@]}"`;
+      const result = spawnSync('bash', ['--norc', '--noprofile'], { input: script, encoding: 'utf8', env: { PATH: process.env.PATH, HISTFILE: '' } });
+      expect(result.stderr).to.equal('');
+      return result.stdout.split('\n').filter(Boolean);
+    };
+
+    it('completes commands, subcommands, actions and options', () => {
+      expect(complete('sleeve', 'c')).to.deep.equal(['ctl', 'cache', 'completion']);
+      expect(complete('sleeve', 'ctl', '')).to.deep.equal([...CTL_ACTIONS]);
+      expect(complete('sleeve', 'cache', '')).to.deep.equal(['clear']);
+      expect(complete('sleeve', 'cache', 'clear', '--n')).to.deep.equal(['--not-found']);
+      expect(complete('sleeve', 'completion', '')).to.deep.equal(['zsh', 'bash']);
+    });
+
+    it('completes values, past the values of the options before them', () => {
+      expect(complete('sleeve', 'ctl', '--preset', '')).to.deep.equal([...NOW_PRESETS]);
+      // full is --preset's value, not the action
+      expect(complete('sleeve', 'ctl', '--preset', 'full', 'di')).to.deep.equal(['display']);
+      expect(complete('sleeve', 'ctl', 'display', '--word-effects', 'pulse,r')).to.deep.equal(['pulse,ripple', 'pulse,rise']);
+      expect(complete('sleeve', 'shell', '--now-position', 'bottom-')).to.deep.equal(['bottom-left', 'bottom-center', 'bottom-right']);
+      expect(complete('sleeve', 'lyrics', '-f', '')).to.deep.equal(['lrc', 'plain']);
+    });
+  });
+});

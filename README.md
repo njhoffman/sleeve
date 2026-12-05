@@ -20,7 +20,12 @@ cd sleeve
 npm install
 npm link        # installs the `sleeve` and `sleeved` commands
 just install-service && systemctl --user enable --now sleeved   # optional: run the daemon at login
+just install-docs   # optional: man sleeve, and zsh and bash completions (just install does both)
 ```
+
+`just install-docs` writes the manpage to `~/.local/share/man/man1`, the zsh completion to
+`~/.local/share/zsh/site-functions` (in your `fpath`) and the bash one to `~/.local/share/bash-completion/completions`.
+All three are made from the program itself; `sleeve completion zsh` or `bash` prints a completion script on its own.
 
 ## Usage
 

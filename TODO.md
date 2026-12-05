@@ -467,6 +467,9 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.80.0 (`--now-opacity` in 0.78.0). Colors only, no gradients: the panel's lines end in an ellipsis,
       which a gradient clipped to the text does not draw. `--now-background` is a color (a cover would need a third
       cover layer); `--now-title-weight` beside `--now-weight`.
+- [x] **Help, manpage and completions.** (p2) [docs] (added 2026-12-05) (done 2026-12-05 07:53) A manpage and zsh and bash
+      completions, generated from buildProgram and SHELL_HELP (src/cli/docs.ts) so they cannot fall behind; `sleeve
+      shell --help` without starting Electron. Done in 0.83.0.
 - [x] **A halo for the now panel.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:23)
       `--now-halo` and `--now-halo-size`, as the lyrics' halo, per line of the panel's text and the times. Done in
       0.82.0: the text in a span of its own (panelLine); where lines end in an ellipsis the span clips instead of the

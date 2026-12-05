@@ -47,6 +47,8 @@ npm run typecheck        # tsc --noEmit (TypeScript 7)
 just now --once          # node src/cli/index.ts now --once (through sleeved when it runs)
 just daemon              # sleeved in the foreground
 just install-service     # the systemd user unit for sleeved
+just man                 # docs/sleeve.1 from the program, after a change to a command or option (a test checks it)
+just install-docs        # the manpage and the zsh and bash completions, into ~/.local/share
 ```
 
 ## Conventions

@@ -1,0 +1,507 @@
+.\" Made by src/cli/docs.ts from the program; write it again with: just man
+.TH SLEEVE 1 "" "sleeve" "User Commands"
+.SH NAME
+sleeve \- synced lyrics from several sources
+.SH SYNOPSIS
+.B sleeve
+.I command
+[options] [arguments]
+.br
+.B sleeve
+[\-V | \-\-version | \-h | \-\-help]
+.SH DESCRIPTION
+sleeve finds synced lyrics for what MPD or Spotify plays, from several sources, and shows them in a terminal, a window or a desktop overlay.
+sleeved (sleeve daemon) follows the players and serves the lyrics to the page; sleeve ctl tells it what to do.
+Every command takes \-h, \-\-help.
+.SH OPTIONS
+.TP
+.B \-V, \-\-version
+output the version number
+.TP
+.B \-h, \-\-help
+display help for the command
+.SH COMMANDS
+.SS "sleeve lyrics [options] [file]"
+Find lyrics for a local file (from its tags) or for \-\-artist and \-\-title; LRC goes to stdout, the source to stderr
+.TP
+.I file
+an audio file; its tags give the artist, title, album and duration
+.TP
+.B \-a, \-\-artist \fIartist\fR
+artist (overrides the file's tag)
+.TP
+.B \-t, \-\-title \fItitle\fR
+title (overrides the file's tag)
+.TP
+.B \-\-album \fIalbum\fR
+album, to narrow the match
+.TP
+.B \-d, \-\-duration \fIlength\fR
+track length in seconds or m:ss, to match the right version
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers to ask: sidecar, embedded, lrclib, musixmatch, netease
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-f, \-\-format \fIformat\fR
+output format: lrc or plain (default: lrc)
+.TP
+.B \-\-all
+list every candidate with its score instead of printing lyrics
+.TP
+.B \-\-json
+print the query and every candidate as JSON
+.TP
+.B \-\-words
+print one row per word instead: start and end (ms, offset applied), line, source or estimate, the word; TSV, or JSON with \-\-json
+.TP
+.B \-\-no\-cache
+neither read nor store online answers
+.TP
+.B \-\-refresh
+ask online providers again even when their answer is stored, and store the new one
+.TP
+.B \-\-no\-prefs
+ignore your picks and offsets (sleeve pick, sleeve offset)
+.SS "sleeve now [options]"
+Follow what MPD or Spotify plays and print its lyrics line by line; + and \- move them 100 ms (saved), q quits. Shows sleeved's session when it runs.
+.TP
+.B \-\-mpd \fIaddress\fR
+MPD as host, host:port, password@host:port or a socket path (default: MPD_HOST, then musicman's paths.json, then localhost:6600)
+.TP
+.B \-\-no\-mpd
+leave MPD out
+.TP
+.B \-\-music\-dir \fIdir\fR
+MPD's music directory, to find the files it plays (default: musicman's)
+.TP
+.B \-\-mpris \fInames\fR
+comma\-separated MPRIS players to follow (default: spotify); * and ? match names that change every run, as firefox*
+.TP
+.B \-\-no\-mpris
+leave MPRIS players (Spotify) out
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers to ask, as for sleeve lyrics
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-\-no\-cache
+neither read nor store online answers
+.TP
+.B \-\-no\-prefs
+ignore your picks and offsets
+.TP
+.B \-\-no\-prefetch
+do not look up the song MPD has queued next ahead of time
+.TP
+.B \-\-once
+print the track, where playback is and the current line, then exit
+.TP
+.B \-\-json
+with \-\-once, print it all as JSON
+.TP
+.B \-\-daemon
+only through sleeved; fail when it is not running
+.TP
+.B \-\-no\-daemon
+open the players here even when sleeved runs (any player, provider or store option does too)
+.TP
+.B \-\-socket \fIpath\fR
+sleeved's Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
+.TP
+.B \-\-estimate\-words
+in a terminal, fill every line word by word, timed by word length, not only lines with word times
+.SS "sleeve daemon [options]"
+Run sleeved: follow the players and serve lyrics and playback to displays over a WebSocket and a Unix socket
+.TP
+.B \-\-mpd \fIaddress\fR
+MPD as host, host:port, password@host:port or a socket path (default: MPD_HOST, then musicman's paths.json, then localhost:6600)
+.TP
+.B \-\-no\-mpd
+leave MPD out
+.TP
+.B \-\-music\-dir \fIdir\fR
+MPD's music directory, to find the files it plays (default: musicman's)
+.TP
+.B \-\-mpris \fInames\fR
+comma\-separated MPRIS players to follow (default: spotify); * and ? match names that change every run, as firefox*
+.TP
+.B \-\-no\-mpris
+leave MPRIS players (Spotify) out
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers to ask, as for sleeve lyrics
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-\-no\-cache
+neither read nor store online answers
+.TP
+.B \-\-no\-prefs
+ignore your picks and offsets
+.TP
+.B \-\-no\-prefetch
+do not look up the song MPD has queued next ahead of time
+.TP
+.B \-\-host \fIaddress\fR
+address for the WebSocket (default: 127.0.0.1)
+.TP
+.B \-\-port \fIport\fR
+port for the WebSocket, at /ws (default: 6620)
+.TP
+.B \-\-no\-websocket
+leave the WebSocket out
+.TP
+.B \-\-socket \fIpath\fR
+the Unix socket, one JSON message per line (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
+.TP
+.B \-\-no\-socket
+leave the Unix socket out
+.TP
+.B \-\-allow\-origin \fIorigin\fR ...
+web origins that may connect besides localhost pages and file:// (* for any)
+.SS "sleeve ctl [options] <action> [args...]"
+Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; \-\-shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, mark <none|instrumental>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|\-ms] [player], sync (how far the player is from the lyrics' clock)
+.TP
+.I action
+nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency or sync
+.TP
+.I args
+for nudge and offset, milliseconds or seconds (+100, \-250, 2.5s; offset reset forgets it, falling back to the shared one), a candidate for pick, for latency milliseconds (200, +50) and a player
+.TP
+.B \-\-socket \fIpath\fR
+sleeved's Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
+.TP
+.B \-\-json
+with candidates, sync, nudge, offset or offsets, print the answer as JSON
+.TP
+.B \-\-shared
+with nudge or offset: the offset shared by every player without its own, not the playing player's
+.TP
+.B \-\-instance \fIname\fR
+with display: only the page of this instance (the shell's \-\-instance); otherwise every page
+.TP
+.B \-\-preset \fIname\fR
+with display: lyrics, minimal, full, card or strip
+.TP
+.B \-\-position \fIplace\fR
+with display: where the panel goes, e.g. bottom\-left or center
+.TP
+.B \-\-align \fIside\fR
+with display: left, center or right, for the lyrics
+.TP
+.B \-\-words \fIstyle\fR
+with display: how words are shown being sung: fill, word, pop, underline or none
+.TP
+.B \-\-word\-ease \fIease\fR
+with display: how fill and underline move through a word: linear, ease\-out, ease\-in\-out or steps
+.TP
+.B \-\-word\-effects \fIeffects\fR
+with display: effects over the word style, spaces or commas between: pulse, ripple, wave, swell, spotlight, bounce, rise, trail; none for none
+.TP
+.B \-\-lyrics\-area \fIarea\fR
+with display: where the lyrics go inside the window, WxH+X+Y in pixels or percent, or none
+.TP
+.B \-\-now\-area \fIarea\fR
+with display: the area the now\-playing panel stands in
+.TP
+.B \-\-background \fIfill\fR
+with display: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, the alpha the background's alone
+.TP
+.B \-\-lyrics\-background \fIfill\fR
+with display: behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6; the cover's look from \-\-lyrics\-art\-* over \-\-art\-*
+.TP
+.B \-\-style \fIname=value\fR
+with display: a stylesheet variable over the page's stylesheet, e.g. \-\-art\-animation=sleeve\-art\-swirl; give it once for each, an empty value to remove one
+.TP
+.B \-\-hide
+with display: hide the lyrics and the panel; the background stays
+.TP
+.B \-\-show
+with display: show it again
+.TP
+.B \-\-reset
+with display: forget the changes made, for this instance or for every page
+.SS "sleeve shell [options] [chromium options]"
+Open the Electron window: an overlay, \-\-window, or \-\-managed for a program that places it (see docs/ for backdrop). Its options follow, and go to the shell
+.TP
+.B \-\-mode \fImode\fR
+overlay (default): transparent and click\-through, on the desktop; window: a window the window manager places
+.TP
+.B \-\-window
+the same as \-\-mode window
+.TP
+.B \-\-url \fIurl\fR
+the page to show (default: http://127.0.0.1:6620/)
+.TP
+.B \-\-geometry \fIWxH+X+Y\fR
+where the overlay goes, in pixels (default: from 15% of the monitor down to backdrop's visualizer, or to 85%)
+.TP
+.B \-\-monitor \fIname\fR
+the monitor to cover, as xrandr \-\-listactivemonitors names it (default: the primary)
+.TP
+.B \-\-position \fIplace\fR
+below (default): just above the wallpaper, under every window; above: over every window
+.TP
+.B \-\-stack \fIhow\fR
+auto (default): backdrop stacks the overlay when it runs, else sleeve; backdrop: refuse to start without it; self: sleeve stacks it always
+.TP
+.B \-\-wait\-backdrop \fIseconds\fR
+wait this long for backdrop to start before stacking the overlay without it (default: 0)
+.TP
+.B \-\-estimate\-words
+time words by estimate on lyrics that have only line times (the page's ?words=estimate)
+.TP
+.B \-\-managed
+an overlay for a program that places and stacks it (backdrop); needs \-\-geometry
+.TP
+.B \-\-map\-below
+with \-\-managed: lowered before it maps, so it never shows over the program's windows
+.TP
+.B \-\-title \fItitle\fR
+the window's title
+.TP
+.B \-\-instance \fIname\fR
+the page's name, for sleeve ctl display \-\-instance
+.TP
+.B \-\-now \fIpreset\fR
+what shows besides the lyrics: lyrics, minimal, full, card, strip
+.TP
+.B \-\-now\-position \fIplace\fR
+where the now\-playing panel goes: top\-left, top\-center, top\-right, center\-left, center, center\-right, bottom\-left, bottom\-center, bottom\-right
+.TP
+.B \-\-lyrics\-align \fIside\fR
+how the lyrics line up: left, center, right
+.TP
+.B \-\-lyrics\-words \fIstyle\fR
+how words are shown being sung: fill, word, pop, underline, none
+.TP
+.B \-\-lyrics\-word\-ease \fIease\fR
+how fill and underline move through a word: linear, ease\-out, ease\-in\-out, steps
+.TP
+.B \-\-lyrics\-word\-effects \fIeffects\fR
+effects over the word style, commas between; none for none: none, pulse, ripple, wave, swell, spotlight, bounce, rise, trail
+.TP
+.B \-\-lyrics\-area \fIarea\fR
+where the lyrics go inside the window, WxH+X+Y in pixels or percent, or none
+.TP
+.B \-\-now\-area \fIarea\fR
+the area the now\-playing panel stands in, WxH+X+Y in pixels or percent
+.TP
+.B \-\-background \fIfill\fR
+what fills the window: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6
+.TP
+.B \-\-lyrics\-background \fIfill\fR
+behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6
+.TP
+.B \-\-style \fIname=value\fR ...
+a stylesheet variable over the page's stylesheet, e.g. \-\-art\-animation=sleeve\-art\-swirl; once for each
+.PP
+Any other option goes to Chromium, as \-\-no\-sandbox does.
+.SS "sleeve line [options]"
+Print the line playing each time it changes, for status bars (polybar, i3blocks); an empty line for none. Waits for sleeved, and comes back to it when it restarts
+.TP
+.B \-\-socket \fIpath\fR
+sleeved's Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
+.TP
+.B \-\-between \fItext\fR
+print this instead of an empty line while the track has synced lyrics but no line is playing
+.TP
+.B \-\-word
+print the word being sung, for lyrics with word times (the line for the rest)
+.TP
+.B \-\-split
+for a bar that draws the line itself: KIND<TAB>SUNG<TAB>REST on every change, KIND words or lines, SUNG the words already sung (by word times only)
+.SS "sleeve pick [options] [args...]"
+Show these lyrics for a track from now on, even if they score under the threshold
+.TP
+.I args
+[file] <candidate>: provider:id, or the number sleeve lyrics \-\-all gives it
+.TP
+.B \-a, \-\-artist \fIartist\fR
+artist (overrides the file's tag)
+.TP
+.B \-t, \-\-title \fItitle\fR
+title (overrides the file's tag)
+.TP
+.B \-\-album \fIalbum\fR
+album, to narrow the match
+.TP
+.B \-d, \-\-duration \fIlength\fR
+track length in seconds or m:ss
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers, as for sleeve lyrics
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-\-none
+no lyrics are right for this track: show and write none, whatever is found
+.TP
+.B \-\-instrumental
+the track has no words: show and write none, whatever is found
+.TP
+.B \-\-reset
+forget the pick or mark, so the ranking decides again
+.SS "sleeve offset [options] [args...]"
+Shift the lyrics shown for a track in time, for every player or for one (\-\-player); without a value, show the offsets
+.TP
+.I args
+[file] [offset]: milliseconds (250, \-1200) or seconds (2.5s), positive for later lyrics, negative for sooner; 0 removes it
+.TP
+.B \-a, \-\-artist \fIartist\fR
+artist (overrides the file's tag)
+.TP
+.B \-t, \-\-title \fItitle\fR
+title (overrides the file's tag)
+.TP
+.B \-\-album \fIalbum\fR
+album, to narrow the match
+.TP
+.B \-d, \-\-duration \fIlength\fR
+track length in seconds or m:ss
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers, as for sleeve lyrics
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-\-player \fIname\fR
+the offset of this player alone (mpd, spotify), which wins over the shared one; without it, the offset shared by every player without its own
+.TP
+.B \-\-reset
+remove the offset
+.SS "sleeve reports [options] [file]"
+List the lyrics you reported as wrong, mistimed or with wrong word times (sleeve ctl wrong, mistimed, words; the x, t and w keys); \-\-reset forgets those of a track
+.TP
+.I file
+with \-\-reset: an audio file; its tags give the track
+.TP
+.B \-a, \-\-artist \fIartist\fR
+with \-\-reset: artist (overrides the file's tag)
+.TP
+.B \-t, \-\-title \fItitle\fR
+with \-\-reset: title (overrides the file's tag)
+.TP
+.B \-d, \-\-duration \fIlength\fR
+with \-\-reset: track length in seconds or m:ss
+.TP
+.B \-\-reset
+forget what was reported about the track named
+.TP
+.B \-\-all
+with \-\-reset: about every track
+.TP
+.B \-\-json
+print them as JSON
+.SS "sleeve review [options] <paths...>"
+Go through files with synced lyrics held back as not fitting (sleeve tag calls them doubtful), closest match first: write them, look at them, try another, skip, or mark the track
+.TP
+.I paths
+mp3 files, or directories to go through
+.TP
+.B \-\-list
+only list them, closest first, without asking (also when not at a terminal)
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers to ask, as for sleeve lyrics (the file's own lyrics never count)
+.SS "sleeve tag [options] <paths...>"
+Write synced lyrics into mp3 files (their USLT frame, as LRC text), leaving lyrics that are there alone; only says what it would write without \-\-write
+.TP
+.I paths
+mp3 files, or directories to go through
+.TP
+.B \-\-write
+write the lyrics (otherwise only say what would be written)
+.TP
+.B \-\-force
+replace lyrics a file has already
+.TP
+.B \-\-unsynced
+write unsynced lyrics when no synced ones are found
+.TP
+.B \-\-retry\-now
+ask about files deferred for a failing provider now, not after their pause
+.TP
+.B \-\-recheck\-fallbacks
+only ask a provider that kept failing again about the files written without it, replacing their lyrics with its own when those fit
+.TP
+.B \-\-fix\-reported
+only replace lyrics you reported as wrong or mistimed in the files that hold them, when others fit
+.TP
+.B \-\-delay \fIms\fR
+least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time) (default: 300)
+.TP
+.B \-j, \-\-jobs \fIcount\fR
+files looked up at once (default: 2)
+.TP
+.B \-\-limit \fIcount\fR
+stop after this many files written (or that would be)
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers to ask, as for sleeve lyrics (the file's own lyrics never count)
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-\-no\-cache
+neither read nor store online answers
+.TP
+.B \-\-no\-prefs
+ignore your picks and offsets
+.TP
+.B \-v, \-\-verbose
+a line for every file, also those passed by
+.SS "sleeve cache [options] [command]"
+Show what online providers answered and is stored, by provider
+.TP
+.B \-\-json
+print the counts as JSON
+.SS "sleeve cache clear [options]"
+Forget stored answers, so providers are asked again
+.TP
+.B \-p, \-\-provider \fIname\fR
+only this provider's answers
+.TP
+.B \-\-not\-found
+only the answers without lyrics
+.SS "sleeve completion [options] <shell>"
+Print the shell completion script for zsh or bash (just install\-docs puts both in place)
+.TP
+.I shell
+zsh or bash
+.SH FILES
+.TP
+.I $XDG_CONFIG_HOME/sleeve/style.css
+your stylesheet over the page's (every variable, with its default, is in src/renderer/style.css)
+.TP
+.I $XDG_CONFIG_HOME/sleeve/config.json
+settings set once rather than per run
+.TP
+.I $XDG_CONFIG_HOME/sleeve/musixmatch\-api\-key
+the Musixmatch API key, its first line (MUSIXMATCH_API_KEY wins)
+.TP
+.I $XDG_DATA_HOME/sleeve/sleeve.db
+stored answers, picks, offsets and reports
+.TP
+.I $XDG_RUNTIME_DIR/sleeve/sleeved.sock
+sleeved's Unix socket
+.SH ENVIRONMENT
+.TP
+.B MPD_HOST, MPD_PORT
+where MPD is, when \-\-mpd is not given (before musicman's paths.json)
+.TP
+.B MUSIXMATCH_API_KEY
+the Musixmatch API key
+.TP
+.B XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_RUNTIME_DIR
+where the files above are (~/.config, ~/.local/share, and the runtime directory)
+.SH SEE ALSO
+The README and docs/ in sleeve's checkout, and https://github.com/njhoffman/sleeve

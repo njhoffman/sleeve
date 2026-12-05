@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.0] - 2026-12-05
+
+### Added
+
+- A manpage (`man sleeve`, `docs/sleeve.1`) and zsh and bash completions, all made from the program itself: every
+  command, option and argument, with the values they take (ctl actions, presets, positions, word styles, eases and
+  effects, formats, providers, files). `sleeve completion zsh|bash` prints a completion script; `just install-docs`
+  puts the manpage and both scripts in `~/.local/share`, and `just install` now does too.
+- `sleeve shell --help` prints the shell's own options; it used to start the shell.
+
+### Fixed
+
+- `sleeve ctl --help` names the `mark` action in its summary.
+
 ## [0.82.0] - 2026-12-05
 
 ### Added

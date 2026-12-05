@@ -17,6 +17,21 @@ describe('sleeve shell', () => {
   });
   afterEach(async () => { await rm(root, { recursive: true, force: true }); });
 
+  it('prints its own options for --help, without starting Electron', async () => {
+    const fake = fakeSpawn({ code: 0 });
+    expect(await shellCommand(['--help'], io, { root, spawn: fake.spawn, sandboxBlocked: () => false })).to.equal(0);
+    expect(fake.started).to.deep.equal([]);
+    const help = out.join('\n');
+    expect(help).to.match(/^Usage: sleeve shell/);
+    for (const option of ['--mode <mode>', '--managed', '--lyrics-word-effects <effects>', '--style <name=value>']) expect(help).to.include(option);
+    // The choices a description does not name, after it
+    expect(help).to.match(/--now <preset> +what shows besides the lyrics: lyrics, minimal, full, card, strip/);
+    expect(help.split('\n').every(line => line.length <= 100), help).to.equal(true);
+    out = [];
+    expect(await shellCommand(['-h'], io, { root, spawn: fake.spawn })).to.equal(0);
+    expect(out.join('\n')).to.equal(help);
+  });
+
   const install = async () => {
     await mkdir(path.join(root, 'node_modules/.bin'), { recursive: true });
     await writeFile(path.join(root, 'node_modules/.bin/electron'), '');
