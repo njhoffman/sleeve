@@ -108,14 +108,19 @@ export function textTheme(colors: OverlayColors, detail = 0, fixed: FixedText = 
   const fixedText = fixed.text ? parseHex(fixed.text) : null;
   const fixedComing = fixed.coming ? parseHex(fixed.coming) : null;
   const text = fixedText ?? (useLight ? light : dark);
-  const shadow = fixedText ? (contrastRatio(fixedText, dark) >= contrastRatio(fixedText, light) ? dark : light) : useLight ? dark : light;
-  const contrast = fixedText ? worst(fixedText) : useLight ? lightContrast : darkContrast;
+  const coming = fixedComing ?? text;
+  // The weaker of the two colors shown decides: its contrast, and the shadow furthest from it
+  const textContrast = fixedText ? worst(fixedText) : useLight ? lightContrast : darkContrast;
+  const comingContrast = fixedComing ? worst(fixedComing) : textContrast;
+  const weakest = comingContrast < textContrast ? coming : text;
+  const shadow = fixedText || fixedComing ? (contrastRatio(weakest, dark) >= contrastRatio(weakest, light) ? dark : light) : useLight ? dark : light;
+  const contrast = Math.min(textContrast, comingContrast);
   // 0 when contrast is good and the picture calm, 1 when either is as bad as it gets
   const weakness = Math.max(clamp((GOOD_CONTRAST - contrast) / (GOOD_CONTRAST - 1), 0, 1), clamp(detail, 0, 1));
   return {
     text: triplet(text),
     // A fixed color for what is to come is shown as given, not faded as the worked-out one is
-    coming: triplet(fixedComing ?? text),
+    coming: triplet(coming),
     shadow: triplet(shadow),
     shadowAlpha: Math.round((0.45 + 0.4 * weakness) * 100) / 100,
     upcomingAlpha: fixedComing ? 1 : Math.round((0.5 + 0.2 * weakness) * 100) / 100,

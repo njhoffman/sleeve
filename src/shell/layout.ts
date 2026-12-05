@@ -104,36 +104,43 @@ export function formatGeometry({ x, y, width, height }: Geometry): string {
   return `${width}x${height}${offset(x)}${offset(y)}`;
 }
 
-// The shell's own arguments; Chromium's (--no-sandbox and the like) pass through untouched
+// The shell's own options
+const SHELL_OPTIONS = {
+  mode: { type: 'string' },
+  window: { type: 'boolean' },
+  url: { type: 'string' },
+  geometry: { type: 'string' },
+  monitor: { type: 'string' },
+  position: { type: 'string' },
+  stack: { type: 'string' },
+  'wait-backdrop': { type: 'string' },
+  'estimate-words': { type: 'boolean' },
+  managed: { type: 'boolean' },
+  'map-below': { type: 'boolean' },
+  title: { type: 'string' },
+  instance: { type: 'string' },
+  now: { type: 'string' },
+  'now-position': { type: 'string' },
+  'lyrics-align': { type: 'string' },
+  'lyrics-area': { type: 'string' },
+  'now-area': { type: 'string' },
+  background: { type: 'string' },
+  'lyrics-background': { type: 'string' },
+  style: { type: 'string', multiple: true }
+} as const;
+
+// The shell's own arguments; Chromium's (--no-sandbox and the like) pass through untouched. Unknown options are let
+// through for Chromium, so parseArgs takes a known one given no value as true, or the next option as its value: both are
+// refused here (but --style, whose values start with -- themselves: --style --art-size=512)
 export function parseShellArgs(argv: string[]): ShellOptions {
-  const { values } = parseArgs({
-    args: argv,
-    strict: false,
-    allowPositionals: true,
-    options: {
-      mode: { type: 'string' },
-      window: { type: 'boolean' },
-      url: { type: 'string' },
-      geometry: { type: 'string' },
-      monitor: { type: 'string' },
-      position: { type: 'string' },
-      stack: { type: 'string' },
-      'wait-backdrop': { type: 'string' },
-      'estimate-words': { type: 'boolean' },
-      managed: { type: 'boolean' },
-      'map-below': { type: 'boolean' },
-      title: { type: 'string' },
-      instance: { type: 'string' },
-      now: { type: 'string' },
-      'now-position': { type: 'string' },
-      'lyrics-align': { type: 'string' },
-      'lyrics-area': { type: 'string' },
-      'now-area': { type: 'string' },
-      background: { type: 'string' },
-      'lyrics-background': { type: 'string' },
-      style: { type: 'string', multiple: true }
+  const { values } = parseArgs({ args: argv, strict: false, allowPositionals: true, options: SHELL_OPTIONS });
+  for (const [name, option] of Object.entries(SHELL_OPTIONS)) {
+    if (option.type !== 'string' || values[name] === undefined) continue;
+    for (const value of [values[name]].flat()) {
+      if (typeof value !== 'string') throw new Error(`--${name} needs a value`);
+      if (name !== 'style' && value.startsWith('--')) throw new Error(`--${name} needs a value, not ${value}`);
     }
-  });
+  }
   const text = (name: string): string | undefined => (typeof values[name] === 'string' ? values[name] as string : undefined);
   const mode = values.window === true ? 'window' : text('mode') ?? 'overlay';
   if (mode !== 'overlay' && mode !== 'window') throw new Error(`Invalid --mode: ${mode} (overlay or window)`);

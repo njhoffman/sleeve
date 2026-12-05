@@ -6,6 +6,22 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.57.2] - 2026-12-04
+
+### Fixed
+
+- A fixed `--lyrics-color-coming` goes through the contrast check too: the weaker of the sung and coming colors decides
+  the shadow and its strength, so dark coming lines over a dark cover get a light shadow.
+- `--style` refuses `--lyrics-area`, `--lyrics-align` and `--lyrics-background`, which 0.56.0 let through: they are the
+  page's own options, checked as such, and through `style` they took effect a second late.
+- A `display` for the instance `__proto__` is refused, where it answered ok and was lost.
+- `sleeve shell` refuses one of its options given no value (a trailing `--style`, which threw a confusing error, or a bare
+  `--background`, which was dropped), or given the next option as its value (`--title --managed`).
+
+### Changed
+
+- `docs/protocol.md` documents `GET /art/current` and `/user.css`, and `--lyrics-veil` among the names `style` refuses.
+
 ## [0.57.1] - 2026-12-04
 
 ### Fixed

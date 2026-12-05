@@ -73,6 +73,11 @@ describe('overlay contrast', () => {
     const black = { background: '#000000', main: [] };
     expect(textTheme(black, 0, { coming: '#808080' })).to.deep.include({ text: '244, 246, 251', coming: '128, 128, 128', upcomingAlpha: 1 });
     expect(textTheme(black, 0, { text: '#ffffff', coming: '#ff0000' })).to.deep.include({ text: '255, 255, 255', coming: '255, 0, 0', upcomingAlpha: 1 });
+    // A coming color that reads badly decides the shadow and its strength, though the sung one reads well
+    const dim = textTheme({ background: '#101010', main: [] }, 0, { text: '#ffffff', coming: '#202020' });
+    expect(dim).to.deep.include({ text: '255, 255, 255', coming: '32, 32, 32', shadow: '244, 246, 251' });
+    expect(dim.shadowAlpha).to.be.above(0.8);
+    expect(dim.contrast).to.be.below(1.5);
     // Anything but #rrggbb is ignored: worked out as without it
     expect(textTheme(black, 0, { text: 'red', coming: 'auto' })).to.deep.equal(textTheme(black));
   });

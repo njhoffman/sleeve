@@ -87,7 +87,12 @@ const STYLE_COMPUTED = ['--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics
 const STYLE_VALUE = /^[a-z0-9 .,%()#+-]{0,100}$/i;
 export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale or --now-margin names, with values of letters, digits, spaces and . , % ( ) # + -';
 
+// The page's own options, which it also reads from its stylesheet: set through their options (lyricsArea, align,
+// lyricsBackground), which check them, never through style
+const STYLE_OPTIONS = ['--lyrics-area', '--lyrics-align', '--lyrics-background'];
+
 export function styleNameError(name: string): string | null {
+  if (STYLE_OPTIONS.includes(name)) return `${name} is the page's own option, not a stylesheet variable a page takes: give it as one (${name.slice(2)})`;
   if (!STYLE_NAME.test(name) || STYLE_COMPUTED.includes(name)) return `${name} is not a stylesheet variable a page takes (${STYLE_HELP})`;
   return null;
 }
@@ -295,7 +300,7 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   if (type === 'report' && record.kind !== 'wrong' && record.kind !== 'mistimed') return failed('report needs kind, wrong or mistimed');
   if (type === 'seek' && (!Number.isInteger(record.ms) || (record.ms as number) < 0)) return failed('seek needs ms, whole milliseconds, not negative');
   if (type === 'display') {
-    if (record.instance !== undefined && (typeof record.instance !== 'string' || !record.instance)) return failed('display needs instance to be a name');
+    if (record.instance !== undefined && (typeof record.instance !== 'string' || !record.instance || record.instance === '__proto__')) return failed('display needs instance to be a name');
     if (record.preset !== undefined && !(NOW_PRESETS as readonly unknown[]).includes(record.preset)) return failed(`display needs preset to be ${NOW_PRESETS.join(', ')}`);
     if (record.position !== undefined && !(NOW_POSITIONS as readonly unknown[]).includes(record.position)) return failed(`display needs position to be ${NOW_POSITIONS.join(', ')}`);
     if (record.align !== undefined && !(LYRICS_ALIGNS as readonly unknown[]).includes(record.align)) return failed(`display needs align to be ${LYRICS_ALIGNS.join(', ')}`);

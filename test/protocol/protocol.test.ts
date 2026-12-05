@@ -71,6 +71,10 @@ describe('parseCommand', () => {
       [{ '--now-area': '33%x100%+0+0' }, '--now-area'],
       [{ '--lyrics-scrim-alpha': '1' }, '--lyrics-scrim-alpha'],
       [{ '--lyrics': '1' }, '--lyrics'],
+      // The page's own options go as options, never as style (0.57.2)
+      [{ '--lyrics-area': '50%x100%+0+0' }, 'own option'],
+      [{ '--lyrics-align': 'center' }, 'own option'],
+      [{ '--lyrics-background': 'cover' }, 'own option'],
       [{ '--swirl-tint-color': '#102030' }, '--swirl-tint-color'],
       [{ '--art-layer-opacity': '1' }, '--art-layer-opacity'],
       [{ color: 'red' }, 'color'],
@@ -82,7 +86,8 @@ describe('parseCommand', () => {
     ] as const) {
       expect((parseCommand(JSON.stringify({ type: 'display', style })) as { error: string }).error, JSON.stringify(style)).to.include('style').and.include(wrong);
     }
-    for (const bad of ['{"preset":"huge"}', '{"position":"middle"}', '{"align":"up"}', '{"visible":"no"}', '{"reset":1}', '{"instance":"","preset":"full"}']) {
+    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--lyrics-background-edge': '10%' } }))).to.have.property('command');
+    for (const bad of ['{"instance":"__proto__","preset":"full"}', '{"preset":"huge"}', '{"position":"middle"}', '{"align":"up"}', '{"visible":"no"}', '{"reset":1}', '{"instance":"","preset":"full"}']) {
       expect(parseCommand(JSON.stringify({ type: 'display', ...JSON.parse(bad) })), bad).to.have.property('error');
     }
     expect(parseCommand('{"type":"seek","ms":61500}')).to.deep.equal({ command: { type: 'seek', ms: 61_500 } });

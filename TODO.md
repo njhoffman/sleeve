@@ -271,30 +271,35 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       (`html.cover-page`, and `#lyrics-art.opaque` since 0.57.0): over a light wallpaper, dark text on the dark `--bg` until the
       cover loads, or for good when the track has none. For an opaque cover with no colors, return `--bg`'s.
       Done in 0.57.1: `pageTheme` takes the page's base color for an opaque cover with no colors yet.
-- [ ] **A fixed coming color skips the contrast check.** (p3) [bug] `textTheme` picks the shadow and its strength from the sung
+- [x] **A fixed coming color skips the contrast check.** (p3) [bug] `textTheme` picks the shadow and its strength from the sung
       color only: `--lyrics-color: #ffffff` with `--lyrics-color-coming: #202020` over a dark cover leaves the coming lines
       near black with a dark shadow. Take the worse contrast of the two, and the shadow for the weaker one (0.56.0 promised
       a fixed color still goes through the check).
-- [ ] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
+      Done in 0.57.2: `textTheme` takes the weaker of the two colors' contrast, and the shadow furthest from it.
+- [x] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
       `--lyrics-area`, `--lyrics-align` and `--lyrics-background` among them, which `displaySettings` reads as fallbacks: a
       second way to set what their options set, past their own checks, and a second late since `readDisplay` reads before
       `applyStyle`. Refuse the three in `styleNameError` (a list of option names beside `STYLE_COMPUTED`).
+      Done in 0.57.2: `STYLE_OPTIONS` in `messages.ts`, refused with a pointer to the option.
 - [ ] **The lyrics layer's WebGL context is never let go.** (p3) [perf] Once the lyrics cover ran a shader, its `CoverFlow`, textures
       and canvas live as long as the page, the CSS swirl's box too, though the lyrics background is off: a managed shell
       running all day under backdrop's preset changes keeps a second context. Add `CoverFlow.dispose()` (`WEBGL_lose_context`,
       remove the canvas) and call it from `readFlow` once a layer has been unwanted for a while.
-- [ ] **A display for instance `__proto__` is lost.** (p3) [bug] `displays[instance] = ...` (`server.ts`) on a plain object sets
+- [x] **A display for instance `__proto__` is lost.** (p3) [bug] `displays[instance] = ...` (`server.ts`) on a plain object sets
       the prototype for `__proto__`: the command answers ok, and nothing is kept or sent. Refuse the name in `parseCommand`,
       or keep the displays in a `Map` (`mirror.ts` too).
-- [ ] **Shell options without a value.** (p3) [bug] `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
+      Done in 0.57.2: `parseCommand` refuses the name.
+- [x] **Shell options without a value.** (p3) [bug] `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
       `--style` throws `pair.trim is not a function`, a bare `--background` or `--lyrics-background` is dropped without a word,
       and `--title --managed` takes `--managed` as the title. Refuse a string option given as a flag or followed by another option.
+      Done in 0.57.2: `parseShellArgs` refuses a known string option given no value or another option (but `--style`).
 - [x] **No test changes the lyrics background live.** (p3) [test] The page's browser cases set it only in the URL. Add one sending
       `display` changes that turn it on and off, counting the canvases in `#art` and `#lyrics-art`, to hold the two above.
       Done in 0.57.1: a browser case sends `display` changes and checks the window's canvas is the same one.
-- [ ] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] The refused style names in `docs/protocol.md` leave
+- [x] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] The refused style names in `docs/protocol.md` leave
       out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
       on `GET /art/current?key=` (the track playing only, raster types only). Document both.
+      Done in 0.57.2: an HTTP part on `/art/current` and `/user.css`; `--lyrics-veil` among the refused names.
 - [ ] **Cover colors for backdrop.** (p3) [feature] backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
       and k-means on it (`palette.js`), where sleeve's page already samples the cover. A `GET /art/colors?key=` (or a `cover`
       message with a few main colors) would save the ffmpeg run per song and keep both sides' colors the same. Only if

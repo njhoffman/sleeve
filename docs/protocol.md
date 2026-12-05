@@ -44,10 +44,12 @@ never `none`.
 older than 0.57.0 refuses a `display` holding it.
 
 `style` is stylesheet variables over the page's stylesheet, as `{ "--art-animation": "sleeve-art-swirl", "--art-size": "512" }`:
-names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--art-layer-opacity`, `--lyrics-scrim-alpha` or `--swirl-tint-color`, which the
+names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--art-layer-opacity`, `--lyrics-scrim-alpha`, `--lyrics-veil` (since 0.57.0) or `--swirl-tint-color`, which the
 page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
-`--lyrics-current-glow`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
+`--lyrics-current-glow`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`;
+but since 0.57.2 not `--lyrics-area`, `--lyrics-align` or `--lyrics-background`, the page's own options, given as `lyricsArea`,
+`align` and `lyricsBackground`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges
 over `*`'s the same way. A page takes the same from its URL as `?style=NAME:VALUE;NAME:VALUE`, under any change.
 
@@ -123,8 +125,17 @@ A command that cannot be done is answered `ok: false` with `error`, e.g. `No lyr
 
 ## HTTP
 
-The WebSocket's HTTP server also serves the renderer: `GET /` is `src/renderer/index.html`, and `/src/...` the
-browser-safe sources it imports, TypeScript turned into JavaScript on request. Anything else is `404`.
+The WebSocket's HTTP server also serves the renderer: `GET /` is `src/renderer/index.html`, `/src/...` the
+browser-safe sources it imports, TypeScript turned into JavaScript on request, and `/user.css` the user's
+`~/.config/sleeve/style.css` (empty when there is none).
+
+`GET /art/current?key=<key>` is the cover of the track playing, `key` being its `playback.track.key`: the cover the
+player names (an https URL fetched by sleeved, or a `file://` image), else the picture embedded in the file, else a
+`cover`, `folder` or `front` image beside it. It is sent only as the JPEG, PNG, GIF or WebP its bytes show, with
+`Cache-Control: private, max-age=3600`, `X-Content-Type-Options: nosniff` and a CSP that runs nothing. A key that is not
+the track playing now, or a track with no cover, is `404`. backdrop's cover palette (`palette.source: cover`) reads it.
+
+Anything else is `404`.
 
 ## WebSocket details
 

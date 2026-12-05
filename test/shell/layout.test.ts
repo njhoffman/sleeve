@@ -36,6 +36,12 @@ describe('the shell\'s managed mode', () => {
     expect(parseShellArgs(['--lyrics-background', 'cover@0.5']).lyricsBackground).to.equal('cover@0.5');
     expect(parseShellArgs([]).lyricsBackground).to.equal(null);
     expect(() => parseShellArgs(['--lyrics-background', 'auto'])).to.throw('Invalid --lyrics-background: auto');
+    // A known option given no value, or the next option as one (0.57.2); --style's values start with -- themselves
+    expect(() => parseShellArgs(['--geometry', '640x360+0+0', '--style'])).to.throw('--style needs a value');
+    expect(() => parseShellArgs(['--lyrics-background'])).to.throw('--lyrics-background needs a value');
+    expect(() => parseShellArgs(['--title', '--managed'])).to.throw('--title needs a value, not --managed');
+    expect(parseShellArgs(['--style', '--art-size=512']).style).to.deep.equal({ '--art-size': '512' });
+    expect(parseShellArgs(['--no-sandbox', '--title', 'sleeve']).title).to.equal('sleeve');
     expect(() => parseShellArgs(['--now-area', '0x10+0+0'])).to.throw('Invalid --now-area: 0x10+0+0');
     expect(parseShellArgs(['--lyrics-area', '33%x100%+0+0'])).to.deep.include({ lyricsArea: '33%x100%+0+0', nowArea: null });
     expect(parseShellArgs(['--lyrics-area', 'none'])).to.deep.include({ lyricsArea: 'none' });
