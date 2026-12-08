@@ -906,18 +906,18 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
 - [x] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 17:00) After `q`, Ctrl-C or SIGTERM,
       `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
       sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
-      checks; a test quitting while following. Done in 0.85.2.
+      checks; a test quitting while following. Done in 0.86.0.
 - [x] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 15:52) `src/players/settings.ts:30` splits at the
       last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
       address with several colons as having no port; tests. Done in 0.83.5.
 - [x] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:01) If the name's owner leaves while `await
       proxy.properties()` is pending (`mpris.ts:209`), detach runs first, then attach goes on: a resync timer no
       detach clears, and the problem shown is the raw D-Bus error instead of "not running". Check `this.proxy ===
-      proxy` after each await. Done in 0.85.2, and a wildcard then goes on to the next match, which it never
+      proxy` after each await. Done in 0.86.0, and a wildcard then goes on to the next match, which it never
       did (its own attach joined the stale one).
 - [x] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) (done 2026-12-08 17:01) A Volume or CanSeek change
       (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
-      the lines. Emit only when state, track, rate or position changed. Done in 0.85.2: emitted only when the playback differs.
+      the lines. Emit only when state, track, rate or position changed. Done in 0.86.0: emitted only when the playback differs.
 - [x] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:09) `tap` uses `Date.now()` and the
       imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
       uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
@@ -925,7 +925,7 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
 - [x] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:03) `answerClose`
       (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
       not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB
-      `maxBufferedBytes` drop and the Unix socket's line-too-long path too. Done in 0.85.2 (an invalid reason fails with 1007, as Autobahn expects).
+      `maxBufferedBytes` drop and the Unix socket's line-too-long path too. Done in 0.86.0 (an invalid reason fails with 1007, as Autobahn expects).
 - [x] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) (done 2026-12-08 17:03) With `--host 0.0.0.0`, a page
       loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
       origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the

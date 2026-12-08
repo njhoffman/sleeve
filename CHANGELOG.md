@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.86.0] - 2026-12-08
+
 ### Added
 
 - sleeved's own page works from another machine on the LAN (`sleeve daemon --host 0.0.0.0`, the page opened at
