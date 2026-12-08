@@ -58,7 +58,14 @@ export function parseLrc(source: string): Lyrics {
       if (tag[1].toLowerCase() === 'offset' && /^[+-]?\d+$/.test(tag[2].trim())) offset = Number(tag[2].trim());
       continue;
     }
-    const stamps = [...line.matchAll(TIME)];
+    // The run of timestamps the line starts with (space between them allowed): one in the text ("meet me at
+    // [10:30]") is text
+    const stamps: RegExpExecArray[] = [];
+    for (const stamp of line.matchAll(TIME)) {
+      const after = stamps.length ? stamps[stamps.length - 1].index + stamps[stamps.length - 1][0].length : 0;
+      if (line.slice(after, stamp.index).trim()) break;
+      stamps.push(stamp);
+    }
     if (!stamps.length || stamps[0].index !== 0) {
       plain.push({ time: null, text: line });
       continue;

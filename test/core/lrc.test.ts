@@ -15,6 +15,13 @@ describe('LRC', () => {
     expect(lyrics.lines.map(line => [line.time, line.text])).to.deep.equal([[10000, 'Chorus'], [20000, 'Verse'], [30000, 'Chorus']]);
   });
 
+  it('takes a time in the text for text: only those the line starts with are its times', () => {
+    const lyrics = parseLrc('[00:12.00]Meet me at [10:30] tonight\n[00:20.00] [00:40.00]Spaced [1:05] out');
+    expect(lyrics.lines.map(line => [line.time, line.text])).to.deep.equal([
+      [12000, 'Meet me at [10:30] tonight'], [20000, 'Spaced [1:05] out'], [40000, 'Spaced [1:05] out']
+    ]);
+  });
+
   it('skips ID tags, applies [offset:] (positive shows lyrics sooner) and keeps blank-free text', () => {
     const lyrics = parseLrc('﻿[ar:Someone]\r\n[ti:Song]\r\n[offset:+500]\r\n\r\n[00:01.00]  One  \r\n[00:00.20]Early');
     expect(lyrics.lines.map(line => [line.time, line.text])).to.deep.equal([[0, 'Early'], [500, 'One']]);

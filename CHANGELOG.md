@@ -8,6 +8,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- A time in brackets inside a lyric line (`[00:12.00]Meet me at [10:30] tonight`) is kept as text; it used to cut the
+  line's words and add a second line at that time.
 - `sleeve lyrics` with an offset moves where each line ends with it: the closing word time stayed put, before the
   line's last word, and was lost when the LRC was read again.
 

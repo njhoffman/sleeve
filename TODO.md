@@ -257,10 +257,10 @@ build items that depend on it, listed in the later projects.
       unshifted: `[00:10.00]<00:10.00>One <00:11.00>two<00:12.00>` at +3 s gives `...<00:14.00>two<00:12.00>`, an end
       before its last word that parsing drops. The page is right only because `src/now/lines.ts` adds the offset
       itself. Shift `end` too, clamped, with a case in `test/core/timing.test.ts`. Done in 0.84.0.
-- [ ] **`parseLrc` takes a bracketed time in the text for a timestamp.** (p3) [bug] (added 2026-12-05)
+- [x] **`parseLrc` takes a bracketed time in the text for a timestamp.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 15:59)
       `src/core/lrc.ts:61` uses every `[m:ss]` match on a line, the text being what follows the last: `[00:12.00]Meet
       me at [10:30] tonight` becomes two lines of "tonight", one at 10:30. Take only the run of timestamps at the
-      start of the line; a test.
+      start of the line; a test. Done in 0.84.0.
 - [ ] **Exact online candidates skip every check.** (p3) [robustness] (added 2026-12-05) `match.ts:106` scores exact
       at 1 with no veto and `doubts()` (`tagger.ts:221`) passes it, so Musixmatch's match by ISRC (exact) is written
       to tags with no length or span check, though its catalog can map an ISRC to another edition. Keep the skip for
