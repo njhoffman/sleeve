@@ -564,9 +564,16 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
 - [ ] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) `shell/main.ts:236` reads
       stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
       stdin ends after a first line was read, so a launch with stdin at /dev/null still works.
-- [ ] **Browser cases for the page's interaction.** (p3) [test] (added 2026-12-05) No case presses keys, opens the
+- [x] **Browser cases for the page's interaction.** (p3) [test] (added 2026-12-05) (done 2026-12-08 16:43) No case presses keys, opens the
       picker, clicks a line to seek, scrolls back with the wheel, or loses sleeved and reconnects ("Waiting for
       sleeved"); `clickStart` and `wheel` are tested in Node only.
+      Done in 0.85.0: the picker by `p`, a click to seek, the wheel back and its return, losing sleeved and following it
+      back (held keys were added with their fix).
+- [ ] **The browser tests' playback runs from 0.** (p3) [test] (added 2026-12-08) `page.browser.test.ts` stamps
+      playback `at` with `Date.now()`, but players run on the monotonic clock (`src/players/clock.ts`), so the
+      5 s the setup asks for clamps to 0 and every case plays from the song's start ("line 1"). Cases written for 5 s
+      (the count-in's "Playing from 5 s") pass by other means. Stamp with `monotonic()` there and check each case still
+      tests what it says; the wheel case already does.
 
 ## 9. Timed words
 

@@ -11,6 +11,7 @@ import { SleeveDaemon } from '../../src/daemon/server.ts';
 import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { until } from '../helpers/fakeMpd.ts';
+import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback } from '../../src/players/types.ts';
 import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
@@ -400,6 +401,82 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     await page.waitForFunction(before => (globalThis as unknown as Broken).document.querySelector('#lines .line.current')?.textContent !== before, before, { timeout: 5000 });
     expect(problems).to.have.length(1);
     expect(problems[0]).to.match(/^warning: sleeve: a frame failed/);
+  });
+
+  it('opens the picker with p, lists the candidates, and picks the one clicked', async () => {
+    const other: ScoredCandidate = { ...answer.best!, id: '2', score: 0.8 };
+    answer = { ...answer, candidates: [answer.best!, other] };
+    const picked: string[] = [];
+    session.pick = async ref => { picked.push(`${ref.provider}:${ref.id}`); return other; };
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    await page.keyboard.press('p');
+    await page.waitForSelector('#picker:not([hidden]) #candidates li:not(.loading)');
+    expect(await page.locator('#candidates li').count()).to.equal(2);
+    expect(await page.locator('#candidates li.shown').count()).to.equal(1);
+    await page.locator('#candidates li').nth(1).click();
+    await page.waitForSelector('#picker[hidden]', { state: 'attached' });
+    await until(() => picked.length === 1);
+    expect(picked).to.deep.equal(['lrclib:2']);
+    await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('toast').textContent === 'Picked lrclib:2');
+    // Escape closes it without picking
+    await page.keyboard.press('p');
+    await page.waitForSelector('#picker:not([hidden])');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#picker[hidden]', { state: 'attached' });
+    expect(picked).to.have.length(1);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('seeks to the start of a line clicked', async () => {
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    // Line 8 starts at 14 s
+    await page.locator('#lines .line').nth(7).click();
+    await until(() => player.seeks.length === 1);
+    expect(player.seeks).to.deep.equal([14_000]);
+    await page.waitForFunction(() => (globalThis as unknown as { document: { querySelector(selector: string): { textContent: string } | null } }).document.querySelector('#lines .line.current')?.textContent?.includes('line 8') ?? false);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('scrolls back through the lyrics with the wheel, and returns to the line playing', async () => {
+    // Well into the song, with lines enough above the current one to scroll back through (at on the players' clock)
+    player.set({ ...player.current()!, positionMs: 14_000, at: monotonic(), changedAt: monotonic() });
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    const shift = () => page.evaluate(() => {
+      const box = (globalThis as unknown as { document: { getElementById(id: string): { style: { transform: string } } } }).document.getElementById('lines');
+      return Number(/translate3d\(0(?:px)?, (-?[\d.]+)px/.exec(box.style.transform)?.[1] ?? NaN);
+    });
+    await page.waitForTimeout(300);
+    const playing = await shift();
+    await page.locator('#lines .line.current').hover();
+    await page.mouse.wheel(0, -400);
+    // Earlier lines come into view: the lines move down
+    await page.waitForFunction(playing => {
+      const box = (globalThis as unknown as { document: { getElementById(id: string): { style: { transform: string } } } }).document.getElementById('lines');
+      return Number(/translate3d\(0(?:px)?, (-?[\d.]+)px/.exec(box.style.transform)?.[1] ?? NaN) > playing + 100;
+    }, playing);
+    // Back after a while on its own (the line playing has moved on meanwhile, so only near where it was)
+    await page.waitForFunction(playing => {
+      const box = (globalThis as unknown as { document: { getElementById(id: string): { style: { transform: string } } } }).document.getElementById('lines');
+      return Number(/translate3d\(0(?:px)?, (-?[\d.]+)px/.exec(box.style.transform)?.[1] ?? NaN) < playing + 100;
+    }, playing, { timeout: 15_000 });
+    expect(Number.isFinite(await shift())).to.equal(true);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('says it is waiting for sleeved while it is gone, and follows it back', async () => {
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    const port = daemon.port!;
+    await daemon.close();
+    await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('message').textContent.includes('Waiting for sleeved'));
+    daemon = new SleeveDaemon(session, { port, socketPath: null, renderer: new StaticFiles(SOURCE_ROOT, path.join(dir, 'none.css')) });
+    await daemon.listen();
+    await page.waitForSelector('#lines .line.current', { timeout: 10_000 });
+    // Only what being gone itself caused: the socket refused while sleeved was down
+    expect(problems.filter(problem => !/WebSocket|ERR_CONNECTION_REFUSED|Failed to load resource/.test(problem))).to.deep.equal([]);
   });
 
   it('cuts from one song to the next with --song-fade 0', async () => {
