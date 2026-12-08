@@ -537,28 +537,30 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       parsed afresh: a refresh (`r`, `sleeve ctl refresh`) and a lookup's partial then final answer with the same best
       each rebuild the lines, fade them in from 0, snap the scroll and restart the word effects. Compare a content key
       (provider and id, synced, word source, line count); a browser case sending the same lyrics twice.
-      Done in 0.84.3: `sameLyrics` compares the lyrics in full, only when the object changes.
+      Done in 0.85.0: `sameLyrics` compares the lyrics in full, only when the object changes.
 - [x] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:20) The keydown handler (`main.ts:1307`)
       ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
       now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
-      for `+` and `-`. Done in 0.84.3 (`ignoredRepeat`).
+      for `+` and `-`. Done in 0.85.0 (`ignoredRepeat`).
 - [x] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:23) The page stores `{ key, image:
       null }` on a failed load (`main.ts:555`, the thumbnail's error handler at `:691`) and never asks again for that
       track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
       thumbnail and colors sent to backdrop stay missing until the song changes. Retry after a few seconds.
-      Done in 0.84.3: after 2, 10 and 30 s (`coverRetryDelay`), the background and the thumbnail alike.
+      Done in 0.85.0: after 2, 10 and 30 s (`coverRetryDelay`), the background and the thumbnail alike.
 - [x] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:24) `phase` (`view.ts:322`)
       grows from page load and goes to the shader as a float32 (`flow.ts:199`): past 2^19, about 6 days at speed 1, it
       steps by 0.0625 and the flow moves in jumps. Wrap it modulo 200π, seamless as every shader frequency is a
-      multiple of 0.01. Done in 0.84.3 (`FLOW_PHASE_PERIOD`).
-- [ ] **No liveness check on the page's WebSocket.** (p3) [robustness] (added 2026-12-05) A browser answers sleeved's
+      multiple of 0.01. Done in 0.85.0 (`FLOW_PHASE_PERIOD`).
+- [x] **No liveness check on the page's WebSocket.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:29) A browser answers sleeved's
       pings without telling the page, so a half-open connection (another machine, a dropped network, a suspend) never
       closes and the page plays on from its last playback instead of showing "Waiting for sleeved". A heartbeat
       message from sleeved, the page reconnecting after some seconds without one.
+      Done in 0.85.0 the other way round: the page sends `ping` every 10 s and gives up after 25 s of silence, so no
+      other client changes, and an older sleeved's refusal of `ping` counts as an answer.
 - [x] **One exception ends the frame loop.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:26) `render()` (`main.ts:1128`) asks for
       its next frame as its last statement, so anything that throws leaves the page frozen, and the shell's
       unresponsive watchdog never sees it. No trigger found. Schedule the next frame in a `finally` and log the error
-      once. Done in 0.84.3.
+      once. Done in 0.85.0.
 - [ ] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) `shell/main.ts:236` reads
       stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
       stdin ends after a first line was read, so a launch with stdin at /dev/null still works.

@@ -345,6 +345,8 @@ export interface RefreshCommand extends Command { type: 'refresh' }
 export interface CandidatesCommand extends Command { type: 'candidates' }
 // Sends the playback, lyrics and players messages again (and the line, to a subscriber)
 export interface StateCommand extends Command { type: 'state' }
+// Answered at once with nothing: a client that hears nothing back knows the connection is gone (since 0.85.0)
+export interface PingCommand extends Command { type: 'ping' }
 export interface SubscribeCommand extends Command { type: 'subscribe'; lines: boolean }
 // A page's sample of the playing track's cover (key: playback.track.key); the first for the track is kept and sent on
 export interface CoverColorsCommand extends Command { type: 'coverColors'; key: string; colors: CoverColors }
@@ -371,9 +373,9 @@ export function describeSync({ player, errorMs, roundTripMs, latencyMs }: SyncRe
 }
 
 export type ClientCommand = NudgeCommand | OffsetCommand | UnoffsetCommand | OffsetsCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand;
+  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand | PingCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync', 'ping'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found

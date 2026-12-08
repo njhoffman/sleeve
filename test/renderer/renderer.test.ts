@@ -4,6 +4,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { expect } from 'chai';
 import { mkdtemp, rm, utimes, writeFile, mkdir } from 'node:fs/promises';
 import { request } from 'node:http';
+import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
@@ -768,6 +769,52 @@ describe('renderer files', () => {
 });
 
 describe('renderer connection', () => {
+  it('gives up a connection that has gone quiet, and opens another', async function () {
+    this.timeout(8000);
+    const player = fakePlayer('mpd', { playback: { player: 'mpd', state: 'paused', track: { key: 'k', artist: 'A', title: 'T' }, positionMs: 4000, at: 0, rate: 1, changedAt: 0 } });
+    const session = new NowPlaying(new PlayerHub([player]), { lookup: async () => result() });
+    session.start();
+    await session.settled();
+    const daemon = new SleeveDaemon(session, { port: 0, socketPath: null });
+    await daemon.listen();
+    // Between page and sleeved, a link that can go silent both ways while staying open, as a half-gone connection does
+    let frozen = false;
+    const links: Socket[] = [];
+    const proxy = createServer(client => {
+      const upstream = connect(daemon.port!, '127.0.0.1');
+      links.push(client, upstream);
+      client.on('data', data => { if (!frozen) upstream.write(data); });
+      upstream.on('data', data => { if (!frozen) client.write(data); });
+      for (const [one, other] of [[client, upstream], [upstream, client]]) {
+        one.on('error', () => {});
+        one.on('close', () => other.destroy());
+      }
+    });
+    await new Promise<void>(resolve => proxy.listen(0, '127.0.0.1', resolve));
+    const connection = new Connection(`ws://127.0.0.1:${(proxy.address() as AddressInfo).port}/ws`, {}, { pingMs: 50, silentMs: 300 });
+    const changes: boolean[] = [];
+    connection.onConnected(connected => changes.push(connected));
+    try {
+      connection.start();
+      await until(() => connection.connected);
+      // Pinged and answered: quiet sleeved (nothing playing changes) keeps the connection
+      await new Promise(resolve => setTimeout(resolve, 600));
+      expect(changes).to.deep.equal([true]);
+      frozen = true;
+      await until(() => !connection.connected, 2000);
+      frozen = false;
+      await until(() => connection.connected, 3000);
+      expect(changes).to.deep.equal([true, false, true]);
+    } finally {
+      connection.close();
+      for (const link of links) link.destroy();
+      await new Promise(resolve => proxy.close(resolve));
+      await daemon.close();
+      session.close();
+    }
+  });
+
+
   it('mirrors the daemon, answers commands, and reconnects when it comes back', async () => {
     const player = fakePlayer('mpd', { playback: { player: 'mpd', state: 'paused', track: { key: 'k', artist: 'A', title: 'T' }, positionMs: 4000, at: 0, rate: 1, changedAt: 0 } });
     const session = new NowPlaying(new PlayerHub([player]), { lookup: async () => result() });

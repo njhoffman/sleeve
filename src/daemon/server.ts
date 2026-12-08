@@ -397,6 +397,8 @@ export class SleeveDaemon {
       case 'state':
         this.snapshot(client);
         return {};
+      case 'ping':
+        return {};
       case 'subscribe':
         client.lines = command.lines;
         client.lastLine = null;

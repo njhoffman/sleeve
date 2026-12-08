@@ -8,6 +8,15 @@ import { reconnectDelay } from './view.ts';
 
 type Unsent<T> = T extends unknown ? Omit<T, 'id'> : never;
 
+// How the page knows the connection still works: a browser answers sleeved's pings itself without telling the page, so a
+// connection half gone (sleeved's machine asleep, a network dropped) would never close. The page pings every pingMs,
+// and a connection that has said nothing at all for silentMs is given up and opened again. Any message counts, and so
+// does any reply: an older sleeved refusing ping as unknown still answers.
+export interface Liveness {
+  pingMs?: number;
+  silentMs?: number;
+}
+
 export class Connection {
   readonly mirror: SessionMirror;
   private url: string;
@@ -19,11 +28,17 @@ export class Connection {
   private waiting = new Map<number, (reply: ReplyMessage) => void>();
   private connectedListeners = new Listeners<boolean>();
   private upgradeListeners = new Listeners<string>();
+  private pingMs: number;
+  private silentMs: number;
+  private heardAt = 0;
+  private pinger: ReturnType<typeof setInterval> | null = null;
   connected = false;
 
-  constructor(url: string, clocks: MirrorClocks = {}) {
+  constructor(url: string, clocks: MirrorClocks = {}, { pingMs = 10_000, silentMs = 25_000 }: Liveness = {}) {
     this.url = url;
     this.mirror = new SessionMirror(clocks);
+    this.pingMs = pingMs;
+    this.silentMs = silentMs;
   }
 
   start(): void {
@@ -44,19 +59,43 @@ export class Connection {
   private open(): void {
     const socket = new WebSocket(this.url);
     this.socket = socket;
-    socket.addEventListener('message', event => this.receive(String(event.data)));
-    socket.addEventListener('close', () => {
+    socket.addEventListener('open', () => {
       if (this.socket !== socket) return;
-      this.socket = null;
-      for (const answer of this.waiting.values()) answer({ type: 'reply', ok: false, error: 'sleeved went away' });
-      this.waiting.clear();
-      if (this.connected) {
-        this.connected = false;
-        this.connectedListeners.emit(false);
-      }
-      if (this.stopped) return;
-      this.timer = setTimeout(() => this.open(), reconnectDelay(this.attempt++));
+      this.heardAt = Date.now();
+      this.pinger = setInterval(() => this.check(socket), this.pingMs);
     });
+    socket.addEventListener('message', event => {
+      if (this.socket !== socket) return;
+      this.heardAt = Date.now();
+      this.receive(String(event.data));
+    });
+    socket.addEventListener('close', () => this.lost(socket));
+  }
+
+  private check(socket: WebSocket): void {
+    if (this.socket !== socket) return;
+    if (Date.now() - this.heardAt > this.silentMs) {
+      // Given up at once: a close handshake with a peer that is gone waits on it
+      this.lost(socket);
+      socket.close();
+      return;
+    }
+    void this.send({ type: 'ping' });
+  }
+
+  private lost(socket: WebSocket): void {
+    if (this.socket !== socket) return;
+    this.socket = null;
+    if (this.pinger) clearInterval(this.pinger);
+    this.pinger = null;
+    for (const answer of this.waiting.values()) answer({ type: 'reply', ok: false, error: 'sleeved went away' });
+    this.waiting.clear();
+    if (this.connected) {
+      this.connected = false;
+      this.connectedListeners.emit(false);
+    }
+    if (this.stopped) return;
+    this.timer = setTimeout(() => this.open(), reconnectDelay(this.attempt++));
   }
 
   private receive(text: string): void {
@@ -96,6 +135,8 @@ export class Connection {
   close(): void {
     this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
+    if (this.pinger) clearInterval(this.pinger);
+    this.pinger = null;
     this.socket?.close();
   }
 }

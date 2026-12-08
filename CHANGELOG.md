@@ -6,6 +6,10 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The `ping` command: answered at once with nothing, for a client to check that its connection still works.
+
 ### Fixed
 
 - The page keeps the lines shown when the same lyrics come again (`r`, `sleeve ctl refresh`, or a lookup's first and
@@ -18,6 +22,8 @@ All notable changes to sleeve are recorded here. The format follows
   song changed.
 - The flow background no longer moves in jumps on a page left open for days.
 - An error while drawing one frame no longer freezes the page: it is logged once and the page goes on.
+- A page whose connection to sleeved is half gone (sleeved's machine asleep, a network dropped) notices within about
+  half a minute, shows "Waiting for sleeved" and connects again; it used to play on from the last playback it heard.
 
 ## [0.84.2] - 2026-12-08
 
