@@ -480,6 +480,16 @@ Print the shell completion script for zsh or bash (just install\-docs puts both 
 .TP
 .I shell
 zsh or bash
+.SH EXIT STATUS
+.TP
+.B 0
+done: lyrics found, the command carried out, something playing
+.TP
+.B 1
+not found or not done: no lyrics that fit (sleeve lyrics), nothing playing (sleeve now \-\-once), sleeved refusing a command (sleeve ctl), or an unknown command or option
+.TP
+.B 2
+a usage error sleeve itself finds (a missing or bad argument), sleeved not running (sleeve ctl), or the shell not installed or blocked (sleeve shell)
 .SH FILES
 .TP
 .I $XDG_CONFIG_HOME/sleeve/style.css
@@ -506,5 +516,14 @@ the Musixmatch API key
 .TP
 .B XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_RUNTIME_DIR
 where the files above are (~/.config, ~/.local/share, and the runtime directory)
+.TP
+.B XDG_STATE_HOME
+where musicman's paths.json is read from (~/.local/state/musicman/paths.json): the library and MPD
+.TP
+.B NO_COLOR
+set and not empty: no color in a terminal, the layout kept
+.TP
+.B FORCE_COLOR
+color and layout even down a pipe, 1, 2 or 3 for 16, 256 or 16 million colors (0 or false: as NO_COLOR)
 .SH SEE ALSO
 The README and docs/ in sleeve's checkout, and https://github.com/njhoffman/sleeve

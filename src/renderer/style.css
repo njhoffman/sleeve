@@ -42,6 +42,11 @@
                    or bottom-right; the lyrics keep clear of it, but for center (keep them apart with the areas). A strip
                    lies along the top edge for a top position, else along the bottom
   --lyrics-align:  left (default), center or right
+  --lyrics-words:  how the words of the current line show as they are sung: fill (default, a sweep through each word),
+                   word, pop, underline or none
+  --lyrics-word-ease: how that sweep moves through a word: linear (default), ease-out, ease-in-out or steps
+  --lyrics-word-effects: none (default), or any of pulse, ripple, wave, swell, spotlight, bounce, rise and trail, spaces or
+                   commas between
   --lyrics-area:   where the lyrics go inside the window, WxH+X+Y in pixels or percent of the window, e.g. 33%x100%+0+0
                    (the left third), or none for no lyrics at all; unset: the whole window. Text wraps and sizes to it.
   --now-area:      the area the panel stands in, --now-position placing it inside; unset: the whole window

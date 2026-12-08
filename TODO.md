@@ -278,10 +278,10 @@ build items that depend on it, listed in the later projects.
 - [x] **NetEase scores in its provider.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:03) `netease.ts:71` calls `scoreCandidate` and
       `THRESHOLD` to keep its two best songs, against AGENTS.md's rule that providers return unscored candidates, and
       it is why NetEase's answer depends on the query's length. Move the pre-filter into `match.ts` as a helper, or
-      name the exception in AGENTS.md.
+      name the exception in AGENTS.md. Done in 0.84.0: `likeliestTracks` in match.ts, named in AGENTS.md; the answer's
+      dependence on the length asked is the cache's to keep apart (above).
 
-## 4. Tag writing Done in 0.84.0: `likeliestTracks` in
-      match.ts, named in AGENTS.md; the answer's dependence on the length asked is the cache's to keep apart (above).
+## 4. Tag writing
 - [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] (done 2026-11-02 19:04) `sleeve tag DIR [--missing-only] [--dry-run]` over the
       library (7338 mp3 files in `~/Music`). Decide USLT with LRC text (widely read) versus SYLT (proper
       but poorly supported), rate-limit provider calls, and never overwrite user lyrics without a flag.
@@ -368,10 +368,11 @@ build items that depend on it, listed in the later projects.
       path (`tagger.ts:410`) but `pruneRetries` compares them with `path.resolve(root)`, so under a symlinked library
       root nothing is pruned; fallbacks store `path.resolve(file)` (`tagger.ts:480`), so `--recheck-fallbacks` through
       another path to the file finds none. Use real paths for both stores and the roots; a test with a symlinked root.
+      Done in 0.84.1; fallbacks stored under the old form are still read.
 
 ## 8. Renderer and backdrop integration
 
-Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work). Done in 0.84.1; fallbacks stored under the old form are still read.
+Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
 - [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] (done 2026-12-04 20:38) `updateArt` (`src/renderer/main.ts`)
       captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
       display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first
@@ -920,10 +921,16 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       `artUrl` (line 108) and says `state` resends playback, lyrics and players where `snapshot()` sends `display` and
       `cover` too (line 154); the `WirePlayback` comment in `messages.ts` still says daemon and clients share one
       machine. Done in 0.84.2.
-- [ ] **Manpage: exit status and environment.** (p3) [docs] (added 2026-12-05) The generated manpage has no EXIT
+- [x] **Manpage: exit status and environment.** (p3) [docs] (added 2026-12-05) (done 2026-12-08 16:12) The generated manpage has no EXIT
       STATUS section (lyrics 0/1/2, ctl 0/1/2 with display refusals 1, `now --once` 1 when nothing plays, shell 2 on
       bad options), and ENVIRONMENT leaves out `NO_COLOR`, `FORCE_COLOR` and `XDG_STATE_HOME` (`src/cli/docs.ts:135`).
       style.css's header list of what user.css can set lacks `--lyrics-word-ease`.
+      Done in 0.84.2, with `--lyrics-words` and `--lyrics-word-effects`, missing from that list too.
+- [ ] **Usage errors exit 1 or 2 by who finds them.** (p3) [cleanup] (added 2026-12-08) An unknown command or option
+      (commander's own errors) exits 1, a bad or missing argument sleeve finds exits 2 (`main` in `src/cli/index.ts`),
+      and the README says usage errors exit 2. A test asserts the 1 (`test/cli/lyrics.test.ts`, "reports bad usage").
+      Exiting 2 for both is the convention, but changes what scripts see for a mistyped option: decide, then make the
+      manpage's EXIT STATUS and the README say one thing.
 
 ## Completed
 

@@ -142,7 +142,15 @@ const FILES = [
 const ENVIRONMENT = [
   ['MPD_HOST, MPD_PORT', 'where MPD is, when --mpd is not given (before musicman\'s paths.json)'],
   ['MUSIXMATCH_API_KEY', 'the Musixmatch API key'],
-  ['XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_RUNTIME_DIR', 'where the files above are (~/.config, ~/.local/share, and the runtime directory)']
+  ['XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_RUNTIME_DIR', 'where the files above are (~/.config, ~/.local/share, and the runtime directory)'],
+  ['XDG_STATE_HOME', 'where musicman\'s paths.json is read from (~/.local/state/musicman/paths.json): the library and MPD'],
+  ['NO_COLOR', 'set and not empty: no color in a terminal, the layout kept'],
+  ['FORCE_COLOR', 'color and layout even down a pipe, 1, 2 or 3 for 16, 256 or 16 million colors (0 or false: as NO_COLOR)']
+];
+const EXIT_STATUS = [
+  ['0', 'done: lyrics found, the command carried out, something playing'],
+  ['1', 'not found or not done: no lyrics that fit (sleeve lyrics), nothing playing (sleeve now --once), sleeved refusing a command (sleeve ctl), or an unknown command or option'],
+  ['2', 'a usage error sleeve itself finds (a missing or bad argument), sleeved not running (sleeve ctl), or the shell not installed or blocked (sleeve shell)']
 ];
 
 export function manPage(program: Command): string {
@@ -180,6 +188,8 @@ export function manPage(program: Command): string {
     ...option(HELP),
     '.SH COMMANDS',
     ...allCommands(commands).flatMap(section),
+    '.SH EXIT STATUS',
+    ...EXIT_STATUS.flatMap(([code, text]) => ['.TP', `.B ${code}`, roff(text)]),
     '.SH FILES',
     ...FILES.flatMap(([file, text]) => ['.TP', `.I ${roff(file)}`, roff(text)]),
     '.SH ENVIRONMENT',
