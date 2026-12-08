@@ -285,7 +285,8 @@ export class SleeveDaemon {
     for (const client of subscribers) this.sendLine(client, false, now);
     const state = this.session.current();
     const playback = state.playback;
-    if (!playback || playback.state !== 'playing' || playback.rate <= 0 || state.loading) return;
+    // On while a lookup runs too: a new track's clears the lines, and a refresh, pick or report keeps showing its own
+    if (!playback || playback.state !== 'playing' || playback.rate <= 0) return;
     const position = this.session.position(now);
     const next = nextLineTime(state.result, position);
     if (next === null) return;

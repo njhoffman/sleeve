@@ -862,11 +862,11 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       settings (backdrop's presets) go with the restart. Parse once per request in a try (400), and catch the async
       handler (500); tests for both. Done in 0.83.3: `requestUrl` (static.ts) parses every target, 400 for none,
       and the request and upgrade handlers catch what else they run into (500, or the connection ended), logged.
-- [ ] **`sleeve line` subscribers stop while a lookup runs.** (p2) [bug] (added 2026-12-05) `scheduleLines`
+- [x] **`sleeve line` subscribers stop while a lookup runs.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:47) `scheduleLines`
       (`server.ts:288`) sets no timer while `state.loading`, yet lyrics are shown while loading: partial answers while
       word or slower providers answer (up to 10 s, more with LRCLIB's retries), and `pick`, `refresh` and reports,
       which reload with the old result shown. `sleeve line` and polybar hold one line until the lookup ends. Drop
-      `state.loading` from the condition; a test.
+      `state.loading` from the condition; a test. Done in 0.83.4.
 - [ ] **A dropped MPD connection goes unnoticed.** (p2) [robustness] (added 2026-12-05) `MpdConnection.open`
       (`src/players/mpd.ts:58`) sets no keepalive and no timeout: with a remote MPD a dead link (host off, VPN or
       Wi-Fi change) leaves `idle` waiting forever and the clock running through the track; a connect to an unreachable

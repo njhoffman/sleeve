@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.4] - 2026-12-08
+
+### Fixed
+
+- `sleeve line` (and a status bar on it) goes on to the next lines while lyrics are looked up again with the old ones
+  shown: on a refresh, a pick, a report, or while slower providers are still answering. It stayed on one line until
+  the lookup ended.
+
 ## [0.83.3] - 2026-12-08
 
 ### Fixed

@@ -43,6 +43,8 @@ describe('originAllowed', () => {
 describe('sleeved', () => {
   let dir: string, prefs: TrackPrefs, player: FakePlayer, session: NowPlaying, daemon: SleeveDaemon;
   let answer: LyricsResult, problems: Array<{ player: string; problem: string }>;
+  // What a lookup waits for before it answers: a case holds it open to see sleeved while one runs
+  let lookupHeld: Promise<void> = Promise.resolve();
   const sockets: Socket[] = [];
   const closers: Array<() => void> = [];
 
@@ -63,6 +65,7 @@ describe('sleeved', () => {
     session = new NowPlaying(hub, {
       prefs,
       lookup: async (query: TrackQuery, options = {}) => {
+        await lookupHeld;
         const pick = prefs.get(query)?.pick;
         if (pick) return { ...answer, best: { ...candidate('netease', '9', [0]), ...pick }, pinned: true };
         return options.all ? { ...answer, rejected: [candidate('netease', '9', [0], 0.3)] } : answer;
@@ -96,6 +99,7 @@ describe('sleeved', () => {
     prefs = new TrackPrefs(':memory:');
     answer = { best: candidate('lrclib', '1', [1000, 2000]), candidates: [candidate('lrclib', '1', [1000, 2000])], rejected: [], errors: [], pinned: false, offsetMs: 0 };
     problems = [];
+    lookupHeld = Promise.resolve();
   });
   afterEach(async () => {
     for (const close of closers.splice(0)) close();
@@ -367,6 +371,30 @@ describe('sleeved', () => {
     client.send({ type: 'offset', ms: 0, id: 4 });
     await until(() => client.messages.some(message => message.type === 'reply' && message.id === 4));
     expect(client.messages.some(message => message.type === 'line')).to.equal(false);
+  });
+
+  it('goes on sending lines while a lookup runs with the lyrics shown, as a refresh does', async () => {
+    answer = { ...answer, best: candidate('lrclib', '1', [40, 80, 120]) };
+    await start();
+    player.set(playing(0, { state: 'paused' }));
+    await session.settled();
+    const client = await unixClient();
+    client.send({ type: 'subscribe', lines: true, id: 1 });
+    await until(() => client.messages.some(message => message.type === 'reply' && message.id === 1));
+    let release = () => {};
+    lookupHeld = new Promise(resolve => { release = resolve; });
+    try {
+      client.send({ type: 'refresh', id: 2 });
+      await until(() => session.current().loading);
+      expect(session.current().result?.best?.id).to.equal('1');
+      player.set(playing(0));
+      const seen = () => (client.messages.filter(message => message.type === 'line') as LineMessage[]).map(message => message.line.index);
+      await until(() => seen().includes(2), 1000);
+      expect(session.current().loading).to.equal(true);
+    } finally {
+      release();
+    }
+    await session.settled();
   });
 
   it('sends the last line when it comes due between working out the line and the next one', async () => {
