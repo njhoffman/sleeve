@@ -75,6 +75,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   // What the lookup answers; a test may change it and refresh the session
   let answer: LyricsResult;
   let daemon: SleeveDaemon;
+  // How sleeved fetches a cover by its URL (a track with artUrl); not found unless a test says otherwise
+  let coverFetch: typeof fetch;
   let base: string;
   // Every page a test opened, closed before sleeved is, so none is left reconnecting into the next test
   let pages: Page[];
@@ -110,10 +112,11 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     session = new NowPlaying(hub, { lookup: async () => answer });
     session.start();
     const cover = png(64, 64, [40, 120, 200]);
+    coverFetch = async () => new Response(null, { status: 404 });
     daemon = new SleeveDaemon(session, {
       port: 0, socketPath: null,
       renderer: new StaticFiles(SOURCE_ROOT, path.join(dir, 'none.css')),
-      art: new CoverArt({ tags: { read: async () => ({ lyrics: [] }), picture: async () => ({ format: 'image/png', data: cover }) } })
+      art: new CoverArt({ fetch: (...args) => coverFetch(...args), tags: { read: async () => ({ lyrics: [] }), picture: async () => ({ format: 'image/png', data: cover }) } })
     });
     await daemon.listen();
     base = `http://127.0.0.1:${daemon.port}`;
@@ -361,6 +364,23 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(refreshes).to.equal(1);
     expect(session.current().result?.offsetMs).to.equal(300);
     expect(problems).to.deep.equal([]);
+  });
+
+  it('asks again for a cover that failed to load, and shows it in the panel and behind the lyrics', async () => {
+    // Spotify's CDN failing once (sleeved keeps no such failure), then answering
+    let asked = 0;
+    const cover = png(64, 64, [200, 60, 40]);
+    coverFetch = async () => ++asked <= 1 ? new Response('busy', { status: 503 }) : new Response(cover, { headers: { 'Content-Type': 'image/png' } });
+    const now = Date.now();
+    player.set({ ...player.current()!, at: now, changedAt: now, track: { key: 'spotify:track:1', artist: 'Artist', title: 'Title', artUrl: 'https://i.scdn.co/image/1', durationMs: 60_000 } });
+    const { page, problems } = await open('?now=full');
+    await page.waitForSelector('#lines .line.current');
+    // Both the background's load and the thumbnail's fail at first, and both come back on their own
+    await page.waitForSelector('#now-art:not([hidden])', { timeout: 8000 });
+    await classes(page, ['art'], problems);
+    // Asked again (the background's and the thumbnail's tries may share sleeved's one download)
+    expect(asked).to.be.within(2, 3);
+    expect(problems.filter(problem => !/404|Failed to load resource/.test(problem))).to.deep.equal([]);
   });
 
   it('cuts from one song to the next with --song-fade 0', async () => {

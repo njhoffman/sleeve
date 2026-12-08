@@ -542,10 +542,11 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
       now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
       for `+` and `-`. Done in 0.84.3 (`ignoredRepeat`).
-- [ ] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) The page stores `{ key, image:
+- [x] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:23) The page stores `{ key, image:
       null }` on a failed load (`main.ts:555`, the thumbnail's error handler at `:691`) and never asks again for that
       track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
       thumbnail and colors sent to backdrop stay missing until the song changes. Retry after a few seconds.
+      Done in 0.84.3: after 2, 10 and 30 s (`coverRetryDelay`), the background and the thumbnail alike.
 - [ ] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) `phase` (`view.ts:322`)
       grows from page load and goes to the shader as a float32 (`flow.ts:199`): past 2^19, about 6 days at speed 1, it
       steps by 0.0625 and the flow moves in jumps. Wrap it modulo 200π, seamless as every shader frequency is a

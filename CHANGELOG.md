@@ -13,6 +13,9 @@ All notable changes to sleeve are recorded here. The format follows
   effects restarted.
 - A key held down on the page acts once: Space no longer taps again and again, and a long press of `x`, `t` or `w`
   no longer files the report twice. `+` and `-` still go on nudging while held.
+- A cover that failed to load (Spotify's server busy, the network down for a moment) is asked for again after 2, 10
+  and 30 seconds: the background, the panel's thumbnail and the colors sent to backdrop used to stay missing until the
+  song changed.
 
 ## [0.84.2] - 2026-12-08
 

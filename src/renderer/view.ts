@@ -508,6 +508,14 @@ export function ignoredRepeat(key: string, repeat: boolean): boolean {
   return repeat && !['+', '=', '-', '_'].includes(key);
 }
 
+// How long the page waits before asking for a cover again after a failed load (sleeved keeps no failure that may pass:
+// the network, a timeout, the CDN's 5xx), by the tries so far; null once it has tried enough. A track with no cover at all
+// fails each time, which sleeved answers from memory.
+const COVER_RETRY_MS = [2_000, 10_000, 30_000];
+export function coverRetryDelay(tries: number): number | null {
+  return COVER_RETRY_MS[tries] ?? null;
+}
+
 export function wheel(back: ScrollBack, deltaY: number, deltaMode: number, now: number, min: number, max: number): ScrollBack {
   const px = deltaMode === 1 ? deltaY * WHEEL_LINE_PX : deltaY;
   const start = now < back.until ? back.offset : 0;

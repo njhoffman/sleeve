@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -546,8 +546,9 @@ function reportColors(key: string, image: HTMLImageElement): void {
   void connection.send({ type: 'coverColors', key, colors: { background, main, darkVibrant: darkVibrant(pixels) } });
 }
 
-// Only the newest load counts: one asked for before it (an earlier track) ends unseen
-function loadCover(key: string): void {
+// Only the newest load counts: one asked for before it (an earlier track) ends unseen. A failed one is asked for again
+// a few times while the track plays (coverRetryDelay), and shown on the layers that wanted it once it loads.
+function loadCover(key: string, tries = 0): void {
   if (coverLoad?.key === key) return;
   const image = new Image();
   const load = { key, image };
@@ -557,11 +558,18 @@ function loadCover(key: string): void {
     coverLoad = null;
     cover = { key, image: loaded };
     coverCheck = true;
-    if (loaded) reportColors(key, loaded);
+    if (loaded) {
+      // Layers that settled on this track without a cover take it now
+      for (const layer of [windowArt, lyricsArt]) if (layer.key === key) layer.key = null;
+      reportColors(key, loaded);
+      return;
+    }
+    const delay = coverRetryDelay(tries);
+    if (delay !== null) setTimeout(() => { if (coverTrack === key && cover?.key === key && !cover.image) loadCover(key, tries + 1); }, delay);
   };
   image.onload = () => done(image);
   image.onerror = () => done(null);
-  image.src = `/art/current?key=${encodeURIComponent(key)}`;
+  image.src = `/art/current?key=${encodeURIComponent(key)}${tries ? `&try=${tries}` : ''}`;
 }
 
 // The now-playing panel and the lyrics' alignment, read as often as the flow's settings
@@ -688,15 +696,28 @@ function panelLine(line: HTMLElement, text: string): void {
   line.replaceChildren(span);
 }
 
+let thumbnailTries = 0;
 function updateThumbnail(key: string | null): void {
   if (key === thumbnailKey) return;
   thumbnailKey = key;
+  thumbnailTries = 0;
   nowArt.hidden = true;
   nowArt.removeAttribute('src');
   if (key) nowArt.src = `/art/current?key=${encodeURIComponent(key)}`;
 }
 nowArt.addEventListener('load', () => { nowArt.hidden = false; });
-nowArt.addEventListener('error', () => { nowArt.hidden = true; });
+// Asked for again as the cover behind is (loadCover), while the same track plays
+nowArt.addEventListener('error', () => {
+  nowArt.hidden = true;
+  const key = thumbnailKey;
+  const delay = key ? coverRetryDelay(thumbnailTries) : null;
+  if (delay === null) return;
+  setTimeout(() => {
+    if (thumbnailKey !== key || !key) return;
+    thumbnailTries++;
+    nowArt.src = `/art/current?key=${encodeURIComponent(key)}&try=${thumbnailTries}`;
+  }, delay);
+});
 
 function updateProgress(state: NowState, now: number): void {
   const position = connection.mirror.position(now);
