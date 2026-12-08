@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.3] - 2026-12-08
+
+### Fixed
+
+- sleeved no longer stops on a request whose target is not a URL (`GET //[/`, from any local user, or the network with
+  `--host`): it answers 400. Anything else a request or WebSocket upgrade runs into answers 500 or ends that
+  connection, logged, instead of ending sleeved.
+
 ## [0.83.2] - 2026-12-05
 
 ### Changed

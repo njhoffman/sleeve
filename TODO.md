@@ -855,12 +855,13 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 
 From the review of 2026-12-05: sleeved, the players it follows and the commands that talk to it.
 
-- [ ] **A malformed request target crashes sleeved.** (p1) [security] (added 2026-12-05) `new URL(request.url, ...)`
-      runs unguarded in the upgrade handler (`server.ts:487`, before the Host check), `serveCoverColors` (`:453`),
+- [x] **A malformed request target crashes sleeved.** (p1) [security] (added 2026-12-05) (done 2026-12-08 15:44)
+      `new URL(request.url, ...)` runs unguarded in the upgrade handler (`server.ts:487`, before the Host check), `serveCoverColors` (`:453`),
       `static.ts:100` and `art.ts:70`; Node's parser accepts targets like `//[/` that `new URL` throws on. `GET //[/`
       to a scratch daemon killed it (exit 1): any local user, or the LAN with `--host`, can, and every page's display
       settings (backdrop's presets) go with the restart. Parse once per request in a try (400), and catch the async
-      handler (500); tests for both.
+      handler (500); tests for both. Done in 0.83.3: `requestUrl` (static.ts) parses every target, 400 for none,
+      and the request and upgrade handlers catch what else they run into (500, or the connection ended), logged.
 - [ ] **`sleeve line` subscribers stop while a lookup runs.** (p2) [bug] (added 2026-12-05) `scheduleLines`
       (`server.ts:288`) sets no timer while `state.loading`, yet lyrics are shown while loading: partial answers while
       word or slower providers answer (up to 10 s, more with LRCLIB's retries), and `pick`, `refresh` and reports,

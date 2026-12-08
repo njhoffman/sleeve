@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { musicMetadataReader } from '../core/tags/musicMetadata.ts';
 import type { Picture, TagReader } from '../core/tags/reader.ts';
 import type { Playback, PlayingTrack } from '../players/types.ts';
+import { requestUrl } from './static.ts';
 
 // The cover of the track playing, for the renderer's background: GET /art/current?key=<the track's key>. Only the
 // track playing now is served (the key must be its key), so the page can ask for nothing else, and from sleeved's
@@ -67,8 +68,8 @@ export class CoverArt {
 
   // Answers GET /art/current for playback (the session's now); false for any other request
   async serve(request: IncomingMessage, response: ServerResponse, playback: Playback | null): Promise<boolean> {
-    const url = new URL(request.url ?? '/', 'http://localhost');
-    if (url.pathname !== ART_PATH || (request.method !== 'GET' && request.method !== 'HEAD')) return false;
+    const url = requestUrl(request);
+    if (!url || url.pathname !== ART_PATH || (request.method !== 'GET' && request.method !== 'HEAD')) return false;
     const track = playback?.track;
     if (!track || url.searchParams.get('key') !== track.key) {
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end('not the track playing\n');

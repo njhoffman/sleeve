@@ -4,6 +4,16 @@ import { stripTypeScriptTypes } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 
+// A request's target as a URL, or null when it is none: Node's parser lets through targets such as //[/ that URL
+// throws on, and one unguarded parse took sleeved down (every handler reads the target through this)
+export function requestUrl(request: IncomingMessage): URL | null {
+  try {
+    return new URL(request.url ?? '/', 'http://localhost');
+  } catch {
+    return null;
+  }
+}
+
 // The renderer, served by sleeved from the sources as they are: `/` is src/renderer/index.html, and `/src/...`
 // the browser-safe sources it imports. TypeScript is turned into JavaScript on request with Node's own type
 // stripping (the same erasable-only TypeScript Node runs, so no build step), cached until the file changes.
@@ -97,7 +107,8 @@ export class StaticFiles {
   // Answers the request; false when it names nothing served, so the caller answers it
   async serve(request: IncomingMessage, response: ServerResponse): Promise<boolean> {
     if (request.method !== 'GET' && request.method !== 'HEAD') return false;
-    const urlPath = new URL(request.url ?? '/', 'http://localhost').pathname;
+    const urlPath = requestUrl(request)?.pathname;
+    if (urlPath === undefined) return false;
     const user = urlPath === USER_CSS_PATH;
     const file = user ? this.userCss : sourceFor(urlPath, this.root);
     if (!file) return false;

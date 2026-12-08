@@ -19,7 +19,7 @@ import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from '.
 // The cover colors a page sampled (serveCoverColors), beside the cover itself at /art/current
 const COVER_COLORS_PATH = '/art/colors';
 import { CoverArt } from './art.ts';
-import { StaticFiles } from './static.ts';
+import { requestUrl, StaticFiles } from './static.ts';
 import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions } from './websocket.ts';
 
 // sleeved: one NowPlaying session served to any number of clients, over a WebSocket on localhost (browsers,
@@ -450,8 +450,8 @@ export class SleeveDaemon {
   // GET /art/colors?key=<playback.track.key>: the cover colors a page sampled for the track playing, as JSON; 404 for
   // another track, or before a page has sent them
   private serveCoverColors(request: IncomingMessage, response: ServerResponse): boolean {
-    const url = new URL(request.url ?? '/', 'http://localhost');
-    if (url.pathname !== COVER_COLORS_PATH || (request.method !== 'GET' && request.method !== 'HEAD')) return false;
+    const url = requestUrl(request);
+    if (!url || url.pathname !== COVER_COLORS_PATH || (request.method !== 'GET' && request.method !== 'HEAD')) return false;
     const key = this.session.current().playback?.track?.key;
     if (!key || url.searchParams.get('key') !== key) {
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end('not the track playing\n');
@@ -472,19 +472,32 @@ export class SleeveDaemon {
   private async listenWebSocket(): Promise<void> {
     const files = this.options.renderer === null ? null : this.options.renderer ?? new StaticFiles();
     const art = files ? this.options.art ?? new CoverArt() : null;
-    const server = createHttpServer(async (request, response) => {
+    const answer = async (request: IncomingMessage, response: ServerResponse) => {
       if (!hostAllowed(request.headers.host, this.options.host)) {
         response.writeHead(421, { 'Content-Type': 'text/plain' }).end('sleeved answers to localhost and IP addresses only\n');
+        return;
+      }
+      if (!requestUrl(request)) {
+        response.writeHead(400, { 'Content-Type': 'text/plain' }).end('not a request target sleeved can read\n');
         return;
       }
       if (files && await files.serve(request, response)) return;
       if (art && await art.serve(request, response, this.session.current().playback)) return;
       if (files && this.serveCoverColors(request, response)) return;
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end(`sleeved ${pkg.version}: the renderer is at /, the WebSocket at ${WEBSOCKET_PATH}\n`);
+    };
+    // Whatever a request runs into ends with it: thrown from this async handler it would be an unhandled rejection,
+    // which ends sleeved
+    const server = createHttpServer((request, response) => {
+      answer(request, response).catch((error: unknown) => {
+        this.log(`failed to answer ${request.method} ${request.url}: ${error instanceof Error ? error.message : String(error)}`);
+        if (!response.headersSent) response.writeHead(500, { 'Content-Type': 'text/plain' }).end('sleeved failed to answer\n');
+        else response.destroy();
+      });
     });
-    server.on('upgrade', (request: IncomingMessage, socket: Socket, head: Buffer) => {
-      socket.on('error', () => socket.destroy());
-      const url = new URL(request.url ?? '/', 'http://localhost');
+    const accept = (request: IncomingMessage, socket: Socket, head: Buffer) => {
+      const url = requestUrl(request);
+      if (!url) return refuseUpgrade(socket, 400, 'Bad Request');
       if (url.pathname !== WEBSOCKET_PATH) return refuseUpgrade(socket, 404, 'Not Found');
       if (!hostAllowed(request.headers.host, this.options.host)) return refuseUpgrade(socket, 421, 'Misdirected Request');
       const problem = handshakeProblem(request);
@@ -500,6 +513,16 @@ export class SleeveDaemon {
       const client = this.add(`WebSocket${origin ? ` from ${origin}` : ''}`, text => connection.send(text), () => connection.close(CLOSE.goingAway, 'sleeved stopping'));
       connection.onMessage(text => void this.receive(client, text));
       connection.onClose(() => this.remove(client));
+    };
+    // As for requests: a throw from an event listener would end sleeved, so it ends the connection instead
+    server.on('upgrade', (request: IncomingMessage, socket: Socket, head: Buffer) => {
+      socket.on('error', () => socket.destroy());
+      try {
+        accept(request, socket, head);
+      } catch (error) {
+        this.log(`failed to upgrade ${request.url}: ${error instanceof Error ? error.message : String(error)}`);
+        socket.destroy();
+      }
     });
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);

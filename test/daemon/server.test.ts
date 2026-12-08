@@ -10,6 +10,7 @@ import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../../src/core/types.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';
 import { hostAllowed, originAllowed, SleeveDaemon, untrustedDirectory } from '../../src/daemon/server.ts';
+import { requestUrl, type StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
@@ -212,6 +213,50 @@ describe('sleeved', () => {
     expect(await status(`localhost:${daemon.port}`)).to.deep.include({ code: 404 });
     const refused = await rawClient(daemon.port!, { headers: { Host: 'evil.example' } }).catch(error => error);
     expect(String(refused.response ?? refused.message)).to.match(/421/);
+  });
+
+  // What sleeved answers to bytes sent as they are, on a connection of its own (fetch would refuse such targets)
+  const raw = (port: number, text: string) => new Promise<string>((resolve, reject) => {
+    const socket = connect(port, '127.0.0.1');
+    let answer = '';
+    const timer = setTimeout(() => { socket.destroy(); reject(new Error(`no answer to ${JSON.stringify(text)}`)); }, 3000);
+    socket.on('data', chunk => { answer += chunk; });
+    socket.on('error', reject);
+    socket.on('close', () => { clearTimeout(timer); resolve(answer); });
+    socket.end(text);
+  });
+
+  it('reads a request target that is no URL as none', () => {
+    const target = (url: string) => requestUrl({ url } as Parameters<typeof requestUrl>[0]);
+    expect(target('/art/current?key=a')?.pathname).to.equal('/art/current');
+    expect(target('//[/')).to.equal(null);
+    expect(target('http://[bad/')).to.equal(null);
+  });
+
+  it('answers a request target that is no URL with 400, and goes on answering', async () => {
+    const logged: string[] = [];
+    await start({ log: text => logged.push(text) });
+    const upgrade = 'Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n';
+    for (const target of ['//[/', 'http://[bad/']) {
+      expect(await raw(daemon.port!, `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n`), target).to.match(/^HTTP\/1\.1 400 /);
+      expect(await raw(daemon.port!, `GET ${target} HTTP/1.1\r\nHost: 127.0.0.1\r\n${upgrade}\r\n`), `${target}, upgrading`).to.match(/^HTTP\/1\.1 400 /);
+    }
+    // Still up: the page, and a WebSocket
+    expect((await fetch(`http://127.0.0.1:${daemon.port}/`)).status).to.equal(200);
+    const client = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`);
+    await until(() => client.messages.some(message => message.type === 'hello'));
+    client.close();
+    expect(logged.filter(line => /failed/.test(line))).to.deep.equal([]);
+  });
+
+  it('answers 500 when serving a request throws, and goes on answering', async () => {
+    const logged: string[] = [];
+    let calls = 0;
+    const renderer = { serve: async () => { calls++; if (calls === 1) throw new Error('disk gone'); return false; } } as unknown as StaticFiles;
+    await start({ renderer, log: text => logged.push(text) });
+    expect((await fetch(`http://127.0.0.1:${daemon.port}/`)).status).to.equal(500);
+    expect(logged.some(line => line.includes('failed to answer GET /: disk gone')), logged.join('\n')).to.equal(true);
+    expect((await fetch(`http://127.0.0.1:${daemon.port}/nothing`)).status).to.equal(404);
   });
 
   it('keeps the first page\'s cover colors for the track playing, hands them on, and drops them on the next track', async () => {
