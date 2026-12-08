@@ -16,6 +16,26 @@ describe('SleeveDatabase', () => {
 
   const query = { artist: 'Radiohead', title: 'Airbag', durationMs: 284_000 };
 
+  it('holds the write lock for a whole transaction, so another process writing between its read and write waits', () => {
+    const file = path.join(dir, 'sleeve.db');
+    const database = new SleeveDatabase(file);
+    database.db.exec('CREATE TABLE counts (n INTEGER)');
+    // Another process, asking once instead of waiting
+    const other = new DatabaseSync(file);
+    other.exec('PRAGMA busy_timeout = 0');
+    let otherWrote = true;
+    database.transaction(() => {
+      const before = (database.db.prepare('SELECT count(*) AS n FROM counts').get() as { n: number }).n;
+      try { other.exec('INSERT INTO counts VALUES (1)'); } catch { otherWrote = false; }
+      // Deferred, this write would fail (SQLITE_BUSY_SNAPSHOT: the read's snapshot is stale), which no wait cures
+      database.db.prepare('INSERT INTO counts VALUES (?)').run(before + 10);
+    });
+    expect(otherWrote).to.equal(false);
+    expect(database.db.prepare('SELECT n FROM counts').all()).to.deep.equal([{ n: 10 }]);
+    other.close();
+    database.db.close();
+  });
+
   it('upgrades a schema 1 database in place, keeping its answers but LRCLIB\'s (stored before its word times)', () => {
     const file = path.join(dir, 'sleeve.db');
     const old = new DatabaseSync(file);

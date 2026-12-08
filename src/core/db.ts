@@ -258,7 +258,9 @@ export class SleeveDatabase {
   }
 
   transaction<T>(work: () => T): T {
-    this.db.exec('BEGIN');
+    // The write lock from the start (waiting up to busy_timeout): deferred, a transaction that reads then writes fails
+    // at once (SQLITE_BUSY_SNAPSHOT) when another process commits in between, which no wait cures
+    this.db.exec('BEGIN IMMEDIATE');
     try {
       const result = work();
       this.db.exec('COMMIT');

@@ -265,11 +265,11 @@ build items that depend on it, listed in the later projects.
       at 1 with no veto and `doubts()` (`tagger.ts:221`) passes it, so Musixmatch's match by ISRC (exact) is written
       to tags with no length or span check, though its catalog can map an ISRC to another edition. Keep the skip for
       sidecar and embedded lyrics only.
-- [ ] **`transaction()` begins deferred.** (p3) [robustness] (added 2026-12-05) `src/core/db.ts:259` runs `BEGIN`, so
+- [x] **`transaction()` begins deferred.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 15:59) `src/core/db.ts:259` runs `BEGIN`, so
       read-then-write transactions (`quota.take`, prefs' lookup then insert) can fail at once with
       SQLITE_BUSY_SNAPSHOT when another process commits in between, which `busy_timeout` does not retry: sleeved and
       `sleeve tag` both taking Musixmatch quota could defer a file. Unconfirmed, reasoned from SQLite's locking.
-      `BEGIN IMMEDIATE`, as `migrate()` does.
+      `BEGIN IMMEDIATE`, as `migrate()` does. Done in 0.84.0, confirmed first by a test ("database is locked" with `BEGIN`).
 - [ ] **Expired answers never pruned.** (p3) [perf] (added 2026-12-05) `answers` rows past their TTL are ignored but
       never deleted (`cache.ts:72`): the live db is 9.2 MB with a 4 MB WAL, about 1,770 answers, 53 of them expired
       NetEase misses. Delete expired rows at sleeved's start or with `sleeve cache clear --expired`, then checkpoint.
