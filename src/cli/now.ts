@@ -268,7 +268,11 @@ async function follow(view: NowView, onChange: (listener: () => void) => () => v
     const tick = setInterval(render, deps.tickMs ?? 50);
     const unsubscribe = onChange(render);
     let release = () => {};
+    // Once: quitting closes the client, which ends the connection, which must not then read as sleeved stopping
+    let done = false;
     const quit = (code: number) => {
+      if (done) return;
+      done = true;
       clearInterval(tick);
       unsubscribe();
       release();
@@ -282,6 +286,7 @@ async function follow(view: NowView, onChange: (listener: () => void) => () => v
     process.once('SIGINT', interrupted);
     process.once('SIGTERM', interrupted);
     void view.lost.then(() => {
+      if (done) return;
       printer.close();
       warn(io, '-- sleeved stopped');
       quit(1);

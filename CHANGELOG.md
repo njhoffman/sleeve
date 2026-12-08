@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `sleeve now` following sleeved no longer says "sleeved stopped" (and exits 1) when you quit it with `q`, Ctrl-C or
+  SIGTERM.
+
 ## [0.85.1] - 2026-12-08
 
 ### Fixed

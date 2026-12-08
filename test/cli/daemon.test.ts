@@ -1,5 +1,6 @@
 import { LyricsCache } from '../../src/core/cache.ts';
 import { expect } from 'chai';
+import { PassThrough } from 'node:stream';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -112,6 +113,19 @@ describe('sleeve daemon', () => {
       stop();
       expect(await following).to.equal(1);
       expect(err.at(-1)).to.equal('-- sleeved stopped');
+    });
+
+    it('quits with q, without saying sleeved stopped', async () => {
+      await startDaemon();
+      // A terminal's stdin, as far as the keys go
+      const input = Object.assign(new PassThrough(), { isTTY: true, setRawMode: () => input }) as unknown as NodeJS.ReadStream;
+      const following = nowCommand({ socket }, io, { tickMs: 10, input });
+      await until(() => out.includes('[0:18] You were the mother of three girls so sweet'));
+      input.write('q');
+      expect(await following).to.equal(0);
+      // The connection's end, after the quit closed it, is no news
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(err).to.not.include('-- sleeved stopped');
     });
 
     it('insists on the daemon with --daemon, and on its own session when options shape one', async () => {

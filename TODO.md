@@ -902,10 +902,10 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       Done in 0.83.6: NoTrack counts as no id, and a player that sends one id for another url, title or artist is
       keyed by the song from then on (each instance proving itself as it attaches); Spotify's keys are as they were.
       Still unchecked against a real browser (none was running): what Firefox and Chromium send.
-- [~] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) After `q`, Ctrl-C or SIGTERM,
+- [x] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 17:00) After `q`, Ctrl-C or SIGTERM,
       `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
       sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
-      checks; a test quitting while following.
+      checks; a test quitting while following. Done in 0.85.2.
 - [x] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 15:52) `src/players/settings.ts:30` splits at the
       last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
       address with several colons as having no port; tests. Done in 0.83.5.
