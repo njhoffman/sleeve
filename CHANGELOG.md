@@ -6,8 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.5] - 2026-12-08
+
 ### Fixed
 
+- `MPD_HOST` and `--mpd` take an IPv6 address: bare (`::1`, the port from `MPD_PORT`) or in brackets (`[::1]:6600`).
+  `::1` used to mean host `:` on port 1.
 - A remote MPD whose link dies without closing (its host off, a VPN or Wi-Fi change) is noticed within about 40 s,
   reported, and connected to again; sleeve used to go on showing the song as playing for good. An MPD that does not
   answer when connected to is given up after 10 s instead of the system's 2 minutes, and stopping sleeved no longer

@@ -84,6 +84,12 @@ describe('mpdSettings', () => {
     expect(mpdSettings({ env: {} })).to.deep.equal({ host: 'localhost', port: 6600 });
     expect(mpdSettings({ env: {}, musicman: paths })).to.deep.equal({ host: 'mpdhost', port: 6601, musicDirectory: '/music' });
     expect(mpdSettings({ env: { MPD_HOST: 'pw@other', MPD_PORT: '7000' }, musicman: paths })).to.deep.equal({ host: 'other', port: 7000, password: 'pw', musicDirectory: '/music' });
+    // IPv6: bare, it is all address (a port from MPD_PORT); in brackets, with or without a port
+    expect(mpdSettings({ env: { MPD_HOST: '::1' } })).to.deep.equal({ host: '::1', port: 6600 });
+    expect(mpdSettings({ env: { MPD_HOST: 'fe80::1', MPD_PORT: '7000' } })).to.deep.equal({ host: 'fe80::1', port: 7000 });
+    expect(mpdSettings({ env: { MPD_HOST: '[::1]:6601' } })).to.deep.equal({ host: '::1', port: 6601 });
+    expect(mpdSettings({ env: { MPD_HOST: 'pw@[2001:db8::5]' } })).to.deep.equal({ host: '2001:db8::5', port: 6600, password: 'pw' });
+    expect(mpdSettings({ env: { MPD_HOST: 'box:6602' } })).to.deep.equal({ host: 'box', port: 6602 });
     expect(mpdSettings({ mpd: 'box:6602', musicDirectory: '/m', env: { MPD_HOST: 'other' }, musicman: paths })).to.deep.equal({ host: 'box', port: 6602, musicDirectory: '/m' });
     expect(mpdSettings({ env: { MPD_HOST: '/run/mpd/socket' } })).to.deep.equal({ host: 'localhost', socket: '/run/mpd/socket', port: 6600 });
     expect(mpdSettings({ env: { MPD_HOST: '@mpd' } })).to.deep.equal({ host: 'localhost', socket: '@mpd', port: 6600 });

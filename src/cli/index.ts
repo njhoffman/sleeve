@@ -42,7 +42,7 @@ function trackOptions(command: Command): Command {
 // openSession rather than here, so `sleeve now` can tell an option given from one left out.
 function sessionOptions(command: Command): Command {
   return command
-    .option('--mpd <address>', 'MPD as host, host:port, password@host:port or a socket path (default: MPD_HOST, then musicman\'s paths.json, then localhost:6600)')
+    .option('--mpd <address>', 'MPD as host, host:port, password@host:port, [IPv6 address]:port or a socket path (default: MPD_HOST, then musicman\'s paths.json, then localhost:6600)')
     .option('--no-mpd', 'leave MPD out')
     .option('--music-dir <dir>', 'MPD\'s music directory, to find the files it plays (default: musicman\'s)')
     .option('--mpris <names>', 'comma-separated MPRIS players to follow (default: spotify); * and ? match names that change every run, as firefox*')

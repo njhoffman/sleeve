@@ -16,7 +16,8 @@ export interface SettingsInput {
   musicman?: MusicmanPaths | null;
 }
 
-// MPD_HOST's forms: host, password@host, /socket, @abstract-socket
+// MPD_HOST's forms: host, password@host, /socket, @abstract-socket; an IPv6 address bare (::1, no port then) or in
+// brackets ([::1], [::1]:6600)
 function parseHost(text: string): Pick<MpdAddress, 'host' | 'password' | 'socket'> & { port?: number } {
   // password@@abstract: the password, then an abstract socket
   const abstract = /^([^@]+)@(@.+)$/.exec(text);
@@ -26,8 +27,12 @@ function parseHost(text: string): Pick<MpdAddress, 'host' | 'password' | 'socket
   let host = at > 0 ? text.slice(at + 1) : text;
   if (host.startsWith('/') || host.startsWith('@')) return { host: 'localhost', socket: host, ...(password ? { password } : {}) };
   let port: number | undefined;
-  const colon = /^(.*):(\d+)$/.exec(host);
-  if (colon) {
+  const bracketed = /^\[([^\]]+)\](?::(\d+))?$/.exec(host);
+  const colon = bracketed || host.indexOf(':') !== host.lastIndexOf(':') ? null : /^(.*):(\d+)$/.exec(host);
+  if (bracketed) {
+    host = bracketed[1];
+    port = bracketed[2] ? Number(bracketed[2]) : undefined;
+  } else if (colon) {
     host = colon[1];
     port = Number(colon[2]);
   }
