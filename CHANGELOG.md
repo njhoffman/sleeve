@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.84.0] - 2026-12-08
+
 ### Added
 
 - `sleeve cache clear --expired` removes the stored answers past their time (half a year with lyrics, a week
