@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sleeve cache clear --expired` removes the stored answers past their time (half a year with lyrics, a week
+  without), and sleeved does the same as it starts, so `sleeve.db` no longer grows with every track ever looked up.
+
 ### Fixed
 
 - A time in brackets inside a lyric line (`[00:12.00]Meet me at [10:30] tonight`) is kept as text; it used to cut the

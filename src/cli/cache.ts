@@ -13,6 +13,7 @@ export interface CacheOptions {
 export interface ClearCommandOptions {
   provider?: string;
   notFound?: boolean;
+  expired?: boolean;
 }
 
 function withCache<T>(open: () => LyricsCache, use: (cache: LyricsCache) => T): T {
@@ -87,11 +88,12 @@ export function cacheStatsCommand(options: CacheOptions, io: Io, open: () => Lyr
 }
 
 export function cacheClearCommand(options: ClearCommandOptions, io: Io, open: () => LyricsCache = () => new LyricsCache()): number {
-  const removed = withCache(open, cache => cache.clear({
+  const removed = withCache(open, cache => options.expired && !options.provider && !options.notFound ? cache.prune() : cache.clear({
     ...(options.provider ? { provider: options.provider.toLowerCase() } : {}),
-    notFoundOnly: Boolean(options.notFound)
+    notFoundOnly: Boolean(options.notFound),
+    expiredOnly: Boolean(options.expired)
   }));
-  const what = [options.notFound ? '"none" answers' : 'answers', options.provider ? `from ${options.provider.toLowerCase()}` : ''].filter(Boolean).join(' ');
+  const what = [options.expired ? 'expired' : '', options.notFound ? '"none" answers' : 'answers', options.provider ? `from ${options.provider.toLowerCase()}` : ''].filter(Boolean).join(' ');
   done(io, `Removed ${removed} ${what}`);
   return 0;
 }

@@ -232,6 +232,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .description('Forget stored answers, so providers are asked again')
     .option('-p, --provider <name>', 'only this provider\'s answers')
     .option('--not-found', 'only the answers without lyrics')
+    .option('--expired', 'only the answers past their time (half a year with lyrics, a week without), as sleeved does when it starts')
     .action((options: ClearCommandOptions) => {
       setExit(cacheClearCommand(options, io));
     });

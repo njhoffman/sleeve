@@ -1,3 +1,4 @@
+import type { LyricsCache } from '../core/cache.ts';
 import { readConfig, type SleeveConfig } from '../core/config.ts';
 import { PlayerHub } from '../players/hub.ts';
 import { MpdPlayer } from '../players/mpd.ts';
@@ -40,6 +41,8 @@ export interface SessionDeps {
 export interface OpenSession {
   session: NowPlaying;
   hub: PlayerHub;
+  // The stored answers it uses, unless --no-cache
+  cache?: LyricsCache;
   close(): Promise<void>;
 }
 
@@ -140,5 +143,5 @@ export async function openSession(options: SessionCliOptions, io: Io, deps: Sess
     await close();
     throw error;
   }
-  return { session, hub, close };
+  return { session, hub, ...(stores.cache ? { cache: stores.cache } : {}), close };
 }

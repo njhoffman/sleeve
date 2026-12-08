@@ -31,6 +31,8 @@ export interface ClearOptions {
   provider?: string;
   // Only the "none" answers, so those tracks are asked again
   notFoundOnly?: boolean;
+  // Only the answers past their time (FOUND_TTL_MS, NOT_FOUND_TTL_MS): get() no longer returns them anyway
+  expiredOnly?: boolean;
 }
 
 interface Row extends TrackRow {
@@ -107,11 +109,27 @@ export class LyricsCache {
   }
 
   // Removes stored answers; returns how many
-  clear({ provider, notFoundOnly = false }: ClearOptions = {}): number {
-    const conditions = [...(provider ? ['provider = ?'] : []), ...(notFoundOnly ? ['found = 0'] : [])];
+  clear({ provider, notFoundOnly = false, expiredOnly = false }: ClearOptions = {}): number {
+    const now = this.now();
+    const conditions = [
+      ...(provider ? ['provider = ?'] : []),
+      ...(notFoundOnly ? ['found = 0'] : []),
+      ...(expiredOnly ? ['((found = 1 AND fetched_at < ?) OR (found = 0 AND fetched_at < ?))'] : [])
+    ];
+    const params = [...(provider ? [provider] : []), ...(expiredOnly ? [now - FOUND_TTL_MS, now - NOT_FOUND_TTL_MS] : [])];
     const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
-    const result = this.db.prepare(`DELETE FROM answers${where}`).run(...(provider ? [provider] : []));
+    const result = this.db.prepare(`DELETE FROM answers${where}`).run(...params);
     return Number(result.changes);
+  }
+
+  // Removes the answers past their time, as sleeved does when it starts, and gives the write-ahead log's pages back to
+  // the file; returns how many
+  prune(): number {
+    const removed = this.clear({ expiredOnly: true });
+    if (removed && this.file !== ':memory:') {
+      try { this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* another process is writing: the next checkpoint will */ }
+    }
+    return removed;
   }
 
   close(): void {

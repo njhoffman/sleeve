@@ -48,8 +48,11 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
   const socketPath = options.socket === false ? null : typeof options.socket === 'string' ? options.socket : defaultSocketPath(deps.env);
   if (port === null && socketPath === null) throw new Error('Nothing to listen on: leave the WebSocket or the socket on');
   const stop = deps.stop ?? signalled();
-  const { session, hub, close } = await openSession(options, io, deps);
+  const { session, hub, cache, close } = await openSession(options, io, deps);
   for (const { player, problem } of hub.problems()) warn(io, `${player}: ${problem}`);
+  // Answers past their time are never returned again: kept, sleeve.db would only grow
+  const pruned = cache?.prune() ?? 0;
+  if (pruned) io.err(`pruned ${pruned} expired answer${pruned === 1 ? '' : 's'}`);
   const daemon = new SleeveDaemon(session, {
     host: options.host ?? DEFAULT_HOST,
     port,

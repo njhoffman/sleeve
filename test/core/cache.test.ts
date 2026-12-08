@@ -46,6 +46,21 @@ describe('LyricsCache', () => {
     expect(cache.get('other', query)).to.equal(null);
   });
 
+  it('removes only the answers past their time, by provider too', () => {
+    cache.put('lrclib', query, []);
+    cache.put('other', query, [candidate]);
+    cache.put('netease', query, []);
+    time += NOT_FOUND_TTL_MS;
+    expect(cache.prune()).to.equal(0);
+    time += 1;
+    expect(cache.clear({ provider: 'netease', expiredOnly: true })).to.equal(1);
+    expect(cache.prune()).to.equal(1);
+    expect(cache.get('other', query)).to.not.equal(null);
+    time = 1_000_000 + FOUND_TTL_MS + 1;
+    expect(cache.prune()).to.equal(1);
+    expect(cache.stats().answers).to.equal(0);
+  });
+
   it('replaces an earlier answer for the same track', () => {
     cache.put('lrclib', query, []);
     time += 10;

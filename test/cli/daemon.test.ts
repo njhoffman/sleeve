@@ -1,3 +1,4 @@
+import { LyricsCache } from '../../src/core/cache.ts';
 import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -63,6 +64,20 @@ describe('sleeve daemon', () => {
     stop();
     expect(await running).to.equal(0);
     expect(err.at(-1)).to.equal('stopping');
+  });
+
+  it('prunes the answers past their time as it starts', async () => {
+    // Stored a year ago, in the database it is about to open
+    const old = new LyricsCache(undefined, { now: () => Date.now() - 365 * 24 * 3600 * 1000 });
+    old.put('netease', { artist: 'Gone', title: 'Long Ago', durationMs: 200_000 }, []);
+    old.put('lrclib', { artist: 'Gone', title: 'Even Longer', durationMs: 200_000 }, []);
+    old.close();
+    await startDaemon();
+    expect(err).to.include('pruned 2 expired answers');
+    // The year-old ones gone (the song playing has its answer by now)
+    const kept = new LyricsCache();
+    expect(kept.database.db.prepare("SELECT count(*) AS n FROM answers WHERE artist_key = 'gone'").get()).to.deep.equal({ n: 0 });
+    kept.close();
   });
 
   it('refuses to listen on nothing and bad ports', async () => {

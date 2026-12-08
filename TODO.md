@@ -272,9 +272,9 @@ build items that depend on it, listed in the later projects.
       SQLITE_BUSY_SNAPSHOT when another process commits in between, which `busy_timeout` does not retry: sleeved and
       `sleeve tag` both taking Musixmatch quota could defer a file. Unconfirmed, reasoned from SQLite's locking.
       `BEGIN IMMEDIATE`, as `migrate()` does. Done in 0.84.0, confirmed first by a test ("database is locked" with `BEGIN`).
-- [ ] **Expired answers never pruned.** (p3) [perf] (added 2026-12-05) `answers` rows past their TTL are ignored but
+- [x] **Expired answers never pruned.** (p3) [perf] (added 2026-12-05) (done 2026-12-08 16:02) `answers` rows past their TTL are ignored but
       never deleted (`cache.ts:72`): the live db is 9.2 MB with a 4 MB WAL, about 1,770 answers, 53 of them expired
-      NetEase misses. Delete expired rows at sleeved's start or with `sleeve cache clear --expired`, then checkpoint.
+      NetEase misses. Delete expired rows at sleeved's start or with `sleeve cache clear --expired`, then checkpoint. Done in 0.84.0: sleeved prunes them as it starts, and `sleeve cache clear --expired`.
 - [ ] **NetEase scores in its provider.** (p3) [cleanup] (added 2026-12-05) `netease.ts:71` calls `scoreCandidate` and
       `THRESHOLD` to keep its two best songs, against AGENTS.md's rule that providers return unscored candidates, and
       it is why NetEase's answer depends on the query's length. Move the pre-filter into `match.ts` as a helper, or
