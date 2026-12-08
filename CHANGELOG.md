@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- sleeved's own page works from another machine on the LAN (`sleeve daemon --host 0.0.0.0`, the page opened at
+  `http://ADDRESS:6620/`): its WebSocket takes a page from the host and port the request names, which only sleeved's
+  page has, without `--allow-origin`.
+
 ### Fixed
 
 - `sleeve now` following sleeved no longer says "sleeved stopped" (and exits 1) when you quit it with `q`, Ctrl-C or

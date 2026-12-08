@@ -14,8 +14,9 @@ The same JSON messages go over two transports:
 | WebSocket  | `ws://127.0.0.1:6620/ws` (`--host`, `--port`; `--no-websocket`) | one message per text frame     | the renderer, Electron       |
 | Unix socket| `$XDG_RUNTIME_DIR/sleeve/sleeved.sock` (`--socket`; `--no-socket`)| one JSON object per line (NDJSON) | `sleeve now`, scripts, bars |
 
-The WebSocket accepts browser pages only from `localhost`, `127.0.0.1`, `[::1]` and `file://`, plus the origins
-given to `--allow-origin` (`*` for any); clients that send no `Origin` (non-browsers) are let in. Other pages
+The WebSocket accepts browser pages only from `localhost`, `127.0.0.1`, `[::1]` and `file://`, the origin of the
+request's own `Host` (a page sleeved served, reached by an address on the LAN; since 0.86.0), plus the origins given to
+`--allow-origin` (`*` for any); clients that send no `Origin` (non-browsers) are let in. Other pages
 get `403`. The Unix socket's directory is created `0700`.
 
 From the shell:

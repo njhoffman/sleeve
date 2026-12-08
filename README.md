@@ -419,7 +419,8 @@ one.
 `just install-service` writes a systemd user unit for this checkout, which finds `node` on the systemd user
 manager's PATH at each start, so a new Node needs nothing (run it again after moving the checkout); `systemctl --user enable --now sleeved` starts it, `just logs` follows its log.
 The WebSocket refuses pages from other sites (`403`), since they could otherwise nudge and pick for you;
-`--allow-origin` lets one in.
+`--allow-origin` lets one in. sleeved's own page is always let in, also from another machine on the LAN
+(`--host 0.0.0.0`, the page opened at `http://ADDRESS:6620/`).
 
 ## Picks and offsets
 

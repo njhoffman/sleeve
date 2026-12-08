@@ -38,6 +38,16 @@ describe('originAllowed', () => {
     expect(originAllowed('https://mine.example', ['https://mine.example'])).to.equal(true);
     expect(originAllowed('null', ['*'])).to.equal(true);
   });
+
+  it('lets in a page from the host and port the request names, as a page sleeved served on the LAN is', () => {
+    expect(originAllowed('http://192.168.1.20:6620', [], '192.168.1.20:6620')).to.equal(true);
+    expect(originAllowed('http://[fe80::1]:6620', [], '[fe80::1]:6620')).to.equal(true);
+    // Another port or host on the same machine is another site
+    expect(originAllowed('http://192.168.1.20:8080', [], '192.168.1.20:6620')).to.equal(false);
+    expect(originAllowed('http://192.168.1.21:6620', [], '192.168.1.20:6620')).to.equal(false);
+    expect(originAllowed('https://evil.example', [], '192.168.1.20:6620')).to.equal(false);
+    expect(originAllowed('http://192.168.1.20:6620')).to.equal(false);
+  });
 });
 
 describe('sleeved', () => {
@@ -459,6 +469,12 @@ describe('sleeved', () => {
     allowed.socket.destroy();
     const local = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`, { origin: 'http://localhost:5173' });
     local.close();
+    // A page sleeved served on the LAN (--host 0.0.0.0), reached by its address: its origin is the request's own host
+    const lan = `192.168.1.20:${daemon.port}`;
+    const served = await rawClient(daemon.port!, { headers: { Host: lan, Origin: `http://${lan}` } });
+    expect(served.response).to.match(/^HTTP\/1\.1 101/);
+    served.socket.destroy();
+    expect((await rawClient(daemon.port!, { headers: { Host: lan, Origin: 'http://192.168.1.20:8080' } })).response).to.match(/^HTTP\/1\.1 403/);
   });
 
   it('will not start twice on one socket, nor on a path too long for one', async () => {

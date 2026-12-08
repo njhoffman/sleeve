@@ -73,13 +73,18 @@ const MAX_SOCKET_PATH = 107;
 
 // Whether a browser page from this Origin may connect. Pages on other sites must not: they could nudge and pick
 // for the user, and DNS rebinding makes "it only listens on localhost" no defense on its own.
-export function originAllowed(origin: string | undefined, allowed: string[] = []): boolean {
+// host is the request's Host, already passed by hostAllowed: a page from that same host and port is one sleeved served
+// (on the LAN with --host 0.0.0.0, say), while a site elsewhere sends its own origin, and one rebinding a name of its
+// own to here never gets past hostAllowed.
+export function originAllowed(origin: string | undefined, allowed: string[] = [], host?: string): boolean {
   if (origin === undefined) return true;
   if (allowed.includes('*') || allowed.includes(origin)) return true;
   if (origin === 'file://') return true;
   try {
     const url = new URL(origin);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && LOCAL_HOSTS.has(url.hostname);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    if (LOCAL_HOSTS.has(url.hostname)) return true;
+    return host !== undefined && url.host === new URL(`${url.protocol}//${host}`).host;
   } catch {
     return false;
   }
@@ -506,7 +511,7 @@ export class SleeveDaemon {
       const problem = handshakeProblem(request);
       if (problem) return refuseUpgrade(socket, 400, 'Bad Request');
       const origin = request.headers.origin;
-      if (!originAllowed(origin, this.options.allowOrigins)) {
+      if (!originAllowed(origin, this.options.allowOrigins, request.headers.host)) {
         this.log(`refused a WebSocket from ${origin}`);
         return refuseUpgrade(socket, 403, 'Forbidden');
       }

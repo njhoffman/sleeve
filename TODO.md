@@ -925,10 +925,10 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
       not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB
       `maxBufferedBytes` drop and the Unix socket's line-too-long path too. Done in 0.85.2 (an invalid reason fails with 1007, as Autobahn expects).
-- [ ] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) With `--host 0.0.0.0`, a page
+- [x] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) (done 2026-12-08 17:03) With `--host 0.0.0.0`, a page
       loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
       origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the
-      request's Host (`hostAllowed` already refuses rebound names).
+      request's Host (`hostAllowed` already refuses rebound names). Done in 0.86.0.
 - [x] **`sleeve line` keeps an abort listener per sleeved restart.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:10)
       `src/cli/line.ts:94` adds one per connection and removes it only on abort, keeping each closed client and its
       mirror for the life of the status bar. Remove it once the connection ends. Done in 0.84.2.
