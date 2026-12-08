@@ -68,14 +68,34 @@ describe('SleeveDatabase', () => {
     const cache = new LyricsCache(before);
     cache.put('musixmatch', query, [{ provider: 'musixmatch', id: '1', track, lyrics: words }]);
     cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
-    cache.put('netease', query, [{ provider: 'netease', id: '3', track, lyrics: lines }]);
     before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; PRAGMA user_version = 9');
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);
     expect(kept.get('musixmatch', query)).to.equal(null);
     expect(kept.get('lrclib', query)?.candidates).to.have.length(1);
-    expect(kept.get('netease', query)?.candidates).to.have.length(1);
+    after.close();
+  });
+
+  it('drops the lyrics NetEase found before its word times (schema 15), keeping its misses, the rest and picks', () => {
+    const file = path.join(dir, 'sleeve.db');
+    const lines = { synced: true, instrumental: false, lines: [{ time: 1, text: 'a' }] };
+    const track = { artist: 'Radiohead', title: 'Airbag' };
+    const picked = { provider: 'netease', id: '3', track, lyrics: lines };
+    const before = new SleeveDatabase(file);
+    const cache = new LyricsCache(before);
+    cache.put('netease', query, [picked]);
+    cache.put('netease', { ...query, title: 'Other' }, []);
+    cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
+    new TrackPrefs(before).setPick(query, picked);
+    before.db.exec('PRAGMA user_version = 14');
+    before.close();
+    const after = new SleeveDatabase(file);
+    const kept = new LyricsCache(after);
+    expect(kept.get('netease', query)).to.equal(null);
+    expect(kept.get('netease', { ...query, title: 'Other' })).to.deep.include({ candidates: [] });
+    expect(kept.get('lrclib', query)?.candidates).to.have.length(1);
+    expect(new TrackPrefs(after).get(query)?.pick).to.deep.equal(picked);
     after.close();
   });
 

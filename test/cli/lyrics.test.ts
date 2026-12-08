@@ -92,8 +92,8 @@ describe('sleeve lyrics', () => {
     expect(await lyricsCommand(file, {}, io, { fetch: fake.fetch })).to.equal(0);
     expect(out).to.deep.equal(['[00:01.00]Mine']);
     expect(err[0]).to.match(/^embedded: A - T 0:03, synced, 1 line, score 1\.00$/);
-    // LRCLIB only (Musixmatch has no key here; NetEase has no word times)
-    expect(fake.calls.map(call => new URL(call.url).host)).to.deep.equal(['lrclib.net', 'lrclib.net']);
+    // The providers with word times: LRCLIB and NetEase (its search, which finds nothing here); Musixmatch has no key
+    expect(fake.calls.map(call => new URL(call.url).host).sort()).to.deep.equal(['lrclib.net', 'lrclib.net', 'music.163.com']);
   });
 
   it('reads a sidecar .lrc, and limits the providers to the ones named', async () => {

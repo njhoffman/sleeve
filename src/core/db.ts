@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks.
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -225,6 +225,12 @@ const MIGRATIONS: Record<number, string> = {
   // every player without one of its own
   14: `
     ALTER TABLE track_prefs ADD COLUMN player_offsets TEXT;
+  `,
+  // 0.88.0 reads NetEase's word times (yrc): the lyrics it found before have none, and its LRC's line times are further
+  // off, so they are asked for again as each track comes up. Its misses stay (yrc comes only with lyrics), and so do
+  // picks, offsets and reports.
+  15: `
+    DELETE FROM answers WHERE provider = 'netease' AND found = 1;
   `
 };
 

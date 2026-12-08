@@ -1,6 +1,7 @@
 import { parseLrc } from '../lrc.ts';
 import { likeliestTracks } from '../match.ts';
-import type { Candidate, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
+import type { Candidate, LyricLine, LyricWord, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
+import { wordsFit } from '../words.ts';
 import { ProviderHttpError, type Provider, type ProviderContext } from './provider.ts';
 
 // NetEase Cloud Music (music.163.com): synced LRC with no account. Its search ranks loosely (live versions,
@@ -9,6 +10,11 @@ import { ProviderHttpError, type Provider, type ProviderContext } from './provid
 // that could pass. Its lyrics often open with credit lines ("作词 : Thom Yorke", lyricist; "作曲", composer),
 // which are dropped. For instrumentals it often has a single line saying so ("纯音乐，请欣赏", pure music, please
 // enjoy) in place of lyrics, which makes the song instrumental. The Chinese translation (tlyric) is not used.
+//
+// Word times come in the same answer (yrc, asked with yv=-1) for about 40% of this library's songs (sampled
+// 2026-12-08). They are NetEase's own and closer to the singing than its LRC: against LRCLIB's word times over 25
+// songs, yrc's lines started a median 100 ms off (p90 520 ms), its LRC's 271 ms (p90 1200 ms), and its words a
+// median 100 ms. So when yrc has words the lyrics are built from it, lines and all; otherwise from the LRC.
 
 const BASE = 'https://music.163.com/api';
 // Search results asked for, and how many of the best-scored get their lyrics fetched
@@ -29,6 +35,7 @@ interface NeteaseLyricResponse {
   nolyric?: boolean;
   uncollected?: boolean;
   lrc?: { lyric?: string };
+  yrc?: { lyric?: string };
 }
 
 // Credit lines: a role in Chinese or English, a colon (either width) and names
@@ -72,12 +79,42 @@ export function bestSongs(query: TrackQuery, songs: NeteaseSong[], count = LYRIC
   return likeliestTracks(query, songs, trackOf, count);
 }
 
+// NetEase's yrc, one sung line per text line: `[start,duration]`, then each word as `(start,duration,0)text`, in ms from
+// the start of the song, a word's text keeping the space after it. Lines in other forms (credits as JSON, on some of
+// its endpoints) are skipped. A line whose words do not make it up (wordsFit) keeps its time and text without words.
+// The line ends at start + duration. Null when no line has words.
+const YRC_LINE = /^\[(\d+),(\d+)\](.*)$/;
+const YRC_WORD = /\((\d+),\d+,-?\d+\)/;
+
+export function yrcLyrics(text: string): Lyrics | null {
+  const lines: LyricLine[] = [];
+  for (const row of text.split(/\r?\n/)) {
+    const match = YRC_LINE.exec(row.trim());
+    if (!match) continue;
+    const time = Number(match[1]);
+    const end = time + Number(match[2]);
+    // ['', start, text, start, text, ...]: a word's text runs to the next word's tag, so "(ooh)" stays in it
+    const parts = match[3].split(YRC_WORD);
+    const words: LyricWord[] = [];
+    for (let at = 1; at < parts.length; at += 2) words.push({ time: Number(parts[at]), text: parts[at + 1] ?? '' });
+    const own = words.map(word => word.text).join('').replace(/\s+/g, ' ').trim();
+    if (!own) continue;
+    lines.push(wordsFit({ time, text: own }, words)
+      ? { time, text: own, words, ...(end >= words[words.length - 1].time ? { end } : {}) }
+      : { time, text: own });
+  }
+  if (!lines.some(line => line.words)) return null;
+  lines.sort((a, b) => a.time! - b.time!);
+  return { synced: true, instrumental: false, lines };
+}
+
 async function lyricsFor(song: NeteaseSong, context: ProviderContext): Promise<Candidate | null> {
-  const body = await request('/song/lyric', { id: String(song.id), lv: '-1', kv: '-1', tv: '-1' }, context) as NeteaseLyricResponse;
+  const body = await request('/song/lyric', { id: String(song.id), lv: '-1', kv: '-1', tv: '-1', yv: '-1' }, context) as NeteaseLyricResponse;
   if (body.nolyric) return { provider: 'netease', id: String(song.id), track: trackOf(song), lyrics: { synced: false, instrumental: true, lines: [] } };
+  const worded = body.yrc?.lyric ? yrcLyrics(body.yrc.lyric) : null;
   const text = body.lrc?.lyric?.trim();
-  if (!text) return null;
-  const lyrics = stripCredits(parseLrc(text));
+  if (!worded && !text) return null;
+  const lyrics = stripCredits(worded ?? parseLrc(text!));
   if (!lyrics.lines.length) return null;
   if (isPureMusic(lyrics)) return { provider: 'netease', id: String(song.id), track: trackOf(song), lyrics: { synced: false, instrumental: true, lines: [] } };
   return { provider: 'netease', id: String(song.id), track: trackOf(song), lyrics };
@@ -86,6 +123,7 @@ async function lyricsFor(song: NeteaseSong, context: ProviderContext): Promise<C
 export const netease: Provider = {
   name: 'netease',
   local: false,
+  words: true,
 
   async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {
     const body = await request('/search/get', { s: `${query.title} ${query.artist}`, type: '1', limit: String(SEARCH_LIMIT), offset: '0' }, context) as {

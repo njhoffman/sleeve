@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.88.0] - 2026-12-08
+
+### Added
+
+- Word times from NetEase (its `yrc`), asked in the same request as its lyrics: about 40% of songs have them, and
+  NetEase answers for most of a library. When they come, the lines are timed from them too, which is closer to the
+  singing than NetEase's LRC (a median 100 ms off against 271 ms, measured on 25 songs against LRCLIB's word times).
+  NetEase is now also asked for words when the lyrics shown have none.
+
+### Changed
+
+- The lyrics NetEase found before are asked for again as each track comes up (schema 15), so they get its word times.
+  Its misses, picks, offsets and reports are kept; a pick keeps the lyrics it was made with.
+
 ## [0.87.0] - 2026-12-08
 
 ### Changed

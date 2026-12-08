@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { bestSongs, isPureMusic, netease, stripCredits, trackOf, type NeteaseSong } from '../../src/core/providers/netease.ts';
+import { bestSongs, isPureMusic, netease, stripCredits, trackOf, yrcLyrics, type NeteaseSong } from '../../src/core/providers/netease.ts';
 import type { ProviderContext } from '../../src/core/providers/provider.ts';
 import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
 
@@ -7,6 +7,8 @@ const deathCabSearch = fixture('netease/search-death-cab-interior-decorator.json
 const radioheadSearch = fixture('netease/search-radiohead-right-place.json') as { result: { songs: NeteaseSong[] } };
 const deathCabLyric = fixture('netease/lyric-17286440.json');
 const radioheadLyric = fixture('netease/lyric-22559034.json');
+// A song's real lyric answer with word times (yrc), every word replaced by a placeholder
+const worded = fixture('netease/lyric-yrc-placeholder.json') as { lrc: { lyric: string }; yrc: { lyric: string } };
 
 describe('NetEase provider', () => {
   function context(routes: Route[]) {
@@ -107,5 +109,63 @@ describe('NetEase provider', () => {
 
   it('joins several artists', () => {
     expect(trackOf({ id: 1, name: 'T', artists: [{ name: 'A' }, { name: 'B' }], album: null, duration: 1000 })).to.deep.equal({ artist: 'A, B', title: 'T', durationMs: 1000 });
+  });
+
+  describe('word times (yrc)', () => {
+    it('asks for them in the same request and builds the lyrics from them, credits dropped', async () => {
+      const { context: ctx, calls } = context([
+        { match: /\/api\/search\/get\?/, body: deathCabSearch },
+        { match: /\/api\/song\/lyric\?id=17286440&/, body: worded },
+        { match: /\/api\/song\/lyric\?/, body: { code: 200, nolyric: true } }
+      ]);
+      const found = (await netease.search(deathCab, ctx)).find(candidate => candidate.id === '17286440')!;
+      expect(calls.filter(call => call.url.includes('/song/lyric?')).every(call => new URL(call.url).searchParams.get('yv') === '-1')).to.equal(true);
+      const lines = found.lyrics.lines;
+      expect(lines.some(line => /作词|作曲/.test(line.text))).to.equal(false);
+      // The yrc line's own start, not the LRC's (59.97 s), and its words with the space after each kept
+      expect(lines[0]).to.deep.equal({
+        time: 57970, end: 64060, text: 'w10 w11 w12 w13',
+        words: [{ time: 57970, text: 'w10 ' }, { time: 58480, text: 'w11 ' }, { time: 58600, text: 'w12 ' }, { time: 59500, text: 'w13' }]
+      });
+      expect(lines.every(line => line.words?.length)).to.equal(true);
+      expect(lines).to.have.length(worded.yrc.lyric.split('\n').filter(row => row.startsWith('[') && !/作词|作曲/.test(row)).length);
+      expect(netease.words).to.equal(true);
+    });
+
+    it('falls back to the LRC when yrc has no words or is missing', async () => {
+      for (const yrc of [undefined, { lyric: '' }, { lyric: '{"t":0,"c":[{"tx":"作词: "}]}' }]) {
+        const { context: ctx } = context([
+          { match: /\/api\/search\/get\?/, body: deathCabSearch },
+          { match: /\/api\/song\/lyric\?id=17286440&/, body: { ...(deathCabLyric as object), ...(yrc ? { yrc } : {}) } },
+          { match: /\/api\/song\/lyric\?/, body: { code: 200, nolyric: true } }
+        ]);
+        const found = (await netease.search(deathCab, ctx)).find(candidate => candidate.id === '17286440')!;
+        expect(found.lyrics.lines[0], JSON.stringify(yrc)).to.deep.equal({ time: 20570, text: 'You were the mother of three girls so sweet' });
+      }
+    });
+
+    it('keeps a word with parentheses, skips JSON lines, sorts the lines, and keeps a line whose words do not fit without them', () => {
+      const lyrics = yrcLyrics([
+        '{"t":0,"c":[{"tx":"作词: "},{"tx":"Someone"}]}',
+        '[9000,2000](9000,500,0)Second (9500,600,0)(ooh)',
+        '[1000,3000](1000,400,0)First (1400,300,0)line',
+        // A word before the one ahead of it: no words, the line kept
+        '[5000,1000](5600,300,0)Out (5100,300,0)of order',
+        '[7000,100](7000,400,0)Ends (7300,500,0)early',
+        '[8000,1000]',
+        'not a line'
+      ].join('\r\n'))!;
+      expect(lyrics).to.deep.equal({
+        synced: true, instrumental: false, lines: [
+          { time: 1000, end: 4000, text: 'First line', words: [{ time: 1000, text: 'First ' }, { time: 1400, text: 'line' }] },
+          { time: 5000, text: 'Out of order' },
+          // Its duration ends before the last word starts: no end
+          { time: 7000, text: 'Ends early', words: [{ time: 7000, text: 'Ends ' }, { time: 7300, text: 'early' }] },
+          { time: 9000, end: 11000, text: 'Second (ooh)', words: [{ time: 9000, text: 'Second ' }, { time: 9500, text: '(ooh)' }] }
+        ]
+      });
+      expect(yrcLyrics('[5000,1000](5600,300,0)Out (5100,300,0)of order')).to.equal(null);
+      expect(yrcLyrics('')).to.equal(null);
+    });
   });
 });

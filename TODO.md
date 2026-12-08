@@ -108,6 +108,12 @@ build items that depend on it, listed in the later projects.
       465 ms on Demucs vocals against 1845 ms for `?words=estimate`, but p90 5.8-8.5 s, and 230 s a song (487 s with
       Demucs) on CPU: days for the library. Parked as the fallback for songs neither LRCLIB nor Musixmatch times; run
       the 20-song trial (`align_trial.py`) before building it.
+      2026-12-08: NetEase's yrc needs no eapi: the public `/api/song/lyric` returns it with `yv=-1`, in ms (not
+      centiseconds), for 16 of 40 of this library's NetEase answers. Against LRCLIB's word times (25 songs): words a
+      median 100 ms off, lines 100 ms (p90 520) against its LRC's 271 ms (p90 1200). Done in 0.88.0: the NetEase
+      provider builds its lyrics from yrc when it has words; schema 15 forgets its found answers. Words now come for
+      ~51% of tracks from LRCLIB or Musixmatch where both were asked; NetEase's share adds to that. The 20-song alignment
+      trial is running on charon (`trial-20.log` in the kit) for the rest.
 - [x] **Word timing from LRCLIB's lyricsfile.** (p3) [feature] (done 2026-12-04 21:46) LRCLIB records now carry `hasWordSync` and a
       `lyricsfile` (YAML: lines with `start_ms`/`end_ms`, words when word-synced). Parse it when
       `hasWordSync` is true for karaoke timing; needs a YAML parser and a recorded word-synced fixture.

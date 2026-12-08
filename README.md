@@ -75,7 +75,7 @@ Providers, in order:
 | `embedded` | the file's own tags: `SYLT`, or `USLT` (LRC or text) | exact; needs a file                           |
 | `lrclib`   | [LRCLIB](https://lrclib.net), free and keyless      | synced LRC, word times on many records; matches on artist, title, duration |
 | `musixmatch` | [Musixmatch](https://developer.musixmatch.com)'s API, with your own key | word times on its paid plans, else synced lines; by ISRC, then artist and title |
-| `netease`  | NetEase Cloud Music, no account                    | synced LRC; covers many LRCLIB misses          |
+| `netease`  | NetEase Cloud Music, no account                    | synced LRC, word times on many songs (yrc); covers many LRCLIB misses |
 
 Local providers run first. When one of them has synced lyrics, nothing goes online (`--all` asks every
 provider anyway). Online providers run in parallel, each with its own timeout (`--timeout`, 10 seconds), and
@@ -334,9 +334,10 @@ The page is served from
 the sources (sleeved strips the TypeScript types as it sends each file), so there is nothing to build.
 
 Lyrics with word times fill word by word as they are sung: LRCLIB's word-synced records (since 0.59.0; many
-popular songs have one now), Musixmatch's (with your key, 0.60.0) and enhanced LRC, such as a word-timed `.lrc` next
-to the file. When the lyrics shown are synced without words (the file's own tags, a pick, NetEase), LRCLIB and
-Musixmatch are asked for words too, and theirs are laid over the lines shown, which keep their own text and times:
+popular songs have one now), Musixmatch's (with your key, 0.60.0), NetEase's (0.88.0; about 40% of songs, and
+there its lines are timed from the words, closer than its LRC) and enhanced LRC, such as a word-timed `.lrc` next
+to the file. When the lyrics shown are synced without words (the file's own tags, a pick), LRCLIB, Musixmatch and
+NetEase are asked for words too, and theirs are laid over the lines shown, which keep their own text and times:
 lines are matched word by word, so a source that writes "Pullin' your" for "Pulling the", or adds a backing "(ooh)",
 still lends its times, and a word only one side has is timed between its neighbours. The lyrics show at once and fill
 word by word when the words arrive. `sleeve lyrics --json` names the lender as `wordsFrom`. For the rest,
