@@ -10,6 +10,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 - `sleeve now` following sleeved no longer says "sleeved stopped" (and exits 1) when you quit it with `q`, Ctrl-C or
   SIGTERM.
+- An MPRIS player that quits just as sleeve starts reading it is shown as not running, rather than with a D-Bus error
+  or a stale playback; with a wildcard name (`firefox*`), sleeve goes on to the next matching player.
 
 ## [0.85.1] - 2026-12-08
 

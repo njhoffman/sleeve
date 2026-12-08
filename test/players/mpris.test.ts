@@ -28,13 +28,20 @@ function fakeBus(initial: Properties) {
   // with an error
   let answer: 'now' | 'late' | 'fail' = 'now';
   const held: Array<() => void> = [];
+  // properties() held too, when a test asks, to let the owner go while attach waits on it
+  let holdProperties = false;
+  const heldProperties: Array<{ answer: () => void; fail: () => void }> = [];
   const bus: MprisBus = {
     async watchName(_name, listener) { nameListener = listener; return owned; },
     async watchNames(listener) { namesListener = listener; return [...names]; },
     async open(name): Promise<MprisProxy> {
       opened.push(name);
       return {
-        properties: async () => ({ ...props, Position: positionUs }),
+        properties: () => holdProperties
+          ? new Promise<Properties>((resolve, reject) => {
+            heldProperties.push({ answer: () => resolve({ ...props, Position: positionUs }), fail: () => reject(new Error('org.freedesktop.DBus.Error.ServiceUnknown')) });
+          })
+          : Promise.resolve({ ...props, Position: positionUs }),
         position: () => answer === 'now' ? Promise.resolve(positionUs)
           : answer === 'fail' ? Promise.reject(new Error('no position'))
           : new Promise<number>(resolve => { held.push(() => resolve(positionUs)); }),
@@ -55,6 +62,10 @@ function fakeBus(initial: Properties) {
     setPosition(us: number) { positionUs = us; },
     answer(how: 'now' | 'late' | 'fail') { answer = how; },
     release() { for (const resolve of held.splice(0)) resolve(); },
+    holdProperties() { holdProperties = true; },
+    propertiesAsked: () => heldProperties.length,
+    answerProperties() { holdProperties = false; for (const each of heldProperties.splice(0)) each.answer(); },
+    failProperties() { holdProperties = false; for (const each of heldProperties.splice(0)) each.fail(); },
     change(values: Properties) { Object.assign(props, values); for (const listener of changed) listener(values); },
     seek(us: number) { positionUs = us; for (const listener of seeked) listener(us); },
     owner(now: boolean) { owned = now; nameListener(now); },
@@ -241,6 +252,44 @@ describe('MprisPlayer', () => {
     await until(() => player.current() === null);
     expect(player.problem()).to.equal('no firefox* is running');
     expect(fake.opened).to.have.length(2);
+  });
+
+  it('stays detached when the player goes while it is being read, whether the read answers or fails', async () => {
+    for (const ending of ['answerProperties', 'failProperties'] as const) {
+      const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+      fake.holdProperties();
+      const emitted: unknown[] = [];
+      player = new MprisPlayer(fake.bus, 'spotify', { now: () => time, resyncMs: 1000, settleMs: 0 });
+      player.onChange(playback => emitted.push(playback));
+      player.start();
+      await until(() => fake.propertiesAsked() === 1);
+      fake.owner(false);
+      fake[ending]();
+      await player.ready();
+      await new Promise(resolve => setImmediate(resolve));
+      expect(player.current()).to.equal(null);
+      expect(player.problem()).to.equal('spotify is not running');
+      expect(emitted.filter(Boolean)).to.deep.equal([]);
+      await player.close();
+    }
+  });
+
+  it('goes on to the next match when the one being read goes', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    const first = 'org.mpris.MediaPlayer2.firefox.instance_1_10';
+    const second = 'org.mpris.MediaPlayer2.firefox.instance_1_88';
+    fake.setNames([second, first]);
+    fake.holdProperties();
+    player = new MprisPlayer(fake.bus, 'firefox*', { now: () => time, resyncMs: 0, settleMs: 0 });
+    player.start();
+    await until(() => fake.propertiesAsked() === 1);
+    expect(fake.opened).to.deep.equal([first]);
+    fake.vanish(first);
+    fake.answerProperties();
+    await until(() => fake.opened.length === 2);
+    expect(fake.opened[1]).to.equal(second);
+    await until(() => player.current()?.state === 'playing');
+    expect(player.problem()).to.equal(null);
   });
 
   it('starts with no match and takes the first to appear', async () => {

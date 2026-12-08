@@ -242,9 +242,13 @@ export class MprisPlayer implements Player {
   private attach(): Promise<void> {
     const target = this.target();
     if (this.proxy || this.closed || !target) return Promise.resolve();
+    // Gone while it was asked about (detach ran, or a newer proxy is in): what detach set stands, and a wildcard tries the
+    // next player, since its own attach joined this one while it was pending
+    let stale = false;
     this.attaching ??= (async () => {
+      let proxy: MprisProxy | null = null;
       try {
-        const proxy = await this.bus.open(target);
+        proxy = await this.bus.open(target);
         if (this.closed) {
           proxy.close();
           return;
@@ -255,16 +259,26 @@ export class MprisPlayer implements Player {
         this.idRepeats = false;
         proxy.onChanged(changed => this.changed(changed));
         proxy.onSeeked(positionUs => this.moved(positionUs));
-        this.props = await proxy.properties();
+        const props = await proxy.properties();
+        if (this.proxy !== proxy) {
+          stale = true;
+          return;
+        }
+        this.props = props;
         this.lastProblem = null;
         this.moved(Number(this.props.Position ?? 0));
         if (this.resyncMs > 0) this.resyncTimer = setInterval(() => { if (this.playback?.state === 'playing') void this.resync(); }, this.resyncMs);
       } catch (error) {
+        if (proxy && this.proxy !== proxy) {
+          stale = true;
+          return;
+        }
         this.lastProblem = error instanceof Error ? error.message : String(error);
         this.proxy?.close();
         this.proxy = null;
       } finally {
         this.attaching = null;
+        if (stale && this.pattern) void this.attach();
       }
     })();
     return this.attaching;

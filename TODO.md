@@ -909,10 +909,11 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
 - [x] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 15:52) `src/players/settings.ts:30` splits at the
       last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
       address with several colons as having no port; tests. Done in 0.83.5.
-- [ ] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) If the name's owner leaves while `await
+- [x] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:01) If the name's owner leaves while `await
       proxy.properties()` is pending (`mpris.ts:209`), detach runs first, then attach goes on: a resync timer no
       detach clears, and the problem shown is the raw D-Bus error instead of "not running". Check `this.proxy ===
-      proxy` after each await.
+      proxy` after each await. Done in 0.85.2, and a wildcard then goes on to the next match, which it never
+      did (its own attach joined the stale one).
 - [ ] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) A Volume or CanSeek change
       (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
       the lines. Emit only when state, track, rate or position changed.
