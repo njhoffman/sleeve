@@ -505,8 +505,6 @@ export interface ScrollBack {
 
 export const NO_SCROLL_BACK: ScrollBack = { offset: 0, until: 0 };
 
-// After a wheel turn of deltaY (positive: down, toward later lines; deltaMode 1: in lines), with the offset kept
-// within [min, max]
 // A key held past the repeat delay: only the nudges go on (held to move the lyrics further); a tap, a report or a refresh
 // is done once per press, however long the press
 export function ignoredRepeat(key: string, repeat: boolean): boolean {
@@ -521,6 +519,8 @@ export function coverRetryDelay(tries: number): number | null {
   return COVER_RETRY_MS[tries] ?? null;
 }
 
+// After a wheel turn of deltaY (positive: down, toward later lines; deltaMode 1: in lines), with the offset kept
+// within [min, max]
 export function wheel(back: ScrollBack, deltaY: number, deltaMode: number, now: number, min: number, max: number): ScrollBack {
   const px = deltaMode === 1 ? deltaY * WHEEL_LINE_PX : deltaY;
   const start = now < back.until ? back.offset : 0;
