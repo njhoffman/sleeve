@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.85.0] - 2026-12-08
+
 ### Added
 
 - The `ping` command: answered at once with nothing, for a client to check that its connection still works.
