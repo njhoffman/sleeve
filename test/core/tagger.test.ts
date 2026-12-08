@@ -311,6 +311,20 @@ describe('sleeve tag', () => {
         return { file, fallbacks };
       };
 
+      it('finds the record through another path to the file, and one stored by the path as given', async () => {
+        const { file, fallbacks } = await fellBack('a.mp3');
+        const link = path.join(dir, 'link.mp3');
+        await symlink(file, link);
+        const options = { fallbacks, recheck: true, providers: [first(() => [from(better, 'first')])] };
+        expect((await run([link], options)).status).to.deep.equal(['link.mp3: would write']);
+        // As 0.84.0 stored it: by the link's own path
+        const record = fallbacks.get(path.resolve(file))!;
+        fallbacks.forget(path.resolve(file));
+        fallbacks.record(path.resolve(link), record.provider, record.waitedFor, (await readLyricsTag(file)).uslt!.text);
+        expect((await run([link], { ...options, write: true })).status).to.deep.equal(['link.mp3: written']);
+        expect(fallbacks.count()).to.equal(0);
+      });
+
       it('records only what a write gave up for', async () => {
         const { file, fallbacks } = await fellBack('a.mp3');
         expect(fallbacks.get(path.resolve(file))).to.deep.include({ provider: 'second', waitedFor: ['first'] });
@@ -594,6 +608,17 @@ describe('sleeve tag', () => {
         expect(pruneRetries([path.join(root, '.trash')], retries)).to.equal(0);
         expect(pruneRetries([path.join(dir, 'no-such-directory')], retries)).to.equal(0);
         expect(pruneRetries([kept], retries)).to.equal(0);
+      });
+
+      it('looks inside a root given through a symlink, as the files are kept by their real paths', async () => {
+        const retries = new TagRetries(database);
+        const root = path.join(dir, 'real-library');
+        await mkdir(root, { recursive: true });
+        const link = path.join(dir, 'library-link');
+        await symlink(root, link);
+        retries.defer(path.join(root, 'gone.mp3'), 'x');
+        expect(pruneRetries([link], retries)).to.equal(1);
+        expect(retries.count()).to.equal(0);
       });
     });
 

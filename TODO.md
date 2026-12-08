@@ -364,15 +364,14 @@ build items that depend on it, listed in the later projects.
       the last frame.
       Done in 0.84.1. Not measured on the library: this machine holds no audio files. Files with junk after their
       frames are now reported as errors rather than written; the next `sleeve tag` run shows how many.
-- [ ] **Retries and fallbacks keyed by different path forms.** (p3) [bug] (added 2026-12-05) Retries store the real
+- [x] **Retries and fallbacks keyed by different path forms.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:07) Retries store the real
       path (`tagger.ts:410`) but `pruneRetries` compares them with `path.resolve(root)`, so under a symlinked library
       root nothing is pruned; fallbacks store `path.resolve(file)` (`tagger.ts:480`), so `--recheck-fallbacks` through
       another path to the file finds none. Use real paths for both stores and the roots; a test with a symlinked root.
 
 ## 8. Renderer and backdrop integration
 
-Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
-
+Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work). Done in 0.84.1; fallbacks stored under the old form are still read.
 - [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] (done 2026-12-04 20:38) `updateArt` (`src/renderer/main.ts`)
       captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
       display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first

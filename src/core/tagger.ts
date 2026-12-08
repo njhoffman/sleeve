@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from './fetchLyrics.ts';
@@ -123,8 +123,19 @@ export async function listMp3s(paths: string[]): Promise<string[]> {
 
 // Forgets the deferred files no run over these paths would ever ask about again, which would otherwise stay for good: those no
 // longer on disk, and those a directory's listing leaves out (listMp3s). Paths outside the given directories are left alone.
+// A file's path as the retries and fallbacks keep it: its real path (symlinks followed, as a tag's file is), or as given
+// once it is gone. Fallbacks stored before 0.84.1 are under path.resolve's form, which recheckFile reads too.
+function storedPath(file: string): string {
+  try {
+    return realpathSync(file);
+  } catch {
+    return path.resolve(file);
+  }
+}
+
 export function pruneRetries(paths: string[], retries: TagRetries): number {
-  const roots = paths.map(given => path.resolve(given)).filter(root => statSync(root, { throwIfNoEntry: false })?.isDirectory());
+  // Real paths, as the retries are: under a symlinked root, none would look inside it
+  const roots = paths.map(given => path.resolve(given)).filter(root => statSync(root, { throwIfNoEntry: false })?.isDirectory()).map(storedPath);
   let forgotten = 0;
   for (const file of retries.paths()) {
     const relative = roots.map(root => path.relative(root, file)).find(inside => !inside.startsWith('..') && !path.isAbsolute(inside));
@@ -262,11 +273,12 @@ async function markOf(file: string, { prefs, tags }: TagOptions): Promise<TrackM
 // with. A provider failing again leaves the record for the next recheck. Without write, nothing is changed.
 async function recheckFile(file: string, options: TagOptions & { fetch: typeof fetch }, online: Set<string>): Promise<TagReport> {
   const report = (status: TagStatus, detail?: string): TagReport => ({ file, status, ...(detail ? { detail } : {}) });
-  const key = path.resolve(file);
-  const record = options.fallbacks?.get(key);
+  const key = storedPath(file);
+  const resolved = path.resolve(file);
+  const record = options.fallbacks?.get(key) ?? options.fallbacks?.get(resolved);
   if (!record) return report('skipped', 'no fallback recorded');
   const done = (status: TagStatus, detail: string) => {
-    if (options.write) options.fallbacks!.forget(key);
+    if (options.write) for (const each of new Set([key, resolved])) options.fallbacks!.forget(each);
     return report(status, detail);
   };
   let tag;
@@ -384,7 +396,7 @@ async function fixReportedFile(file: string, options: TagOptions & { fetch: type
     if (error instanceof FileChangedError) return report('failed', 'changed while sleeve looked its lyrics up; run again');
     return error instanceof Id3Error ? report('skipped', error.message) : report('failed', (error as Error).message);
   }
-  options.fallbacks?.forget(path.resolve(file));
+  for (const each of new Set([storedPath(file), path.resolve(file)])) options.fallbacks?.forget(each);
   return report('written', source);
 }
 
@@ -482,6 +494,6 @@ async function tagFile(file: string, options: TagOptions & { fetch: typeof fetch
     return error instanceof Id3Error ? report('skipped', error.message) : report('failed', (error as Error).message);
   }
   retries?.clear(tag.file);
-  if (waitedOut) options.fallbacks?.record(path.resolve(file), chosen.provider, earlier.map(error => error.provider), text);
+  if (waitedOut) options.fallbacks?.record(storedPath(file), chosen.provider, earlier.map(error => error.provider), text);
   return report('written', source);
 }
