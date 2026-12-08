@@ -1,4 +1,5 @@
 import { expect } from 'chai';
+import { getEventListeners } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -188,5 +189,7 @@ describe('sleeve line', () => {
 
     await startDaemon(190);
     await until(() => out.at(-1) === 'third');
+    // One listener on the stop signal, the live connection's: none left from the one before
+    expect(getEventListeners(stopped.signal, 'abort')).to.have.length(1);
   });
 });

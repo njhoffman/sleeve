@@ -913,9 +913,9 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
       origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the
       request's Host (`hostAllowed` already refuses rebound names).
-- [ ] **`sleeve line` keeps an abort listener per sleeved restart.** (p3) [cleanup] (added 2026-12-05)
+- [x] **`sleeve line` keeps an abort listener per sleeved restart.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:10)
       `src/cli/line.ts:94` adds one per connection and removes it only on abort, keeping each closed client and its
-      mirror for the life of the status bar. Remove it once the connection ends.
+      mirror for the life of the status bar. Remove it once the connection ends. Done in 0.84.2.
 - [ ] **Protocol doc behind the code.** (p3) [docs] (added 2026-12-05) `docs/protocol.md` lists `track` without
       `artUrl` (line 108) and says `state` resends playback, lyrics and players where `snapshot()` sends `display` and
       `cover` too (line 154); the `WirePlayback` comment in `messages.ts` still says daemon and clients share one

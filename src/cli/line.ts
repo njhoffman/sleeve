@@ -91,7 +91,10 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
         print(text || (state.result?.best?.lyrics.synced ? between : ''));
       };
       const ticks = options.word || options.split ? setInterval(show, WORD_TICK_MS) : null;
+      // Removed once the connection ends, so a long run through many sleeved restarts keeps none behind
+      let stopped = () => {};
       await new Promise<void>(resolve => {
+        stopped = () => resolve();
         client.onMessage(message => {
           if (message.type === 'line') line = message.line.text?.trim() ? message.line.text : '';
           // Lyrics arriving change nothing about the line before the first one, but do what is shown for it
@@ -99,9 +102,10 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
           seen?.(message.type);
         });
         client.onClose(resolve);
-        signal.addEventListener('abort', () => resolve(), { once: true });
+        signal.addEventListener('abort', stopped, { once: true });
         void client.send({ type: 'subscribe', lines: true });
       });
+      signal.removeEventListener('abort', stopped);
       if (ticks) clearInterval(ticks);
       client.close();
       // The line on the bar is no longer known to be playing
