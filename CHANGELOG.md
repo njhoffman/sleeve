@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `sleeve lyrics` with an offset moves where each line ends with it: the closing word time stayed put, before the
+  line's last word, and was lost when the LRC was read again.
+
 ## [0.83.6] - 2026-12-08
 
 ### Fixed

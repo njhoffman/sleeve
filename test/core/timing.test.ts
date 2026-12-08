@@ -20,6 +20,14 @@ describe('shiftLyrics', () => {
     expect(lyrics.lines[1].time).to.equal(2000);
   });
 
+  it('moves where a line ends with it, so its words still end after they start', () => {
+    const ended: Lyrics = { synced: true, instrumental: false, lines: [
+      { time: 10_000, text: 'One two', end: 12_000, words: [{ time: 10_000, text: 'One ' }, { time: 11_000, text: 'two' }] }
+    ] };
+    expect(shiftLyrics(ended, 3000).lines[0]).to.deep.include({ time: 13_000, end: 15_000 });
+    expect(shiftLyrics(ended, -13_000).lines[0]).to.deep.include({ time: 0, end: 0 });
+  });
+
   it('leaves unsynced lines and a zero offset alone', () => {
     const plain: Lyrics = { synced: false, instrumental: false, lines: [{ time: null, text: 'x' }] };
     expect(shiftLyrics(plain, 300)).to.deep.equal(plain);
