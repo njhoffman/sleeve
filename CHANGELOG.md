@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.85.1] - 2026-12-08
+
+### Fixed
+
+- A `sleeve shell --managed` window stops when its stdin, a pipe or a socket, ends: the program that started it gone
+  (backdrop killed or crashed) no longer leaves it on screen. A start with stdin at `/dev/null` or a terminal goes on
+  as before.
+
 ## [0.85.0] - 2026-12-08
 
 ### Added

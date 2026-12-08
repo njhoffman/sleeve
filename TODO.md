@@ -561,9 +561,12 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       its next frame as its last statement, so anything that throws leaves the page frozen, and the shell's
       unresponsive watchdog never sees it. No trigger found. Schedule the next frame in a `finally` and log the error
       once. Done in 0.85.0.
-- [ ] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) `shell/main.ts:236` reads
+- [x] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:54) `shell/main.ts:236` reads
       stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
       stdin ends after a first line was read, so a launch with stdin at /dev/null still works.
+      Done in 0.85.1, by stdin's kind rather than a first line: a pipe or socket ending stops it, /dev/null and a
+      terminal never do. In backdrop's spec first (its 93956e0), with an item there to pipe stdin to every sleeve
+      instance (it pipes only with `pipe` set). The Electron glue is unrun here; `stdinEndsWithProgram` is tested.
 - [x] **Browser cases for the page's interaction.** (p3) [test] (added 2026-12-05) (done 2026-12-08 16:43) No case presses keys, opens the
       picker, clicks a line to seek, scrolls back with the wheel, or loses sleeved and reconnects ("Waiting for
       sleeved"); `clickStart` and `wheel` are tested in Node only.
@@ -899,7 +902,7 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       Done in 0.83.6: NoTrack counts as no id, and a player that sends one id for another url, title or artist is
       keyed by the song from then on (each instance proving itself as it attaches); Spotify's keys are as they were.
       Still unchecked against a real browser (none was running): what Firefox and Chromium send.
-- [ ] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) After `q`, Ctrl-C or SIGTERM,
+- [~] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) After `q`, Ctrl-C or SIGTERM,
       `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
       sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
       checks; a test quitting while following.

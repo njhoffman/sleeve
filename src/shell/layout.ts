@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { fstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
@@ -92,6 +92,19 @@ export interface BackdropState {
 
 export const DEFAULT_URL = `http://${DEFAULT_HOST}:${DEFAULT_PORT}/`;
 
+// Under --managed, whether stdin's end means the program that started the window is gone, so the window goes too: a pipe
+// or a socket ends only when its other end closes (backdrop SIGKILLed, crashed, or done with it). /dev/null and a terminal
+// say nothing, ending at once or never, and leave the window to be stopped by a signal. Promised in backdrop's
+// docs/specs/sleeve.md (Lifetime).
+export function stdinEndsWithProgram(fd = 0, stat: (fd: number) => { isFIFO(): boolean; isSocket(): boolean } = fstatSync): boolean {
+  try {
+    const kind = stat(fd);
+    return kind.isFIFO() || kind.isSocket();
+  } catch {
+    return false;
+  }
+}
+
 export function backdropStatePath(env: NodeJS.ProcessEnv = process.env): string | null {
   return env.XDG_RUNTIME_DIR ? path.join(env.XDG_RUNTIME_DIR, 'backdrop', 'state.json') : null;
 }
@@ -154,7 +167,7 @@ export const SHELL_HELP: Record<keyof typeof SHELL_OPTIONS, ShellOptionHelp> = {
   stack: { value: 'how', description: 'auto (default): backdrop stacks the overlay when it runs, else sleeve; backdrop: refuse to start without it; self: sleeve stacks it always', choices: ['auto', 'backdrop', 'self'] },
   'wait-backdrop': { value: 'seconds', description: 'wait this long for backdrop to start before stacking the overlay without it (default: 0)' },
   'estimate-words': { description: 'time words by estimate on lyrics that have only line times (the page\'s ?words=estimate)' },
-  managed: { description: 'an overlay for a program that places and stacks it (backdrop); needs --geometry' },
+  managed: { description: 'an overlay for a program that places and stacks it (backdrop); needs --geometry; stops when a piped stdin ends' },
   'map-below': { description: 'with --managed: lowered before it maps, so it never shows over the program\'s windows' },
   title: { value: 'title', description: 'the window\'s title' },
   instance: { value: 'name', description: 'the page\'s name, for sleeve ctl display --instance' },

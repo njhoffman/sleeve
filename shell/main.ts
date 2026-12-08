@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
-  parseShellArgs, readBackdropState, rendererUrl, waitForBackdrop, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
+  parseShellArgs, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
 import { validColors } from '../src/renderer/contrast.ts';
@@ -233,7 +233,15 @@ async function openManaged(options: ShellOptions): Promise<BrowserWindow> {
   const wanted = () => send();
   ipcMain.on('sleeve:colors-wanted', wanted);
   window.on('closed', () => ipcMain.off('sleeve:colors-wanted', wanted));
-  createInterface({ input: process.stdin }).on('line', line => {
+  const stdin = createInterface({ input: process.stdin });
+  // The program that started it gone (SIGKILLed, crashed) takes the window with it, as nothing else would
+  if (stdinEndsWithProgram()) {
+    stdin.on('close', () => {
+      log('stdin ended: the program that started this window is gone');
+      app.quit();
+    });
+  }
+  stdin.on('line', line => {
     try {
       const next = validColors(JSON.parse(line));
       if (!next) throw new Error('no background and main colors');

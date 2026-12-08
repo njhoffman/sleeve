@@ -380,7 +380,8 @@ home, so it survives moving the checkout and reinstalling Electron (it asks for 
 
 `sleeve shell` opens the same window from anywhere once `sleeve` is on your `PATH`, with the same options, plus `--now`,
 `--now-position`, `--lyrics-align`, `--lyrics-words`, `--lyrics-word-ease`, `--lyrics-word-effects`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
-backdrop's planned sleeve engine, as promised in its `docs/specs/sleeve.md`. `sleeve ctl display` changes a page's look
+backdrop's sleeve engine, as promised in its `docs/specs/sleeve.md`. Such a window stops when its stdin, a pipe or a
+socket, ends, so it goes with the program that started it even when that is killed. `sleeve ctl display` changes a page's look
 live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-effects`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`), for one `--instance` or for every page.
 `--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one.
 

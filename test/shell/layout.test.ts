@@ -1,10 +1,12 @@
 import { expect } from 'chai';
+import { spawnSync } from 'node:child_process';
+import { closeSync, openSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
   backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
-  readBackdropState, rendererUrl, gpuReport, softwareDrawn, type BackdropMonitor
+  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, type BackdropMonitor
 } from '../../src/shell/layout.ts';
 
 const dp3: BackdropMonitor = { name: 'DP-3', x: 0, y: 0, width: 1920, height: 1080, primary: true, visualizer: { geometry: '1920x270+0+810', running: true } };
@@ -66,6 +68,30 @@ describe('the shell\'s managed mode', () => {
     const styled = new URL(rendererUrl('http://127.0.0.1:6620/', 'window', false, { style: { '--art-size': '512', '--art-blur': '0' } }));
     expect(styled.searchParams.get('style')).to.equal('--art-size:512;--art-blur:0');
     expect(new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { lyricsBackground: 'cover@0.5' })).searchParams.get('lyrics-background')).to.equal('cover@0.5');
+  });
+});
+
+describe('the shell\'s managed mode, its stdin', () => {
+  const kind = (fifo: boolean, socket: boolean) => () => ({ isFIFO: () => fifo, isSocket: () => socket });
+  it('ends with the program that started it only when stdin is a pipe or a socket', () => {
+    expect(stdinEndsWithProgram(0, kind(true, false))).to.equal(true);
+    expect(stdinEndsWithProgram(0, kind(false, true))).to.equal(true);
+    expect(stdinEndsWithProgram(0, kind(false, false))).to.equal(false);
+    expect(stdinEndsWithProgram(0, () => { throw new Error('EBADF'); })).to.equal(false);
+  });
+
+  it('tells a real /dev/null from a real pipe', async () => {
+    const nothing = openSync('/dev/null', 'r');
+    try {
+      expect(stdinEndsWithProgram(nothing)).to.equal(false);
+    } finally {
+      closeSync(nothing);
+    }
+    // A child's stdin as spawn pipes it, and as backdrop's 'ignore' gives it
+    const script = `const { stdinEndsWithProgram } = await import(${JSON.stringify(new URL('../../src/shell/layout.ts', import.meta.url).href)}); console.log(stdinEndsWithProgram());`;
+    const run = (stdin: 'pipe' | 'ignore') => spawnSync(process.execPath, ['--input-type=module', '-e', script], { stdio: [stdin, 'pipe', 'pipe'], encoding: 'utf8' }).stdout.trim();
+    expect(run('pipe')).to.equal('true');
+    expect(run('ignore')).to.equal('false');
   });
 });
 
