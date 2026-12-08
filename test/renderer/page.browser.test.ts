@@ -103,7 +103,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     };
     answer = { best, candidates: [best], rejected: [], errors: [], pinned: false, offsetMs: 0 };
     const playback: Playback = {
-      player: 'mpd', state: 'playing', positionMs: 5000, at: Date.now(), rate: 1, changedAt: Date.now(),
+      player: 'mpd', state: 'playing', positionMs: 5000, at: monotonic(), rate: 1, changedAt: monotonic(),
       track: { key: '/m/song.mp3', artist: 'Artist', title: 'Title', file: '/m/song.mp3', durationMs: 60_000 }
     };
     player = fakePlayer('mpd', { playback });
@@ -319,7 +319,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const lines = Array.from({ length: 12 }, (_, at) => ({ time: at * 2000, text: `another song, line ${at + 1}` }));
     answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
     const changed = Date.now();
-    player.set({ ...player.current()!, positionMs: 0, at: changed, changedAt: changed, track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
+    player.set({ ...player.current()!, positionMs: 0, at: monotonic(), changedAt: monotonic(), track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
     // The panel dips, still showing the old song
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('status').getAnimations().some(animation => animation.playState === 'running'), undefined, { polling: 16 });
     expect(await page.locator('#title').textContent()).to.equal('Title');
@@ -372,8 +372,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     let asked = 0;
     const cover = png(64, 64, [200, 60, 40]);
     coverFetch = async () => ++asked <= 1 ? new Response('busy', { status: 503 }) : new Response(cover, { headers: { 'Content-Type': 'image/png' } });
-    const now = Date.now();
-    player.set({ ...player.current()!, at: now, changedAt: now, track: { key: 'spotify:track:1', artist: 'Artist', title: 'Title', artUrl: 'https://i.scdn.co/image/1', durationMs: 60_000 } });
+    player.set({ ...player.current()!, at: monotonic(), changedAt: monotonic(), track: { key: 'spotify:track:1', artist: 'Artist', title: 'Title', artUrl: 'https://i.scdn.co/image/1', durationMs: 60_000 } });
     const { page, problems } = await open('?now=full');
     await page.waitForSelector('#lines .line.current');
     // Both the background's load and the thumbnail's fail at first, and both come back on their own
@@ -396,8 +395,10 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       setTimeout(() => { root.getComputedStyle = real; }, 1500);
     });
     const current = () => page.evaluate(() => (globalThis as unknown as Broken).document.querySelector('#lines .line.current')?.textContent ?? '');
+    // A frame has thrown (the settings are read once a second)
+    await until(() => problems.length > 0, 3000);
     const before = await current();
-    // The lines go on to the next (one every 2 s)
+    // and the lines still go on to the next (one every 2 s)
     await page.waitForFunction(before => (globalThis as unknown as Broken).document.querySelector('#lines .line.current')?.textContent !== before, before, { timeout: 5000 });
     expect(problems).to.have.length(1);
     expect(problems[0]).to.match(/^warning: sleeve: a frame failed/);
@@ -484,8 +485,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:0')}`);
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Title');
     await page.waitForSelector('#now-art:not([hidden])');
-    const changed = Date.now();
-    player.set({ ...player.current()!, at: changed, changedAt: changed, track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
+    player.set({ ...player.current()!, at: monotonic(), changedAt: monotonic(), track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('title').textContent === 'Other');
     // No dip (a color transition from the page's first theme may still be running)
     expect(await page.evaluate(() => (globalThis as unknown as { document: { getElementById(id: string): { getAnimations(): Array<{ effect: { getKeyframes(): Array<Record<string, unknown>> } | null }> } } }).document
@@ -708,7 +708,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     }
     expect(swept.some(word => word.running === 'running')).to.equal(true);
     // Paused part way through a word (5 s in, the third line's third word), the sweeps stop where they are
-    player.set({ ...player.current()!, state: 'paused', positionMs: 5100, at: Date.now(), changedAt: Date.now() });
+    player.set({ ...player.current()!, state: 'paused', positionMs: 5100, at: monotonic(), changedAt: monotonic() });
     const progress = () => page.evaluate(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word'))
       .map(word => ({ playing: word.querySelector('.fill')!.getAnimations().some(animation => animation.playState === 'running'), at: word.querySelector('.fill')!.getAnimations()[0]?.effect.getComputedTiming().progress ?? null })));
     await page.waitForFunction(() => {

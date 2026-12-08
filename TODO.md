@@ -572,11 +572,12 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       sleeved"); `clickStart` and `wheel` are tested in Node only.
       Done in 0.85.0: the picker by `p`, a click to seek, the wheel back and its return, losing sleeved and following it
       back (held keys were added with their fix).
-- [ ] **The browser tests' playback runs from 0.** (p3) [test] (added 2026-12-08) `page.browser.test.ts` stamps
+- [x] **The browser tests' playback runs from 0.** (p3) [test] (added 2026-12-08) (done 2026-12-08 17:05) `page.browser.test.ts` stamps
       playback `at` with `Date.now()`, but players run on the monotonic clock (`src/players/clock.ts`), so the
       5 s the setup asks for clamps to 0 and every case plays from the song's start ("line 1"). Cases written for 5 s
       (the count-in's "Playing from 5 s") pass by other means. Stamp with `monotonic()` there and check each case still
-      tests what it says; the wheel case already does.
+      tests what it says; the wheel case already does. Done in 0.86.0: every stamp is `monotonic()`; the one case that
+      passed only by the old timing (a throwing frame) now waits for the throw before watching the lines go on.
 
 ## 9. Timed words
 
