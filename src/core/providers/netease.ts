@@ -1,5 +1,5 @@
 import { parseLrc } from '../lrc.ts';
-import { scoreCandidate, THRESHOLD } from '../match.ts';
+import { likeliestTracks } from '../match.ts';
 import type { Candidate, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
 import { ProviderHttpError, type Provider, type ProviderContext } from './provider.ts';
 
@@ -69,13 +69,7 @@ async function request(path: string, params: Record<string, string>, context: Pr
 
 // The search results most likely to be the track, best first, without the ones that cannot pass
 export function bestSongs(query: TrackQuery, songs: NeteaseSong[], count = LYRIC_FETCHES): NeteaseSong[] {
-  const placeholder: Lyrics = { synced: true, instrumental: false, lines: [] };
-  return songs
-    .map(song => ({ song, score: scoreCandidate(query, { provider: 'netease', track: trackOf(song), lyrics: placeholder }).score }))
-    .filter(item => item.score >= THRESHOLD)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, count)
-    .map(item => item.song);
+  return likeliestTracks(query, songs, trackOf, count);
 }
 
 async function lyricsFor(song: NeteaseSong, context: ProviderContext): Promise<Candidate | null> {

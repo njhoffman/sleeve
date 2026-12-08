@@ -58,7 +58,8 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   `import type` for types (`verbatimModuleSyntax`). There is no build step.
 - Plain ESM, `node:` imports for built-ins, built-in `fetch` for HTTP, commander for the CLI.
 - Providers implement `Provider` (`src/core/providers/provider.ts`): return unscored candidates, `[]` when
-  they have nothing, throw on failures. Scoring and ranking live in `src/core/match.ts` only.
+  they have nothing, throw on failures. Scoring and ranking live in `src/core/match.ts` only; a provider that
+  fetches lyrics song by song picks which with its `likeliestTracks` (NetEase), and scores nothing itself.
 - `sleeve.db` is opened and migrated only by `src/core/db.ts` (`SleeveDatabase`); `LyricsCache` (answers) and
   `TrackPrefs` (picks, offsets) share it. A schema change is a new entry in `MIGRATIONS` and a bump of
   `SCHEMA_VERSION`.

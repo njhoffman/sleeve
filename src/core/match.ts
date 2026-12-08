@@ -1,4 +1,4 @@
-import type { Candidate, ScoreDetail, ScoredCandidate, TrackQuery } from './types.ts';
+import type { Candidate, Lyrics, MatchedTrack, ScoreDetail, ScoredCandidate, TrackQuery } from './types.ts';
 
 // Scoring a provider's candidate against the track asked for. Titles and artists are compared after
 // normalizing away what differs between catalogs for the same recording ("Remastered 2011", "feat. X",
@@ -150,4 +150,17 @@ export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[]
     || b.score - a.score
     || Number(words(b)) - Number(words(a))
     || b.lyrics.lines.length - a.lyrics.lines.length);
+}
+
+// For a provider that fetches lyrics song by song (NetEase): of the tracks its search found, the count most likely to
+// be the query's, best first, without those that could not pass whatever their lyrics. Scoring stays here; the
+// provider still returns its candidates unscored.
+export function likeliestTracks<T>(query: TrackQuery, items: T[], trackOf: (item: T) => MatchedTrack, count: number): T[] {
+  const placeholder: Lyrics = { synced: true, instrumental: false, lines: [] };
+  return items
+    .map(item => ({ item, score: scoreCandidate(query, { provider: 'search', track: trackOf(item), lyrics: placeholder }).score }))
+    .filter(entry => entry.score >= THRESHOLD)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, count)
+    .map(entry => entry.item);
 }

@@ -275,13 +275,13 @@ build items that depend on it, listed in the later projects.
 - [x] **Expired answers never pruned.** (p3) [perf] (added 2026-12-05) (done 2026-12-08 16:02) `answers` rows past their TTL are ignored but
       never deleted (`cache.ts:72`): the live db is 9.2 MB with a 4 MB WAL, about 1,770 answers, 53 of them expired
       NetEase misses. Delete expired rows at sleeved's start or with `sleeve cache clear --expired`, then checkpoint. Done in 0.84.0: sleeved prunes them as it starts, and `sleeve cache clear --expired`.
-- [ ] **NetEase scores in its provider.** (p3) [cleanup] (added 2026-12-05) `netease.ts:71` calls `scoreCandidate` and
+- [x] **NetEase scores in its provider.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:03) `netease.ts:71` calls `scoreCandidate` and
       `THRESHOLD` to keep its two best songs, against AGENTS.md's rule that providers return unscored candidates, and
       it is why NetEase's answer depends on the query's length. Move the pre-filter into `match.ts` as a helper, or
       name the exception in AGENTS.md.
 
-## 4. Tag writing
-
+## 4. Tag writing Done in 0.84.0: `likeliestTracks` in
+      match.ts, named in AGENTS.md; the answer's dependence on the length asked is the cache's to keep apart (above).
 - [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] (done 2026-11-02 19:04) `sleeve tag DIR [--missing-only] [--dry-run]` over the
       library (7338 mp3 files in `~/Music`). Decide USLT with LRC text (widely read) versus SYLT (proper
       but poorly supported), rate-limit provider calls, and never overwrite user lyrics without a flag.
