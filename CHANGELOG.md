@@ -17,6 +17,7 @@ All notable changes to sleeve are recorded here. The format follows
   and 30 seconds: the background, the panel's thumbnail and the colors sent to backdrop used to stay missing until the
   song changed.
 - The flow background no longer moves in jumps on a page left open for days.
+- An error while drawing one frame no longer freezes the page: it is logged once and the page goes on.
 
 ## [0.84.2] - 2026-12-08
 

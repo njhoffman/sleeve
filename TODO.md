@@ -555,10 +555,10 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       pings without telling the page, so a half-open connection (another machine, a dropped network, a suspend) never
       closes and the page plays on from its last playback instead of showing "Waiting for sleeved". A heartbeat
       message from sleeved, the page reconnecting after some seconds without one.
-- [ ] **One exception ends the frame loop.** (p3) [robustness] (added 2026-12-05) `render()` (`main.ts:1128`) asks for
+- [x] **One exception ends the frame loop.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:26) `render()` (`main.ts:1128`) asks for
       its next frame as its last statement, so anything that throws leaves the page frozen, and the shell's
       unresponsive watchdog never sees it. No trigger found. Schedule the next frame in a `finally` and log the error
-      once.
+      once. Done in 0.84.3.
 - [ ] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) `shell/main.ts:236` reads
       stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
       stdin ends after a first line was read, so a launch with stdin at /dev/null still works.

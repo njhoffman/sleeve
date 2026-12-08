@@ -1146,7 +1146,21 @@ function mark(index: number): void {
   currentIndex = index;
 }
 
+// Each frame asks for the next whatever happens in it: one that throws is logged (the first time only, not every frame)
+// and the page goes on, where it would otherwise stand still with nothing to say so, not even to the shell's watchdog
+let frameFailed = false;
 function render(now: number): void {
+  try {
+    frame(now);
+  } catch (error) {
+    if (!frameFailed) console.warn('sleeve: a frame failed, and the page goes on:', error);
+    frameFailed = true;
+  } finally {
+    requestAnimationFrame(render);
+  }
+}
+
+function frame(now: number): void {
   const dt = lastFrame ? Math.min(now - lastFrame, 250) : 0;
   lastFrame = now;
   const state: NowState = connection.mirror.current();
@@ -1169,10 +1183,7 @@ function render(now: number): void {
   // Told to hide by whatever places this page: the background goes on, and no text to work out until it shows again
   // (nor the lyrics' own cover, hidden with them)
   if (display!.visible) lyricsArt.updateFlow(now, dt);
-  if (!display!.visible) {
-    requestAnimationFrame(render);
-    return;
-  }
+  if (!display!.visible) return;
   const view = status(state, connection.connected, estimateWords);
   const key = state.playback?.track?.key ?? null;
   if (key !== songKey) {
@@ -1236,7 +1247,6 @@ function render(now: number): void {
   scroll = snap ? target : follow(scroll, target, dt, SCROLL_TAU_MS);
   snap = false;
   linesBox.style.transform = `translate3d(0, ${scroll.toFixed(2)}px, 0)`;
-  requestAnimationFrame(render);
 }
 
 // Commands

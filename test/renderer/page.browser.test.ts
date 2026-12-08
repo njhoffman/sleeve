@@ -383,6 +383,25 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems.filter(problem => !/404|Failed to load resource/.test(problem))).to.deep.equal([]);
   });
 
+  it('goes on after a frame that throws, saying so once', async () => {
+    type Broken = { getComputedStyle: (...args: unknown[]) => unknown; document: { querySelector(selector: string): { textContent: string } | null } };
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    // Every frame for a while (the settings are read once a second) throws, then not
+    await page.evaluate(() => {
+      const root = globalThis as unknown as Broken;
+      const real = root.getComputedStyle;
+      root.getComputedStyle = () => { throw new Error('broken for the test'); };
+      setTimeout(() => { root.getComputedStyle = real; }, 1500);
+    });
+    const current = () => page.evaluate(() => (globalThis as unknown as Broken).document.querySelector('#lines .line.current')?.textContent ?? '');
+    const before = await current();
+    // The lines go on to the next (one every 2 s)
+    await page.waitForFunction(before => (globalThis as unknown as Broken).document.querySelector('#lines .line.current')?.textContent !== before, before, { timeout: 5000 });
+    expect(problems).to.have.length(1);
+    expect(problems[0]).to.match(/^warning: sleeve: a frame failed/);
+  });
+
   it('cuts from one song to the next with --song-fade 0', async () => {
     type Faded = { document: { getElementById(id: string): { textContent: string; getAnimations(): unknown[] } } };
     const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:0')}`);
