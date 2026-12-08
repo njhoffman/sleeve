@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.84.2] - 2026-12-08
+
+### Fixed
+
+- `sleeve line` no longer gathers a listener for every sleeved restart it lives through (and Node's warning about
+  them, after ten).
+- The manpage has an EXIT STATUS section, and its ENVIRONMENT names `NO_COLOR`, `FORCE_COLOR` and `XDG_STATE_HOME`.
+- The list of page variables at the top of `style.css` names `--lyrics-words`, `--lyrics-word-ease` and
+  `--lyrics-word-effects`.
+- `docs/protocol.md` lists the `artUrl` of a track, and the `display` and `cover` messages that `state` sends again.
+
 ## [0.84.1] - 2026-12-08
 
 ### Fixed
