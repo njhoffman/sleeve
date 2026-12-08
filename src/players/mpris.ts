@@ -82,7 +82,13 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
 }
 
-export function trackFromMetadata(metadata: unknown): PlayingTrack | null {
+// The spec's id for no track, which a player may send for every one
+export const NO_TRACK = '/org/mpris/MediaPlayer2/TrackList/NoTrack';
+
+// The track in a player's metadata. Its key is mpris:trackid, which names a track for Spotify and most players; for
+// none (NoTrack, or no id), or when the player has sent one id for different songs (trustId false), the url, else
+// artist and title.
+export function trackFromMetadata(metadata: unknown, trustId = true): PlayingTrack | null {
   if (!metadata || typeof metadata !== 'object') return null;
   const fields = metadata as Record<string, unknown>;
   const title = text(fields['xesam:title']);
@@ -100,7 +106,7 @@ export function trackFromMetadata(metadata: unknown): PlayingTrack | null {
     try { file = fileURLToPath(url); } catch { file = undefined; }
   }
   return {
-    key: id ?? url ?? `${artist}-${title}`,
+    key: (trustId && id !== NO_TRACK ? id : undefined) ?? url ?? `${artist}-${title}`,
     artist,
     title: title ?? url!,
     ...(album ? { album } : {}),
@@ -111,6 +117,14 @@ export function trackFromMetadata(metadata: unknown): PlayingTrack | null {
   };
 }
 
+// Whether two metadata name different songs by one mpris:trackid (NoTrack aside): another url, title or artist
+export function sameIdOtherSong(before: unknown, after: unknown): boolean {
+  const field = (metadata: unknown, name: string) => metadata && typeof metadata === 'object' ? text((metadata as Record<string, unknown>)[name]) : undefined;
+  const id = field(after, 'mpris:trackid');
+  if (!id || id === NO_TRACK || id !== field(before, 'mpris:trackid')) return false;
+  return ['xesam:url', 'xesam:title', 'xesam:artist'].some(name => field(before, name) !== field(after, name));
+}
+
 export class MprisPlayer implements Player {
   readonly name: string;
   private bus: MprisBus;
@@ -118,6 +132,8 @@ export class MprisPlayer implements Player {
   private resyncMs: number;
   private settleMs: number;
   private proxy: MprisProxy | null = null;
+  // Whether the player sent one mpris:trackid for different songs: its keys come from the songs then (trackFromMetadata)
+  private idRepeats = false;
   // A name with wildcards: its pattern, the matching bus names there now (oldest first), and the one followed
   private identity: string;
   private pattern: RegExp | null;
@@ -235,6 +251,8 @@ export class MprisPlayer implements Player {
         }
         this.proxy = proxy;
         this.attachedTo = target;
+        // Each instance shows for itself whether its ids name songs
+        this.idRepeats = false;
         proxy.onChanged(changed => this.changed(changed));
         proxy.onSeeked(positionUs => this.moved(positionUs));
         this.props = await proxy.properties();
@@ -266,8 +284,13 @@ export class MprisPlayer implements Player {
     }
   }
 
+  private trackOf(metadata: unknown): PlayingTrack | null {
+    return trackFromMetadata(metadata, !this.idRepeats);
+  }
+
   private changed(changed: Properties): void {
-    const newTrack = 'Metadata' in changed && trackFromMetadata(changed.Metadata)?.key !== trackFromMetadata(this.props.Metadata)?.key;
+    if ('Metadata' in changed && sameIdOtherSong(this.props.Metadata, changed.Metadata)) this.idRepeats = true;
+    const newTrack = 'Metadata' in changed && this.trackOf(changed.Metadata)?.key !== this.trackOf(this.props.Metadata)?.key;
     Object.assign(this.props, changed);
     if (!('PlaybackStatus' in changed || 'Metadata' in changed || 'Rate' in changed)) {
       this.emit();
@@ -305,7 +328,7 @@ export class MprisPlayer implements Player {
       if (proxy !== this.proxy) return;
       const at = Math.round((asked + this.now()) / 2);
       // Within SNAP_MS of where the clock already is: left alone, so fills do not stutter by the D-Bus latency
-      const playing = this.playback?.state === 'playing' && this.playback.track?.key === trackFromMetadata(this.props.Metadata)?.key;
+      const playing = this.playback?.state === 'playing' && this.playback.track?.key === this.trackOf(this.props.Metadata)?.key;
       if (playing && Math.abs(positionAt(this.playback!, at) - positionUs / 1000) < SNAP_MS) return;
       this.moved(positionUs, at);
     } catch {
@@ -316,7 +339,7 @@ export class MprisPlayer implements Player {
   private emit(): void {
     if (!this.proxy) return;
     const state = STATES[String(this.props.PlaybackStatus)] ?? 'stopped';
-    const track = state === 'stopped' ? null : trackFromMetadata(this.props.Metadata);
+    const track = state === 'stopped' ? null : this.trackOf(this.props.Metadata);
     const rate = Number(this.props.Rate ?? 1);
     const previous = this.playback;
     const changed = !previous || previous.state !== state || previous.track?.key !== track?.key;
@@ -366,7 +389,7 @@ export class MprisPlayer implements Player {
     const positionUs = await proxy.position();
     const answered = this.now();
     const playback = this.playback;
-    if (proxy !== this.proxy || playback?.state !== 'playing' || playback.track?.key !== trackFromMetadata(this.props.Metadata)?.key) return null;
+    if (proxy !== this.proxy || playback?.state !== 'playing' || playback.track?.key !== this.trackOf(this.props.Metadata)?.key) return null;
     return { errorMs: Math.round(positionUs / 1000 - positionAt(playback, (asked + answered) / 2)), roundTripMs: Math.round(answered - asked) };
   }
 

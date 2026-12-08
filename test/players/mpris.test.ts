@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { positionAt } from '../../src/players/clock.ts';
-import { MprisPlayer, spotifyIdOf, trackFromMetadata, type MprisBus, type MprisProxy, type Properties } from '../../src/players/mpris.ts';
+import { MprisPlayer, NO_TRACK, sameIdOtherSong, spotifyIdOf, trackFromMetadata, type MprisBus, type MprisProxy, type Properties } from '../../src/players/mpris.ts';
 import type { Playback } from '../../src/players/types.ts';
 import { until } from '../helpers/fakeMpd.ts';
 
@@ -295,6 +295,37 @@ describe('MprisPlayer', () => {
     expect(player.current()!.next?.title).to.equal('Now');
     expect(shown).to.not.include('Late');
     expect(asked).to.deep.equal([`/com/spotify/track/${ID1}`, `/com/spotify/track/${ID2}`]);
+  });
+
+  it('tells songs apart by their url, or artist and title, when the player sends one track id for all', async () => {
+    // As a browser might: one id, whatever plays
+    const song = (title: string, url?: string) => ({ 'mpris:trackid': '/org/example/Track/1', 'xesam:title': title, 'xesam:artist': ['A'], ...(url ? { 'xesam:url': url } : {}) });
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: song('First', 'https://example.com/1'), Position: 0 });
+    await open(fake.bus);
+    expect(player.current()!.track!.key).to.equal('/org/example/Track/1');
+    const seen: Array<Playback | null> = [];
+    player.onChange(playback => seen.push(playback));
+    time = 200;
+    fake.change({ Metadata: song('Second', 'https://example.com/2') });
+    await until(() => seen.at(-1)?.track?.title === 'Second');
+    expect(seen.at(-1)).to.deep.include({ changedAt: 200 });
+    expect(seen.at(-1)!.track!.key).to.equal('https://example.com/2');
+    // From then on by the song: a third without a url, by artist and title
+    time = 300;
+    fake.change({ Metadata: song('Third') });
+    await until(() => seen.at(-1)?.track?.title === 'Third');
+    expect(seen.at(-1)).to.deep.include({ changedAt: 300 });
+    expect(seen.at(-1)!.track!.key).to.equal('A-Third');
+  });
+
+  it('reads NoTrack as no id, and one id for one song as its key', () => {
+    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:url': 'https://example.com/t' })!.key).to.equal('https://example.com/t');
+    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:artist': 'A' })!.key).to.equal('A-T');
+    expect(trackFromMetadata(metadata(ID1), false)!.key).to.equal(`https://open.spotify.com/track/${ID1}`);
+    expect(sameIdOtherSong(metadata(ID1), metadata(ID1, 'Renamed'))).to.equal(true);
+    expect(sameIdOtherSong(metadata(ID1), metadata(ID2))).to.equal(false);
+    expect(sameIdOtherSong(metadata(ID1), { ...metadata(ID1), 'mpris:artUrl': 'https://i.scdn.co/image/x' })).to.equal(false);
+    expect(sameIdOtherSong({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'A' }, { 'mpris:trackid': NO_TRACK, 'xesam:title': 'B' })).to.equal(false);
   });
 
   it('reads metadata from other players: local files, missing fields', () => {

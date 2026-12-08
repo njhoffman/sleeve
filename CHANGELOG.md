@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.83.6] - 2026-12-08
+
+### Fixed
+
+- An MPRIS player that sends the same track id for every song (or the spec's NoTrack) is followed from song to song:
+  sleeve tells them apart by url, or artist and title, once the player has sent one id for two songs. The lyrics and
+  the cover used to stay on the first song.
+
 ## [0.83.5] - 2026-12-08
 
 ### Fixed

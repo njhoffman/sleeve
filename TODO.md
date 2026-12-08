@@ -876,11 +876,14 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       Done in 0.83.5, without a TCP keepalive (when Node's would notice a dead link under Linux's probe defaults is
       uncertain): idle is ended with noidle every 30 s, any command must be answered within 10 s, and the greeting
       within 10 s, else the connection ends and is tried again; close() ends a connect still waiting.
-- [ ] **MPRIS players with a constant track id never change track.** (p2) [bug] (added 2026-12-05) The track key is
+- [x] **MPRIS players with a constant track id never change track.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:55) The track key is
       `mpris:trackid` alone (`src/players/mpris.ts:103`), so a player sending
       `/org/mpris/MediaPlayer2/TrackList/NoTrack` or a fixed path keeps one key, and neither the lookup nor the cover
       follows the next track. Unconfirmed for real players: Firefox (the `firefox*` wildcard) is the one to check. Key
       on the id with the url, title and artist, or ignore NoTrack.
+      Done in 0.83.6: NoTrack counts as no id, and a player that sends one id for another url, title or artist is
+      keyed by the song from then on (each instance proving itself as it attaches); Spotify's keys are as they were.
+      Still unchecked against a real browser (none was running): what Firefox and Chromium send.
 - [ ] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) After `q`, Ctrl-C or SIGTERM,
       `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
       sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
