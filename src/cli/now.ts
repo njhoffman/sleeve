@@ -1,5 +1,5 @@
 import type { LyricsResult } from '../core/types.ts';
-import { DaemonClient } from '../daemon/client.ts';
+import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
 import { nextLineTime, wordTimings, type CurrentLine } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
@@ -370,7 +370,7 @@ export async function nowCommand(options: NowOptions, io: Io, deps: NowDeps = {}
     const socketPath = options.socket ?? defaultSocketPath(deps.env);
     const client = await DaemonClient.connect(socketPath);
     if (client) return remote(client, options, io, deps);
-    if (options.daemon === true) throw new Error(`sleeved is not running (nothing answers at ${socketPath})`);
+    if (options.daemon === true) throw new SleevedNotRunning(socketPath);
   }
   return local(options, io, deps);
 }

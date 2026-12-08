@@ -8,6 +8,15 @@ import { defaultSocketPath } from './paths.ts';
 
 type Unsent<T> = T extends unknown ? Omit<T, 'id'> : never;
 
+// Nothing answers at the socket: a command that needs sleeved exits 3 for it (since 0.87.0; backdrop's contract), apart
+// from 2, a usage error
+export class SleevedNotRunning extends Error {
+  constructor(socketPath: string) {
+    super(`sleeved is not running (nothing answers at ${socketPath})`);
+    this.name = 'SleevedNotRunning';
+  }
+}
+
 export class DaemonClient {
   readonly mirror: SessionMirror;
   readonly socketPath: string;

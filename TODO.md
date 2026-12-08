@@ -942,11 +942,13 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       bad options), and ENVIRONMENT leaves out `NO_COLOR`, `FORCE_COLOR` and `XDG_STATE_HOME` (`src/cli/docs.ts:135`).
       style.css's header list of what user.css can set lacks `--lyrics-word-ease`.
       Done in 0.84.2, with `--lyrics-words` and `--lyrics-word-effects`, missing from that list too.
-- [ ] **Usage errors exit 1 or 2 by who finds them.** (p3) [cleanup] (added 2026-12-08) An unknown command or option
+- [x] **Usage errors exit 1 or 2 by who finds them.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 17:16) An unknown command or option
       (commander's own errors) exits 1, a bad or missing argument sleeve finds exits 2 (`main` in `src/cli/index.ts`),
       and the README says usage errors exit 2. A test asserts the 1 (`test/cli/lyrics.test.ts`, "reports bad usage").
       Exiting 2 for both is the convention, but changes what scripts see for a mistyped option: decide, then make the
       manpage's EXIT STATUS and the README say one thing.
+      Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
+      since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
 
 ## Completed
 

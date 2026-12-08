@@ -149,8 +149,9 @@ const ENVIRONMENT = [
 ];
 const EXIT_STATUS = [
   ['0', 'done: lyrics found, the command carried out, something playing'],
-  ['1', 'not found or not done: no lyrics that fit (sleeve lyrics), nothing playing (sleeve now --once), sleeved refusing a command (sleeve ctl), or an unknown command or option'],
-  ['2', 'a usage error sleeve itself finds (a missing or bad argument), sleeved not running (sleeve ctl), or the shell not installed or blocked (sleeve shell)']
+  ['1', 'not found or not done: no lyrics that fit (sleeve lyrics), nothing playing (sleeve now --once), or sleeved refusing a command (sleeve ctl)'],
+  ['2', 'a usage error: an unknown command or option, a missing or bad argument; or the shell not installed or blocked (sleeve shell)'],
+  ['3', 'sleeved not running, for a command that needs it (sleeve ctl, sleeve now --daemon); 2 before 0.87.0']
 ];
 
 export function manPage(program: Command): string {

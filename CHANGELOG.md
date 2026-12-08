@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.87.0] - 2026-12-08
+
+### Changed
+
+- Every usage error exits 2, an unknown command or option included (1 before).
+- `sleeve ctl` and `sleeve now --daemon` exit 3 when sleeved is not running (2 before), so a script, and backdrop,
+  can tell that from a usage error. backdrop 3.61.1 reads both.
+
 ## [0.86.0] - 2026-12-08
 
 ### Added

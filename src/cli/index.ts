@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { SleevedNotRunning } from '../daemon/client.ts';
 import { Command, CommanderError } from 'commander';
 import pkg from '../../package.json' with { type: 'json' };
 import { cacheClearCommand, cacheStatsCommand, type CacheOptions, type ClearCommandOptions } from './cache.ts';
@@ -266,10 +267,12 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
   try {
     await program.parseAsync(argv, { from: 'user' });
   } catch (error) {
-    if (error instanceof CommanderError) return error.exitCode;
+    // Help and --version end the parse at 0; anything else commander stops on is a usage error, which exits 2 as the
+    // ones sleeve finds itself do
+    if (error instanceof CommanderError) return error.exitCode === 0 ? 0 : 2;
     const message = error instanceof Error ? error.message : String(error);
     io.err(errStyle(io).rich ? `${paint(errStyle(io)).red('error:')} ${message}` : `Error: ${message}`);
-    return 2;
+    return error instanceof SleevedNotRunning ? 3 : 2;
   }
   return code;
 }

@@ -386,7 +386,8 @@ live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-eff
 `--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one
-command and prints the outcome, for i3 bindings:
+command and prints the outcome, for i3 bindings. It exits 0 when done, 1 when sleeved could not do it, 2 on a usage
+error and 3 when sleeved is not running:
 
 ```
 bindsym $mod+equal exec --no-startup-id sleeve ctl nudge +100

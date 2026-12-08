@@ -163,6 +163,18 @@ describe('sleeve lyrics', () => {
     expect(err.at(-1)).to.equal('Error: Invalid format: xml (use lrc or plain)');
     expect(await main(['--version'], io)).to.equal(0);
     expect(out.at(-1)).to.match(/^\d+\.\d+\.\d+$/);
-    expect(await main(['nope'], io)).to.equal(1);
+    // commander's own usage errors exit 2 as well, and help 0
+    expect(await main(['nope'], io)).to.equal(2);
+    expect(await main(['lyrics', '--bogus'], io)).to.equal(2);
+    expect(await main(['lyrics', '--format'], io)).to.equal(2);
+    expect(await main(['cache', 'clear', 'extra'], io)).to.equal(2);
+    expect(await main([], io)).to.equal(2);
+    expect(await main(['lyrics', '--help'], io)).to.equal(0);
+    // sleeved not running is 3, apart from usage (2 before 0.87.0; backdrop reads ctl's status by version)
+    const nowhere = '/nonexistent/sleeve-test/sleeved.sock';
+    expect(await main(['ctl', 'nudge', '+100', '--socket', nowhere], io)).to.equal(3);
+    expect(err.at(-1)).to.equal(`Error: sleeved is not running (nothing answers at ${nowhere})`);
+    expect(await main(['now', '--once', '--daemon', '--socket', nowhere], io)).to.equal(3);
+    expect(await main(['ctl', 'nudge', '--socket', nowhere], io)).to.equal(2);
   });
 });

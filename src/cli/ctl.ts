@@ -1,6 +1,6 @@
 import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
-import { DaemonClient } from '../daemon/client.ts';
+import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
 import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type OffsetReply, type OffsetsReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
@@ -8,7 +8,8 @@ import { parseOffset } from './prefs.ts';
 
 // `sleeve ctl`: one command to the running sleeved, for key bindings (i3's bindsym) and scripts. It acts on
 // whatever plays, so every display (the overlay included) follows. Exit status 0 when done, 1 when sleeved
-// could not do it (no lyrics to move, nothing playing), 2 when sleeved is not running.
+// could not do it (no lyrics to move, nothing playing), 2 on a usage error, 3 when sleeved is not running (2 before
+// 0.87.0; backdrop reads it by version).
 
 export interface CtlOptions {
   socket?: string;
@@ -58,7 +59,7 @@ type Unsent = ClientCommand extends infer T ? T extends unknown ? Omit<T, 'id'> 
 async function connect(options: CtlOptions): Promise<DaemonClient> {
   const socketPath = options.socket ?? defaultSocketPath();
   const client = await DaemonClient.connect(socketPath);
-  if (!client) throw new Error(`sleeved is not running (nothing answers at ${socketPath})`);
+  if (!client) throw new SleevedNotRunning(socketPath);
   return client;
 }
 
