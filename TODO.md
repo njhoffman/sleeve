@@ -921,10 +921,10 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
       uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
       injected ones throughout. Done in 0.84.2.
-- [ ] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) `answerClose`
+- [x] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:03) `answerClose`
       (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
       not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB
-      `maxBufferedBytes` drop and the Unix socket's line-too-long path too.
+      `maxBufferedBytes` drop and the Unix socket's line-too-long path too. Done in 0.85.2 (an invalid reason fails with 1007, as Autobahn expects).
 - [ ] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) With `--host 0.0.0.0`, a page
       loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
       origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the

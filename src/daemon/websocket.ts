@@ -29,6 +29,12 @@ export interface WebSocketOptions {
   maxBufferedBytes?: number;
 }
 
+// Whether a peer may send this close code: those defined for the wire (1004 is reserved, 1005, 1006 and 1015 never
+// sent), and the ranges for libraries and applications
+export function closeCodeSendable(code: number): boolean {
+  return (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999);
+}
+
 export function acceptKey(key: string): string {
   return createHash('sha1').update(key + GUID).digest('base64');
 }
@@ -252,9 +258,20 @@ export class WebSocketConnection {
     if (this.open) this.messages.emit(text);
   }
 
+  // RFC 6455 5.5.1 and 7.4: a close carries nothing, or a code a peer may send and a UTF-8 reason. 1005, 1006 and 1015
+  // only stand for what happened locally, never on the wire; one byte is no code at all.
   private answerClose(payload: Buffer): void {
+    if (payload.length === 1) return this.fail(CLOSE.protocolError, 'close frame with one byte');
     const code = payload.length >= 2 ? payload.readUInt16BE(0) : CLOSE.normal;
-    const reason = payload.length > 2 ? payload.subarray(2).toString('utf8') : '';
+    if (payload.length >= 2 && !closeCodeSendable(code)) return this.fail(CLOSE.protocolError, `close code ${code}`);
+    let reason = '';
+    if (payload.length > 2) {
+      try {
+        reason = this.decoder.decode(payload.subarray(2));
+      } catch {
+        return this.fail(CLOSE.invalidData, 'close reason not UTF-8');
+      }
+    }
     if (!this.closing) {
       this.closing = true;
       this.write(OP.close, payload.length >= 2 ? payload.subarray(0, 2) : Buffer.alloc(0));

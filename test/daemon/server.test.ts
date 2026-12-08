@@ -440,6 +440,16 @@ describe('sleeved', () => {
     expect(client.messages.filter(message => message.type === 'players').at(-1)).to.deep.equal({ type: 'players', problems });
   });
 
+  it('refuses a line on the Unix socket past 1 MiB, and hangs up', async () => {
+    await start();
+    const client = await unixClient();
+    const ended = new Promise(resolve => client.socket.once('end', resolve));
+    // No newline: a line that never ends
+    client.socket.write('x'.repeat((1 << 20) + 10));
+    await ended;
+    expect(client.messages.find(message => message.type === 'reply')).to.deep.equal({ type: 'reply', ok: false, error: 'Line too long' });
+  });
+
   it('refuses WebSockets from other sites and on other paths', async () => {
     await start({ allowOrigins: ['https://mine.example'] });
     expect((await rawClient(daemon.port!, { headers: { Origin: 'https://evil.example' } })).response).to.match(/^HTTP\/1\.1 403/);

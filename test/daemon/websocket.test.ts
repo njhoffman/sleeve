@@ -97,6 +97,53 @@ describe('WebSocket server', () => {
     expect(echo.received).to.deep.equal([]);
   });
 
+  it('answers a close with its code, and fails one no peer may send with 1002, or a reason not UTF-8 with 1007', async () => {
+    echo = await echoServer();
+    const code = (value: number, reason: Buffer = Buffer.alloc(0)) => {
+      const head = Buffer.alloc(2);
+      head.writeUInt16BE(value);
+      return Buffer.concat([head, reason]);
+    };
+    const cases: Array<[Buffer, number]> = [
+      [code(1000, Buffer.from('bye')), 1000],
+      [code(3000), 3000],
+      [code(4999), 4999],
+      [Buffer.alloc(0), 1000],
+      [code(1005), CLOSE.protocolError],
+      [code(1006), CLOSE.protocolError],
+      [code(1015), CLOSE.protocolError],
+      [code(1004), CLOSE.protocolError],
+      [code(999), CLOSE.protocolError],
+      [code(2000), CLOSE.protocolError],
+      [code(5000), CLOSE.protocolError],
+      [Buffer.from([0x03]), CLOSE.protocolError],
+      [code(1000, Buffer.from([0xff, 0xfe])), CLOSE.invalidData]
+    ];
+    for (const [payload, answered] of cases) {
+      const raw = await rawClient(echo.port);
+      raw.write(8, payload);
+      await until(() => raw.frames.some(item => item.opcode === 8));
+      const reply = raw.frames.find(item => item.opcode === 8)!.payload;
+      expect(reply.length ? reply.readUInt16BE(0) : 1000, `close ${payload.toString('hex')}`).to.equal(answered);
+      raw.socket.destroy();
+    }
+    expect(echo.closes.find(each => each.code === 1000 && each.reason === 'bye')).to.not.equal(undefined);
+  });
+
+  it('drops a client that reads nothing once a set amount is waiting for it', async () => {
+    echo = await echoServer({ maxBufferedBytes: 64 << 10 });
+    const raw = await rawClient(echo.port);
+    // Reads nothing from here: what the server writes piles up in its buffer
+    raw.socket.pause();
+    const chunk = 'x'.repeat(60 << 10);
+    for (let at = 0; at < 200 && !echo.closes.length; at++) {
+      raw.write(1, chunk);
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    await until(() => echo.closes.length === 1, 5000);
+    raw.socket.destroy();
+  });
+
   it('refuses binary messages, invalid UTF-8 and messages over the limit', async () => {
     echo = await echoServer({ maxMessageBytes: 10 });
     const cases: Array<[number, Buffer | string, number, { fin?: boolean }?]> = [

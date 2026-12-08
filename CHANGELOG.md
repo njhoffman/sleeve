@@ -14,6 +14,8 @@ All notable changes to sleeve are recorded here. The format follows
   or a stale playback; with a wildcard name (`firefox*`), sleeve goes on to the next matching player.
 - A change of volume (or of anything else that is not the track, state, rate or position) on an MPRIS player no
   longer goes out to every page and status bar as a new playback.
+- sleeved's WebSocket server refuses a close frame no client may send (codes 1005, 1006, 1015 and the unassigned
+  ones, a one-byte payload, a reason that is not UTF-8), as RFC 6455 asks, instead of echoing it.
 
 ## [0.85.1] - 2026-12-08
 
