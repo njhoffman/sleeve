@@ -319,6 +319,11 @@ export function flowSettings(read: (name: string) => string): FlowSettings {
   return settings;
 }
 
+// The flow shader's phase repeats after this: each of its frequencies (flow.ts, 0.07 to 0.13) is a multiple of 0.01, so a
+// phase wrapped by 2π / 0.01 draws the same. Unwrapped, it reaches the shader's float32 past 2^19 (about 6 days at speed
+// 1), which steps by 1/16 and moves the flow in jumps.
+export const FLOW_PHASE_PERIOD = 200 * Math.PI;
+
 // The next frame's view: the phase moved on at the speed shown, the rest closer to its setting
 export function flowStep(view: FlowView, target: FlowSettings, dtMs: number): FlowView {
   const share = 1 - Math.exp(-Math.max(0, dtMs) / FLOW_GLIDE_MS);
@@ -328,7 +333,7 @@ export function flowStep(view: FlowView, target: FlowSettings, dtMs: number): Fl
   };
   const seconds = Math.max(0, dtMs) / 1000 * view.speed;
   return {
-    phase: view.phase + seconds,
+    phase: (view.phase + seconds) % FLOW_PHASE_PERIOD,
     turn: view.turn + seconds / view.period,
     speed: glide('speed'),
     amount: glide('amount'),

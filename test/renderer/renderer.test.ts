@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -316,6 +316,10 @@ describe('renderer view', () => {
     it('moves at the speed shown, so a new speed carries on from where the picture is', () => {
       const start = { ...settings(), phase: 10, turn: 0 };
       expect(flowStep(start, settings(), 500).phase).to.be.closeTo(10.5, 1e-9);
+      // Wrapped where the shader draws the same, so it never grows past what a float32 holds finely
+      const late = flowStep({ ...start, phase: FLOW_PHASE_PERIOD - 0.25 }, settings(), 500).phase;
+      expect(late).to.be.closeTo(0.25, 1e-9);
+      for (const frequency of [0.07, 0.09, 0.11, 0.13]) expect(Math.sin(late * frequency)).to.be.closeTo(Math.sin((FLOW_PHASE_PERIOD + 0.25) * frequency), 1e-9);
       const faster = flowStep(start, settings({ '--flow-speed': '20' }), 16);
       expect(faster.phase).to.be.closeTo(10.016, 1e-9);
       expect(faster.speed).to.be.greaterThan(1).and.lessThan(2);

@@ -16,6 +16,7 @@ All notable changes to sleeve are recorded here. The format follows
 - A cover that failed to load (Spotify's server busy, the network down for a moment) is asked for again after 2, 10
   and 30 seconds: the background, the panel's thumbnail and the colors sent to backdrop used to stay missing until the
   song changed.
+- The flow background no longer moves in jumps on a page left open for days.
 
 ## [0.84.2] - 2026-12-08
 

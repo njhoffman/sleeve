@@ -62,6 +62,7 @@ void main() {
     return;
   }
   vec2 p = (uv - 0.5) * aspect / zoom + 0.5;
+  // phase is wrapped by 200 pi (FLOW_PHASE_PERIOD): its frequencies here stay multiples of 0.01
   p += amount * 0.07 * vec2(sin(p.y * 3.1 * detail + phase * 0.11), cos(p.x * 2.7 * detail - phase * 0.09));
   p += amount * 0.04 * vec2(sin(p.y * 5.3 * detail - phase * 0.07), cos(p.x * 4.3 * detail + phase * 0.13));
   color = vec4(saturated(sampled(p)), 1.0);

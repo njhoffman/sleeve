@@ -547,10 +547,10 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
       thumbnail and colors sent to backdrop stay missing until the song changes. Retry after a few seconds.
       Done in 0.84.3: after 2, 10 and 30 s (`coverRetryDelay`), the background and the thumbnail alike.
-- [ ] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) `phase` (`view.ts:322`)
+- [x] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:24) `phase` (`view.ts:322`)
       grows from page load and goes to the shader as a float32 (`flow.ts:199`): past 2^19, about 6 days at speed 1, it
       steps by 0.0625 and the flow moves in jumps. Wrap it modulo 200π, seamless as every shader frequency is a
-      multiple of 0.01.
+      multiple of 0.01. Done in 0.84.3 (`FLOW_PHASE_PERIOD`).
 - [ ] **No liveness check on the page's WebSocket.** (p3) [robustness] (added 2026-12-05) A browser answers sleeved's
       pings without telling the page, so a half-open connection (another machine, a dropped network, a suspend) never
       closes and the page plays on from its last playback instead of showing "Waiting for sleeved". A heartbeat
