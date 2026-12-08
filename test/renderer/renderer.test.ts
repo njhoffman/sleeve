@@ -13,7 +13,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -200,6 +200,25 @@ describe('renderer view', () => {
       expect(lyricsInsets('center-right', { top: 400, right: 976, bottom: 600, left: 636 }, view)).to.deep.equal({ ...none, right: 380 });
       // In the middle there is no side to clear; the areas keep the two apart
       expect(lyricsInsets('center', { top: 300, right: 650, bottom: 700, left: 350 }, view)).to.deep.equal(none);
+    });
+  });
+
+  describe('the lyrics shown', () => {
+    const lyrics = (text: string): ScoredCandidate => ({
+      provider: 'lrclib', id: '1', track: { artist: 'A', title: 'T' }, score: 0.9, detail: { artist: 1, title: 1, duration: 1, synced: 1 },
+      lyrics: { synced: true, instrumental: false, lines: [{ time: 1000, text, words: [{ time: 1000, text }] }] }
+    } as unknown as ScoredCandidate);
+
+    it('are the same when sent again as another object, and not when anything they show differs', () => {
+      const shown = lyrics('one');
+      expect(sameLyrics(shown, structuredClone(shown))).to.equal(true);
+      expect(sameLyrics(shown, { ...structuredClone(shown), score: 0.5 })).to.equal(true);
+      expect(sameLyrics(shown, lyrics('two'))).to.equal(false);
+      expect(sameLyrics(shown, { ...shown, id: '2' })).to.equal(false);
+      expect(sameLyrics(shown, { ...shown, wordsFrom: { provider: 'musixmatch', id: '9' } })).to.equal(false);
+      expect(sameLyrics(shown, { ...shown, lyrics: { ...shown.lyrics, lines: [{ ...shown.lyrics.lines[0], time: 1200 }] } })).to.equal(false);
+      expect(sameLyrics(shown, null)).to.equal(false);
+      expect(sameLyrics(null, null)).to.equal(true);
     });
   });
 

@@ -68,6 +68,15 @@ export function status(state: NowState, connected: boolean, estimate = false): S
 
 // The panel's badge by the times: how the lyrics shown are timed. words (their own or borrowed), words est. (the page
 // estimates them, ?words=estimate), lines, or unsynced; '' with no lyrics to show (nothing found, instrumental, marked)
+// Whether two answers show the same lines: every lyrics message is parsed afresh, so the same lyrics sent again (a
+// refresh, a lookup's partial then final answer) are another object. Compared in full, but only when the object changes.
+export function sameLyrics(a: ScoredCandidate | null | undefined, b: ScoredCandidate | null | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.provider === b.provider && a.id === b.id && a.wordsFrom?.provider === b.wordsFrom?.provider
+    && a.wordsFrom?.id === b.wordsFrom?.id && JSON.stringify(a.lyrics) === JSON.stringify(b.lyrics);
+}
+
 export function syncBadge(state: NowState, estimate = false): string {
   const timing = lyricsTiming(state.result?.best);
   return timing === 'lines' && estimate ? 'words est.' : timing ?? '';

@@ -326,6 +326,24 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('keeps the lines built when the same lyrics come again, and rebuilds them for others', async () => {
+    type Marked = { document: { querySelector(selector: string): { dataset: Record<string, string> } | null } };
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    const mark = () => page.evaluate(() => { (globalThis as unknown as Marked).document.querySelector('#lines .line')!.dataset.kept = 'yes'; });
+    const kept = () => page.evaluate(() => (globalThis as unknown as Marked).document.querySelector('#lines .line')?.dataset.kept ?? null);
+    await mark();
+    // Looked up again: the same answer, sent as a new message
+    await session.refresh();
+    await page.waitForTimeout(500);
+    expect(await kept()).to.equal('yes');
+    // Other lines rebuild
+    answer = { ...answer, best: { ...answer.best!, lyrics: { ...answer.best!.lyrics, lines: answer.best!.lyrics.lines.map(line => ({ ...line, text: `${line.text}!` })) } } };
+    await session.refresh();
+    await page.waitForFunction(() => (globalThis as unknown as Marked).document.querySelector('#lines .line')?.dataset.kept === undefined);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('cuts from one song to the next with --song-fade 0', async () => {
     type Faded = { document: { getElementById(id: string): { textContent: string; getAnimations(): unknown[] } } };
     const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:0')}`);

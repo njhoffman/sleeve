@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -812,7 +812,7 @@ function alignGradients(): void {
 // The lines for what is shown now; nothing when a message stands in for them
 function rebuild(best: ScoredCandidate | null, text: string | null): void {
   // Other lyrics than those shown (a new song's, or another pick) fade in over half of --song-fade
-  const fresh = !text && !!best && shownLyrics !== undefined && best !== shownLyrics;
+  const fresh = !text && !!best && shownLyrics !== undefined && !sameLyrics(best, shownLyrics);
   shownLyrics = best;
   shownMessage = text;
   currentIndex = -2;
@@ -1181,6 +1181,11 @@ function render(now: number): void {
     if (syncBadgeBox.textContent !== badge) syncBadgeBox.textContent = badge;
   }
   const best = state.result?.best ?? null;
+  // The same lyrics again keep the lines built for them, their scroll and their word effects
+  if (best !== shownLyrics && view.message === shownMessage && sameLyrics(best, shownLyrics)) {
+    if (seenOffset.best === shownLyrics) seenOffset = { ...seenOffset, best };
+    shownLyrics = best;
+  }
   if (best !== shownLyrics || view.message !== shownMessage) rebuild(best, view.message);
   const offsetMs = state.result?.offsetMs ?? 0;
   const offsetScope = state.result?.offsetScope ?? null;

@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The page keeps the lines shown when the same lyrics come again (`r`, `sleeve ctl refresh`, or a lookup's first and
+  final answers agreeing): they used to be built anew, faded in from nothing, with the scroll snapped and the word
+  effects restarted.
+
 ## [0.84.2] - 2026-12-08
 
 ### Fixed

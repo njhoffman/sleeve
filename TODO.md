@@ -532,11 +532,12 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       Done in 0.81.0: the panel dips (a filter: opacity animation, over --now-opacity) and swaps at the bottom, the
       new lyrics fade in, the panel's colors transition; the window's cover already crossfaded over `--art-fade`.
 
-- [ ] **The same lyrics sent again are rebuilt and faded in.** (p2) [bug] (added 2026-12-05) The page tells other
+- [x] **The same lyrics sent again are rebuilt and faded in.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 16:17) The page tells other
       lyrics by object identity (`best !== shownLyrics`, `main.ts:815` and `:1184`), but each `lyrics` message is
       parsed afresh: a refresh (`r`, `sleeve ctl refresh`) and a lookup's partial then final answer with the same best
       each rebuild the lines, fade them in from 0, snap the scroll and restart the word effects. Compare a content key
       (provider and id, synced, word source, line count); a browser case sending the same lyrics twice.
+      Done in 0.84.3: `sameLyrics` compares the lyrics in full, only when the object changes.
 - [ ] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) The keydown handler (`main.ts:1307`)
       ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
       now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
