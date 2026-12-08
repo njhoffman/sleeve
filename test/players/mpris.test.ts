@@ -292,6 +292,20 @@ describe('MprisPlayer', () => {
     expect(player.problem()).to.equal(null);
   });
 
+  it('sends no playback for a change to nothing a playback holds', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0, Volume: 1, CanSeek: true });
+    await open(fake.bus);
+    const emitted: unknown[] = [];
+    player.onChange(playback => emitted.push(playback));
+    fake.change({ Volume: 0.4 });
+    fake.change({ CanSeek: false, Shuffle: true });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(emitted).to.deep.equal([]);
+    fake.change({ PlaybackStatus: 'Paused' });
+    await until(() => emitted.length > 0);
+    expect(emitted.at(-1)).to.deep.include({ state: 'paused' });
+  });
+
   it('starts with no match and takes the first to appear', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Paused', Rate: 1, Metadata: metadata(ID1), Position: 0 });
     player = new MprisPlayer(fake.bus, 'chromium*', { now: () => time, resyncMs: 0, settleMs: 0 });

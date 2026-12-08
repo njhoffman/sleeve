@@ -357,7 +357,7 @@ export class MprisPlayer implements Player {
     const rate = Number(this.props.Rate ?? 1);
     const previous = this.playback;
     const changed = !previous || previous.state !== state || previous.track?.key !== track?.key;
-    this.playback = {
+    const playback: Playback = {
       player: this.name,
       state,
       track,
@@ -367,6 +367,10 @@ export class MprisPlayer implements Player {
       changedAt: changed ? this.now() : previous.changedAt,
       ...(track && this.following?.key === track.key && this.following.next ? { next: this.following.next } : {})
     };
+    // A change to nothing a playback holds (Volume, CanSeek, a shuffle) sends nothing: sleeved would pass an identical
+    // playback to every client and plan the lines again
+    if (previous && JSON.stringify(previous) === JSON.stringify(playback)) return;
+    this.playback = playback;
     this.listeners.emit(this.playback);
     if (track) this.askNext(track);
   }

@@ -12,6 +12,8 @@ All notable changes to sleeve are recorded here. The format follows
   SIGTERM.
 - An MPRIS player that quits just as sleeve starts reading it is shown as not running, rather than with a D-Bus error
   or a stale playback; with a wildcard name (`firefox*`), sleeve goes on to the next matching player.
+- A change of volume (or of anything else that is not the track, state, rate or position) on an MPRIS player no
+  longer goes out to every page and status bar as a new playback.
 
 ## [0.85.1] - 2026-12-08
 

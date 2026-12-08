@@ -914,9 +914,9 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       detach clears, and the problem shown is the raw D-Bus error instead of "not running". Check `this.proxy ===
       proxy` after each await. Done in 0.85.2, and a wildcard then goes on to the next match, which it never
       did (its own attach joined the stale one).
-- [ ] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) A Volume or CanSeek change
+- [x] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) (done 2026-12-08 17:01) A Volume or CanSeek change
       (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
-      the lines. Emit only when state, track, rate or position changed.
+      the lines. Emit only when state, track, rate or position changed. Done in 0.85.2: emitted only when the playback differs.
 - [x] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:09) `tap` uses `Date.now()` and the
       imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
       uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
