@@ -105,7 +105,8 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 `key` names the track as `player:track key` (`null` when nothing plays), and `trackKey` (since 0.59.1) is the track
 key alone, `playback.track.key`: read that rather than cutting `key` at a colon, since a player's name may hold one
 (an MPRIS bus name). `track` is
-`{ key, artist, title, album?, durationMs?, file?, spotifyId? }`. `result` is the lookup's `LyricsResult`
+`{ key, artist, title, album?, durationMs?, file?, spotifyId?, artUrl? }`, `artUrl` (since 0.23.0) the cover the player
+names (MPRIS `mpris:artUrl`); pages fetch the cover from sleeved's `/art/current` rather than from it. `result` is the lookup's `LyricsResult`
 (`src/core/types.ts`): `best` (the candidate shown, with `lyrics.lines[]` of `{ time, text, words? }`),
 `candidates`, `rejected`, `errors`, `pinned` and `offsetMs`, with `offsetScope` (since 0.75.0) when an offset is stored
 for `best`: `player` for the playing player's own, `shared` for the one every player without its own uses. Times are ms from the start of the track, before
@@ -151,7 +152,7 @@ back. Replies may come after the broadcasts the command caused.
 | `display`    | any of `instance`, `preset`, `position`, `align`, `words` (`fill`, `word`, `pop`, `underline`, `none`), `wordEase` (`linear`, `ease-out`, `ease-in-out`, `steps`), `wordEffects` (`none`, or any of `pulse`, `ripple`, `wave`, `swell`, `spotlight`, `bounce`, `rise`, `trail`, spaces or commas between), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
 | `unpick`     |                     | forgets the pick or mark and reloads                                                         | `{ removed }`          |
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |
-| `state`      |                     | sends `playback`, `lyrics` and `players` again (and `line`, to a subscriber)                 |                        |
+| `state`      |                     | sends `playback`, `lyrics`, `display` and `cover` (when there are any) and `players` again, and `line` to a subscriber, as on connecting |                        |
 | `subscribe`  | `lines` (boolean)   | starts or stops `line` messages for this client                                              |                        |
 | `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing. Since 0.58.0 | |
 

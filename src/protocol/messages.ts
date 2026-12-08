@@ -182,8 +182,8 @@ export const ALL_INSTANCES = '*';
 export type Displays = Record<string, DisplayChange>;
 
 // Where playback is: positionMs at `at`, a wall-clock time (epoch milliseconds, Date.now()), running on at
-// `rate` while playing. Daemon and clients share the machine and so its wall clock, which makes the position
-// exact whatever the message's delay.
+// `rate` while playing. A client on the daemon's machine shares its wall clock, which makes the position exact
+// whatever the message's delay; one elsewhere sets its own clock against hello's `now` first.
 export interface WirePlayback {
   player: string;
   state: PlaybackState;
