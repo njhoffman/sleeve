@@ -61,7 +61,7 @@ export class LyricsCache {
   // Rows for the same provider and track, best match first, newest first among equals
   private matching(provider: string, query: TrackQuery): Row[] {
     const key = trackKey(query);
-    const { where, params } = trackMatch(key);
+    const { where, params } = trackMatch(key, { sameLength: true });
     const sql = `SELECT id, duration_ms, isrc, spotify_id, candidates, fetched_at, found FROM answers WHERE provider = ? AND ${where} ORDER BY fetched_at DESC`;
     return rankRows(this.db.prepare(sql).all(provider, ...params) as unknown as Row[], key);
   }

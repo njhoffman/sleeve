@@ -67,13 +67,23 @@ describe('track identity by ID', () => {
     expect(prefs.get(fromSpotify)!.pick!.id).to.equal('1');
   });
 
-  it('shares stored answers the same way, and replaces them by ID', () => {
+  it('shares stored answers by ID only at the same length, as what a provider answers depends on it', () => {
+    // Within two seconds, under other names: one answer, replaced by ID
+    const close = { ...fromSpotify, durationMs: fromFile.durationMs! + 1500 };
     cache.put('lrclib', fromFile, [candidate('1')]);
-    expect(cache.get('lrclib', fromSpotify)!.candidates[0].id).to.equal('1');
-    cache.put('lrclib', fromSpotify, [candidate('2')]);
+    expect(cache.get('lrclib', close)!.candidates[0].id).to.equal('1');
+    cache.put('lrclib', close, [candidate('2')]);
     expect(cache.stats().answers).to.equal(1);
     expect(cache.get('lrclib', fromFile)!.candidates[0].id).to.equal('2');
     expect(cache.get('netease', fromFile)).to.equal(null);
+    // Spotify's edit, 4.8 s longer: asked for itself, and each keeps its own
+    expect(cache.get('lrclib', fromSpotify)).to.equal(null);
+    cache.put('lrclib', fromSpotify, [candidate('3')]);
+    expect(cache.stats().answers).to.equal(2);
+    expect(cache.get('lrclib', fromFile)!.candidates[0].id).to.equal('2');
+    expect(cache.get('lrclib', fromSpotify)!.candidates[0].id).to.equal('3');
+    // Asked with no length, an ID matches any
+    expect(cache.get('lrclib', { ...fromSpotify, durationMs: undefined })).to.not.equal(null);
   });
 });
 

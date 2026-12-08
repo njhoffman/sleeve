@@ -244,7 +244,7 @@ build items that depend on it, listed in the later projects.
       save the playing player's (`--shared` for the other), `ctl offset reset`, `ctl offsets [--json]`, `sleeve offset
       --player`, seconds (`2.5s`); the rofi applet `lyrics` in the dotfiles.
 
-- [ ] **Cached answers matched by Spotify id or ISRC at any length.** (p2) [bug] (added 2026-12-05) `trackMatch`
+- [x] **Cached answers matched by Spotify id or ISRC at any length.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 16:01) `trackMatch`
       (`src/core/db.ts:61`) ORs in `spotify_id = ?` and `isrc = ?` with no duration window, but an answer depends on
       the length it was asked with (LRCLIB `/get` sends it, NetEase keeps the songs scored against it). A file tagged
       at 245 s hands its record to Spotify playing the same id at 239 s, undoing `queryForPlayback`'s 2 s rule; the
@@ -252,6 +252,8 @@ build items that depend on it, listed in the later projects.
       being asked, which may explain some of the doubtful files 5 to 10 s off. The two lookups also keep replacing
       each other's row. Match ID rows within `DURATION_WINDOW_MS` for `answers` (picks and offsets in `track_prefs`
       keep matching by ID alone), with a test past the window.
+      Done in 0.84.0: `trackMatch(key, { sameLength: true })` for answers; picks and offsets match by ID at any
+      length still. This undoes the sharing identity.test.ts asserted across 4.8 s (a Spotify edit and a file).
 - [x] **`shiftLyrics` leaves the lines' end where it was.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:58) `src/core/timing.ts:8`
       shifts each line's time and words but not `end`, so `sleeve lyrics` with an offset prints the closing `<mm:ss>`
       unshifted: `[00:10.00]<00:10.00>One <00:11.00>two<00:12.00>` at +3 s gives `...<00:14.00>two<00:12.00>`, an end

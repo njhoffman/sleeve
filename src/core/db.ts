@@ -57,8 +57,11 @@ export function trackKey(query: TrackQuery): TrackKey {
   };
 }
 
-// The WHERE clause and its parameters for rows of a table that belong to the track (rank them with rankRows)
-export function trackMatch(key: TrackKey): { where: string; params: Array<string | number> } {
+// The WHERE clause and its parameters for rows of a table that belong to the track (rank them with rankRows). By
+// ISRC or Spotify id at any length (picks and offsets: the user's, for the recording), or, with sameLength, only
+// within DURATION_WINDOW_MS of it as by names (answers: what a provider answers depends on the length asked with,
+// and another length is another master or edit)
+export function trackMatch(key: TrackKey, { sameLength = false }: { sameLength?: boolean } = {}): { where: string; params: Array<string | number> } {
   const text = key.duration === null
     ? { where: 'artist_key = ? AND title_key = ? AND duration_ms IS NULL', params: [key.artist, key.title] as Array<string | number> }
     : { where: 'artist_key = ? AND title_key = ? AND duration_ms BETWEEN ? AND ?', params: [key.artist, key.title, key.duration - DURATION_WINDOW_MS, key.duration + DURATION_WINDOW_MS] };
@@ -75,6 +78,12 @@ export function trackMatch(key: TrackKey): { where: string; params: Array<string
   if (key.spotifyId) {
     clauses.splice(key.isrc ? 1 : 0, 0, 'spotify_id = ?');
     params.splice(key.isrc ? 1 : 0, 0, key.spotifyId);
+  }
+  if (sameLength && key.duration !== null && clauses.length > 1) {
+    return {
+      where: `(${clauses[clauses.length - 1]} OR ((${clauses.slice(0, -1).join(' OR ')}) AND (duration_ms IS NULL OR duration_ms BETWEEN ? AND ?)))`,
+      params: [...params.slice(-text.params.length), ...params.slice(0, -text.params.length), key.duration - DURATION_WINDOW_MS, key.duration + DURATION_WINDOW_MS]
+    };
   }
   return { where: clauses.length > 1 ? `(${clauses.join(' OR ')})` : clauses[0], params };
 }

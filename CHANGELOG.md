@@ -14,6 +14,9 @@ All notable changes to sleeve are recorded here. The format follows
   with "database is locked": a transaction takes its write lock from the start, and the other waits.
 - `sleeve tag` checks lyrics Musixmatch found by ISRC against the file's length as it does any others: another
   edition's were written unchecked.
+- Stored lyrics answers are shared between a file and Spotify (by ISRC or Spotify id) only when their lengths are
+  within 2 seconds: another length is another master or edit, and its lyrics are asked for on their own. Picks and
+  offsets are still shared at any length.
 - `sleeve lyrics` with an offset moves where each line ends with it: the closing word time stayed put, before the
   line's last word, and was lost when the LRC was read again.
 
