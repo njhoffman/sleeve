@@ -161,6 +161,19 @@ describe('sleeved', () => {
     expect(await client.next(message => message.type === 'reply')).to.deep.equal({ type: 'reply', id: 3, ok: false, error: 'No line starts near here' });
   });
 
+  it('reads taps and greets clients by the clocks it was given', async () => {
+    answer = { ...answer, best: candidate('lrclib', '1', [100_000, 149_000, 170_000]) };
+    const wall = 5_000_000;
+    await start({ wall: () => wall });
+    const client = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`);
+    closers.push(() => client.close());
+    expect(await client.next()).to.deep.include({ type: 'hello', now: wall });
+    await client.next(message => message.type === 'players');
+    // A second ago by that clock (decades ago by the real one)
+    client.send({ type: 'tap', at: wall - 1000, id: 1 });
+    expect(await client.next(message => message.type === 'reply')).to.deep.include({ type: 'reply', id: 1, ok: true });
+  });
+
   it('answers commands, sending only the offset after a nudge', async () => {
     await start();
     const client = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`);

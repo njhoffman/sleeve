@@ -901,10 +901,10 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
 - [ ] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) A Volume or CanSeek change
       (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
       the lines. Emit only when state, track, rate or position changed.
-- [ ] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) `tap` uses `Date.now()` and the
+- [x] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:09) `tap` uses `Date.now()` and the
       imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
       uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
-      injected ones throughout.
+      injected ones throughout. Done in 0.84.2.
 - [ ] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) `answerClose`
       (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
       not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB

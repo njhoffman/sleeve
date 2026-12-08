@@ -345,9 +345,9 @@ export class SleeveDaemon {
       case 'tap': {
         // The press as a monotonic time: a client's at (its clock moved to ours) stands for when it was pressed, before
         // a command took its time to start and connect
-        const age = command.at !== undefined ? Date.now() - command.at : 0;
+        const age = command.at !== undefined ? this.wall() - command.at : 0;
         if (age > TAP_MAX_AGE_MS) throw new Error('That tap is too old');
-        const tapped = this.session.tap(monotonic() - Math.max(0, age));
+        const tapped = this.session.tap(this.monotonic() - Math.max(0, age));
         if (!tapped) {
           const { result, loading } = this.session.current();
           throw new Error(loading ? 'Still looking up lyrics' : !result?.best ? 'No lyrics to move' : !result.best.lyrics.synced ? 'These lyrics have no times' : 'No line starts near here');
@@ -437,7 +437,7 @@ export class SleeveDaemon {
     };
     this.clients.add(client);
     this.log(`client ${client.id} connected: ${label}`);
-    client.send({ type: 'hello', protocol: PROTOCOL_VERSION, version: this.options.version ?? pkg.version, now: Date.now() });
+    client.send({ type: 'hello', protocol: PROTOCOL_VERSION, version: this.options.version ?? pkg.version, now: this.wall() });
     this.snapshot(client);
     return client;
   }
