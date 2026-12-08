@@ -867,12 +867,15 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       word or slower providers answer (up to 10 s, more with LRCLIB's retries), and `pick`, `refresh` and reports,
       which reload with the old result shown. `sleeve line` and polybar hold one line until the lookup ends. Drop
       `state.loading` from the condition; a test. Done in 0.83.4.
-- [ ] **A dropped MPD connection goes unnoticed.** (p2) [robustness] (added 2026-12-05) `MpdConnection.open`
+- [x] **A dropped MPD connection goes unnoticed.** (p2) [robustness] (added 2026-12-05) (done 2026-12-08 15:51) `MpdConnection.open`
       (`src/players/mpd.ts:58`) sets no keepalive and no timeout: with a remote MPD a dead link (host off, VPN or
       Wi-Fi change) leaves `idle` waiting forever and the clock running through the track; a connect to an unreachable
       host waits for the OS's SYN timeout (about 2 minutes) before sleeved opens its sockets, and `close()` awaits it,
       so a stop can outlast systemd's. `setKeepAlive(true, 10_000)`, a 5 s connect timeout, and destroy the socket on
       close; a test with a stalled fake MPD.
+      Done in 0.84.0, without a TCP keepalive (when Node's would notice a dead link under Linux's probe defaults is
+      uncertain): idle is ended with noidle every 30 s, any command must be answered within 10 s, and the greeting
+      within 10 s, else the connection ends and is tried again; close() ends a connect still waiting.
 - [ ] **MPRIS players with a constant track id never change track.** (p2) [bug] (added 2026-12-05) The track key is
       `mpris:trackid` alone (`src/players/mpris.ts:103`), so a player sending
       `/org/mpris/MediaPlayer2/TrackList/NoTrack` or a fixed path keeps one key, and neither the lookup nor the cover
@@ -882,7 +885,7 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
       sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
       checks; a test quitting while following.
-- [ ] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) `src/players/settings.ts:30` splits at the
+- [~] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) `src/players/settings.ts:30` splits at the
       last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
       address with several colons as having no port; tests.
 - [ ] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) If the name's owner leaves while `await

@@ -141,6 +141,46 @@ describe('MpdPlayer', () => {
     expect(player.problem()).to.equal(null);
   });
 
+  it('checks a link left idle, and goes on without reading again when nothing changed', async () => {
+    await open({ idleCheckMs: 40 });
+    await until(() => server.commands.filter(command => command === 'noidle').length >= 2);
+    await server.idling();
+    // Idle again after each check, the status read once
+    expect(server.commands.filter(command => command === 'status')).to.have.length(1);
+    expect(server.commands.filter(command => command.startsWith('idle'))).to.have.length.at.least(3);
+    expect(player.problem()).to.equal(null);
+    expect(player.current()?.state).to.equal('playing');
+  });
+
+  it('notices a link that stops answering without closing, and says so', async () => {
+    await open({ idleCheckMs: 40, answerMs: 80 });
+    const seen: Array<Playback | null> = [];
+    player.onChange(playback => seen.push(playback));
+    server.silence();
+    await until(() => seen.includes(null), 1000);
+    expect(player.problem()).to.match(/MPD stopped answering|MPD did not answer/);
+    // Tries again, and is told no more: still silent
+    await until(() => /MPD did not answer within 0\.08 s/.test(player.problem() ?? ''), 1000);
+  });
+
+  it('gives up on an MPD that does not greet, and stops without waiting for it', async () => {
+    await server.close();
+    server = await fakeMpd(structuredClone(playing), { greet: false });
+    player = new MpdPlayer({ host: '127.0.0.1', port: server.port, retryMs: [1000], answerMs: 80 });
+    player.start();
+    await player.ready();
+    expect(player.problem()).to.equal('MPD did not answer within 0.08 s');
+    await player.close();
+
+    // Stopped while still waiting for the greeting: at once, not when the wait would end
+    player = new MpdPlayer({ host: '127.0.0.1', port: server.port, retryMs: [1000] });
+    player.start();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const asked = Date.now();
+    await player.close();
+    expect(Date.now() - asked).to.be.below(500);
+  });
+
   it('says why it cannot connect, and sends the password first', async () => {
     const closed = await fakeMpd(structuredClone(playing));
     const port = closed.port;

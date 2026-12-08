@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A remote MPD whose link dies without closing (its host off, a VPN or Wi-Fi change) is noticed within about 40 s,
+  reported, and connected to again; sleeve used to go on showing the song as playing for good. An MPD that does not
+  answer when connected to is given up after 10 s instead of the system's 2 minutes, and stopping sleeved no longer
+  waits for it.
+
 ## [0.83.4] - 2026-12-08
 
 ### Fixed

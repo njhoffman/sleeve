@@ -1,8 +1,9 @@
 import net from 'node:net';
 
 // A stand-in MPD server on a random local port: answers status, currentsong and playlistid from `state`, holds `idle`
-// until change() is called, and records every command. drop() closes the open connections, as MPD restarting
-// would.
+// until change() is called (or the client's noidle), and records every command. drop() closes the open connections,
+// as MPD restarting would; silence() stops it answering on them, as a link gone dead would look from the client.
+// greet: false accepts connections without ever greeting them, as a host that does not answer.
 
 export interface FakeMpdState {
   status: Record<string, string>;
@@ -19,12 +20,14 @@ export interface FakeMpd {
   idling(): Promise<void>;
   change(): void;
   drop(): void;
+  silence(): void;
   close(): Promise<void>;
 }
 
 // onCommand hears each command before it is answered (a test can move its clock, as a slow remote MPD would)
-export async function fakeMpd(state: FakeMpdState, { password, onCommand }: { password?: string; onCommand?: (command: string) => void } = {}): Promise<FakeMpd> {
+export async function fakeMpd(state: FakeMpdState, { password, onCommand, greet = true }: { password?: string; onCommand?: (command: string) => void; greet?: boolean } = {}): Promise<FakeMpd> {
   const commands: string[] = [];
+  let silent = false;
   const sockets = new Set<net.Socket>();
   const idlers = new Set<net.Socket>();
   const reply = (fields: Record<string, string>) => `${Object.entries(fields).map(([key, value]) => `${key}: ${value}\n`).join('')}OK\n`;
@@ -35,7 +38,10 @@ export async function fakeMpd(state: FakeMpdState, { password, onCommand }: { pa
     let buffer = '';
     socket.on('close', () => { sockets.delete(socket); idlers.delete(socket); });
     socket.on('error', () => {});
-    socket.write('OK MPD 0.25.0\n');
+    // Everything it says, unless silenced
+    const say = socket.write.bind(socket);
+    socket.write = ((...args: Parameters<typeof say>) => silent ? true : say(...args)) as typeof socket.write;
+    if (greet) socket.write('OK MPD 0.25.0\n');
     socket.on('data', chunk => {
       buffer += chunk.toString();
       let end: number;
@@ -51,6 +57,10 @@ export async function fakeMpd(state: FakeMpdState, { password, onCommand }: { pa
         else if (command === 'status') socket.write(reply(state.status));
         else if (command === 'currentsong') socket.write(reply(state.song));
         else if (command.startsWith('idle')) idlers.add(socket);
+        // Ends idle with nothing changed; MPD ignores it outside idle
+        else if (command === 'noidle') {
+          if (idlers.delete(socket)) socket.write('OK\n');
+        }
         else if (command.startsWith('seekcur ')) {
           if (state.status.state === 'stop') socket.write('ACK [55@0] {seekcur} Not playing\n');
           else {
@@ -83,6 +93,9 @@ export async function fakeMpd(state: FakeMpdState, { password, onCommand }: { pa
     },
     drop() {
       for (const socket of sockets) socket.destroy();
+    },
+    silence() {
+      silent = true;
     },
     close() {
       for (const socket of sockets) socket.destroy();
