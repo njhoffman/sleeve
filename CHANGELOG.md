@@ -11,6 +11,8 @@ All notable changes to sleeve are recorded here. The format follows
 - The page keeps the lines shown when the same lyrics come again (`r`, `sleeve ctl refresh`, or a lookup's first and
   final answers agreeing): they used to be built anew, faded in from nothing, with the scroll snapped and the word
   effects restarted.
+- A key held down on the page acts once: Space no longer taps again and again, and a long press of `x`, `t` or `w`
+  no longer files the report twice. `+` and `-` still go on nudging while held.
 
 ## [0.84.2] - 2026-12-08
 

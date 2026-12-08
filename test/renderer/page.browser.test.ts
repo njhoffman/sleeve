@@ -10,6 +10,7 @@ import { CoverArt } from '../../src/daemon/art.ts';
 import { SleeveDaemon } from '../../src/daemon/server.ts';
 import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
+import { until } from '../helpers/fakeMpd.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback } from '../../src/players/types.ts';
 import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
@@ -341,6 +342,24 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     answer = { ...answer, best: { ...answer.best!, lyrics: { ...answer.best!.lyrics, lines: answer.best!.lyrics.lines.map(line => ({ ...line, text: `${line.text}!` })) } } };
     await session.refresh();
     await page.waitForFunction(() => (globalThis as unknown as Marked).document.querySelector('#lines .line')?.dataset.kept === undefined);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('does a held key once, but for the nudges, which go on while held', async () => {
+    const { page, problems } = await open();
+    await page.waitForSelector('#lines .line.current');
+    let refreshes = 0;
+    const refresh = session.refresh.bind(session);
+    session.refresh = async (...args: Parameters<NowPlaying['refresh']>) => { refreshes++; return refresh(...args); };
+    // A press, then two repeats as the key is held
+    for (let at = 0; at < 3; at++) await page.keyboard.down('r');
+    await page.keyboard.up('r');
+    for (let at = 0; at < 3; at++) await page.keyboard.down('+');
+    await page.keyboard.up('+');
+    await until(() => session.current().result?.offsetMs === 300);
+    await page.waitForTimeout(300);
+    expect(refreshes).to.equal(1);
+    expect(session.current().result?.offsetMs).to.equal(300);
     expect(problems).to.deep.equal([]);
   });
 

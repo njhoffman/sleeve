@@ -538,10 +538,10 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       each rebuild the lines, fade them in from 0, snap the scroll and restart the word effects. Compare a content key
       (provider and id, synced, word source, line count); a browser case sending the same lyrics twice.
       Done in 0.84.3: `sameLyrics` compares the lyrics in full, only when the object changes.
-- [ ] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) The keydown handler (`main.ts:1307`)
+- [x] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:20) The keydown handler (`main.ts:1307`)
       ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
       now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
-      for `+` and `-`.
+      for `+` and `-`. Done in 0.84.3 (`ignoredRepeat`).
 - [ ] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) The page stores `{ key, image:
       null }` on a failed load (`main.ts:555`, the thumbnail's error handler at `:691`) and never asks again for that
       track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
