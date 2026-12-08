@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `sleeve tag` no longer writes to an ID3 tag whose frame sizes are wrong (a v2.4 size written as a plain number, as
+  some taggers do): it used to keep only the frames before the bad one, losing the rest, musicman's `TXXX:sp_*`
+  fields among them. Such a file is reported as an error and left alone.
+
 ## [0.84.0] - 2026-12-08
 
 ### Added

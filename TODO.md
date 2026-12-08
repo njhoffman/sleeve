@@ -356,12 +356,14 @@ build items that depend on it, listed in the later projects.
       or adding a `--until-done` that loops over deferred files.
       Watched, and no change needed: 1611 deferred or waiting, then 271, then none on 2026-11-05 with `--retry-now`. The backoff does its job, and `--retry-now` is the loop.
 
-- [ ] **A mis-sized ID3 frame drops every frame after it.** (p2) [robustness] (added 2026-12-05) `parseId3`
+- [x] **A mis-sized ID3 frame drops every frame after it.** (p2) [robustness] (added 2026-12-05) (done 2026-12-08 16:06) `parseId3`
       (`src/core/tags/id3.ts:62`) stops at the first 0 byte, taking it for padding, without checking that only zeros
       follow; `withUslt` then rebuilds the tag from the frames it read. A v2.4 tag with plain 32-bit frame sizes (a
       known tagger bug) parsed as `['APIC:182']` and lost its `TXXX:sp_track_id` on write: musicman's contract broken.
       Throw `Id3Error` unless every byte to the tag's end is 0; tests for a cut-short frame list and for bytes past
       the last frame.
+      Done in 0.84.1. Not measured on the library: this machine holds no audio files. Files with junk after their
+      frames are now reported as errors rather than written; the next `sleeve tag` run shows how many.
 - [ ] **Retries and fallbacks keyed by different path forms.** (p3) [bug] (added 2026-12-05) Retries store the real
       path (`tagger.ts:410`) but `pruneRetries` compares them with `path.resolve(root)`, so under a symlinked library
       root nothing is pruned; fallbacks store `path.resolve(file)` (`tagger.ts:480`), so `--recheck-fallbacks` through

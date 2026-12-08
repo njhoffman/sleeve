@@ -68,6 +68,11 @@ export function parseId3(bytes: Buffer): Id3Tag | null {
     frames.push({ id, start: at, end });
     at = end;
   }
+  // The frames end at the first zero byte, and padding is zeros to the end of the tag: anything else there means a
+  // frame's size was wrong (a v2.4 size written as a plain number, say), and frames after it would be lost on writing
+  for (let rest = at; rest < size; rest++) {
+    if (bytes[rest] !== 0) throw new Id3Error(`data after the frames at byte ${rest}: a frame's size is wrong`);
+  }
   return { version, size, frames, bytes: bytes.subarray(0, size) };
 }
 

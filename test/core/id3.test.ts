@@ -62,6 +62,14 @@ describe('ID3 lyrics frame', () => {
     expect(() => parseId3(withHeader(3, 0x80, body))).to.throw(Id3Error, 'unsynchronised');
     expect(() => parseId3(withHeader(3, 0x40, body))).to.throw(Id3Error, 'extended header');
     expect(() => parseId3(withHeader(3, 0, Buffer.from('tpe1\0\0\0\x01\0\0x', 'latin1')))).to.throw(Id3Error, 'damaged');
+    // A v2.4 frame sized as a plain number, as some taggers write: read syncsafe, it ends in the picture's zeros,
+    // and the frames after it (musicman's TXXX) would be lost on writing
+    const picture = Buffer.concat([Buffer.from('APIC', 'latin1'), Buffer.from([0, 0, 1, 0x2c, 0, 0]), Buffer.alloc(300)]);
+    const misSized = withHeader(4, 0, Buffer.concat([picture, tagged().subarray(10)]));
+    expect(() => parseId3(misSized)).to.throw(Id3Error, 'after the frames');
+    // Padding is zeros to the end, and only that
+    expect(parseId3(withHeader(3, 0, Buffer.concat([tagged().subarray(10), Buffer.alloc(64)])))!.frames.map(frame => frame.id)).to.deep.equal(['TPE1', 'TIT2', 'TXXX']);
+    expect(() => parseId3(withHeader(3, 0, Buffer.concat([tagged().subarray(10), Buffer.alloc(16), Buffer.from('junk')])))).to.throw(Id3Error, 'after the frames');
     const two = parseId3(withHeader(3, 0, Buffer.concat([encodeUslt(3, { language: 'eng', description: '', text: 'a' }), encodeUslt(3, { language: 'deu', description: '', text: 'b' })])))!;
     expect(() => withUslt(two, encodeUslt(3, { language: 'eng', description: '', text: 'c' }))).to.throw(Id3Error, '2 USLT frames');
   });
