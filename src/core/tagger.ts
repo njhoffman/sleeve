@@ -217,8 +217,13 @@ export const MIN_DURATION_SCORE = 0.75;
 export const LYRICS_SPAN: [number, number] = [0.15, 1.05];
 
 // Why these synced lyrics should not go into the file, or null when they may
+// The providers whose lyrics come from the file itself (src/core/providers/local.ts)
+const FILE_PROVIDERS = ['sidecar', 'embedded'];
+
 export function doubts(query: TrackQuery, candidate: ScoredCandidate): string | null {
-  if (candidate.exact) return null;
+  // The file's own lyrics belong to it; an online match by identifier (Musixmatch by ISRC) may still be another
+  // edition's, so it is checked as any other
+  if (candidate.exact && FILE_PROVIDERS.includes(candidate.provider)) return null;
   const { durationMs } = query;
   const found = candidate.track.durationMs;
   if (candidate.detail.duration !== null && candidate.detail.duration < MIN_DURATION_SCORE && durationMs && found) {

@@ -230,6 +230,13 @@ describe('sleeve tag', () => {
         ]);
       });
 
+      it('are doubtful when found online by identifier too, as another edition may be', async () => {
+        const file = await mp3('exact.mp3');
+        const exact = { ...candidate(synced), exact: true, track: { artist: 'Artist', title: 'Song', durationMs: 9000 } };
+        const result = await run([file], { providers: [fake([exact])] });
+        expect(`${result.status[0]} ${result.reports[0].detail ?? ''}`).to.equal('exact.mp3: doubtful fake:1 is 6 s longer than the file');
+      });
+
       it('give way to the next lyrics that fit, and to the user\'s pick', async () => {
         const file = await mp3('a.mp3');
         // Ranked first (same score, more lines), but over in a fifth of a second

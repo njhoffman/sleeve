@@ -261,10 +261,10 @@ build items that depend on it, listed in the later projects.
       `src/core/lrc.ts:61` uses every `[m:ss]` match on a line, the text being what follows the last: `[00:12.00]Meet
       me at [10:30] tonight` becomes two lines of "tonight", one at 10:30. Take only the run of timestamps at the
       start of the line; a test. Done in 0.84.0.
-- [ ] **Exact online candidates skip every check.** (p3) [robustness] (added 2026-12-05) `match.ts:106` scores exact
+- [x] **Exact online candidates skip every check.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:00) `match.ts:106` scores exact
       at 1 with no veto and `doubts()` (`tagger.ts:221`) passes it, so Musixmatch's match by ISRC (exact) is written
       to tags with no length or span check, though its catalog can map an ISRC to another edition. Keep the skip for
-      sidecar and embedded lyrics only.
+      sidecar and embedded lyrics only. Done in 0.84.0.
 - [x] **`transaction()` begins deferred.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 15:59) `src/core/db.ts:259` runs `BEGIN`, so
       read-then-write transactions (`quota.take`, prefs' lookup then insert) can fail at once with
       SQLITE_BUSY_SNAPSHOT when another process commits in between, which `busy_timeout` does not retry: sleeved and
