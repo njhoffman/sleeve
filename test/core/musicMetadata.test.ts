@@ -28,8 +28,15 @@ describe('music-metadata tag reader', () => {
     expect((await musicMetadataReader.read(file)).isrc).to.equal('GBBKS0700111');
     expect(firstIsrc('not-one; gb-bks-92-00024')).to.equal('GBBKS9200024');
     expect(firstIsrc('GBBKS0700111 / GBBKS9200024')).to.equal('GBBKS0700111');
-    expect(firstIsrc('nonsense')).to.equal('nonsense');
+    expect(firstIsrc('nonsense')).to.equal(undefined);
     expect(firstIsrc(undefined)).to.equal(undefined);
+  });
+
+  it('reads musicman\'s sp_isrc when TSRC holds no well-formed ISRC', async () => {
+    const file = await writeTaggedMp3(path.join(dir, 'song.mp3'), { artist: 'A', title: 'T', isrc: 'N/A', custom: { sp_isrc: 'GBBKS9200024' } });
+    expect((await musicMetadataReader.read(file)).isrc).to.equal('GBBKS9200024');
+    const neither = await writeTaggedMp3(path.join(dir, 'none.mp3'), { artist: 'A', title: 'T', isrc: '0' });
+    expect((await musicMetadataReader.read(neither)).isrc).to.equal(undefined);
   });
 
   it('reads USLT and SYLT lyrics', async () => {
