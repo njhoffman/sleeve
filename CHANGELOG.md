@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-08
+
 ### Added
 
 - sleeved shows a desktop notification as it starts, with its version: "sleeved 0.91.0 started", or "restarted" when
