@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Negative offsets with a unit (`sleeve ctl nudge -1.5s`, `sleeve offset ... -250ms`) are taken as offsets; they were
+  refused as unknown options, so only `-1500` or `-- -1.5s` worked.
+
 ## [0.89.2] - 2026-12-08
 
 ### Fixed

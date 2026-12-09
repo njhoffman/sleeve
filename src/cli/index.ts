@@ -274,12 +274,25 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
   return program;
 }
 
+// A negative offset with a unit (-1.5s, -250ms) as whole milliseconds (-1500, -250): commander passes a bare negative
+// number on as an argument but takes anything else after a dash for an option. No option of sleeve's starts with a
+// dash and a digit, and parseOffset reads both forms alike.
+const NEGATIVE_OFFSET = /^-(\d+(?:\.\d+)?)(ms|s)$/;
+export function negativeOffsets(argv: string[]): string[] {
+  return argv.map(arg => {
+    const match = NEGATIVE_OFFSET.exec(arg);
+    if (!match) return arg;
+    const ms = match[2] === 's' ? Math.round(Number(match[1]) * 1000) : Number(match[1]);
+    return Number.isInteger(ms) ? String(-ms) : arg;
+  });
+}
+
 // Resolves to the process exit code
 export async function main(argv: string[], io: Io = stdio): Promise<number> {
   let code = 0;
   const program = buildProgram(io, value => { code = value; });
   try {
-    await program.parseAsync(argv, { from: 'user' });
+    await program.parseAsync(negativeOffsets(argv), { from: 'user' });
   } catch (error) {
     // Help and --version end the parse at 0; anything else commander stops on is a usage error, which exits 2 as the
     // ones sleeve finds itself do

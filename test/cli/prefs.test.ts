@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../../src/cli/index.ts';
+import { main, negativeOffsets } from '../../src/cli/index.ts';
 import { offsetCommand, parseOffset, pickCommand } from '../../src/cli/prefs.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
@@ -42,6 +42,15 @@ describe('sleeve pick and sleeve offset', function () {
     expect(() => parseOffset('1.5')).to.throw('Invalid offset: 1.5');
     expect(() => parseOffset('1.5ms')).to.throw('Invalid offset: 1.5ms');
     expect(() => parseOffset('2m')).to.throw('Invalid offset: 2m');
+  });
+
+  it('takes negative offsets with a unit as arguments, not options', async () => {
+    expect(negativeOffsets(['ctl', 'nudge', '-1.5s', '--socket', 'x'])).to.deep.equal(['ctl', 'nudge', '-1500', '--socket', 'x']);
+    expect(negativeOffsets(['-250ms', '-1.1s', '-2s', '+2s', '-100', '-p', '--style=--x=-2s', '-1.5'])).to.deep.equal(['-250', '-1100', '-2000', '+2s', '-100', '-p', '--style=--x=-2s', '-1.5']);
+    expect(await main(['offset', file, '-1.5s', ...local], io)).to.equal(0);
+    expect(out.at(-1)).to.equal(`Offset -1500ms, shared, on sidecar:${dir}/song.lrc (A - T)`);
+    expect(await main(['offset', file, '-250ms', ...local], io)).to.equal(0);
+    expect(out.at(-1)).to.equal(`Offset -250ms, shared, on sidecar:${dir}/song.lrc (A - T)`);
   });
 
   it('marks a track, so sleeve lyrics finds nothing however much there is, and --reset undoes it', async () => {
