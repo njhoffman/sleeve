@@ -36,6 +36,8 @@ All notable changes to sleeve are recorded here. The format follows
   rather than retrying the broken one.
 - sleeved's start notification says "restarted after a crash" when the last one never stopped, and a second sleeved
   (a dev one on another port) no longer makes the main one's next start a restart.
+- `sleeve ctl` gives up after 30 s without a reply (exit 1) rather than waiting for ever on a sleeved that greeted
+  and then stalled, which also held backdrop's display changes.
 
 ## [0.92.1] - 2026-12-08
 

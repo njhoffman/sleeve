@@ -604,4 +604,27 @@ describe('sleeved', () => {
       server.close();
     }
   });
+
+  it('gives up on a reply that does not come in time, and still takes one that does', async () => {
+    // Greets at once, then answers nothing but a sync
+    const server = createServer(socket => {
+      socket.write(`${JSON.stringify({ type: 'players', players: [], active: null })}\n`);
+      socket.on('data', data => {
+        for (const line of String(data).split('\n').filter(Boolean)) {
+          const command = JSON.parse(line) as { id: number; type: string };
+          if (command.type === 'sync') socket.write(`${JSON.stringify({ type: 'reply', id: command.id, ok: true })}\n`);
+        }
+      });
+    });
+    const socketPath = path.join(dir, 'stalled.sock');
+    await new Promise<void>(resolve => server.listen(socketPath, resolve));
+    const client = (await DaemonClient.connect(socketPath))!;
+    try {
+      expect(await client.send({ type: 'refresh' }, 150)).to.deep.equal({ type: 'reply', ok: false, error: 'sleeved did not reply to refresh in 0.2 s' });
+      expect(await client.send({ type: 'sync' }, 1000)).to.deep.include({ ok: true });
+    } finally {
+      client.close();
+      server.close();
+    }
+  });
 });

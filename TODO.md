@@ -1005,7 +1005,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
       `ctl offset reset` complete nothing, and `cache clear -p` offers sidecar and embedded, which are never stored.
 - [x] **`--json` accepted where it does nothing.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:02) `cache clear --json` and `cache
       fill --json` take cache's own `--json` silently. Refuse it there, or give them a JSON summary.
-- [ ] **A `ctl` reply that never comes hangs it.** (p3) [robustness] (added 2026-12-08) `DaemonClient.send` has no
+- [x] **A `ctl` reply that never comes hangs it.** (p3) [robustness] (added 2026-12-08) (done 2026-12-08 22:03) `DaemonClient.send` has no
       reply timeout: a sleeved that greets and then stalls (busy in SQLite) holds `sleeve ctl` and backdrop's display
       queue behind it. Time a reply out (exit 1).
 - [ ] **sleeve still runs `backdrop restack`.** (p3) [cleanup] (added 2026-12-08) backdrop finds marked overlays

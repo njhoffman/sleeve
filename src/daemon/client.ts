@@ -115,11 +115,19 @@ export class DaemonClient {
     return this.closes.add(listener);
   }
 
-  send(command: Unsent<ClientCommand>): Promise<ReplyMessage> {
+  // timeoutMs: a reply not in by then is a failed one (a sleeved that greeted, then stalled), its late reply dropped
+  send(command: Unsent<ClientCommand>, timeoutMs?: number): Promise<ReplyMessage> {
     if (this.closed) return Promise.resolve({ type: 'reply', ok: false, error: 'sleeved closed the connection' });
     const id = this.nextId++;
     return new Promise(resolve => {
-      this.waiting.set(id, resolve);
+      const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+        this.waiting.delete(id);
+        resolve({ type: 'reply', ok: false, error: `sleeved did not reply to ${command.type} in ${Math.round(timeoutMs / 100) / 10} s` });
+      }, timeoutMs);
+      this.waiting.set(id, reply => {
+        clearTimeout(timer);
+        resolve(reply);
+      });
       this.socket.write(`${JSON.stringify({ ...command, id })}\n`);
     });
   }

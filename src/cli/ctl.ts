@@ -65,8 +65,11 @@ async function connect(options: CtlOptions): Promise<DaemonClient> {
   return client;
 }
 
+// How long a command waits for its reply: longer than any one lookup sleeved runs for it
+export const CTL_REPLY_MS = 30_000;
+
 async function send(client: DaemonClient, command: Unsent, io: Io): Promise<unknown | undefined> {
-  const reply = await client.send(command);
+  const reply = await client.send(command, CTL_REPLY_MS);
   if (!reply.ok) {
     problem(io, reply.error ?? 'Failed');
     return undefined;
