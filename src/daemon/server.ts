@@ -59,6 +59,8 @@ interface Client {
   id: number;
   label: string;
   lines: boolean;
+  // Lyrics messages without the other candidates (subscribe lyrics: best)
+  bestOnly: boolean;
   lastLine: string | null;
   send(message: ServerMessage): void;
   close(): void;
@@ -200,6 +202,14 @@ export class SleeveDaemon {
     return { type: 'lyrics', key: trackKey(state.playback), trackKey: state.playback?.track?.key ?? null, query: state.query, loading: state.loading, error: state.error, result: state.result };
   }
 
+  // The lyrics message to each client as it asked for it: whole, or with only the best (made once, when asked for)
+  private sendLyrics(state: NowState, clients: Iterable<Client>): void {
+    const message = this.lyricsMessage(state);
+    let lighter: LyricsMessage | null = null;
+    const light = () => lighter ??= { ...message, result: message.result && { ...message.result, candidates: [], rejected: [] } };
+    for (const client of clients) client.send(client.bestOnly ? light() : message);
+  }
+
   private currentLine(now: number = this.monotonic()): WireLine {
     const line = this.session.line(now);
     return { index: line.index, text: line.line?.text ?? null, timeMs: line.time };
@@ -208,7 +218,7 @@ export class SleeveDaemon {
   private snapshot(client: Client): void {
     const state = this.session.current();
     client.send({ type: 'playback', playback: this.wirePlayback(state.playback) });
-    client.send(this.lyricsMessage(state));
+    this.sendLyrics(state, [client]);
     if (Object.keys(this.displays).length) client.send({ type: 'display', displays: this.displays });
     if (this.coverColors) client.send(this.coverColors);
     client.send({ type: 'players', problems: this.problems() });
@@ -231,7 +241,8 @@ export class SleeveDaemon {
       const before = last.result, after = state.result;
       const offsetOnly = sameLookup && before && after && before.best === after.best && before.candidates === after.candidates
         && before.rejected === after.rejected && before.errors === after.errors && before.pinned === after.pinned;
-      this.broadcast(offsetOnly ? { type: 'offset', offsetMs: after.offsetMs, ...(after.offsetScope ? { offsetScope: after.offsetScope } : {}) } : this.lyricsMessage(state));
+      if (offsetOnly) this.broadcast({ type: 'offset', offsetMs: after.offsetMs, ...(after.offsetScope ? { offsetScope: after.offsetScope } : {}) });
+      else this.sendLyrics(state, this.clients);
       if (!sameTrack) this.logTrack(state);
     }
     if (!state.loading && last.loading && sameTrack) this.logLookup(state);
@@ -405,9 +416,12 @@ export class SleeveDaemon {
       case 'ping':
         return {};
       case 'subscribe':
-        client.lines = command.lines;
-        client.lastLine = null;
-        this.scheduleLines();
+        if (command.lyrics !== undefined) client.bestOnly = command.lyrics === 'best';
+        if (command.lines !== undefined) {
+          client.lines = command.lines;
+          client.lastLine = null;
+          this.scheduleLines();
+        }
         return {};
       case 'coverColors': {
         // Only for the track playing, and only the first page's: every page samples the same cover
@@ -438,7 +452,7 @@ export class SleeveDaemon {
 
   private add(label: string, send: (text: string) => void, close: () => void): Client {
     const client: Client = {
-      id: this.nextId++, label, lines: false, lastLine: null,
+      id: this.nextId++, label, lines: false, bestOnly: false, lastLine: null,
       send: message => send(JSON.stringify(message)),
       close
     };

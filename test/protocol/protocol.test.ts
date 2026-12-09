@@ -153,7 +153,9 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"offset","ms":-250,"scope":"shared"}')).to.deep.equal({ command: { type: 'offset', ms: -250, scope: 'shared' } });
     expect(parseCommand('{"type":"offsets","id":3}')).to.deep.equal({ command: { type: 'offsets', id: 3 } });
     expect(parseCommand('{"type":"pick","ref":""}')).to.deep.equal({ error: 'pick needs ref, as provider:id' });
-    expect(parseCommand('{"type":"subscribe"}')).to.deep.equal({ error: 'subscribe needs lines, true or false' });
+    expect(parseCommand('{"type":"subscribe"}')).to.deep.equal({ error: 'subscribe needs lines, true or false, or lyrics, all or best' });
+    expect(parseCommand('{"type":"subscribe","lines":1}')).to.deep.equal({ error: 'subscribe needs lines, true or false' });
+    expect(parseCommand('{"type":"subscribe","lyrics":"best"}')).to.deep.equal({ command: { type: 'subscribe', lyrics: 'best' } });
     expect(parseCommand('{"type":"state","id":{}}')).to.deep.equal({ error: 'id must be a string or a number' });
   });
 });

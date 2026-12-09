@@ -347,7 +347,12 @@ export interface CandidatesCommand extends Command { type: 'candidates' }
 export interface StateCommand extends Command { type: 'state' }
 // Answered at once with nothing: a client that hears nothing back knows the connection is gone (since 0.85.0)
 export interface PingCommand extends Command { type: 'ping' }
-export interface SubscribeCommand extends Command { type: 'subscribe'; lines: boolean }
+// lines: line messages on or off. lyrics (since 0.91.0): 'best' sends this client lyrics messages without the other
+// candidates and the rejected ones (result.candidates and result.rejected empty), for a client that needs only to know
+// what shows, as backdrop's followers; 'all' (the default) sends them whole. Each is left as it was when not given.
+export const LYRICS_SUBSCRIPTIONS = ['all', 'best'] as const;
+export type LyricsSubscription = typeof LYRICS_SUBSCRIPTIONS[number];
+export interface SubscribeCommand extends Command { type: 'subscribe'; lines?: boolean; lyrics?: LyricsSubscription }
 // A page's sample of the playing track's cover (key: playback.track.key); the first for the track is kept and sent on
 export interface CoverColorsCommand extends Command { type: 'coverColors'; key: string; colors: CoverColors }
 // A player's output latency (the active player's without one): given with neither, set to ms, or moved by nudge; saved in
@@ -445,7 +450,11 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
     if (['preset', 'position', 'align', 'words', 'wordEase', 'wordEffects', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
   }
-  if (type === 'subscribe' && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
+  if (type === 'subscribe') {
+    if (record.lines !== undefined && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
+    if (record.lyrics !== undefined && !(LYRICS_SUBSCRIPTIONS as readonly unknown[]).includes(record.lyrics)) return failed(`subscribe needs lyrics to be ${LYRICS_SUBSCRIPTIONS.join(' or ')}`);
+    if (record.lines === undefined && record.lyrics === undefined) return failed('subscribe needs lines, true or false, or lyrics, all or best');
+  }
   if (type === 'coverColors') {
     if (typeof record.key !== 'string' || !record.key) return failed('coverColors needs key, the track playing\'s');
     if (!parseCoverColors(record.colors)) return failed('coverColors needs colors: background, main (at most six of color and share) and darkVibrant, as #rrggbb');

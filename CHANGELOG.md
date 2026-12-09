@@ -13,6 +13,9 @@ All notable changes to sleeve are recorded here. The format follows
   notifyd sends it when installed, else notify-send; `sleeve daemon --no-notify` leaves it out.
 - `sleeve ctl version` prints the running sleeved's version (`--json`: it and this sleeve's), to tell one not
   restarted after an upgrade; it exits 3 when none runs.
+- `subscribe` takes `lyrics: "best"`: that client's `lyrics` messages come without the other candidates and the
+  rejected ones, for followers that need only what shows (backdrop's pages, over a relay). `lyrics: "all"` sends
+  them whole again; `lines` is now optional when `lyrics` is given.
 
 ### Changed
 

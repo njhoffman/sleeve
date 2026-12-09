@@ -15,7 +15,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback, PlayingTrack } from '../../src/players/types.ts';
-import type { LineMessage, ServerMessage } from '../../src/protocol/messages.ts';
+import type { LineMessage, LyricsMessage, ServerMessage } from '../../src/protocol/messages.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
 import { rawClient, wsClient } from '../helpers/ws.ts';
@@ -394,6 +394,40 @@ describe('sleeved', () => {
     client.send({ type: 'offset', ms: 0, id: 4 });
     await until(() => client.messages.some(message => message.type === 'reply' && message.id === 4));
     expect(client.messages.some(message => message.type === 'line')).to.equal(false);
+  });
+
+  it('sends lyrics with only the best to a client that subscribed to lyrics best, and whole again for all', async () => {
+    answer = { ...answer, candidates: [answer.best!, candidate('netease', '2', [1000])], rejected: [candidate('netease', '9', [0], 0.3)] };
+    await start();
+    player.set(playing(0));
+    await session.settled();
+    const light = await unixClient();
+    const whole = await unixClient();
+    const lyrics = (client: typeof light) => client.messages.filter(message => message.type === 'lyrics') as LyricsMessage[];
+    light.send({ type: 'subscribe', lyrics: 'best', id: 1 });
+    await until(() => light.messages.some(message => message.type === 'reply' && message.id === 1));
+    for (const client of [light, whole]) client.messages.length = 0;
+    light.send({ type: 'state', id: 2 });
+    whole.send({ type: 'refresh', id: 3 });
+    await until(() => lyrics(light).length > 0 && lyrics(whole).some(message => message.result && !message.loading));
+    const shown = lyrics(light)[0].result!;
+    expect(shown.best).to.deep.include({ provider: 'lrclib', id: '1' });
+    expect([shown.candidates, shown.rejected]).to.deep.equal([[], []]);
+    expect(lyrics(whole).at(-1)!.result!.candidates).to.have.length(2);
+    expect(lyrics(light).at(-1)!.result!.candidates).to.deep.equal([]);
+    // Lines left alone by a subscribe that names only lyrics, and all sends them whole again
+    light.send({ type: 'subscribe', lyrics: 'all', id: 4 });
+    await until(() => light.messages.some(message => message.type === 'reply' && message.id === 4));
+    light.messages.length = 0;
+    light.send({ type: 'state', id: 5 });
+    await until(() => lyrics(light).length > 0);
+    expect(lyrics(light)[0].result!.candidates).to.have.length(2);
+    expect(light.messages.some(message => message.type === 'line')).to.equal(false);
+    // Neither given, or a value it does not know: refused
+    light.send({ type: 'subscribe', id: 6 } as never);
+    light.send({ type: 'subscribe', lyrics: 'some', id: 7 } as never);
+    await until(() => light.messages.filter(message => message.type === 'reply' && (message.id === 6 || message.id === 7)).length === 2);
+    expect(light.messages.filter(message => message.type === 'reply' && (message.id === 6 || message.id === 7)).map(message => (message as { ok: boolean }).ok)).to.deep.equal([false, false]);
   });
 
   it('goes on sending lines while a lookup runs with the lyrics shown, as a refresh does', async () => {

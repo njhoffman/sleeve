@@ -155,7 +155,7 @@ back. Replies may come after the broadcasts the command caused.
 | `unpick`     |                     | forgets the pick or mark and reloads                                                         | `{ removed }`          |
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |
 | `state`      |                     | sends `playback`, `lyrics`, `display` and `cover` (when there are any) and `players` again, and `line` to a subscriber, as on connecting |                        |
-| `subscribe`  | `lines` (boolean)   | starts or stops `line` messages for this client                                              |                        |
+| `subscribe`  | `lines` (boolean), `lyrics` (`all` or `best`), at least one | `lines` starts or stops `line` messages for this client; `lyrics: "best"` (since 0.91.0) sends it `lyrics` messages with `result.candidates` and `result.rejected` empty, for a client that needs only what shows, and `"all"` whole again. What is not given is left as it was | |
 | `ping`       |                     | nothing: answered at once, so a client can tell a connection that still works from one half gone (a browser does not show its page the WebSocket's own pings). The page pings every 10 s and opens another connection after 25 s without a message; any reply counts, an older sleeved's `Unknown command: ping` too. Since 0.85.0 | |
 | `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing. Since 0.58.0 | |
 
