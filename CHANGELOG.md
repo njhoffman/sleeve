@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.89.1] - 2026-12-08
+
+### Fixed
+
+- A file whose ISRC tag holds several codes (a remaster's and the original's, `GBBKS0700111;GBBKS9200024`) is looked up
+  by the first one. The whole string went to Musixmatch, which answered 400 for every such file, and the stored answers
+  were not shared by ISRC.
+
 ## [0.89.0] - 2026-12-08
 
 ### Added

@@ -30,7 +30,20 @@ export function storedLyrics(tag: ILyricsTag): StoredLyrics | null {
   return null;
 }
 
+// One ISRC from a tag that may hold several: taggers join a remaster's and the original's in one TSRC
+// ("GBBKS0700111;GBBKS9200024"), which no service takes as an ISRC. The first well-formed one (hyphens and case aside),
+// or the tag as it is when none is, for the caller's own check to refuse.
+export function firstIsrc(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  for (const part of value.split(/[;,/\s]+/)) {
+    const isrc = part.replace(/-/g, '').toUpperCase();
+    if (/^[A-Z]{2}[A-Z0-9]{3}\d{7}$/.test(isrc)) return isrc;
+  }
+  return value;
+}
+
 export function fromMetadata(metadata: IAudioMetadata): FileTags {
+  const isrc = firstIsrc(metadata.common.isrcs?.[0] ?? nativeValue(metadata, 'TXXX:sp_isrc'));
   const { common, format } = metadata;
   const spotifyDuration = Number(nativeValue(metadata, 'TXXX:sp_duration_ms'));
   return {
@@ -38,7 +51,7 @@ export function fromMetadata(metadata: IAudioMetadata): FileTags {
     ...(common.title ? { title: common.title } : {}),
     ...(common.album ? { album: common.album } : {}),
     ...(format.duration ? { durationMs: Math.round(format.duration * 1000) } : {}),
-    ...(common.isrcs?.[0] ?? nativeValue(metadata, 'TXXX:sp_isrc') ? { isrc: common.isrcs?.[0] ?? nativeValue(metadata, 'TXXX:sp_isrc') } : {}),
+    ...(isrc ? { isrc } : {}),
     ...(common.mbRecordingId ? { musicbrainzId: common.mbRecordingId } : {}),
     ...(nativeValue(metadata, 'TXXX:sp_track_id') ? { spotifyId: nativeValue(metadata, 'TXXX:sp_track_id') } : {}),
     ...(Number.isFinite(spotifyDuration) && spotifyDuration > 0 ? { spotifyDurationMs: spotifyDuration } : {}),

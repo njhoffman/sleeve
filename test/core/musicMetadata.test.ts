@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { musicMetadataReader, storedLyrics } from '../../src/core/tags/musicMetadata.ts';
+import { firstIsrc, musicMetadataReader, storedLyrics } from '../../src/core/tags/musicMetadata.ts';
 import { SILENCE, writeTaggedMp3 } from '../helpers/id3.ts';
 
 describe('music-metadata tag reader', () => {
@@ -21,6 +21,15 @@ describe('music-metadata tag reader', () => {
       spotifyId: '0CBShUBd6XzTAH9JMXcJx7', spotifyDurationMs: 307000, musicbrainzId: 'b4f0e8bf-3b1c-4c5d-9a5c-2f2d8a3c1e77', lyrics: []
     });
     expect(tags.durationMs).to.be.within(2900, 3200);
+  });
+
+  it('reads the first well-formed ISRC of a tag holding several, as a remaster\'s and the original\'s', async () => {
+    const file = await writeTaggedMp3(path.join(dir, 'song.mp3'), { artist: 'A', title: 'T', isrc: 'GBBKS0700111;GBBKS9200024' });
+    expect((await musicMetadataReader.read(file)).isrc).to.equal('GBBKS0700111');
+    expect(firstIsrc('not-one; gb-bks-92-00024')).to.equal('GBBKS9200024');
+    expect(firstIsrc('GBBKS0700111 / GBBKS9200024')).to.equal('GBBKS0700111');
+    expect(firstIsrc('nonsense')).to.equal('nonsense');
+    expect(firstIsrc(undefined)).to.equal(undefined);
   });
 
   it('reads USLT and SYLT lyrics', async () => {
