@@ -299,6 +299,31 @@ describe('MprisPlayer', () => {
     expect(slow.opened).to.have.length(2);
   });
 
+  it('stops trying a player that never answers after a few tries, and starts again when it comes back', async () => {
+    const stuck = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    player = new MprisPlayer(stuck.bus, 'spotify', { now: () => time, resyncMs: 0, settleMs: 0, attachRetryMs: 2 });
+    // Each read failed, and the next one held at once (before any retry can run) to be failed in turn
+    const fail = async () => {
+      await until(() => stuck.propertiesAsked() === 1);
+      stuck.failProperties();
+      stuck.holdProperties();
+    };
+    stuck.holdProperties();
+    player.start();
+    for (let tries = 0; tries < 5; tries++) await fail();
+    // Waits of 2, 4, 8 and 16 ms between them, and none after the fifth
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(stuck.opened).to.have.length(5);
+    expect(stuck.propertiesAsked()).to.equal(0);
+    expect(player.current()).to.equal(null);
+    // Gone and back: tried again
+    stuck.answerProperties();
+    stuck.owner(false);
+    stuck.owner(true);
+    await until(() => player.current() !== null);
+    expect(stuck.opened).to.have.length(6);
+  });
+
   it('goes on to the next match when the one being read goes', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
     const first = 'org.mpris.MediaPlayer2.firefox.instance_1_10';

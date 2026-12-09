@@ -72,6 +72,9 @@ export interface MprisPlayerOptions {
   attachRetryMs?: number;
 }
 
+// Attaches tried in a row before waiting for the player to come again
+const ATTACH_TRIES = 5;
+
 const STATES: Record<string, PlaybackState> = { Playing: 'playing', Paused: 'paused', Stopped: 'stopped' };
 
 // The Spotify id in a track URL or MPRIS track id: open.spotify.com/track/ID, /com/spotify/track/ID
@@ -144,6 +147,8 @@ export class MprisPlayer implements Player {
   // A plain name: whether it has an owner now (the player is running)
   private owned = false;
   private attachRetryMs: number;
+  // Attaches failed in a row; the retries stop at ATTACH_TRIES, and start again with the next change of owner
+  private attachFailures = 0;
   private attachedTo: string | null = null;
   private attaching: Promise<void> | null = null;
   private props: Properties = {};
@@ -211,6 +216,7 @@ export class MprisPlayer implements Player {
     try {
       const owned = await this.bus.watchName(MPRIS_PREFIX + this.name, now => {
         this.owned = now;
+        this.attachFailures = 0;
         if (now) void this.attach();
         else this.detach(`${this.name} is not running`);
       });
@@ -228,6 +234,7 @@ export class MprisPlayer implements Player {
     try {
       const names = await this.bus.watchNames((busName, owned) => {
         if (!this.matches(busName)) return;
+        this.attachFailures = 0;
         this.present = this.present.filter(name => name !== busName);
         if (owned) {
           this.present.push(busName);
@@ -275,6 +282,7 @@ export class MprisPlayer implements Player {
         }
         this.props = props;
         this.lastProblem = null;
+        this.attachFailures = 0;
         this.moved(Number(this.props.Position ?? 0));
         if (this.resyncMs > 0) this.resyncTimer = setInterval(() => { if (this.playback?.state === 'playing') void this.resync(); }, this.resyncMs);
       } catch (error) {
@@ -286,9 +294,14 @@ export class MprisPlayer implements Player {
         this.proxy?.close();
         this.proxy = null;
         // Still there (a player answering nothing while it starts): try again in a while, as no change of owner will
-        // say to
-        if (!this.closed && (this.pattern ? this.present.length : this.owned)) {
-          const timer = setTimeout(() => { this.timers.delete(timer); void this.attach(); }, this.attachRetryMs);
+        // say to; each wait twice the last, and none after ATTACH_TRIES, for a player that never answers
+        const there = () => !this.closed && (this.pattern ? this.present.length > 0 : this.owned);
+        if (there() && ++this.attachFailures < ATTACH_TRIES) {
+          const timer = setTimeout(() => {
+            this.timers.delete(timer);
+            // Gone meanwhile: its going said so already, and the bus would only say it is unknown
+            if (there()) void this.attach();
+          }, this.attachRetryMs * 2 ** (this.attachFailures - 1));
           this.timers.add(timer);
         }
       } finally {
