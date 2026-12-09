@@ -968,51 +968,6 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
       since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
 
-## 12. Review of 2026-12-08, evening
-
-Found in a second scan after 0.92.0. Fixed at once and not listed here: `sleeve shell` closing its own window
-(0.91.0's wrapper check), `cache history --json`, the fill's network-down stop with a provider left out, history paths
-as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rewrite, `--changes [run]` in the docs.
-
-- [x] **An LRCLIB /search that times out loses the /get record.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 21:56) The provider's
-      timeout covers /get and the /search for word-synced copies together, and `if (context.signal.aborted) throw
-      error` (`lrclib.ts`) drops the record /get already gave. With LRCLIB slow (fill runs, `retries: 0`), a song
-      whose /get answered in 2 s ends as `none` or as a weaker source's lines. Give /search its own share of the time
-      and, past it, `partial(error)` with the /get candidate.
-- [x] **NetEase yrc: text before a line's first word tag is dropped.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:56) `own` in
-      `netease.ts` takes `parts[0]` only when a line has no tags: `[1000,3000]Oh (1200,300,0)yeah` reads "yeah". Lead it
-      as an untimed word, or keep the line without words.
-- [x] **The fill history grows without end.** (p3) [perf] (added 2026-12-08) (done 2026-12-08 21:57) Nothing prunes `fill_runs` or
-      `fill_results` (a few MB a library run); `record` prepares its statement and commits once per file; `fromRow`
-      parses every result to count them, and `--changes` loads both runs twice. Keep the last N runs, prepare once and
-      batch, count in SQL.
-- [x] **`--changes` compares with the run before whatever it covered.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:57) After a
-      run over one album, the next library run's `--changes` covers only that album. Default to the last earlier run
-      over the same paths; keep `--changes RUN` for any other.
-- [x] **The history's provider answers ignore reports and the typical length.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 21:58)
-      `onAnswer` gets candidates scored by `scoreCandidate` alone, not `flagged` (reports) or `byTypicalDuration`: a
-      reported record still counts as "lrclib had words". Score them as ranking does, or say so in the README.
-- [x] **A wildcard MPRIS name never tries the other players present.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:58) When the newest
-      match never answers, the retries (five, now bounded) stay on it; an older match that works is not tried.
-- [x] **The start notification falls back to notify-send only when notifyd cannot start.** (p3) [robustness]
-      (added 2026-12-08) (done 2026-12-08 21:59) `notice.ts` falls back on `error` only: a notifyd that exits non-zero (its server down) shows
-      nothing. Fall back on a non-zero exit too.
-- [x] **"restarted" can be wrong.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 22:00) The stop file is shared by every sleeved with one
-      runtime directory: a dev `just daemon --port 6621` stopping makes the main one's next start say "restarted";
-      and a crash (no clean stop written) restarted by systemd says "started". Key the file by socket or port; say
-      "restarted after a crash" when the last start has no stop.
-- [x] **Completion for `ctl` arguments.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 22:01) `ctl mark` (none, instrumental) and
-      `ctl offset reset` complete nothing, and `cache clear -p` offers sidecar and embedded, which are never stored.
-- [x] **`--json` accepted where it does nothing.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:02) `cache clear --json` and `cache
-      fill --json` take cache's own `--json` silently. Refuse it there, or give them a JSON summary.
-- [x] **A `ctl` reply that never comes hangs it.** (p3) [robustness] (added 2026-12-08) (done 2026-12-08 22:03) `DaemonClient.send` has no
-      reply timeout: a sleeved that greets and then stalls (busy in SQLite) holds `sleeve ctl` and backdrop's display
-      queue behind it. Time a reply out (exit 1).
-- [x] **sleeve still runs `backdrop restack`.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:04) backdrop finds marked overlays
-      itself since 3.33.0 (its `docs/specs/visualizer.md`, Overlays), yet `shell/main.ts` runs `backdrop restack` on
-      every map and backdrop restart, a whole Node process each time. Skip it when `state.json`'s version is 3.33.0
-      or later; update `layout.ts`'s comment and AGENTS.md.
-
 ## Completed
 
 ### 1. Planning (completed 2026-11-04)
@@ -1372,3 +1327,48 @@ Three reviews of the code (core and players; daemon, page, CLI and shell; backdr
 - [x] **Every display change reloads the panel's cover.** (p3) [perf] (added 2026-12-08) (done 2026-12-08 20:16) readDisplay (main.ts:638) resets thumbnailKey, so every --style change or backdrop preset switch hides #now-art for a frame, sets its src again and restarts its retries. Reset it only when the panel's cover comes or goes.
 - [x] **`sleeve ctl ping` or `ctl version`.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 20:10) The protocol has ping, the CLI does not: a command printing sleeved's hello version ([--json]) and exiting 3 when it is down would let backdrop's doctor see a sleeved not restarted after an upgrade, or missing. Asked by backdrop's review.
 - [x] **A lighter lyrics message for clients that need only the best.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 20:19) backdrop follows sleeved over up to three connections, each parsing every `lyrics` message with all candidates and rejected ones, word times included, sent again on partial answers and overlays (and over the relay's tunnel). A subscribe option dropping candidates and rejected would spare them.
+
+### 12. Review of 2026-12-08, evening (completed 2026-12-08)
+
+Found in a second scan after 0.92.0. Fixed at once and not listed here: `sleeve shell` closing its own window
+(0.91.0's wrapper check), `cache history --json`, the fill's network-down stop with a provider left out, history paths
+as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rewrite, `--changes [run]` in the docs.
+
+- [x] **An LRCLIB /search that times out loses the /get record.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 21:56) The provider's
+      timeout covers /get and the /search for word-synced copies together, and `if (context.signal.aborted) throw
+      error` (`lrclib.ts`) drops the record /get already gave. With LRCLIB slow (fill runs, `retries: 0`), a song
+      whose /get answered in 2 s ends as `none` or as a weaker source's lines. Give /search its own share of the time
+      and, past it, `partial(error)` with the /get candidate.
+- [x] **NetEase yrc: text before a line's first word tag is dropped.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:56) `own` in
+      `netease.ts` takes `parts[0]` only when a line has no tags: `[1000,3000]Oh (1200,300,0)yeah` reads "yeah". Lead it
+      as an untimed word, or keep the line without words.
+- [x] **The fill history grows without end.** (p3) [perf] (added 2026-12-08) (done 2026-12-08 21:57) Nothing prunes `fill_runs` or
+      `fill_results` (a few MB a library run); `record` prepares its statement and commits once per file; `fromRow`
+      parses every result to count them, and `--changes` loads both runs twice. Keep the last N runs, prepare once and
+      batch, count in SQL.
+- [x] **`--changes` compares with the run before whatever it covered.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:57) After a
+      run over one album, the next library run's `--changes` covers only that album. Default to the last earlier run
+      over the same paths; keep `--changes RUN` for any other.
+- [x] **The history's provider answers ignore reports and the typical length.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 21:58)
+      `onAnswer` gets candidates scored by `scoreCandidate` alone, not `flagged` (reports) or `byTypicalDuration`: a
+      reported record still counts as "lrclib had words". Score them as ranking does, or say so in the README.
+- [x] **A wildcard MPRIS name never tries the other players present.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:58) When the newest
+      match never answers, the retries (five, now bounded) stay on it; an older match that works is not tried.
+- [x] **The start notification falls back to notify-send only when notifyd cannot start.** (p3) [robustness]
+      (added 2026-12-08) (done 2026-12-08 21:59) `notice.ts` falls back on `error` only: a notifyd that exits non-zero (its server down) shows
+      nothing. Fall back on a non-zero exit too.
+- [x] **"restarted" can be wrong.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 22:00) The stop file is shared by every sleeved with one
+      runtime directory: a dev `just daemon --port 6621` stopping makes the main one's next start say "restarted";
+      and a crash (no clean stop written) restarted by systemd says "started". Key the file by socket or port; say
+      "restarted after a crash" when the last start has no stop.
+- [x] **Completion for `ctl` arguments.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 22:01) `ctl mark` (none, instrumental) and
+      `ctl offset reset` complete nothing, and `cache clear -p` offers sidecar and embedded, which are never stored.
+- [x] **`--json` accepted where it does nothing.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:02) `cache clear --json` and `cache
+      fill --json` take cache's own `--json` silently. Refuse it there, or give them a JSON summary.
+- [x] **A `ctl` reply that never comes hangs it.** (p3) [robustness] (added 2026-12-08) (done 2026-12-08 22:03) `DaemonClient.send` has no
+      reply timeout: a sleeved that greets and then stalls (busy in SQLite) holds `sleeve ctl` and backdrop's display
+      queue behind it. Time a reply out (exit 1).
+- [x] **sleeve still runs `backdrop restack`.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:04) backdrop finds marked overlays
+      itself since 3.33.0 (its `docs/specs/visualizer.md`, Overlays), yet `shell/main.ts` runs `backdrop restack` on
+      every map and backdrop restart, a whole Node process each time. Skip it when `state.json`'s version is 3.33.0
+      or later; update `layout.ts`'s comment and AGENTS.md.

@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-08
+
 ### Added
 
 - Completions for `sleeve ctl mark` (none, instrumental) and `sleeve ctl offset` (reset); `sleeve cache clear -p`
