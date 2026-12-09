@@ -19,6 +19,8 @@ All notable changes to sleeve are recorded here. The format follows
   album in between no longer narrows the next library run's changes to that album.
 - What `sleeve cache history` counts each provider as having follows the ranking: lyrics you reported as wrong count
   as rejected, and a file without a length is scored against the typical one.
+- `sleeve cache clear` and `sleeve cache fill` refuse `--json` (exit 2) rather than taking it silently and printing
+  text.
 
 ### Fixed
 

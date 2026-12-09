@@ -225,6 +225,10 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
       setExit(await tagCommand(paths, options, io));
     });
 
+  // cache's own --json, which commander gives to cache wherever it stands: refused where nothing prints JSON
+  const noJson = (command: Command, name: string) => {
+    if (command.optsWithGlobals().json) throw new UsageError(`--json is not for sleeve cache ${name} (only sleeve cache and cache history print JSON)`);
+  };
   const cache = program.command('cache')
     .description('Show what online providers answered and is stored, by provider')
     .option('--json', 'print the counts as JSON')
@@ -237,7 +241,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('-p, --provider <name>', 'only this provider\'s answers')
     .option('--not-found', 'only the answers without lyrics')
     .option('--expired', 'only the answers past their time (half a year with lyrics, a week without), as sleeved does when it starts')
-    .action((options: ClearCommandOptions) => {
+    .action((options: ClearCommandOptions, command: Command) => {
+      noJson(command, 'clear');
       setExit(cacheClearCommand(options, io));
     });
 
@@ -261,7 +266,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)')
     .option('--no-prefs', 'ignore your picks, marks and offsets')
     .option('-v, --verbose', 'a line for every file, not only those that failed')
-    .action(async (paths: string[], options: FillCommandOptions) => {
+    .action(async (paths: string[], options: FillCommandOptions, command: Command) => {
+      noJson(command, 'fill');
       setExit(await cacheFillCommand(paths, options, io));
     });
 

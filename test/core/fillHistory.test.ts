@@ -135,6 +135,11 @@ describe('sleeve cache history', () => {
     try {
       expect(await main(['cache', 'history', '--json'], { out: text => out.push(text), err: () => {} })).to.equal(0);
       expect(await main(['cache', '--json', 'history', '--changes'], { out: text => out.push(text), err: () => {} })).to.equal(0);
+      // Refused where nothing prints JSON, wherever it stands
+      const err: string[] = [];
+      expect(await main(['cache', 'clear', '--json'], { out: text => out.push(text), err: text => err.push(text) })).to.equal(2);
+      expect(await main(['cache', '--json', 'fill', data], { out: text => out.push(text), err: text => err.push(text) })).to.equal(2);
+      expect(err.join('\n')).to.match(/--json is not for sleeve cache clear/).and.match(/--json is not for sleeve cache fill/);
     } finally {
       if (before === undefined) delete process.env.XDG_DATA_HOME;
       else process.env.XDG_DATA_HOME = before;

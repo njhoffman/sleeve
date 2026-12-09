@@ -1003,7 +1003,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
       "restarted after a crash" when the last start has no stop.
 - [x] **Completion for `ctl` arguments.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 22:01) `ctl mark` (none, instrumental) and
       `ctl offset reset` complete nothing, and `cache clear -p` offers sidecar and embedded, which are never stored.
-- [ ] **`--json` accepted where it does nothing.** (p3) [cleanup] (added 2026-12-08) `cache clear --json` and `cache
+- [x] **`--json` accepted where it does nothing.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:02) `cache clear --json` and `cache
       fill --json` take cache's own `--json` silently. Refuse it there, or give them a JSON summary.
 - [ ] **A `ctl` reply that never comes hangs it.** (p3) [robustness] (added 2026-12-08) `DaemonClient.send` has no
       reply timeout: a sleeved that greets and then stalls (busy in SQLite) holds `sleeve ctl` and backdrop's display
