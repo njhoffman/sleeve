@@ -16,6 +16,9 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- When LRCLIB's search for word-timed records fails after its first answer, that answer is shown but no longer
+  stored for half a year as LRCLIB's whole answer: the next lookup asks again, and the failure is reported with the
+  lookup's errors.
 - Negative offsets with a unit (`sleeve ctl nudge -1.5s`, `sleeve offset ... -250ms`) are taken as offsets; they were
   refused as unknown options, so only `-1500` or `-- -1.5s` worked.
 

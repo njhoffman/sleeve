@@ -13,9 +13,12 @@ export interface ProviderContext {
   // Counts the calls sent and keeps daily limits (sleeve.db's, through the cache), when the lookup has a cache
   quota?: ProviderQuota;
   // false when the lookup does not want word times (sleeve tag): a provider may skip requests made only for them, and
-  // then calls partial(), so its answer is not stored for lookups that do want them
+  // then calls partial()
   words?: boolean;
-  partial?: () => void;
+  // Says the answer is short of what the provider would give: requests skipped (words: false), or one that failed (the
+  // error given), whose answer is still returned. Such an answer is used but not stored, so the next lookup asks again;
+  // a failure is reported with the lookup's errors.
+  partial?: (error?: unknown) => void;
 }
 
 // A source of lyrics. search() returns every candidate it has for the query, unscored, and [] when it has

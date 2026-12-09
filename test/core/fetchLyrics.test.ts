@@ -155,6 +155,23 @@ describe('fetchLyrics', () => {
     cache.close();
   });
 
+  it('uses but does not store an answer short of a request that failed, and reports the failure', async () => {
+    const cache = new LyricsCache(':memory:');
+    let fails = true;
+    const halting = provider('halting', false, async (_query, context) => {
+      if (fails) context.partial?.(new Error('LRCLIB answered 503'));
+      return [answer('halting', synced)];
+    });
+    const first = await fetchLyrics(query, { cache, providers: [halting] });
+    expect(first.best?.provider).to.equal('halting');
+    expect(first.errors).to.deep.equal([{ provider: 'halting', message: 'LRCLIB answered 503' }]);
+    expect(cache.get('halting', query)).to.equal(null);
+    fails = false;
+    expect((await fetchLyrics(query, { cache, providers: [halting] })).errors).to.deep.equal([]);
+    expect(cache.get('halting', query)).to.not.equal(null);
+    cache.close();
+  });
+
   it('leaves out a provider whose daily limit is used up, as a failure neither to report nor to store', async () => {
     const cache = new LyricsCache(':memory:');
     let asked = 0;

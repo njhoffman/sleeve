@@ -254,6 +254,8 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
             return [candidate, ...worded];
           } catch (error) {
             if (context.signal.aborted) throw error;
+            // get's answer, not stored: the word-synced records are asked for again next time
+            context.partial?.(error);
             return [candidate];
           }
         }

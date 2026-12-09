@@ -244,7 +244,11 @@ describe('LRCLIB provider', () => {
 
     it('keeps get\'s answer when the search for word times fails, and fails when cancelled', async () => {
       const { context: ctx } = context([{ match: /\/api\/get\?/, body: deathCab }, { match: /\/api\/search\?/, status: 500, body: { message: 'broken' } }]);
-      expect((await provider.search(query, ctx)).map(candidate => candidate.id)).to.deep.equal(['321980']);
+      // Said to be partial, so the lookup does not keep get's record as LRCLIB's whole answer
+      const partial: unknown[] = [];
+      expect((await provider.search(query, { ...ctx, partial: error => partial.push(error) })).map(candidate => candidate.id)).to.deep.equal(['321980']);
+      expect(partial).to.have.length(1);
+      expect((partial[0] as Error).message).to.match(/broken/);
       const controller = new AbortController();
       const fake = fakeFetch([{ match: /\/api\/get\?/, body: deathCab }]);
       const cancelling: ProviderContext = {

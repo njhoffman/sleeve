@@ -187,7 +187,11 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
     let partial = false;
     const context: ProviderContext = {
       fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags, ...(options.quota ? { quota: options.quota } : {}),
-      ...(options.words === false ? { words: false, partial: () => { partial = true; } } : {})
+      ...(options.words === false ? { words: false } : {}),
+      partial: (error?: unknown) => {
+        partial = true;
+        if (error !== undefined) errors.push({ provider: provider.name, message: message(error, signal), ...(networkDown(error) ? { offline: true } : {}) });
+      }
     };
     try {
       const candidates = await Promise.race([
