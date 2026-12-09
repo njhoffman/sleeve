@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-08
+
 ### Added
 
 - `sleeve cache fill` keeps each run in sleeve.db, with what it found for every file: the status, the source shown, the
