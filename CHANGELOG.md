@@ -21,6 +21,9 @@ All notable changes to sleeve are recorded here. The format follows
   as rejected, and a file without a length is scored against the typical one.
 - `sleeve cache clear` and `sleeve cache fill` refuse `--json` (exit 2) rather than taking it silently and printing
   text.
+- The overlay no longer runs `backdrop restack` when backdrop 3.33.0 or later runs, since that backdrop finds the
+  marked window itself: one Node process less each time the overlay maps or backdrop restarts. An older backdrop is
+  still asked.
 
 ### Fixed
 

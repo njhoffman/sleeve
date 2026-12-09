@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
+  backdropFindsOverlays, backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
   readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, wrapperGone, type BackdropMonitor
 } from '../../src/shell/layout.ts';
 
@@ -202,6 +202,11 @@ describe('shell layout', () => {
       expect(backdropRunning(state, () => false)).to.equal(false);
       expect(backdropRunning(null)).to.equal(false);
       expect(backdropRunning({ pid: process.pid, monitors: [] })).to.equal(true);
+      // 2.41.0 needs to be asked to stack the overlay; 3.33.0 and later find it themselves
+      expect(backdropFindsOverlays(state)).to.equal(false);
+      for (const [version, finds] of [['3.33.0', true], ['3.32.9', false], ['3.100.0', true], ['4.0.0', true], ['10.1.2-beta', true], [undefined, false], ['soon', false]] as const) {
+        expect(backdropFindsOverlays({ pid: 1, monitors: [], ...(version ? { version } : {}) }), String(version)).to.equal(finds);
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

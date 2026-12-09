@@ -1008,7 +1008,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
 - [x] **A `ctl` reply that never comes hangs it.** (p3) [robustness] (added 2026-12-08) (done 2026-12-08 22:03) `DaemonClient.send` has no
       reply timeout: a sleeved that greets and then stalls (busy in SQLite) holds `sleeve ctl` and backdrop's display
       queue behind it. Time a reply out (exit 1).
-- [ ] **sleeve still runs `backdrop restack`.** (p3) [cleanup] (added 2026-12-08) backdrop finds marked overlays
+- [x] **sleeve still runs `backdrop restack`.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 22:04) backdrop finds marked overlays
       itself since 3.33.0 (its `docs/specs/visualizer.md`, Overlays), yet `shell/main.ts` runs `backdrop restack` on
       every map and backdrop restart, a whole Node process each time. Skip it when `state.json`'s version is 3.33.0
       or later; update `layout.ts`'s comment and AGENTS.md.

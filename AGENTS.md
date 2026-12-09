@@ -26,8 +26,8 @@ What is still to do, and the open design questions, are in `TODO.md`; `OUTLINE.m
 Related projects (keep them in mind before designing player, tagging or window features):
 
 - **backdrop** (`~/git/backdrop`) places sleeve's overlay when it runs: the window is marked
-  `_BACKDROP_OVERLAY` (`below`/`above`) and sleeve runs `backdrop restack`; backdrop writes the wallpaper
-  colors behind the overlay into its `state.json`. Contract: Overlays in `docs/specs/visualizer.md` there.
+  `_BACKDROP_OVERLAY` (`below`/`above`), which backdrop 3.33.0+ finds by itself (sleeve runs `backdrop restack` only
+  for an older one); backdrop writes the wallpaper colors behind the overlay into its `state.json`. Contract: Overlays in `docs/specs/visualizer.md` there.
   Without backdrop, sleeve stacks the overlay itself (`stackSelf` in `shell/x11.ts`) and leaves it unmarked.
   backdrop will also run sleeve as a visualizer engine, like GLava: `sleeve shell --managed` and `sleeve ctl display`, as
   promised in its `docs/specs/sleeve.md`. A change to either goes there first.

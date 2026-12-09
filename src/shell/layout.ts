@@ -14,8 +14,9 @@ import { validColors, type OverlayColors } from '../renderer/contrast.ts';
 // docs/specs/sleeve.md): it opens at the geometry given, named as given, and stacks and marks nothing.
 //
 // backdrop's contract (Overlays in its docs/specs/visualizer.md): sleeve marks its window _BACKDROP_OVERLAY
-// below|above and runs `backdrop restack` when the window maps and whenever backdrop's daemon pid in state.json
-// changes. state.json also gives each monitor's place and its visualizer's geometry.
+// below|above. backdrop 3.33.0 and later find the marked window as it maps, by themselves; for an older one (no version
+// in state.json, or one before 3.33.0) sleeve runs `backdrop restack` when the window maps and whenever backdrop's
+// daemon pid in state.json changes. state.json also gives each monitor's place and its visualizer's geometry.
 
 export type ShellMode = 'overlay' | 'window';
 export type OverlayPosition = 'below' | 'above';
@@ -87,7 +88,22 @@ export interface BackdropMonitor {
 
 export interface BackdropState {
   pid: number;
+  // The daemon's (since backdrop 2.x); missing from an older one's
+  version?: string;
   monitors: BackdropMonitor[];
+}
+
+// The first backdrop that finds marked overlays itself, so sleeve need not run `backdrop restack`
+export const BACKDROP_FINDS_OVERLAYS = '3.33.0';
+
+// Whether this backdrop stacks a marked overlay without being asked
+export function backdropFindsOverlays(state: BackdropState | null): boolean {
+  const version = state?.version?.match(/^(\d+)\.(\d+)\.(\d+)/);
+  if (!version) return false;
+  const have = version.slice(1).map(Number);
+  const need = BACKDROP_FINDS_OVERLAYS.split('.').map(Number);
+  for (let at = 0; at < 3; at++) if (have[at] !== need[at]) return have[at] > need[at];
+  return true;
 }
 
 export const DEFAULT_URL = `http://${DEFAULT_HOST}:${DEFAULT_PORT}/`;
@@ -314,18 +330,8 @@ export function readBackdropState(file: string | null): BackdropState | null {
   }
 }
 
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    // EPERM: it runs, as someone else
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
 // Whether backdrop's daemon runs: its state names a live pid
-export function backdropRunning(state: BackdropState | null, isAlive: (pid: number) => boolean = alive): boolean {
+export function backdropRunning(state: BackdropState | null, isAlive: (pid: number) => boolean = processAlive): boolean {
   return !!state && state.pid > 0 && isAlive(state.pid);
 }
 
@@ -341,7 +347,7 @@ export function chooseMonitor(monitors: BackdropMonitor[], name: string | null):
 // backdrop's state once its daemon runs, checking every intervalMs for up to timeoutMs; null if it never does
 export async function waitForBackdrop(
   read: () => BackdropState | null, timeoutMs: number,
-  { intervalMs = 500, now = Date.now, sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)), isAlive = alive } = {}
+  { intervalMs = 500, now = Date.now, sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)), isAlive = processAlive } = {}
 ): Promise<BackdropState | null> {
   const end = now() + timeoutMs;
   for (;;) {

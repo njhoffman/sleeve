@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
-  backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
+  backdropFindsOverlays, backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
   parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
@@ -104,6 +104,8 @@ function followBackdrop(statePath: string, pid: number, onState: (state: Backdro
       onState(state);
       if (state.pid === current) return;
       current = state.pid;
+      // A backdrop that finds marked overlays itself does so as it starts
+      if (backdropFindsOverlays(state)) return;
       log(`backdrop restarted (pid ${current}); restacking`);
       setTimeout(restack, 500);
     });
@@ -192,11 +194,14 @@ async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
   const id = windowId(window);
   const onState = forwardColors(window, id, state!);
   load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options));
-  window.once('show', () => {
-    restack();
-    // The compositor and Chromium may map in stages; once more after they settle
-    setTimeout(restack, 1000);
-  });
+  // backdrop 3.33.0 and later find the marked window as it maps; an older one is asked
+  if (!backdropFindsOverlays(state)) {
+    window.once('show', () => {
+      restack();
+      // The compositor and Chromium may map in stages; once more after they settle
+      setTimeout(restack, 1000);
+    });
+  }
   window.showInactive();
   log(`overlay ${where}, ${options.position} the visualizer`);
   const watcher = followBackdrop(statePath!, state!.pid, onState);
