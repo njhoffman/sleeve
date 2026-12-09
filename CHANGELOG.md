@@ -39,6 +39,9 @@ All notable changes to sleeve are recorded here. The format follows
 - Spotify (or another MPRIS player named plainly) is followed again when its bus name went and came back while
   sleeve was reading it, or when that read failed as it started: sleeve said it was not running until its next
   restart.
+- A lyrics page in a background browser tab no longer reconnects to sleeved every minute while nothing changes: the
+  page gives a connection up only when a ping it sent goes unanswered, not after a quiet spell, which a throttled
+  tab's once-a-minute timers always saw.
 
 ## [0.90.0] - 2026-12-08
 

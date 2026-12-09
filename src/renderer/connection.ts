@@ -10,8 +10,11 @@ type Unsent<T> = T extends unknown ? Omit<T, 'id'> : never;
 
 // How the page knows the connection still works: a browser answers sleeved's pings itself without telling the page, so a
 // connection half gone (sleeved's machine asleep, a network dropped) would never close. The page pings every pingMs,
-// and a connection that has said nothing at all for silentMs is given up and opened again. Any message counts, and so
-// does any reply: an older sleeved refusing ping as unknown still answers.
+// and a ping that nothing at all has followed for silentMs gives the connection up, and another is opened. Any message
+// counts as an answer, and so does any reply: an older sleeved refusing ping as unknown still answers. Measured from the
+// ping, not from the last message: a background tab's timers run once a minute (Chrome's throttling), and a quiet
+// sleeved (nothing playing changes) would otherwise look gone at every tick. On the page's own clock (performance.now),
+// which a wall-clock step does not move.
 export interface Liveness {
   pingMs?: number;
   silentMs?: number;
@@ -30,7 +33,8 @@ export class Connection {
   private upgradeListeners = new Listeners<string>();
   private pingMs: number;
   private silentMs: number;
-  private heardAt = 0;
+  // When the oldest ping still unanswered was sent; null when everything sent was answered
+  private pingedAt: number | null = null;
   private pinger: ReturnType<typeof setInterval> | null = null;
   connected = false;
 
@@ -61,12 +65,12 @@ export class Connection {
     this.socket = socket;
     socket.addEventListener('open', () => {
       if (this.socket !== socket) return;
-      this.heardAt = Date.now();
+      this.pingedAt = null;
       this.pinger = setInterval(() => this.check(socket), this.pingMs);
     });
     socket.addEventListener('message', event => {
       if (this.socket !== socket) return;
-      this.heardAt = Date.now();
+      this.pingedAt = null;
       this.receive(String(event.data));
     });
     socket.addEventListener('close', () => this.lost(socket));
@@ -74,12 +78,15 @@ export class Connection {
 
   private check(socket: WebSocket): void {
     if (this.socket !== socket) return;
-    if (Date.now() - this.heardAt > this.silentMs) {
+    const now = performance.now();
+    if (this.pingedAt !== null && now - this.pingedAt > this.silentMs) {
       // Given up at once: a close handshake with a peer that is gone waits on it
       this.lost(socket);
       socket.close();
       return;
     }
+    if (this.pingedAt !== null) return;
+    this.pingedAt = now;
     void this.send({ type: 'ping' });
   }
 

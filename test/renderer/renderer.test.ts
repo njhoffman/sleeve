@@ -808,6 +808,26 @@ describe('renderer connection', () => {
     } finally {
       connection.close();
       for (const link of links) link.destroy();
+      links.length = 0;
+    }
+    // Checked less often than silentMs, as a throttled background tab's timers run: a quiet sleeved that answers each
+    // ping is kept, and one that stops answering is still given up
+    const throttled = new Connection(`ws://127.0.0.1:${(proxy.address() as AddressInfo).port}/ws`, {}, { pingMs: 400, silentMs: 300 });
+    const kept: boolean[] = [];
+    throttled.onConnected(connected => kept.push(connected));
+    try {
+      throttled.start();
+      await until(() => throttled.connected);
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      expect(kept).to.deep.equal([true]);
+      frozen = true;
+      await until(() => !throttled.connected, 2000);
+      expect(kept).to.deep.equal([true, false]);
+    } finally {
+      frozen = false;
+      throttled.close();
+      connection.close();
+      for (const link of links) link.destroy();
       await new Promise(resolve => proxy.close(resolve));
       await daemon.close();
       session.close();
