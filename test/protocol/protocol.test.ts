@@ -98,6 +98,10 @@ describe('parseCommand', () => {
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--art-animation': 'sleeve-art-swirl', '--swirl-timing': 'cubic-bezier(0.4, 0, 0.6, 1)', '--lyrics-scrim': '', '--flow-zoom': '1.4' } }))).to.have.property('command');
     // The now-playing panel's size and margin, since 0.49.0; its other variables stay the page's own
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-scale': '2.5', '--now-margin': '48px' } }))).to.have.property('command');
+    // The values as checked: blank drops the name, padding goes, so nothing longer than the limit is kept
+    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--art-size': '   ', '--art-blur': ' 4px \n' } }))).to.deep.equal({ command: { type: 'display', style: { '--art-size': '', '--art-blur': '4px' } } });
+    const padded = parseCommand(JSON.stringify({ type: 'display', style: { '--art-blur': `4px${' '.repeat(10_000)}` } }));
+    expect((padded as { command: { style: Record<string, string> } }).command.style['--art-blur']).to.equal('4px');
     // The parts' opacities, since 0.78.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-opacity': '0.5', '--now-cover-opacity': '0', '--now-text-opacity': '80%', '--background-opacity': '0.3', '--lyrics-past-opacity': '0.2', '--lyrics-background-opacity': '0.5' } }))).to.have.property('command');
     // The panel's look, since 0.80.0

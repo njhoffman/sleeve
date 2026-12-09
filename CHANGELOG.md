@@ -30,6 +30,8 @@ All notable changes to sleeve are recorded here. The format follows
   failure.
 - `sleeve cache fill`'s Ctrl-C message says what happens: the lookups under way are cut short and asked again on the
   next run (it said they would finish).
+- A style sent to sleeved over the socket (`display`) is kept as checked: a value of only spaces drops its name, as
+  an empty one does, and padding no longer carries a value past the length limit to every page.
 
 ## [0.90.0] - 2026-12-08
 

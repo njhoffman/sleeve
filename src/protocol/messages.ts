@@ -438,6 +438,8 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.style !== undefined) {
       const style = parseStyle(record.style);
       if ('error' in style) return failed(`display has a style it cannot take: ${style.error}`);
+      // The values as checked (trimmed): a blank one drops its name, and none is longer than the check allows
+      record.style = style.style;
     }
     if (record.visible !== undefined && typeof record.visible !== 'boolean') return failed('display needs visible to be true or false');
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
