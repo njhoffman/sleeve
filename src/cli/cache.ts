@@ -341,7 +341,7 @@ export function cacheHistoryCommand(options: HistoryCommandOptions, io: Io, open
         return 0;
       }
       if (!from) {
-        io.out(`Run ${to.id} is the first kept: nothing to set it against`);
+        io.out(`Run ${to.id} is the first kept over ${to.paths.join(', ')}: nothing to set it against`);
         return 0;
       }
       io.out(`Run ${to.id} (sleeve ${to.version}, ${stamp(to.startedAt)}) against run ${from.id} (sleeve ${from.version}, ${stamp(from.startedAt)}): ${changes.length} file${changes.length === 1 ? '' : 's'} changed`);

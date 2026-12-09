@@ -144,9 +144,9 @@ export class FillHistory {
     return row ? this.fromRow(row) : null;
   }
 
-  // The run before this one; null for the first
+  // The last run before this one over the same paths (a run over one album says nothing of the library); null when none
   previous(id: number): FillRun | null {
-    const row = this.db.prepare('SELECT * FROM fill_runs WHERE id < ? ORDER BY id DESC LIMIT 1').get(id) as RunRow | undefined;
+    const row = this.db.prepare('SELECT * FROM fill_runs WHERE id < ? AND paths = (SELECT paths FROM fill_runs WHERE id = ?) ORDER BY id DESC LIMIT 1').get(id, id) as RunRow | undefined;
     return row ? this.fromRow(row) : null;
   }
 

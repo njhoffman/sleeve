@@ -148,8 +148,8 @@ word times were laid over it, and what each provider asked had (`words`, `lines`
 `rejected` for lyrics that did not fit, `none`, `failed`, `offline`, or `limited` when its daily limit left it out; a
 provider not asked, as when the file's own lyrics sufficed, has nothing). `sleeve cache history` shows the last five
 runs side by side (`-n` for more), each count with its change from the run before, to follow the sources over time;
-`--changes [RUN]` lists the files whose result changed from the run before (the latest, or RUN), with a count of each
-move (`lines -> words: 30`). Files new to the library or gone from it count only between two runs through the same
+`--changes [RUN]` lists the files whose result changed from the last run before it over the same paths (for the
+latest run, or RUN), with a count of each move (`lines -> words: 30`). Files new to the library or gone from it count only between two runs through the same
 paths that ran to the end without `--limit`. Both take `--json`.
 
 ## What plays

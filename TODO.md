@@ -986,7 +986,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
       `fill_results` (a few MB a library run); `record` prepares its statement and commits once per file; `fromRow`
       parses every result to count them, and `--changes` loads both runs twice. Keep the last N runs, prepare once and
       batch, count in SQL.
-- [ ] **`--changes` compares with the run before whatever it covered.** (p3) [feature] (added 2026-12-08) After a
+- [x] **`--changes` compares with the run before whatever it covered.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:57) After a
       run over one album, the next library run's `--changes` covers only that album. Default to the last earlier run
       over the same paths; keep `--changes RUN` for any other.
 - [ ] **The history's provider answers ignore reports and the typical length.** (p3) [cleanup] (added 2026-12-08)

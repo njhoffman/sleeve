@@ -244,7 +244,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
   cache.command('history')
     .description('Show what the last runs of sleeve cache fill found, side by side: by status, by source, and what each provider had')
     .option('-n, --runs <count>', 'how many runs, the latest last (default: 5)')
-    .option('--changes [run]', 'the files whose result changed from the run before (the latest run\'s, or this one\'s)')
+    .option('--changes [run]', 'the files whose result changed from the last run before over the same paths (the latest run\'s, or this one\'s)')
     .option('--json', 'print it as JSON')
     // --json is cache's own option too, and commander gives it to cache wherever it stands: read it from both
     .action((options: HistoryCommandOptions, command: Command) => {

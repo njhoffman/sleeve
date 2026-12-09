@@ -57,6 +57,13 @@ describe('sleeve cache history', () => {
     expect(history.changes(first, second).map(change => [change.path, change.before?.status ?? null, change.after?.status ?? null])).to.deep.equal([
       ['/m/b.mp3', 'lines', 'words'], ['/m/c.mp3', 'none', 'lines'], ['/m/d.mp3', null, 'none']
     ]);
+    // A run over one album in between: the next library run is set against the last library run, not against it
+    const album = history.start({ version: '0.92.0', providers: ['lrclib'], paths: ['/m/Artist'], planned: 1 });
+    history.finish(album, 'done');
+    const third = history.start({ version: '0.92.0', providers: ['lrclib'], paths: ['/m'], planned: 4 });
+    history.finish(third, 'done');
+    expect(history.previous(third)!.id).to.equal(second);
+    expect(history.previous(album)).to.equal(null);
     // A run stopped halfway: the files it did not reach are not changes
     const stopped = history.start({ version: '0.92.0', providers: ['lrclib'], paths: ['/m'], planned: 4 });
     history.record(stopped, report('/m/a.mp3', 'lines', { lrclib: 'lines' }, { provider: 'lrclib' }));
