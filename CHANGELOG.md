@@ -32,6 +32,8 @@ All notable changes to sleeve are recorded here. The format follows
   next run (it said they would finish).
 - A style sent to sleeved over the socket (`display`) is kept as checked: a value of only spaces drops its name, as
   an empty one does, and padding no longer carries a value past the length limit to every page.
+- zsh completion shows options' descriptions whole (`--mpd`'s "host:port", `--no-mpris`'s "(Spotify)"), not stripped
+  of colons and cut at the first parenthesis; run `just install-docs` again to get them.
 
 ## [0.90.0] - 2026-12-08
 

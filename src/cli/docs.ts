@@ -203,10 +203,17 @@ export function manPage(program: Command): string {
 
 // zsh
 
-// A description for a completion menu: the first clause, short, with nothing _arguments reads as syntax
+// A command's description for _describe's menu: the first clause, short, with no colon (its separator) or brackets
 const brief = (text: string) => {
   const first = text.split(/; | \(|: /)[0].replace(/[[\]:\\]/g, '');
   return first.length > 70 ? `${first.slice(0, 67)}...` : first;
+};
+// An option's description inside _arguments' [...]: colons and parentheses are fine there, only a bracket or a
+// backslash needs escaping. The first clause, its default left out (the menu is for picking, the manpage says it).
+const optionBrief = (text: string) => {
+  const first = text.replace(/ \(default: [^)]*\)/g, '').split('; ')[0];
+  const short = first.length > 70 ? `${first.slice(0, 67)}...` : first;
+  return short.replace(/[[\]\\]/g, match => `\\${match}`);
 };
 const quoted = (text: string) => `'${text.replace(/'/g, '\'\\\'\'')}'`;
 
@@ -220,7 +227,7 @@ function zshAction(completion: Completion, label: string): string {
 function zshOption(doc: OptionDoc): string[] {
   const value = doc.value ? `:${doc.value.replace(/[:]/g, '')}:${zshAction(doc.completion, doc.value.replace(/\W/g, ''))}` : '';
   const repeat = doc.repeats || doc.long === '--style' ? '*' : '';
-  const spec = quoted(`[${brief(doc.description)}]${value}`);
+  const spec = quoted(`[${optionBrief(doc.description)}]${value}`);
   if (doc.short) return [`'(${doc.short} ${doc.long})'{${doc.short},${doc.long}}${spec}`];
   return [`${quoted(`${repeat}${doc.long}`)}${spec}`];
 }

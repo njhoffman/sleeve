@@ -42,6 +42,10 @@ describe('the manpage and the completions', () => {
     expect(script).to.include(`(${NOW_PRESETS.join(' ')})`);
     expect(script).to.include(`_values -s , effects none ${WORD_EFFECTS.join(' ')}`);
     expect(script).to.include('_sleeve_cache_clear()');
+    // Options described whole: colons and parentheses kept, brackets escaped, the default left to the manpage
+    expect(script).to.include("'--no-mpris''[leave MPRIS players (Spotify) out]'");
+    expect(script).to.include('[MPD as host, host:port, password@host:port, \\[IPv6 address\\]:port or ...]');
+    expect(script).to.include('[with nudge or offset: the offset shared by every player without its...]');
     if (!has('zsh')) this.skip();
     expect(spawnSync('zsh', ['-n'], { input: script }).status).to.equal(0);
   });
