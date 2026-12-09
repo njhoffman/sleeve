@@ -26,9 +26,9 @@ describe('queryForPlayback', () => {
   afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
 
   it('asks for a local file by its own tags and length', async () => {
-    const file = await writeTaggedMp3(path.join(dir, 'a.mp3'), { artist: 'Tagged', title: 'Song', isrc: 'X1' });
+    const file = await writeTaggedMp3(path.join(dir, 'a.mp3'), { artist: 'Tagged', title: 'Song', isrc: 'USRC17607839' });
     const query = await queryForPlayback({ key: file, artist: 'MPD says', title: 'other', file });
-    expect(query).to.deep.include({ artist: 'Tagged', title: 'Song', isrc: 'X1', path: file });
+    expect(query).to.deep.include({ artist: 'Tagged', title: 'Song', isrc: 'USRC17607839', path: file });
     expect(query!.durationMs).to.be.within(2900, 3100);
   });
 
