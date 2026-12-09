@@ -1,5 +1,9 @@
 import { expect } from 'chai';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { cacheHistoryCommand } from '../../src/cli/cache.ts';
+import { main } from '../../src/cli/index.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { SleeveDatabase } from '../../src/core/db.ts';
 import type { FillReport } from '../../src/core/fill.ts';
@@ -91,7 +95,33 @@ describe('sleeve cache history', () => {
     out.length = 0;
     cacheHistoryCommand({ runs: '1', json: true }, io, () => history);
     expect(JSON.parse(out.join('\n')).runs.map((run: { id: number }) => run.id)).to.deep.equal([second]);
-    expect(() => cacheHistoryCommand({ changes: '99' }, io, () => history)).to.throw('No fill run 99');
+    const err: string[] = [];
+    expect(cacheHistoryCommand({ changes: '99' }, { out: () => {}, err: text => err.push(text) }, () => history)).to.equal(1);
+    expect(err.join('\n')).to.include('No fill run 99');
+  });
+
+  it('keeps each file by its whole path, so a run over . and one over the folder by name compare', () => {
+    const relative = history.start({ version: '0.92.0', providers: ['lrclib'], paths: [process.cwd()], planned: 1 });
+    history.record(relative, report('music/a.mp3', 'lines', { lrclib: 'lines' }, { provider: 'lrclib' }));
+    history.finish(relative, 'done');
+    expect(history.results(relative).map(result => result.path)).to.deep.equal([`${process.cwd()}/music/a.mp3`]);
+  });
+
+  it('reads --json given before history, where commander gives it to cache', async () => {
+    const out: string[] = [];
+    const data = await mkdtemp(path.join(os.tmpdir(), 'sleeve-history-'));
+    const before = process.env.XDG_DATA_HOME;
+    process.env.XDG_DATA_HOME = data;
+    try {
+      expect(await main(['cache', 'history', '--json'], { out: text => out.push(text), err: () => {} })).to.equal(0);
+      expect(await main(['cache', '--json', 'history', '--changes'], { out: text => out.push(text), err: () => {} })).to.equal(0);
+    } finally {
+      if (before === undefined) delete process.env.XDG_DATA_HOME;
+      else process.env.XDG_DATA_HOME = before;
+      await rm(data, { recursive: true, force: true });
+    }
+    expect(JSON.parse(out[0])).to.deep.equal({ runs: [] });
+    expect(JSON.parse(out[1])).to.deep.equal({ from: null, to: null, changes: [] });
   });
 
   it('says when no run is kept yet', () => {

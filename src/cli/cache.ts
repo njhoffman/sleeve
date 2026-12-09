@@ -2,13 +2,12 @@ import path from 'node:path';
 import pkg from '../../package.json' with { type: 'json' };
 import { LyricsCache } from '../core/cache.ts';
 import { FillHistory, type FillChange, type FillEnd, type FillResult, type FillRun } from '../core/fillHistory.ts';
-import { UsageError } from './usage.ts';
 import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
 import { ANSWER_KINDS, DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
 import { listMp3s } from '../core/tagger.ts';
 import { configuredLimits } from '../core/providers/musixmatch.ts';
 import { ProviderQuota, utcDay, type QuotaBlock } from '../core/quota.ts';
-import { done, errStyle, outStyle, parseDuration, pickProviders, warn, type Io } from './lyrics.ts';
+import { done, errStyle, outStyle, parseDuration, pickProviders, problem, warn, type Io } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { elapsed, gradientBar, LiveLine, paint, percent, shortenPath, stylePath, table, truncate, visibleWidth, type Cell, type Paint, type Painter, type StreamStyle } from './style.ts';
 import { forBatch, whole } from './tag.ts';
@@ -332,7 +331,8 @@ export function cacheHistoryCommand(options: HistoryCommandOptions, io: Io, open
       const to = id === undefined ? null : history.run(id);
       if (!to) {
         if (id === undefined) return noRuns(io, options);
-        throw new UsageError(`No fill run ${id}: sleeve cache history lists them`);
+        problem(io, `No fill run ${id}: sleeve cache history lists them`);
+        return 1;
       }
       const from = history.previous(to.id);
       const changes = from ? history.changes(from.id, to.id) : [];
