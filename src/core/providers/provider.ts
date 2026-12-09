@@ -19,6 +19,9 @@ export interface ProviderContext {
   // error given), whose answer is still returned. Such an answer is used but not stored, so the next lookup asks again;
   // a failure is reported with the lookup's errors.
   partial?: (error?: unknown) => void;
+  // Milliseconds left before signal fires for the lookup's timeout (waits for a turn at a throttled fetch not counted):
+  // a provider with a request that only adds to an answer it holds can bound that request by it, and keep the answer
+  timeLeft?: () => number;
 }
 
 // A source of lyrics. search() returns every candidate it has for the query, unscored, and [] when it has

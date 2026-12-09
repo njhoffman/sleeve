@@ -5,6 +5,7 @@ import { parse as parseYaml } from 'yaml';
 import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, Lyrics, TrackQuery } from '../types.ts';
 import { wordsFit } from '../words.ts';
+import { holdsLike } from '../throttle.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
 
 // LRCLIB (https://lrclib.net): free, keyless, synced LRC. /api/get matches artist, title, album and a
@@ -26,6 +27,8 @@ import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit 
 const BASE = 'https://lrclib.net/api';
 const RETRIES = 1;
 const RETRY_DELAY_MS = 1000;
+// Kept back from the lookup's time when searching for word-synced copies, for the record in hand to get back in time
+const SEARCH_MARGIN_MS = 1000;
 // A hold with no more than this left is waited out rather than failed: a 503's Retry-After is usually 1 s, and
 // failing every lookup during it would defer a run's files by the dozen without asking. Half the provider timeout.
 export const MAX_HOLD_WAIT_MS = 5000;
@@ -247,8 +250,17 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
           return [candidate];
         }
         if (candidate) {
+          // The search for word-synced copies only adds to the record in hand: it gets what is left of the lookup's
+          // time less a margin, so a slow one ends in time to return the record rather than lose it with the timeout
+          const left = context.timeLeft ? context.timeLeft() - SEARCH_MARGIN_MS : Infinity;
+          if (left <= 0) {
+            context.partial?.(new Error('no time left to search for word-synced copies'));
+            return [candidate];
+          }
+          const bounded = Number.isFinite(left) ? AbortSignal.any([context.signal, AbortSignal.timeout(left)]) : context.signal;
+          holdsLike(bounded, context.signal);
           try {
-            const records = await request('/search', { artist_name: query.artist, track_name: query.title }, context, retry, clock, hold, application()) as LrclibRecord[] | null;
+            const records = await request('/search', { artist_name: query.artist, track_name: query.title }, { ...context, signal: bounded }, retry, clock, hold, application()) as LrclibRecord[] | null;
             const worded = (records ?? []).filter(other => other.hasWordSync && other.id !== record.id).map(toCandidate)
               .filter((other): other is Candidate => other !== null && other.lyrics.lines.some(line => line.words?.length));
             return [candidate, ...worded];

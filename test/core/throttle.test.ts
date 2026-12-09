@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { heldTimeout, throttledFetch, wait } from '../../src/core/throttle.ts';
+import { heldTimeout, holdsLike, throttledFetch, wait } from '../../src/core/throttle.ts';
 
 describe('throttledFetch', () => {
   // A clock that only moves when the test moves it; sleeping records the wait
@@ -129,6 +129,32 @@ describe('throttledFetch', () => {
       expect((lone.signal.reason as DOMException).name).to.equal('TimeoutError');
       answer();
       await unanswered;
+    });
+
+    it('says how long a heldTimeout has left, standing still while a request made from it waits its turn', async () => {
+      const { fetch, answer } = serial(0, 0);
+      let time = 0;
+      const timeout = heldTimeout(1000, () => time);
+      time = 300;
+      expect(timeout.left()).to.equal(700);
+      // A signal made from it holds it as its own does
+      const shorter = AbortSignal.any([timeout.signal, new AbortController().signal]);
+      holdsLike(shorter, timeout.signal);
+      const first = fetch('https://lrclib.net/a');
+      const queued = fetch('https://lrclib.net/b', { signal: shorter });
+      await tick(5);
+      time = 900;
+      expect(timeout.left()).to.equal(700);
+      answer();
+      await first;
+      // Sent now, at 900: its own time runs from there
+      await tick(5);
+      time = 950;
+      expect(timeout.left()).to.equal(650);
+      answer();
+      await queued;
+      time = 5000;
+      expect(timeout.left()).to.equal(0);
     });
 
     it('lets a request that gives up while queued go without holding the rest up', async () => {

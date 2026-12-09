@@ -215,6 +215,7 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
     const context: ProviderContext = {
       fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags, ...(options.quota ? { quota: options.quota } : {}),
       ...(options.words === false ? { words: false } : {}),
+      timeLeft: timeout.left,
       partial: (error?: unknown) => {
         partial = true;
         if (error !== undefined) errors.push({ provider: provider.name, message: message(error, signal), ...(networkDown(error) ? { offline: true } : {}) });

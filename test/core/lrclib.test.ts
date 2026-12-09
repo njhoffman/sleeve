@@ -264,6 +264,31 @@ describe('LRCLIB provider', () => {
       await provider.search(query, cancelling).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.equal('cancelled'));
     });
 
+    it('gives the search for word times only the lookup\'s time left, keeping get\'s record when it runs out', async () => {
+      const fake = fakeFetch([{ match: /\/api\/get\?/, body: deathCab }]);
+      const searched: string[] = [];
+      // A search that answers nothing until it is given up
+      const hanging: typeof fetch = async (url, init) => {
+        if (!String(url).includes('/api/search')) return fake.fetch(url, init);
+        searched.push(String(url));
+        return new Promise<Response>((resolve, reject) => init!.signal!.addEventListener('abort', () => reject(init!.signal!.reason), { once: true }));
+      };
+      const base: ProviderContext = { fetch: hanging, signal: new AbortController().signal, userAgent: 'sleeve-test', tags: { read: async () => { throw new Error('not used'); } } };
+      const partial: unknown[] = [];
+      const began = Date.now();
+      // 1.3 s left: the search gets 0.3 s of it, the margin left for the record to get back
+      const found = await provider.search(query, { ...base, timeLeft: () => 1300, partial: error => partial.push(error) });
+      expect(found.map(candidate => candidate.id)).to.deep.equal(['321980']);
+      expect(Date.now() - began).to.be.below(1000);
+      expect(searched).to.have.length(1);
+      expect(partial).to.have.length(1);
+      // No time for it at all: not sent
+      partial.length = 0;
+      expect((await provider.search(query, { ...base, timeLeft: () => 800, partial: error => partial.push(error) })).map(candidate => candidate.id)).to.deep.equal(['321980']);
+      expect(searched).to.have.length(1);
+      expect((partial[0] as Error).message).to.equal('no time left to search for word-synced copies');
+    });
+
     it('falls back to the LRC without the flag, or when the lyricsfile is broken or has no words', () => {
       const lrc = (record: LrclibRecord) => toCandidate(record)!.lyrics.lines;
       const plain = lrc({ ...wordSynced, lyricsfile: null });

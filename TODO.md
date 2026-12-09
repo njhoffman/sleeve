@@ -974,7 +974,7 @@ Found in a second scan after 0.92.0. Fixed at once and not listed here: `sleeve 
 (0.91.0's wrapper check), `cache history --json`, the fill's network-down stop with a provider left out, history paths
 as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rewrite, `--changes [run]` in the docs.
 
-- [ ] **An LRCLIB /search that times out loses the /get record.** (p2) [bug] (added 2026-12-08) The provider's
+- [x] **An LRCLIB /search that times out loses the /get record.** (p2) [bug] (added 2026-12-08) (done 2026-12-08 21:56) The provider's
       timeout covers /get and the /search for word-synced copies together, and `if (context.signal.aborted) throw
       error` (`lrclib.ts`) drops the record /get already gave. With LRCLIB slow (fill runs, `retries: 0`), a song
       whose /get answered in 2 s ends as `none` or as a weaker source's lines. Give /search its own share of the time

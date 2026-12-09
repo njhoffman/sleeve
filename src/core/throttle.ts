@@ -12,7 +12,15 @@ import type { RateLimit } from './providers/provider.ts';
 // less the time spent waiting. The reason is a TimeoutError, as AbortSignal.timeout's.
 const holds = new WeakMap<AbortSignal, () => () => void>();
 
-export function heldTimeout(ms: number, now: () => number = Date.now): { signal: AbortSignal; hold: (signal: AbortSignal) => void } {
+export interface HeldTimeout {
+  signal: AbortSignal;
+  // Holds this timeout while a request sent with signal (one made from it) waits its turn
+  hold: (signal: AbortSignal) => void;
+  // Milliseconds left before it fires, the waits not counted
+  left: () => number;
+}
+
+export function heldTimeout(ms: number, now: () => number = Date.now): HeldTimeout {
   const controller = new AbortController();
   let left = ms;
   let since = now();
@@ -43,7 +51,18 @@ export function heldTimeout(ms: number, now: () => number = Date.now): { signal:
   controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   holds.set(controller.signal, pause);
   // The signal requests are sent with, when the timeout is combined with another (AbortSignal.any): its waits hold it too
-  return { signal: controller.signal, hold: signal => holds.set(signal, pause) };
+  return {
+    signal: controller.signal,
+    hold: signal => holds.set(signal, pause),
+    left: () => Math.max(0, timer === undefined ? left : left - (now() - since))
+  };
+}
+
+// A signal made from one of heldTimeout's (AbortSignal.any with a shorter timeout, say) holds it as that one does while
+// its request waits its turn
+export function holdsLike(signal: AbortSignal, from: AbortSignal): void {
+  const pause = holds.get(from);
+  if (pause) holds.set(signal, pause);
 }
 
 export interface ThrottleOptions {
