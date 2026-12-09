@@ -989,7 +989,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
 - [x] **`--changes` compares with the run before whatever it covered.** (p3) [feature] (added 2026-12-08) (done 2026-12-08 21:57) After a
       run over one album, the next library run's `--changes` covers only that album. Default to the last earlier run
       over the same paths; keep `--changes RUN` for any other.
-- [ ] **The history's provider answers ignore reports and the typical length.** (p3) [cleanup] (added 2026-12-08)
+- [x] **The history's provider answers ignore reports and the typical length.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 21:58)
       `onAnswer` gets candidates scored by `scoreCandidate` alone, not `flagged` (reports) or `byTypicalDuration`: a
       reported record still counts as "lrclib had words". Score them as ranking does, or say so in the README.
 - [ ] **A wildcard MPRIS name never tries the other players present.** (p3) [bug] (added 2026-12-08) When the newest

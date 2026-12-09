@@ -12,6 +12,8 @@ All notable changes to sleeve are recorded here. The format follows
   run in the database rather than reading it file by file.
 - `sleeve cache history --changes` sets a run against the last one before it over the same paths, so a run over one
   album in between no longer narrows the next library run's changes to that album.
+- What `sleeve cache history` counts each provider as having follows the ranking: lyrics you reported as wrong count
+  as rejected, and a file without a length is scored against the typical one.
 
 ### Fixed
 

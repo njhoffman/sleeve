@@ -217,6 +217,8 @@ describe('sleeve cache fill', () => {
     expect(answerKind({ provider: 'p', candidates: [candidate(plain), candidate(worded, 0.3)] })).to.equal('unsynced');
     expect(answerKind({ provider: 'p', candidates: [candidate(instrumental)] })).to.equal('instrumental');
     expect(answerKind({ provider: 'p', candidates: [candidate(lines, 0.3)] })).to.equal('rejected');
+    // Reported as not this song's words: kept out as ranking keeps it out
+    expect(answerKind({ provider: 'p', candidates: [{ ...candidate(lines), reported: 'wrong' }] })).to.equal('rejected');
     expect(answerKind({ provider: 'p', candidates: [] })).to.equal('none');
     expect(answerKind({ provider: 'p', failed: true, offline: false })).to.equal('failed');
     expect(answerKind({ provider: 'p', failed: true, offline: true })).to.equal('offline');

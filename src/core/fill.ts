@@ -1,5 +1,6 @@
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions, type ProviderAnswer } from './fetchLyrics.ts';
 import { THRESHOLD } from './match.ts';
+import { keepsOut } from './reports.ts';
 import { networkDown, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS } from './tagger.ts';
 import { throttledFetch } from './throttle.ts';
 import type { LyricsResult, ScoredCandidate } from './types.ts';
@@ -33,7 +34,8 @@ export const ANSWER_KINDS: AnswerKind[] = ['words', 'lines', 'unsynced', 'instru
 export function answerKind(answer: ProviderAnswer): AnswerKind {
   if ('limited' in answer) return 'limited';
   if ('failed' in answer) return answer.offline ? 'offline' : 'failed';
-  const fits = answer.candidates.filter(candidate => candidate.score >= THRESHOLD);
+  // As ranking passes them: over the threshold and not reported out
+  const fits = answer.candidates.filter(candidate => candidate.score >= THRESHOLD && !keepsOut(candidate.reported));
   if (!fits.length) return answer.candidates.length ? 'rejected' : 'none';
   const kind = (candidate: ScoredCandidate): AnswerKind => candidate.lyrics.instrumental ? 'instrumental'
     : !candidate.lyrics.synced ? 'unsynced' : wordTimed(candidate.lyrics) ? 'words' : 'lines';

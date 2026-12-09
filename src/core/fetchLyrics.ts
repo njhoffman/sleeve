@@ -275,7 +275,13 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     ...(quota ? { quota } : {}),
     ...(options.words === false ? { words: false } : {}),
     ...(options.refresh ? { refresh: true } : {}),
-    ...(options.onAnswer ? { onAnswer: options.onAnswer } : {})
+    // Each provider's candidates as ranking sees them: the user's reports applied, and scored against the typical length
+    // when the query has none (a reported record is not what the provider "had")
+    ...(options.onAnswer ? {
+      onAnswer: (answer: ProviderAnswer) => options.onAnswer!('candidates' in answer
+        ? { provider: answer.provider, candidates: byTypicalDuration(query, answer.candidates).map(flagged) }
+        : answer)
+    } : {})
   };
   const errors: ProviderError[] = [];
   const prefsRecord = readPrefs(options.prefs, query, errors);
