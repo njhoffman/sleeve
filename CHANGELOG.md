@@ -36,6 +36,9 @@ All notable changes to sleeve are recorded here. The format follows
   an empty one does, and padding no longer carries a value past the length limit to every page.
 - zsh completion shows options' descriptions whole (`--mpd`'s "host:port", `--no-mpris`'s "(Spotify)"), not stripped
   of colons and cut at the first parenthesis; run `just install-docs` again to get them.
+- Spotify (or another MPRIS player named plainly) is followed again when its bus name went and came back while
+  sleeve was reading it, or when that read failed as it started: sleeve said it was not running until its next
+  restart.
 
 ## [0.90.0] - 2026-12-08
 

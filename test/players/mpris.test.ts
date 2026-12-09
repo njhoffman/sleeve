@@ -274,6 +274,31 @@ describe('MprisPlayer', () => {
     }
   });
 
+  it('attaches again to a plain name that went and came back while it was read, or whose read failed', async () => {
+    // Gone and back while properties() is out: the attach the return joined goes stale, and one more follows
+    const back = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    back.holdProperties();
+    player = new MprisPlayer(back.bus, 'spotify', { now: () => time, resyncMs: 0, settleMs: 0, attachRetryMs: 10 });
+    player.start();
+    await until(() => back.propertiesAsked() === 1);
+    back.owner(false);
+    back.owner(true);
+    back.answerProperties();
+    await until(() => player.current() !== null);
+    expect(player.current()!.state).to.equal('playing');
+    await player.close();
+    // A read that fails while the name is still owned (a player starting up) is tried again
+    const slow = fakeBus({ PlaybackStatus: 'Paused', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    slow.holdProperties();
+    player = new MprisPlayer(slow.bus, 'spotify', { now: () => time, resyncMs: 0, settleMs: 0, attachRetryMs: 10 });
+    player.start();
+    await until(() => slow.propertiesAsked() === 1);
+    slow.failProperties();
+    await until(() => player.current() !== null);
+    expect(player.current()!.state).to.equal('paused');
+    expect(slow.opened).to.have.length(2);
+  });
+
   it('goes on to the next match when the one being read goes', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
     const first = 'org.mpris.MediaPlayer2.firefox.instance_1_10';

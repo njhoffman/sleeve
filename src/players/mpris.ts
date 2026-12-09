@@ -67,6 +67,9 @@ export interface MprisPlayerOptions {
   // What plays after a track (MPRIS has no queue; for Spotify, musicman's spotifyNext), asked once per track and
   // given as playback.next; failures leave it unknown
   next?: (track: PlayingTrack) => Promise<PlayingTrack | null>;
+  // After an attach that failed (the player not answering yet as it starts), how long before trying again while it
+  // is still there
+  attachRetryMs?: number;
 }
 
 const STATES: Record<string, PlaybackState> = { Playing: 'playing', Paused: 'paused', Stopped: 'stopped' };
@@ -138,6 +141,9 @@ export class MprisPlayer implements Player {
   private identity: string;
   private pattern: RegExp | null;
   private present: string[] = [];
+  // A plain name: whether it has an owner now (the player is running)
+  private owned = false;
+  private attachRetryMs: number;
   private attachedTo: string | null = null;
   private attaching: Promise<void> | null = null;
   private props: Properties = {};
@@ -163,6 +169,7 @@ export class MprisPlayer implements Player {
     this.now = options.now ?? monotonic;
     this.resyncMs = options.resyncMs ?? 5000;
     this.settleMs = options.settleMs ?? 400;
+    this.attachRetryMs = options.attachRetryMs ?? 2000;
   }
 
   start(): void {
@@ -203,9 +210,11 @@ export class MprisPlayer implements Player {
     if (this.pattern) return this.watchPattern();
     try {
       const owned = await this.bus.watchName(MPRIS_PREFIX + this.name, now => {
+        this.owned = now;
         if (now) void this.attach();
         else this.detach(`${this.name} is not running`);
       });
+      this.owned ||= owned;
       if (owned) await this.attach();
       else this.lastProblem = `${this.name} is not running`;
     } catch (error) {
@@ -276,9 +285,16 @@ export class MprisPlayer implements Player {
         this.lastProblem = error instanceof Error ? error.message : String(error);
         this.proxy?.close();
         this.proxy = null;
+        // Still there (a player answering nothing while it starts): try again in a while, as no change of owner will
+        // say to
+        if (!this.closed && (this.pattern ? this.present.length : this.owned)) {
+          const timer = setTimeout(() => { this.timers.delete(timer); void this.attach(); }, this.attachRetryMs);
+          this.timers.add(timer);
+        }
       } finally {
         this.attaching = null;
-        if (stale && this.pattern) void this.attach();
+        // Gone and back while it was asked about: its own attach joined this one, so one more for what is there now
+        if (stale && (this.pattern || this.owned)) void this.attach();
       }
     })();
     return this.attaching;
