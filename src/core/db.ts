@@ -9,9 +9,9 @@ import type { TrackQuery } from './types.ts';
 // (prefs.ts) share it, and so do the files `sleeve tag` is to ask about again (retries.ts). This file opens it and
 // owns the schema; each store keeps to its own tables.
 //
-// Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks.
+// Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts).
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -236,6 +236,29 @@ const MIGRATIONS: Record<number, string> = {
   // none, so the last line before a break stays lit through it. Asked for again as 15 did.
   16: `
     DELETE FROM answers WHERE provider = 'netease' AND found = 1;
+  `,
+  // Each run of sleeve cache fill, and what it found for each file, to follow the sources over time
+  17: `
+    CREATE TABLE IF NOT EXISTS fill_runs (
+      id INTEGER PRIMARY KEY,
+      started_at INTEGER NOT NULL,
+      finished_at INTEGER,
+      version TEXT NOT NULL,
+      providers TEXT NOT NULL,
+      paths TEXT NOT NULL,
+      planned INTEGER NOT NULL,
+      limited INTEGER NOT NULL,
+      ended TEXT
+    );
+    CREATE TABLE IF NOT EXISTS fill_results (
+      run_id INTEGER NOT NULL,
+      path TEXT NOT NULL,
+      status TEXT NOT NULL,
+      provider TEXT,
+      words_from TEXT,
+      answers TEXT NOT NULL,
+      PRIMARY KEY (run_id, path)
+    );
   `
 };
 

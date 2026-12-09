@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { SleevedNotRunning } from '../daemon/client.ts';
 import { Command, CommanderError } from 'commander';
 import pkg from '../../package.json' with { type: 'json' };
-import { cacheClearCommand, cacheFillCommand, cacheStatsCommand, type CacheOptions, type ClearCommandOptions, type FillCommandOptions } from './cache.ts';
+import { cacheClearCommand, cacheFillCommand, cacheHistoryCommand, cacheStatsCommand, type CacheOptions, type ClearCommandOptions, type FillCommandOptions, type HistoryCommandOptions } from './cache.ts';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { DEFAULT_DELAY_MS, DEFAULT_JOBS } from '../core/tagger.ts';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
@@ -239,6 +239,15 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--expired', 'only the answers past their time (half a year with lyrics, a week without), as sleeved does when it starts')
     .action((options: ClearCommandOptions) => {
       setExit(cacheClearCommand(options, io));
+    });
+
+  cache.command('history')
+    .description('Show what the last runs of sleeve cache fill found, side by side: by status, by source, and what each provider had')
+    .option('-n, --runs <count>', 'how many runs, the latest last', '5')
+    .option('--changes [run]', 'the files whose result changed from the run before (the latest run\'s, or this one\'s)')
+    .option('--json', 'print it as JSON')
+    .action((options: HistoryCommandOptions) => {
+      setExit(cacheHistoryCommand(options, io));
     });
 
   cache.command('fill')

@@ -1,7 +1,8 @@
-import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from './fetchLyrics.ts';
+import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions, type ProviderAnswer } from './fetchLyrics.ts';
+import { THRESHOLD } from './match.ts';
 import { networkDown, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS } from './tagger.ts';
 import { throttledFetch } from './throttle.ts';
-import type { LyricsResult } from './types.ts';
+import type { LyricsResult, ScoredCandidate } from './types.ts';
 import { wordTimed } from './words.ts';
 
 // `sleeve cache fill`: every file looked up as playback would look it up (word times wanted, the file's own lyrics
@@ -23,10 +24,32 @@ export type FillStatus =
 
 export const FILL_STATUSES: FillStatus[] = ['words', 'lines', 'unsynced', 'instrumental', 'none', 'offline', 'skipped', 'failed'];
 
+// What one provider had for a file: its richest candidate that fits (words, lines, unsynced, instrumental), or that
+// it found only ones that do not fit (rejected), nothing (none), or failed; limited: left out by its daily limit. A
+// provider not asked (the file's own lyrics sufficed) has none.
+export type AnswerKind = 'words' | 'lines' | 'unsynced' | 'instrumental' | 'rejected' | 'none' | 'failed' | 'offline' | 'limited';
+export const ANSWER_KINDS: AnswerKind[] = ['words', 'lines', 'unsynced', 'instrumental', 'rejected', 'none', 'failed', 'offline', 'limited'];
+
+export function answerKind(answer: ProviderAnswer): AnswerKind {
+  if ('limited' in answer) return 'limited';
+  if ('failed' in answer) return answer.offline ? 'offline' : 'failed';
+  const fits = answer.candidates.filter(candidate => candidate.score >= THRESHOLD);
+  if (!fits.length) return answer.candidates.length ? 'rejected' : 'none';
+  const kind = (candidate: ScoredCandidate): AnswerKind => candidate.lyrics.instrumental ? 'instrumental'
+    : !candidate.lyrics.synced ? 'unsynced' : wordTimed(candidate.lyrics) ? 'words' : 'lines';
+  const rank: AnswerKind[] = ['words', 'lines', 'unsynced', 'instrumental'];
+  return fits.map(kind).sort((a, b) => rank.indexOf(a) - rank.indexOf(b))[0];
+}
+
 export interface FillReport {
   file: string;
   status: FillStatus;
   detail?: string;
+  // Where the lyrics shown come from (words, lines, unsynced, instrumental), and the provider whose word times were laid
+  // over them
+  source?: { provider: string; wordsFrom?: string };
+  // What each provider asked had (answerKind), by name
+  answers?: Record<string, AnswerKind>;
   // Providers that failed for the file (timed out, a server error): what they would have given is not stored, so a
   // later run asks them again and may find more, word times among them
   failedProviders?: string[];
@@ -120,8 +143,15 @@ async function fillFile(file: string, options: FillOptions & { fetch: typeof fet
   }
   const { providers, timeoutMs, fetch, cache, prefs, userAgent, tags, signal } = options;
   let result: LyricsResult;
+  const answers: Record<string, AnswerKind> = {};
   try {
     result = await fetchLyrics(query, {
+      onAnswer: answer => {
+        // A provider asked twice (for lyrics, then for words) keeps the richer answer
+        const kind = answerKind(answer);
+        const before = answers[answer.provider];
+        if (!before || ANSWER_KINDS.indexOf(kind) < ANSWER_KINDS.indexOf(before)) answers[answer.provider] = kind;
+      },
       providers: providers!, fetch,
       ...(timeoutMs !== undefined ? { timeoutMs } : {}), ...(cache ? { cache } : {}), ...(prefs ? { prefs } : {}),
       ...(userAgent ? { userAgent } : {}), ...(tags ? { tags } : {}), ...(signal ? { signal } : {})
@@ -133,7 +163,7 @@ async function fillFile(file: string, options: FillOptions & { fetch: typeof fet
   if (networkDown(errors, providers!.filter(provider => !provider.local).map(provider => provider.name))) return report('offline', `no network: ${errors.filter(error => error.offline).map(error => error.provider).join(', ')}`);
   const problems = errors.map(error => `${error.provider} failed: ${error.message}`);
   const failed = [...new Set(errors.map(error => error.provider))];
-  const classified = classify(result, problems, report);
+  const classified = { ...classify(result, problems, report), answers };
   return failed.length ? { ...classified, failedProviders: failed } : classified;
 }
 
@@ -143,9 +173,13 @@ export function classify(result: LyricsResult, problems: string[], report: (stat
   const best = result.best;
   if (!best) return report('none', detail());
   const source = best.id !== undefined ? `${best.provider} ${best.id}` : best.provider;
-  if (best.lyrics.instrumental) return report('instrumental', detail(source));
-  if (!best.lyrics.synced) return report('unsynced', detail(source));
+  const from = (status: FillStatus, ...parts: Array<string | null>) => ({
+    ...report(status, detail(source, ...parts)),
+    source: { provider: best.provider, ...(status === 'words' && best.wordsFrom ? { wordsFrom: best.wordsFrom.provider } : {}) }
+  });
+  if (best.lyrics.instrumental) return from('instrumental');
+  if (!best.lyrics.synced) return from('unsynced');
   const worded = wordTimed(best.lyrics);
-  if (!worded) return report('lines', detail(source));
-  return report('words', detail(source, best.wordsFrom ? `words from ${best.wordsFrom.provider}` : null));
+  if (!worded) return from('lines');
+  return from('words', best.wordsFrom ? `words from ${best.wordsFrom.provider}` : null);
 }

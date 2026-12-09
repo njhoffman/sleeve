@@ -478,6 +478,17 @@ only the answers without lyrics
 .TP
 .B \-\-expired
 only the answers past their time (half a year with lyrics, a week without), as sleeved does when it starts
+.SS "sleeve cache history [options]"
+Show what the last runs of sleeve cache fill found, side by side: by status, by source, and what each provider had
+.TP
+.B \-n, \-\-runs \fIcount\fR
+how many runs, the latest last (default: 5)
+.TP
+.B \-\-changes \fIrun\fR
+the files whose result changed from the run before (the latest run's, or this one's)
+.TP
+.B \-\-json
+print it as JSON
 .SS "sleeve cache fill [options] <paths...>"
 Look up mp3 files as playback would, word times included, and store the answers, so each song shows at once; files are not written
 .TP

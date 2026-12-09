@@ -7,10 +7,11 @@ import { main } from '../../src/cli/index.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';
-import { fillFiles, type FillReport } from '../../src/core/fill.ts';
+import { answerKind, fillFiles, type FillReport } from '../../src/core/fill.ts';
+import { FillHistory } from '../../src/core/fillHistory.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
-import type { Candidate, Lyrics, TrackQuery } from '../../src/core/types.ts';
+import type { Candidate, Lyrics, ScoredCandidate, TrackQuery } from '../../src/core/types.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { writeTaggedMp3 } from '../helpers/id3.ts';
 
@@ -57,6 +58,13 @@ describe('sleeve cache fill', () => {
       ['Worded.mp3', 'words'], ['Lines.mp3', 'lines'], ['Nothing.mp3', 'none'], ['untagged.mp3', 'skipped']
     ]);
     expect(reports[0].detail).to.equal('netease Worded');
+    // What each provider had, and where the lyrics shown come from
+    expect(reports.map(report => [report.answers, report.source])).to.deep.equal([
+      [{ lrclib: 'none', netease: 'words' }, { provider: 'netease' }],
+      [{ lrclib: 'lines', netease: 'none' }, { provider: 'lrclib' }],
+      [{ lrclib: 'none', netease: 'none' }, undefined],
+      [undefined, undefined]
+    ]);
     expect(counts).to.include({ words: 1, lines: 1, none: 1, skipped: 1, failed: 0 });
     expect(asked).to.have.length(6);
     // Again: every answer is read from sleeve.db
@@ -152,6 +160,7 @@ describe('sleeve cache fill', () => {
     expect(down).to.equal(false);
     expect(reports.map(report => report.status)).to.deep.equal(['lines', 'lines', 'lines', 'lines']);
     expect(reports[0].failedProviders).to.deep.equal(['netease']);
+    expect(reports[0].answers).to.deep.equal({ lrclib: 'lines', netease: 'offline' });
   });
 
   it('refuses bad numbers', async () => {
@@ -172,8 +181,27 @@ describe('sleeve cache fill', () => {
     const err: string[] = [];
     const io: Io = { out: text => out.push(text), err: text => err.push(text) };
     const quiet = (async () => new Response('', { status: 404 })) as unknown as typeof globalThis.fetch;
-    expect(await cacheFillCommand([dir], { prefs: false, delay: '0', providers: 'lrclib', verbose: true }, io, { fetch: quiet, cache: new LyricsCache(':memory:') })).to.equal(0);
+    const cache = new LyricsCache(':memory:');
+    expect(await cacheFillCommand([dir], { prefs: false, delay: '0', providers: 'lrclib', verbose: true }, io, { fetch: quiet, cache })).to.equal(0);
     expect(out).to.deep.equal(['none         a.mp3', 'none         b.mp3']);
     expect(err.at(-1)).to.match(/^2 none in /);
+    // Kept as a run, with what each file found
+    const [run] = new FillHistory(cache.database).runs();
+    expect(run).to.deep.include({ providers: ['lrclib'], paths: [dir], planned: 2, limited: false, files: 2, ended: 'done' });
+    expect(run.counts).to.deep.equal({ status: { none: 2 }, source: {}, wordsFrom: {}, answers: { lrclib: { none: 2 } } });
+  });
+
+  it('sorts what a provider had: its richest fitting answer, rejected, none, failed, offline or limited', () => {
+    const candidate = (lyrics: Lyrics, score = 1) => ({ provider: 'p', id: '1', track: { artist: 'A', title: 'T' }, lyrics, score }) as ScoredCandidate;
+    const plain: Lyrics = { synced: false, instrumental: false, lines: [{ time: null, text: 'la' }] };
+    const instrumental: Lyrics = { synced: false, instrumental: true, lines: [] };
+    expect(answerKind({ provider: 'p', candidates: [candidate(plain), candidate(worded), candidate(lines)] })).to.equal('words');
+    expect(answerKind({ provider: 'p', candidates: [candidate(plain), candidate(worded, 0.3)] })).to.equal('unsynced');
+    expect(answerKind({ provider: 'p', candidates: [candidate(instrumental)] })).to.equal('instrumental');
+    expect(answerKind({ provider: 'p', candidates: [candidate(lines, 0.3)] })).to.equal('rejected');
+    expect(answerKind({ provider: 'p', candidates: [] })).to.equal('none');
+    expect(answerKind({ provider: 'p', failed: true, offline: false })).to.equal('failed');
+    expect(answerKind({ provider: 'p', failed: true, offline: true })).to.equal('offline');
+    expect(answerKind({ provider: 'p', limited: true })).to.equal('limited');
   });
 });

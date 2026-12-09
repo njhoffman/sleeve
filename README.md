@@ -55,6 +55,8 @@ sleeved                                        # the daemon: serve what plays to
 sleeve cache                                   # how many answers are stored, by provider (also --json)
 sleeve cache clear --not-found                 # forget "no lyrics" answers so those tracks are asked again
 sleeve cache fill ~/Music/Sorted               # look up the whole library now, word times included, so songs show at once
+sleeve cache history                           # the last fills side by side: by status, by source, what each provider had
+sleeve cache history --changes                 # the files whose result changed since the fill before
 sleeve tag ~/Music/Sorted/Some/Album           # what synced lyrics would go into these mp3s (nothing written)
 sleeve tag --write ~/Music/Sorted              # write them into the library's tags
 ```
@@ -140,6 +142,15 @@ apart, so a large library takes hours). It prints a line for each file that fail
 `failed`. A file a provider failed for (a timeout, a server error) is counted by what the others found, and the run
 ends saying how many such files there were: what the failed provider would give is not stored, so running it again
 asks only those.
+
+Each fill is kept in `sleeve.db`, with what it found for every file: the status, the source shown, the provider whose
+word times were laid over it, and what each provider asked had (`words`, `lines`, `unsynced`, `instrumental`,
+`rejected` for lyrics that did not fit, `none`, `failed`, `offline`, or `limited` when its daily limit left it out; a
+provider not asked, as when the file's own lyrics sufficed, has nothing). `sleeve cache history` shows the last five
+runs side by side (`-n` for more), each count with its change from the run before, to follow the sources over time;
+`--changes [RUN]` lists the files whose result changed from the run before (the latest, or RUN), with a count of each
+move (`lines -> words: 30`). Files new to the library or gone from it count only between two runs through the same
+paths that ran to the end without `--limit`. Both take `--json`.
 
 ## What plays
 

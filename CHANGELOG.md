@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sleeve cache fill` keeps each run in sleeve.db, with what it found for every file: the status, the source shown, the
+  provider whose word times were laid over it, and what each provider asked had. `sleeve cache history` shows the last
+  runs side by side with each count's change, to follow the sources over time, and `--changes` lists the files whose
+  result changed from the run before (`lines from lrclib -> words from lrclib + netease`); both take `--json`.
+
 ## [0.91.0] - 2026-12-08
 
 ### Added

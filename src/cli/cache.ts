@@ -1,7 +1,10 @@
 import path from 'node:path';
+import pkg from '../../package.json' with { type: 'json' };
 import { LyricsCache } from '../core/cache.ts';
+import { FillHistory, type FillChange, type FillEnd, type FillResult, type FillRun } from '../core/fillHistory.ts';
+import { UsageError } from './usage.ts';
 import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
-import { DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
+import { ANSWER_KINDS, DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
 import { listMp3s } from '../core/tagger.ts';
 import { configuredLimits } from '../core/providers/musixmatch.ts';
 import { ProviderQuota, utcDay, type QuotaBlock } from '../core/quota.ts';
@@ -161,6 +164,20 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   };
   const stores = openStores({ cache: true, prefs: options.prefs !== false }, given);
   const started = Date.now();
+  // Each run and what it found per file, for sleeve cache history; a history that cannot be written is said once and
+  // left, the run goes on
+  const history = new FillHistory(stores.cache!.database);
+  let run: number | null = null;
+  const unkept = (error: unknown) => warn(io, `Not kept in sleeve cache history: ${error instanceof Error ? error.message : String(error)}`);
+  const recording = (work: (id: number) => void) => {
+    if (run === null) return;
+    try {
+      work(run);
+    } catch (error) {
+      run = null;
+      unkept(error);
+    }
+  };
   const line = io.live && errStyle(io).tty ? new LiveLine(io.live) : null;
   // Ctrl-C starts no more files and cuts the lookups under way short; what they had not stored is asked next run
   const abort = new AbortController();
@@ -179,7 +196,13 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   // Files a provider failed for: found what the others had, short of its answer
   const short = new Map<string, number>();
   let shortFiles = 0;
+  let ended: FillEnd = 'failed';
   try {
+    try {
+      run = history.start({ version: pkg.version, providers: providers.map(provider => provider.name), paths: paths.map(given => path.resolve(given)), planned: total, limited: total < files.length });
+    } catch (error) {
+      unkept(error);
+    }
     const seen = Object.fromEntries(FILL_STATUSES.map(status => [status, 0])) as Record<FillStatus, number>;
     let finished = 0;
     const style = outStyle(io);
@@ -192,6 +215,7 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
       onNetworkDown: () => { networkGone = true; },
       onFile: (report: FillReport) => {
         finished++;
+        recording(id => history.record(id, report));
         seen[report.status]++;
         if (report.failedProviders && report.status !== 'offline' && report.status !== 'failed') {
           shortFiles++;
@@ -204,7 +228,9 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
         line?.update(() => fillProgress(finished, total, seen, shortFiles, Date.now() - started, errStyle(io)));
       }
     });
+    ended = signal.aborted ? 'stopped' : networkGone ? 'offline' : 'done';
   } finally {
+    recording(id => history.finish(id, ended));
     line?.clear();
     process.off('SIGINT', interrupted);
     stores.close();
@@ -218,4 +244,125 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   }
   if (networkGone) warn(io, 'The network looks down, so the run stopped. Run it again once the network is back: what was stored is read, not asked for again');
   return counts.failed || counts.offline ? 1 : 0;
+}
+
+export interface HistoryCommandOptions {
+  runs?: string;
+  // --changes alone is true; with a run, its id
+  changes?: string | boolean;
+  json?: boolean;
+}
+
+const stamp = (at: number) => {
+  const date = new Date(at);
+  const two = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+};
+
+// A count, and how it moved from the run before (shown when it did)
+function countCell(count: number, before: number | null, paints: Paint): Cell[] {
+  const change = before === null || count === before ? '' : count > before ? `+${count - before}` : `-${before - count}`;
+  return [String(count), change ? { text: change, style: paints.dim } : ''];
+}
+
+// The runs side by side: what each found by status, by the source shown, by whose words were laid over it, and what
+// each provider had; each count with its change from the run before
+function historyTable(runs: FillRun[], paints: Paint): string[] {
+  const label = (text: string, depth = 0): Cell => depth ? `${'  '.repeat(depth)}${text}` : { text, style: paints.bold };
+  const rows: Cell[][] = [];
+  const plain = (name: string, values: string[]) => rows.push([label(name), ...values.flatMap(value => [value, ''])]);
+  plain('run', runs.map(run => String(run.id)));
+  plain('started', runs.map(run => stamp(run.startedAt)));
+  plain('sleeve', runs.map(run => run.version));
+  plain('ended', runs.map(run => run.ended ?? (run.finishedAt === null ? 'unfinished' : '')));
+  const counted = (name: string, depth: number, value: (run: FillRun) => number) => rows.push([
+    label(name, depth), ...runs.flatMap((run, at) => countCell(value(run), at ? value(runs[at - 1]) : null, paints))
+  ]);
+  counted('files', 0, run => run.files);
+  const keys = (pick: (run: FillRun) => Record<string, unknown>, order: string[] = []) => {
+    const seen = new Set(runs.flatMap(run => Object.keys(pick(run))));
+    return [...order.filter(key => seen.has(key)), ...[...seen].filter(key => !order.includes(key)).sort()];
+  };
+  const section = (title: string, pick: (run: FillRun) => Record<string, number | undefined>, order?: string[]) => {
+    const names = keys(pick, order);
+    if (!names.length) return;
+    rows.push([label(title)]);
+    for (const name of names) counted(name, 1, run => pick(run)[name] ?? 0);
+  };
+  section('status', run => run.counts.status, FILL_STATUSES);
+  section('shown from', run => run.counts.source);
+  section('words laid over from', run => run.counts.wordsFrom);
+  for (const provider of keys(run => run.counts.answers)) {
+    section(`${provider} had`, run => run.counts.answers[provider] ?? {}, ANSWER_KINDS);
+  }
+  return table(rows, { right: runs.flatMap((_, at) => [1 + at * 2]) }).map(line => line.trimEnd());
+}
+
+// A file's result in a few words: lines from lrclib, words from netease (laid over lrclib's), none
+function described(result: FillResult | null): string {
+  if (!result) return 'not looked up';
+  if (!result.provider) return result.status;
+  return result.wordsFrom ? `${result.status} from ${result.provider} + ${result.wordsFrom}` : `${result.status} from ${result.provider}`;
+}
+
+function changeLines(changes: FillChange[], paints: Paint): string[] {
+  const moves = new Map<string, number>();
+  for (const change of changes) {
+    const move = `${change.before?.status ?? 'new'} -> ${change.after?.status ?? 'gone'}`;
+    moves.set(move, (moves.get(move) ?? 0) + 1);
+  }
+  const lines = [...moves].sort((a, b) => b[1] - a[1]).map(([move, count]) => `  ${move}: ${count}`);
+  lines.push('');
+  for (const line of table(changes.map(change => [
+    { text: described(change.before), style: paints.dim }, '->', described(change.after), { text: change.path, style: paints.dim }
+  ]))) lines.push(line);
+  return lines;
+}
+
+// `sleeve cache history`: the last runs of sleeve cache fill side by side; with --changes, the files whose result changed
+// from the run before (the last run's, or the one given)
+export function cacheHistoryCommand(options: HistoryCommandOptions, io: Io, open: () => FillHistory = () => new FillHistory()): number {
+  const count = whole(options.runs, '--runs', 5, 1);
+  const history = open();
+  try {
+    const paints = paint(outStyle(io));
+    if (options.changes !== undefined && options.changes !== false) {
+      const latest = history.runs(1)[0];
+      const id = options.changes === true ? latest?.id : whole(options.changes, '--changes', 0, 1);
+      const to = id === undefined ? null : history.run(id);
+      if (!to) {
+        if (id === undefined) return noRuns(io, options);
+        throw new UsageError(`No fill run ${id}: sleeve cache history lists them`);
+      }
+      const from = history.previous(to.id);
+      const changes = from ? history.changes(from.id, to.id) : [];
+      if (options.json) {
+        io.out(JSON.stringify({ from: from?.id ?? null, to: to.id, changes }, null, 2));
+        return 0;
+      }
+      if (!from) {
+        io.out(`Run ${to.id} is the first kept: nothing to set it against`);
+        return 0;
+      }
+      io.out(`Run ${to.id} (sleeve ${to.version}, ${stamp(to.startedAt)}) against run ${from.id} (sleeve ${from.version}, ${stamp(from.startedAt)}): ${changes.length} file${changes.length === 1 ? '' : 's'} changed`);
+      if (changes.length) for (const line of changeLines(changes, paints)) io.out(line);
+      return 0;
+    }
+    const runs = history.runs(count);
+    if (!runs.length) return noRuns(io, options);
+    if (options.json) {
+      io.out(JSON.stringify({ runs }, null, 2));
+      return 0;
+    }
+    for (const line of historyTable(runs, paints)) io.out(line);
+    return 0;
+  } finally {
+    history.close();
+  }
+}
+
+function noRuns(io: Io, options: HistoryCommandOptions): number {
+  if (options.json) io.out(JSON.stringify(options.changes ? { from: null, to: null, changes: [] } : { runs: [] }, null, 2));
+  else io.out('No fill runs kept yet: sleeve cache fill keeps each one');
+  return 0;
 }

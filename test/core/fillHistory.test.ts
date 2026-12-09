@@ -1,0 +1,105 @@
+import { expect } from 'chai';
+import { cacheHistoryCommand } from '../../src/cli/cache.ts';
+import type { Io } from '../../src/cli/lyrics.ts';
+import { SleeveDatabase } from '../../src/core/db.ts';
+import type { FillReport } from '../../src/core/fill.ts';
+import { FillHistory } from '../../src/core/fillHistory.ts';
+
+const report = (file: string, status: FillReport['status'], answers: FillReport['answers'] = {}, source?: FillReport['source']): FillReport =>
+  ({ file, status, answers, ...(source ? { source } : {}) });
+
+describe('sleeve cache history', () => {
+  let database: SleeveDatabase, history: FillHistory;
+  beforeEach(() => {
+    database = new SleeveDatabase(':memory:');
+    history = new FillHistory(database);
+  });
+  afterEach(() => database.close());
+
+  // Two runs over the library: b gains word times from netease, c is found by lrclib, d is new
+  const twoRuns = () => {
+    const first = history.start({ version: '0.91.0', providers: ['lrclib', 'netease'], paths: ['/m'], planned: 3, at: Date.UTC(2026, 11, 8, 12) });
+    history.record(first, report('/m/a.mp3', 'words', { lrclib: 'words', netease: 'none' }, { provider: 'lrclib' }));
+    history.record(first, report('/m/b.mp3', 'lines', { lrclib: 'lines', netease: 'none' }, { provider: 'lrclib' }));
+    history.record(first, report('/m/c.mp3', 'none', { lrclib: 'rejected', netease: 'none' }));
+    history.finish(first, 'done');
+    const second = history.start({ version: '0.92.0', providers: ['lrclib', 'netease'], paths: ['/m'], planned: 4, at: Date.UTC(2026, 11, 9, 12) });
+    history.record(second, report('/m/a.mp3', 'words', { lrclib: 'words', netease: 'none' }, { provider: 'lrclib' }));
+    history.record(second, report('/m/b.mp3', 'words', { lrclib: 'lines', netease: 'words' }, { provider: 'lrclib', wordsFrom: 'netease' }));
+    history.record(second, report('/m/c.mp3', 'lines', { lrclib: 'lines', netease: 'failed' }, { provider: 'lrclib' }));
+    history.record(second, report('/m/d.mp3', 'none', { lrclib: 'none', netease: 'limited' }));
+    history.finish(second, 'done');
+    return { first, second };
+  };
+
+  it('keeps each run and counts what it found by status, source, laid-over words and provider', () => {
+    const { first, second } = twoRuns();
+    const runs = history.runs();
+    expect(runs.map(run => run.id)).to.deep.equal([first, second]);
+    expect(runs[1]).to.deep.include({ version: '0.92.0', providers: ['lrclib', 'netease'], paths: ['/m'], planned: 4, files: 4, ended: 'done' });
+    expect(runs[1].counts).to.deep.equal({
+      status: { words: 2, lines: 1, none: 1 },
+      source: { lrclib: 3 },
+      wordsFrom: { netease: 1 },
+      answers: { lrclib: { words: 1, lines: 2, none: 1 }, netease: { words: 1, none: 1, failed: 1, limited: 1 } }
+    });
+    expect(history.runs(1).map(run => run.id)).to.deep.equal([second]);
+    expect(history.previous(second)!.id).to.equal(first);
+    expect(history.previous(first)).to.equal(null);
+  });
+
+  it('lists the files whose result changed, new files only between runs that went through the same paths', () => {
+    const { first, second } = twoRuns();
+    expect(history.changes(first, second).map(change => [change.path, change.before?.status ?? null, change.after?.status ?? null])).to.deep.equal([
+      ['/m/b.mp3', 'lines', 'words'], ['/m/c.mp3', 'none', 'lines'], ['/m/d.mp3', null, 'none']
+    ]);
+    // A run stopped halfway: the files it did not reach are not changes
+    const stopped = history.start({ version: '0.92.0', providers: ['lrclib'], paths: ['/m'], planned: 4 });
+    history.record(stopped, report('/m/a.mp3', 'lines', { lrclib: 'lines' }, { provider: 'lrclib' }));
+    history.finish(stopped, 'stopped');
+    expect(history.changes(second, stopped).map(change => change.path)).to.deep.equal(['/m/a.mp3']);
+    // Nor those a --limit run left out
+    const limited = history.start({ version: '0.92.0', providers: ['lrclib'], paths: ['/m'], planned: 1, limited: true });
+    history.record(limited, report('/m/a.mp3', 'lines', { lrclib: 'lines' }, { provider: 'lrclib' }));
+    history.finish(limited, 'done');
+    expect(history.changes(second, limited).map(change => change.path)).to.deep.equal(['/m/a.mp3']);
+  });
+
+  it('shows the runs side by side with each change, the files changed, and both as JSON', () => {
+    const { first, second } = twoRuns();
+    const out: string[] = [];
+    const io: Io = { out: text => out.push(text), err: () => {} };
+    expect(cacheHistoryCommand({}, io, () => history)).to.equal(0);
+    const row = (name: string) => out.find(line => line.trimStart().startsWith(name))!.trim().split(/\s{2,}/);
+    expect(row('run')).to.deep.equal(['run', String(first), String(second)]);
+    expect(row('sleeve')).to.deep.equal(['sleeve', '0.91.0', '0.92.0']);
+    expect(row('files')).to.deep.equal(['files', '3', '4', '+1']);
+    expect(row('words  ')).to.deep.equal(['words', '1', '2', '+1']);
+    expect(row('none  ')).to.deep.equal(['none', '1', '1']);
+    expect(out.some(line => line.trim() === 'netease had')).to.equal(true);
+    expect(row('limited')).to.deep.equal(['limited', '0', '1', '+1']);
+
+    out.length = 0;
+    expect(cacheHistoryCommand({ changes: true }, io, () => history)).to.equal(0);
+    expect(out[0]).to.match(new RegExp(`^Run ${second} \\(sleeve 0\\.92\\.0, .*\\) against run ${first} \\(sleeve 0\\.91\\.0, .*\\): 3 files changed$`));
+    expect(out).to.include.members(['  lines -> words: 1', '  none -> lines: 1', '  new -> none: 1']);
+    expect(out.find(line => line.includes('/m/b.mp3'))!.split(/\s{2,}/)).to.deep.equal(['lines from lrclib', '->', 'words from lrclib + netease', '/m/b.mp3']);
+
+    out.length = 0;
+    cacheHistoryCommand({ changes: String(first), json: true }, io, () => history);
+    expect(JSON.parse(out.join('\n'))).to.deep.equal({ from: null, to: first, changes: [] });
+    out.length = 0;
+    cacheHistoryCommand({ runs: '1', json: true }, io, () => history);
+    expect(JSON.parse(out.join('\n')).runs.map((run: { id: number }) => run.id)).to.deep.equal([second]);
+    expect(() => cacheHistoryCommand({ changes: '99' }, io, () => history)).to.throw('No fill run 99');
+  });
+
+  it('says when no run is kept yet', () => {
+    const out: string[] = [];
+    const io: Io = { out: text => out.push(text), err: () => {} };
+    cacheHistoryCommand({}, io, () => history);
+    cacheHistoryCommand({ changes: true, json: true }, io, () => history);
+    expect(out[0]).to.equal('No fill runs kept yet: sleeve cache fill keeps each one');
+    expect(JSON.parse(out.slice(1).join('\n'))).to.deep.equal({ from: null, to: null, changes: [] });
+  });
+});

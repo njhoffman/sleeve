@@ -73,6 +73,9 @@ export interface FetchOptions {
   words?: boolean;
   // The player playing the track (mpd, spotify): its own offset wins over the shared one (prefs.ts)
   player?: string;
+  // Told what each provider asked said (from the cache or anew), as it answers; and of each left out by its daily limit.
+  // A provider not told of was not asked (the file's own lyrics sufficed, a pick, no API key).
+  onAnswer?: (answer: ProviderAnswer) => void;
 }
 
 export const USER_AGENT = `sleeve/${pkg.version} (https://github.com/njhoffman/sleeve)`;
@@ -93,8 +96,16 @@ function message(error: unknown, signal: AbortSignal): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// One provider's part in a lookup: the candidates it gave (scored; none when it found nothing), or that it failed (offline:
+// for want of a network), or that its daily limit left it out
+export type ProviderAnswer =
+  | { provider: string; candidates: ScoredCandidate[] }
+  | { provider: string; failed: true; offline: boolean }
+  | { provider: string; limited: true };
+
 type RunOptions = Required<Pick<FetchOptions, 'timeoutMs' | 'fetch' | 'userAgent'>> & {
   tags: TagReader; signal?: AbortSignal; cache?: LyricsCache; refresh?: boolean; quota?: ProviderQuota; words?: boolean;
+  onAnswer?: (answer: ProviderAnswer) => void;
 };
 
 // A cache that cannot be read or written is reported once per lookup and otherwise ignored
@@ -173,8 +184,21 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
   const answered: ScoredCandidate[] = [];
   let pending = providers.length;
   const results = await Promise.all(providers.map(async provider => {
-    const candidates = await ask(provider);
-    answered.push(...candidates.map(candidate => scoreCandidate(query, candidate)));
+    const before = errors.length;
+    let limited = false;
+    const candidates = await ask(provider).catch((error: unknown) => {
+      if (!(error instanceof QuotaExhausted)) throw error;
+      limited = true;
+      return [];
+    });
+    const scored = candidates.map(candidate => scoreCandidate(query, candidate));
+    if (options.onAnswer) {
+      const failure = errors.slice(before).find(error => error.provider === provider.name);
+      options.onAnswer(limited ? { provider: provider.name, limited: true }
+        : failure && !scored.length ? { provider: provider.name, failed: true, offline: Boolean(failure.offline) }
+        : { provider: provider.name, candidates: scored });
+    }
+    answered.push(...scored);
     if (--pending > 0) progress?.([...answered], [...errors]);
     return candidates;
   }));
@@ -205,8 +229,9 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
       if (!partial) store(provider, query, candidates, options, errors);
       return latinCandidates(candidates);
     } catch (error) {
-      // A daily limit reached in this lookup: left out from here on as below, not a failure to ask about again
-      if (error instanceof QuotaExhausted) return [];
+      // A daily limit reached in this lookup: left out from here on as below, not a failure to ask about again (run()
+      // takes it as nothing found)
+      if (error instanceof QuotaExhausted) throw error;
       errors.push({ provider: provider.name, message: message(error, signal), ...(networkDown(error) ? { offline: true } : {}) });
       return [];
     }
@@ -236,7 +261,9 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
   // A provider that cannot be asked now (no API key, its daily limit used up) is left out, so nothing it would answer is
   // stored as "none" and the lookup is not taken as failed
   const quota = quotaOf(options.cache);
-  const providers = (options.providers ?? DEFAULT_PROVIDERS).filter(provider => !provider.unavailable?.() && !blocked(quota, provider));
+  const usable = (options.providers ?? DEFAULT_PROVIDERS).filter(provider => !provider.unavailable?.());
+  const providers = usable.filter(provider => !blocked(quota, provider));
+  for (const provider of usable) if (!providers.includes(provider)) options.onAnswer?.({ provider: provider.name, limited: true });
   const settings: RunOptions = {
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     fetch: options.fetch ?? globalThis.fetch,
@@ -246,7 +273,8 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     ...(options.cache ? { cache: options.cache } : {}),
     ...(quota ? { quota } : {}),
     ...(options.words === false ? { words: false } : {}),
-    ...(options.refresh ? { refresh: true } : {})
+    ...(options.refresh ? { refresh: true } : {}),
+    ...(options.onAnswer ? { onAnswer: options.onAnswer } : {})
   };
   const errors: ProviderError[] = [];
   const prefsRecord = readPrefs(options.prefs, query, errors);
