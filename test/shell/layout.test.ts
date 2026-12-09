@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, openSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -80,12 +80,19 @@ describe('the shell\'s managed mode, its stdin', () => {
     expect(stdinEndsWithProgram(0, () => { throw new Error('EBADF'); })).to.equal(false);
   });
 
-  it('goes when sleeve shell, its wrapper, is gone: its parent is another process then', () => {
-    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: '4242' }, 4242)).to.equal(false);
-    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: '4242' }, 1)).to.equal(true);
+  it('goes when sleeve shell, its wrapper, is gone, whatever process stands between them', async () => {
+    // Running: this process, the parent of the one that runs the test, and a child
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: String(process.pid) })).to.equal(false);
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: String(process.ppid) })).to.equal(false);
+    const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 10000)']);
+    const pid = child.pid!;
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: String(pid) })).to.equal(false);
+    child.kill('SIGKILL');
+    await new Promise(resolve => child.once('exit', resolve));
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: String(pid) })).to.equal(true);
     // Started some other way: nothing to watch
-    expect(wrapperGone({}, 1)).to.equal(false);
-    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: 'x' }, 1)).to.equal(false);
+    expect(wrapperGone({}, () => false)).to.equal(false);
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: 'x' }, () => false)).to.equal(false);
   });
 
   it('tells a real /dev/null from a real pipe', async () => {

@@ -107,14 +107,26 @@ export function stdinEndsWithProgram(fd = 0, stat: (fd: number) => { isFIFO(): b
 
 // The pid of `sleeve shell`, the wrapper that starts Electron, given in its environment: when the wrapper is gone
 // (SIGKILLed, crashed) while whatever started it lives on, its window would stay on screen with no one to stop it, and
-// a new start would add a second. The shell's parent is no longer that pid then (the process was given to init or a
-// subreaper), and it quits. Without the variable (Electron started some other way) nothing is watched.
+// a new start would add a second. The shell asks whether that process still exists (signal 0) and quits when it does
+// not. Not whether it is the shell's parent: Electron's own launcher (node_modules/.bin/electron, a Node script that
+// spawns the binary) stands between them, and outlives a SIGKILLed wrapper. Without the variable (Electron started
+// some other way) nothing is watched.
 export const WRAPPER_PID_ENV = 'SLEEVE_SHELL_WRAPPER';
 export const PARENT_CHECK_MS = 2000;
 
-export function wrapperGone(env: NodeJS.ProcessEnv, ppid: number): boolean {
+export function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // There, but another user's
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+export function wrapperGone(env: NodeJS.ProcessEnv, alive: (pid: number) => boolean = processAlive): boolean {
   const wrapper = Number(env[WRAPPER_PID_ENV]);
-  return Number.isInteger(wrapper) && wrapper > 0 && ppid !== wrapper;
+  return Number.isInteger(wrapper) && wrapper > 0 && !alive(wrapper);
 }
 
 export function backdropStatePath(env: NodeJS.ProcessEnv = process.env): string | null {

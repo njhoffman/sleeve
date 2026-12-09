@@ -316,7 +316,7 @@ app.whenReady().then(async () => {
   reportGpu();
   // `sleeve shell` killed outright: the window goes with it
   setInterval(() => {
-    if (!wrapperGone(process.env, process.ppid)) return;
+    if (!wrapperGone(process.env)) return;
     log('sleeve shell, which started this window, is gone');
     app.quit();
   }, PARENT_CHECK_MS).unref();
