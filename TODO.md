@@ -992,7 +992,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
 - [x] **The history's provider answers ignore reports and the typical length.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 21:58)
       `onAnswer` gets candidates scored by `scoreCandidate` alone, not `flagged` (reports) or `byTypicalDuration`: a
       reported record still counts as "lrclib had words". Score them as ranking does, or say so in the README.
-- [ ] **A wildcard MPRIS name never tries the other players present.** (p3) [bug] (added 2026-12-08) When the newest
+- [x] **A wildcard MPRIS name never tries the other players present.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:58) When the newest
       match never answers, the retries (five, now bounded) stay on it; an older match that works is not tried.
 - [ ] **The start notification falls back to notify-send only when notifyd cannot start.** (p3) [robustness]
       (added 2026-12-08) `notice.ts` falls back on `error` only: a notifyd that exits non-zero (its server down) shows

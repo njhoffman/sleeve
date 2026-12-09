@@ -149,6 +149,8 @@ export class MprisPlayer implements Player {
   private attachRetryMs: number;
   // Attaches failed in a row; the retries stop at ATTACH_TRIES, and start again with the next change of owner
   private attachFailures = 0;
+  // A wildcard's matches that failed to attach, passed over for the others until they come again
+  private failing = new Set<string>();
   private attachedTo: string | null = null;
   private attaching: Promise<void> | null = null;
   private props: Properties = {};
@@ -202,8 +204,10 @@ export class MprisPlayer implements Player {
   }
 
   // The bus name to follow: the plain one, or the newest matching the pattern
+  // A wildcard's newest match that has not failed to attach, else its newest; a plain name's own
   private target(): string | null {
-    return this.pattern ? this.present.at(-1) ?? null : MPRIS_PREFIX + this.name;
+    if (!this.pattern) return MPRIS_PREFIX + this.name;
+    return this.present.filter(name => !this.failing.has(name)).at(-1) ?? this.present.at(-1) ?? null;
   }
 
   private matches(busName: string): boolean {
@@ -235,6 +239,7 @@ export class MprisPlayer implements Player {
       const names = await this.bus.watchNames((busName, owned) => {
         if (!this.matches(busName)) return;
         this.attachFailures = 0;
+        this.failing.delete(busName);
         this.present = this.present.filter(name => name !== busName);
         if (owned) {
           this.present.push(busName);
@@ -283,6 +288,7 @@ export class MprisPlayer implements Player {
         this.props = props;
         this.lastProblem = null;
         this.attachFailures = 0;
+        this.failing.delete(target);
         this.moved(Number(this.props.Position ?? 0));
         if (this.resyncMs > 0) this.resyncTimer = setInterval(() => { if (this.playback?.state === 'playing') void this.resync(); }, this.resyncMs);
       } catch (error) {
@@ -293,6 +299,7 @@ export class MprisPlayer implements Player {
         this.lastProblem = error instanceof Error ? error.message : String(error);
         this.proxy?.close();
         this.proxy = null;
+        if (this.pattern) this.failing.add(target);
         // Still there (a player answering nothing while it starts): try again in a while, as no change of owner will
         // say to; each wait twice the last, and none after ATTACH_TRIES, for a player that never answers
         const there = () => !this.closed && (this.pattern ? this.present.length > 0 : this.owned);

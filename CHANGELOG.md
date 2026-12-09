@@ -23,6 +23,8 @@ All notable changes to sleeve are recorded here. The format follows
   lines.
 - NetEase word-timed lines keep words sung before the first timed one ("Oh" in "Oh yeah"), timed from the line's
   start: they were dropped from the line.
+- A wildcard player name (`firefox*`) whose newest match never answers is followed through an older match that does,
+  rather than retrying the broken one.
 
 ## [0.92.1] - 2026-12-08
 

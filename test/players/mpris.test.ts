@@ -254,6 +254,20 @@ describe('MprisPlayer', () => {
     expect(fake.opened).to.have.length(2);
   });
 
+  it('passes a wildcard\'s newest match that fails to attach over for an older one that answers', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    const older = 'org.mpris.MediaPlayer2.firefox.instance_1_10';
+    const newer = 'org.mpris.MediaPlayer2.firefox.instance_1_88';
+    fake.setNames([older, newer]);
+    fake.holdProperties();
+    player = new MprisPlayer(fake.bus, 'firefox*', { now: () => time, resyncMs: 0, settleMs: 0, attachRetryMs: 2 });
+    player.start();
+    await until(() => fake.propertiesAsked() === 1);
+    fake.failProperties();
+    await until(() => player.current() !== null);
+    expect(fake.opened).to.deep.equal([newer, older]);
+  });
+
   it('stays detached when the player goes while it is being read, whether the read answers or fails', async () => {
     for (const ending of ['answerProperties', 'failProperties'] as const) {
       const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
