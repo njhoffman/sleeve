@@ -5,7 +5,46 @@ import type { RateLimit } from './providers/provider.ts';
 // than one lookup at a time would, and a lookup the cache answers waits for nothing. A service's own rate limit
 // (a provider's rateLimit) raises the gap for its host, never lowers it, and a serial one also has its requests
 // sent one at a time: each waits for the one before it to be answered. A request whose signal ends while it
-// waits is not sent. The wait counts against the provider's timeout, so a gap stays well under it.
+// waits is not sent. The wait does not count against a timeout made by heldTimeout (the lookup's, per provider):
+// files looked up at once queue behind each other's calls, and a lookup's time runs only while its own are out.
+
+// A timeout that stands still while a request of its own waits its turn here: its signal ends ms after it was made,
+// less the time spent waiting. The reason is a TimeoutError, as AbortSignal.timeout's.
+const holds = new WeakMap<AbortSignal, () => () => void>();
+
+export function heldTimeout(ms: number, now: () => number = Date.now): { signal: AbortSignal; hold: (signal: AbortSignal) => void } {
+  const controller = new AbortController();
+  let left = ms;
+  let since = now();
+  let waiting = 0;
+  const fire = () => controller.abort(new DOMException('The operation timed out.', 'TimeoutError'));
+  // Unreferenced, as AbortSignal.timeout's: a lookup done long before it keeps no process waiting
+  const start = (ms: number) => {
+    const timer = setTimeout(fire, ms);
+    timer.unref();
+    return timer;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined = start(left);
+  const pause = () => {
+    if (waiting++ === 0 && timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+      left -= now() - since;
+    }
+    let resumed = false;
+    return () => {
+      if (resumed) return;
+      resumed = true;
+      if (--waiting > 0 || controller.signal.aborted) return;
+      since = now();
+      timer = start(Math.max(0, left));
+    };
+  };
+  controller.signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  holds.set(controller.signal, pause);
+  // The signal requests are sent with, when the timeout is combined with another (AbortSignal.any): its waits hold it too
+  return { signal: controller.signal, hold: signal => holds.set(signal, pause) };
+}
 
 export interface ThrottleOptions {
   gapMs: number;
@@ -57,12 +96,19 @@ export function throttledFetch(fetch: typeof globalThis.fetch, { gapMs, limits =
   // For serial hosts: settles once every request sent or queued so far has been answered
   const queues = new Map<string, Promise<void>>();
 
-  const send = async (host: string, gap: number, input: Parameters<typeof fetch>[0], init: RequestInit | undefined) => {
+  // Holds the request's timeout, if it is one of heldTimeout's, until it is sent
+  const held = (init: RequestInit | undefined) => (init?.signal ? holds.get(init.signal)?.() : undefined) ?? (() => {});
+
+  const send = async (host: string, gap: number, input: Parameters<typeof fetch>[0], init: RequestInit | undefined, resume: () => void) => {
     const at = Math.max(now(), next.get(host) ?? -Infinity);
     next.set(host, at + gap);
     const ms = at - now();
-    if (ms > 0) await sleep(ms, init?.signal ?? undefined);
-    else if (init?.signal?.aborted) throw init.signal.reason;
+    try {
+      if (ms > 0) await sleep(ms, init?.signal ?? undefined);
+      else if (init?.signal?.aborted) throw init.signal.reason;
+    } finally {
+      resume();
+    }
     return fetch(input, init);
   };
 
@@ -70,15 +116,21 @@ export function throttledFetch(fetch: typeof globalThis.fetch, { gapMs, limits =
     const host = hostOf(input);
     const limit = byHost.get(host);
     const gap = Math.max(gapMs, limit?.gapMs ?? 0);
-    if (!limit?.serial) return send(host, gap, input, init);
+    const resume = held(init);
+    if (!limit?.serial) return send(host, gap, input, init, resume);
     const before = queues.get(host) ?? Promise.resolve();
     let release!: () => void;
     const mine = new Promise<void>(resolve => { release = resolve; });
     // The next request waits for this one and for every one before it, even if this one gives up early
     queues.set(host, before.then(() => mine));
     try {
-      await until(before, init?.signal ?? undefined);
-      return await send(host, gap, input, init);
+      try {
+        await until(before, init?.signal ?? undefined);
+      } catch (error) {
+        resume();
+        throw error;
+      }
+      return await send(host, gap, input, init, resume);
     } finally {
       release();
     }

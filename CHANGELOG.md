@@ -16,6 +16,9 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- `sleeve cache fill` and `sleeve tag` no longer time out a lookup while its Musixmatch or LRCLIB calls wait behind
+  another file's (those services are asked one call at a time): a provider's timeout runs only while its own calls are
+  out, which should end most of the Musixmatch timeouts of a fill with `--jobs 2`.
 - When LRCLIB's search for word-timed records fails after its first answer, that answer is shown but no longer
   stored for half a year as LRCLIB's whole answer: the next lookup asks again, and the failure is reported with the
   lookup's errors.

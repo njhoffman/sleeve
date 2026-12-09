@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { throttledFetch, wait } from '../../src/core/throttle.ts';
+import { heldTimeout, throttledFetch, wait } from '../../src/core/throttle.ts';
 
 describe('throttledFetch', () => {
   // A clock that only moves when the test moves it; sleeping records the wait
@@ -104,6 +104,31 @@ describe('throttledFetch', () => {
       slow.answer();
       await both;
       expect(slow.sent[1].at - slow.sent[0].at).to.be.at.least(75);
+    });
+
+    it('does not count a request\'s wait in the queue against its heldTimeout, only its own time out', async () => {
+      const { fetch, sent, answer } = serial(0, 0);
+      const first = fetch('https://lrclib.net/a');
+      // 80 ms to live, but queued behind a for 150 ms: still sent, and still alive once answered quickly
+      const timeout = heldTimeout(80);
+      const combined = AbortSignal.any([timeout.signal, new AbortController().signal]);
+      timeout.hold(combined);
+      const queued = fetch('https://lrclib.net/b', { signal: combined });
+      await tick(150);
+      expect(combined.aborted).to.equal(false);
+      answer();
+      while (sent.length < 2) await tick(2);
+      answer();
+      await Promise.all([first, queued]);
+      expect(combined.aborted).to.equal(false);
+      // Its own time runs once it is sent: unanswered, it ends at 40 ms with a TimeoutError
+      const lone = heldTimeout(40);
+      const unanswered = fetch('https://lrclib.net/c', { signal: lone.signal });
+      await tick(100);
+      expect(lone.signal.aborted).to.equal(true);
+      expect((lone.signal.reason as DOMException).name).to.equal('TimeoutError');
+      answer();
+      await unanswered;
     });
 
     it('lets a request that gives up while queued go without holding the rest up', async () => {

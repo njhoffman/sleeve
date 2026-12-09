@@ -14,6 +14,7 @@ import { networkDown, type Provider, type ProviderContext } from './providers/pr
 import { musicMetadataReader } from './tags/musicMetadata.ts';
 import type { FileTags, TagReader } from './tags/reader.ts';
 import type { Candidate, LyricsResult, ProviderError, ScoredCandidate, TrackQuery } from './types.ts';
+import { heldTimeout } from './throttle.ts';
 
 // Lyrics for a track from every provider, each a fallback for the others. Local providers (an .lrc next to the
 // file, the file's own tags) run first; when one of them has synced lyrics, those are the answer and nothing
@@ -182,8 +183,10 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
   async function ask(provider: Provider): Promise<Candidate[]> {
     const stored = cached(provider, query, options, errors);
     if (stored) return latinCandidates(stored);
-    const timeout = AbortSignal.timeout(options.timeoutMs);
-    const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
+    // Stands still while the provider's requests wait their turn at a throttled fetch (a fill's or a tag run's)
+    const timeout = heldTimeout(options.timeoutMs);
+    const signal = options.signal ? AbortSignal.any([timeout.signal, options.signal]) : timeout.signal;
+    timeout.hold(signal);
     let partial = false;
     const context: ProviderContext = {
       fetch: options.fetch, signal, userAgent: options.userAgent, tags: options.tags, ...(options.quota ? { quota: options.quota } : {}),
