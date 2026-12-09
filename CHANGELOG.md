@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.90.0] - 2026-12-08
+
 ### Added
 
 - `sleeve cache fill` names each file a provider failed for (a timeout, a server error), counts them as `short` on
