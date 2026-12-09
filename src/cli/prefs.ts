@@ -4,6 +4,7 @@ import type { Candidate, LyricsResult, TrackQuery } from '../core/types.ts';
 import { buildQuery, describeCandidate, done, errStyle, formatOffset, parseDuration, pickProviders, problem, type Io } from './lyrics.ts';
 import { paint } from './style.ts';
 import { openStores } from './stores.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve pick` (show these lyrics for a track from now on) and `sleeve offset` (shift them in time). The track
 // comes from a file or --artist and --title, as for `sleeve lyrics`; candidates are looked up the same way,
@@ -45,10 +46,10 @@ async function withTrack<T>(file: string | undefined, options: TrackCommandOptio
 // [file] <ref>, or [file] alone with --reset, --none or --instrumental
 export async function pickCommand(args: string[], options: TrackCommandOptions, io: Io, fetchOptions: FetchOptions = {}): Promise<number> {
   const flags = [options.reset && '--reset', options.none && '--none', options.instrumental && '--instrumental'].filter(Boolean);
-  if (flags.length > 1) throw new Error(`Give only one of ${flags.join(', ')}`);
+  if (flags.length > 1) throw new UsageError(`Give only one of ${flags.join(', ')}`);
   const wanted = flags.length ? 0 : 1;
   if (args.length < wanted || args.length > wanted + 1) {
-    throw new Error(flags.length ? `Give at most a file with ${flags[0]}` : 'Give a candidate (provider:id, or a number from sleeve lyrics --all), after the file if there is one');
+    throw new UsageError(flags.length ? `Give at most a file with ${flags[0]}` : 'Give a candidate (provider:id, or a number from sleeve lyrics --all), after the file if there is one');
   }
   const file = args.length > wanted ? args[0] : undefined;
   const choice = flags.length ? undefined : args.at(-1)!;
@@ -63,7 +64,7 @@ export async function pickCommand(args: string[], options: TrackCommandOptions, 
       return 0;
     }
     const ref = /^\d+$/.test(choice) ? null : parseRef(choice);
-    if (!ref && !/^\d+$/.test(choice)) throw new Error(`Invalid candidate: ${choice} (use provider:id, or a number from sleeve lyrics --all)`);
+    if (!ref && !/^\d+$/.test(choice)) throw new UsageError(`Invalid candidate: ${choice} (use provider:id, or a number from sleeve lyrics --all)`);
     const result = await lookup(true);
     const listed = [...result.candidates, ...result.rejected];
     const candidate = ref ? listed.find(item => sameCandidate(item, ref)) : listed[Number(choice) - 1];
@@ -84,7 +85,7 @@ const OFFSET = /^([+-]?)(\d+(?:\.\d+)?)\s*(ms|s)?$/;
 
 export function parseOffset(text: string): number {
   const match = OFFSET.exec(text.trim());
-  const invalid = () => new Error(`Invalid offset: ${text} (milliseconds like 250 or -1200, or seconds like 2.5s)`);
+  const invalid = () => new UsageError(`Invalid offset: ${text} (milliseconds like 250 or -1200, or seconds like 2.5s)`);
   if (!match) throw invalid();
   const [, sign, number, unit] = match;
   const ms = unit === 's' ? Math.round(Number(number) * 1000) : Number(number);
@@ -107,14 +108,14 @@ function describeOffsets(record: TrackPrefsRecord | null, best: Candidate, track
 // [file] [ms]: sets the offset, or shows them without ms; --reset removes it. 0 removes it too. --player NAME is that
 // player's own offset (mpd, spotify), else the one shared by every player without its own.
 export async function offsetCommand(args: string[], options: TrackCommandOptions, io: Io, fetchOptions: FetchOptions = {}): Promise<number> {
-  if (args.length > 2) throw new Error('Give a file and an offset in milliseconds');
+  if (args.length > 2) throw new UsageError('Give a file and an offset in milliseconds');
   const value = args.length && looksLikeOffset(args.at(-1)!) ? args.at(-1)! : undefined;
   const files = value === undefined ? args : args.slice(0, -1);
-  if (files.length > 1) throw new Error(`Invalid offset: ${args.at(-1)} (milliseconds like 250 or -1200, or seconds like 2.5s)`);
+  if (files.length > 1) throw new UsageError(`Invalid offset: ${args.at(-1)} (milliseconds like 250 or -1200, or seconds like 2.5s)`);
   const player = options.player?.trim() ?? '';
-  if (options.player !== undefined && !/^[A-Za-z][\w.-]*$/.test(player)) throw new Error(`Invalid player: ${options.player} (a name like mpd or spotify)`);
+  if (options.player !== undefined && !/^[A-Za-z][\w.-]*$/.test(player)) throw new UsageError(`Invalid player: ${options.player} (a name like mpd or spotify)`);
   const whose = player ? `${player}'s offset` : 'the shared offset';
-  if (options.reset && value !== undefined) throw new Error('Give an offset or --reset, not both');
+  if (options.reset && value !== undefined) throw new UsageError('Give an offset or --reset, not both');
   const ms = value === undefined ? undefined : parseOffset(value);
   return withTrack(files[0], options, fetchOptions, async (query, prefs, lookup) => {
     if (options.reset || (ms === 0 && !player)) {

@@ -5,6 +5,7 @@ import { defaultSocketPath } from '../daemon/paths.ts';
 import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type OffsetReply, type OffsetsReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve ctl`: one command to the running sleeved, for key bindings (i3's bindsym) and scripts. It acts on
 // whatever plays, so every display (the overlay included) follows. Exit status 0 when done, 1 when sleeved
@@ -84,7 +85,7 @@ export function parseLatencyArgs(args: string[]): { player?: string; ms?: number
     if (/^[+-]\d+$/.test(arg) && out.ms === undefined && out.nudge === undefined) out.nudge = Number(arg);
     else if (/^\d+$/.test(arg) && out.ms === undefined && out.nudge === undefined) out.ms = Number(arg);
     else if (/^[A-Za-z][\w.-]*$/.test(arg) && out.player === undefined) out.player = arg;
-    else throw new Error(`Invalid latency: ${arg} (milliseconds, +ms or -ms, and a player name)`);
+    else throw new UsageError(`Invalid latency: ${arg} (milliseconds, +ms or -ms, and a player name)`);
   }
   return out;
 }
@@ -94,7 +95,7 @@ export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark',
 
 export async function ctlCommand(action: string, args: string[], options: CtlOptions, io: Io): Promise<number> {
   const needs = (count: number, usage: string) => {
-    if (args.length !== count) throw new Error(`Usage: sleeve ctl ${action}${usage ? ` ${usage}` : ''}`);
+    if (args.length !== count) throw new UsageError(`Usage: sleeve ctl ${action}${usage ? ` ${usage}` : ''}`);
   };
   switch (action) {
     case 'nudge': needs(1, '<ms | 2.5s>'); break;
@@ -103,17 +104,17 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
     case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': needs(0, ''); break;
-    case 'latency': if (args.length > 2) throw new Error('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
-    default: throw new Error(`Unknown action: ${action} (${CTL_ACTIONS.join(', ')})`);
+    case 'latency': if (args.length > 2) throw new UsageError('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
+    default: throw new UsageError(`Unknown action: ${action} (${CTL_ACTIONS.join(', ')})`);
   }
   const latency = action === 'latency' ? parseLatencyArgs(args) : null;
   const reset = action === 'offset' && args[0] === 'reset';
   const ms = (action === 'nudge' || action === 'offset') && !reset ? parseOffset(args[0]) : 0;
-  if (options.shared && action !== 'nudge' && action !== 'offset') throw new Error('--shared goes with nudge and offset');
+  if (options.shared && action !== 'nudge' && action !== 'offset') throw new UsageError('--shared goes with nudge and offset');
   const scope = options.shared ? 'shared' as const : 'player' as const;
   const picked = action === 'pick' && !/^\d+$/.test(args[0]) ? parseRef(args[0]) : null;
-  if (action === 'pick' && !picked && !/^\d+$/.test(args[0])) throw new Error(`Invalid candidate: ${args[0]} (provider:id, or a number from sleeve ctl candidates)`);
-  if (action === 'mark' && args[0] !== 'none' && args[0] !== 'instrumental') throw new Error(`Invalid mark: ${args[0]} (none or instrumental)`);
+  if (action === 'pick' && !picked && !/^\d+$/.test(args[0])) throw new UsageError(`Invalid candidate: ${args[0]} (provider:id, or a number from sleeve ctl candidates)`);
+  if (action === 'mark' && args[0] !== 'none' && args[0] !== 'instrumental') throw new UsageError(`Invalid mark: ${args[0]} (none or instrumental)`);
   const client = await connect(options);
   try {
     switch (action) {
@@ -180,7 +181,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         return 0;
       }
       case 'display': {
-        // Refusals exit 1, as the server's do: 2 is for sleeved not running (backdrop's docs/specs/sleeve.md)
+        // Refusals exit 1, as the server's do: 3 is for sleeved not running (backdrop's docs/specs/sleeve.md)
         const style = parseStylePairs(options.style ?? [], '=');
         if ('error' in style) {
           problem(io, `Invalid --style: ${style.error}`);

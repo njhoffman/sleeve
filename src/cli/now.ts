@@ -9,6 +9,7 @@ import type { PlayerProblem } from '../protocol/messages.ts';
 import { describeCandidate, errStyle, formatOffset, outStyle, warn, type Io } from './lyrics.ts';
 import { openSession, shapesSession, type SessionCliOptions, type SessionDeps } from './session.ts';
 import { gradientBar, paint, type Paint } from './style.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve now`: lyrics for what MPD or Spotify plays, line by line as they come due, with + and - to nudge the
 // timing (saved for the track) and q to quit; `--once` prints where playback is and the current line. In a terminal
@@ -361,9 +362,9 @@ async function remote(client: DaemonClient, options: NowOptions, io: Io, deps: N
 }
 
 export async function nowCommand(options: NowOptions, io: Io, deps: NowDeps = {}): Promise<number> {
-  if (options.json && !options.once) throw new Error('--json needs --once');
+  if (options.json && !options.once) throw new UsageError('--json needs --once');
   const own = shapesSession(options);
-  if (options.daemon === true && own) throw new Error('--daemon takes no player, provider or store options: sleeved has its own');
+  if (options.daemon === true && own) throw new UsageError('--daemon takes no player, provider or store options: sleeved has its own');
   // A test that gives its own players never reaches for a real daemon
   const tryDaemon = options.daemon === true || (options.daemon === undefined && !own && !deps.players);
   if (tryDaemon) {

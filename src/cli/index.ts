@@ -20,6 +20,7 @@ import { reportsCommand, type ReportsOptions } from './reports.ts';
 import { reviewCommand, type ReviewOptions } from './review.ts';
 import { tagCommand, type TagCommandOptions } from './tag.ts';
 import { paint, streamStyle } from './style.ts';
+import { UsageError } from './usage.ts';
 
 const stdio: Io = {
   out: text => process.stdout.write(`${text}\n`),
@@ -295,11 +296,11 @@ export async function main(argv: string[], io: Io = stdio): Promise<number> {
     await program.parseAsync(negativeOffsets(argv), { from: 'user' });
   } catch (error) {
     // Help and --version end the parse at 0; anything else commander stops on is a usage error, which exits 2 as the
-    // ones sleeve finds itself do
+    // ones sleeve finds itself do (UsageError); sleeved not running exits 3, and any other failure 1
     if (error instanceof CommanderError) return error.exitCode === 0 ? 0 : 2;
     const message = error instanceof Error ? error.message : String(error);
     io.err(errStyle(io).rich ? `${paint(errStyle(io)).red('error:')} ${message}` : `Error: ${message}`);
-    return error instanceof SleevedNotRunning ? 3 : 2;
+    return error instanceof UsageError ? 2 : error instanceof SleevedNotRunning ? 3 : 1;
   }
   return code;
 }

@@ -176,5 +176,9 @@ describe('sleeve lyrics', () => {
     expect(err.at(-1)).to.equal(`Error: sleeved is not running (nothing answers at ${nowhere})`);
     expect(await main(['now', '--once', '--daemon', '--socket', nowhere], io)).to.equal(3);
     expect(await main(['ctl', 'nudge', '--socket', nowhere], io)).to.equal(2);
+    // Anything else that fails is 1: a data directory that cannot be made is no usage error (2 before 0.90.0)
+    process.env.XDG_DATA_HOME = '/proc/nonexistent/sleeve-test';
+    expect(await main(['cache'], io)).to.equal(1);
+    expect(err.at(-1)).to.match(/^Error: .*\/proc\/nonexistent/);
   });
 });

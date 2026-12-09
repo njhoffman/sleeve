@@ -8,6 +8,7 @@ import type { LyricsResult, ScoredCandidate, TrackQuery } from '../core/types.ts
 import type { TagReader } from '../core/tags/reader.ts';
 import { openStores } from './stores.ts';
 import { gradientBar, paint, PLAIN, table, type Cell, type Paint, type StreamStyle } from './style.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve lyrics [file]`: the best lyrics for a track, from a local file's tags or from --artist and --title.
 
@@ -65,7 +66,7 @@ export const FORMATS = ['lrc', 'plain'];
 export function parseDuration(text: string): number {
   const clock = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(text.trim());
   const seconds = clock ? Number(clock[1]) * 60 + Number(clock[2]) : Number(text);
-  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error(`Invalid duration: ${text} (use seconds, like 177, or m:ss, like 2:57)`);
+  if (!Number.isFinite(seconds) || seconds <= 0) throw new UsageError(`Invalid duration: ${text} (use seconds, like 177, or m:ss, like 2:57)`);
   return Math.round(seconds * 1000);
 }
 
@@ -132,11 +133,11 @@ export function pickProviders(names: string | undefined): FetchOptions['provider
   if (!names) return DEFAULT_PROVIDERS;
   const wanted = names.split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
   const unknown = wanted.filter(name => !DEFAULT_PROVIDERS.some(provider => provider.name === name));
-  if (unknown.length) throw new Error(`Unknown provider: ${unknown.join(', ')} (known: ${DEFAULT_PROVIDERS.map(provider => provider.name).join(', ')})`);
+  if (unknown.length) throw new UsageError(`Unknown provider: ${unknown.join(', ')} (known: ${DEFAULT_PROVIDERS.map(provider => provider.name).join(', ')})`);
   const picked = DEFAULT_PROVIDERS.filter(provider => wanted.includes(provider.name));
   // Named on purpose: say why it cannot be asked rather than leave it out quietly
   const missing = picked.map(provider => provider.unavailable?.()).filter((reason): reason is string => Boolean(reason));
-  if (missing.length) throw new Error(missing.join('; '));
+  if (missing.length) throw new UsageError(missing.join('; '));
   return picked;
 }
 
@@ -148,7 +149,7 @@ export async function buildQuery(file: string | undefined, options: LyricsOption
     ...(options.duration ? { durationMs: parseDuration(options.duration) } : {})
   };
   if (file) return queryForFile(file, given, tags);
-  if (!given.artist || !given.title) throw new Error('Give a file, or --artist and --title');
+  if (!given.artist || !given.title) throw new UsageError('Give a file, or --artist and --title');
   return given as TrackQuery;
 }
 
@@ -187,7 +188,7 @@ function printResult(result: LyricsResult, options: LyricsOptions, io: Io): void
 
 // Resolves to the exit code: 0 with lyrics, 1 without
 export async function lyricsCommand(file: string | undefined, options: LyricsOptions, io: Io, fetchOptions: FetchOptions = {}): Promise<number> {
-  if (options.format && !FORMATS.includes(options.format)) throw new Error(`Invalid format: ${options.format} (use ${FORMATS.join(' or ')})`);
+  if (options.format && !FORMATS.includes(options.format)) throw new UsageError(`Invalid format: ${options.format} (use ${FORMATS.join(' or ')})`);
   const query = await buildQuery(file, options, fetchOptions.tags);
   const timeoutMs = options.timeout ? parseDuration(options.timeout) : DEFAULT_TIMEOUT_MS;
   const providers = pickProviders(options.providers);

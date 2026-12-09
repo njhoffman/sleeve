@@ -4,6 +4,7 @@ import { lineAt, lyricsTiming, splitAt, wordAt } from '../now/lines.ts';
 import type { LyricsResult } from '../core/types.ts';
 import { positionAt } from '../players/clock.ts';
 import type { Io } from './lyrics.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve line`: the line playing, printed each time it changes, for status bars. An empty line stands for no line
 // (between tracks, an instrumental break, no lyrics); --between gives other text for the track having synced lyrics
@@ -63,7 +64,7 @@ function splitLine(result: LyricsResult | null, positionMs: number | null, betwe
 }
 
 export async function lineCommand(options: LineOptions, io: Io, { signal = signals(), reconnectMs = RECONNECT_MS, seen }: LineDeps = {}): Promise<number> {
-  if (options.split && options.word) throw new Error('--split and --word do not go together');
+  if (options.split && options.word) throw new UsageError('--split and --word do not go together');
   const socketPath = options.socket ?? defaultSocketPath();
   let last: string | null = null;
   let told = false;

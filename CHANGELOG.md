@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Only usage errors exit 2 now: a failure that is not one (a data directory that cannot be made, sleeved already
+  running, a port in use) exits 1, as the manpage's EXIT STATUS always meant. sleeved not running is still 3.
+
 ### Fixed
 
 - Negative offsets with a unit (`sleeve ctl nudge -1.5s`, `sleeve offset ... -250ms`) are taken as offsets; they were

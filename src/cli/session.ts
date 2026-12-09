@@ -9,6 +9,7 @@ import type { Player, PlayingTrack } from '../players/types.ts';
 import { NowPlaying } from '../now/session.ts';
 import { parseDuration, pickProviders, warn, type Io } from './lyrics.ts';
 import { openStores } from './stores.ts';
+import { UsageError } from './usage.ts';
 
 // The players, the musicman library, the stores and the NowPlaying session over them, as `sleeve now` and
 // `sleeve daemon` both set them up from the same options.
@@ -54,7 +55,7 @@ export function mprisNames(option: string | boolean | undefined): string[] {
   if (option === false) return [];
   const names = (typeof option === 'string' ? option : DEFAULT_MPRIS).split(',').map(name => name.trim()).filter(Boolean);
   const proxies = names.filter(name => NOT_PLAYERS.includes(name));
-  if (proxies.length) throw new Error(`Not an MPRIS player of its own: ${proxies.join(', ')} (MPD is read directly; leave out playerctld)`);
+  if (proxies.length) throw new UsageError(`Not an MPRIS player of its own: ${proxies.join(', ')} (MPD is read directly; leave out playerctld)`);
   return names;
 }
 
@@ -70,7 +71,7 @@ export async function openSession(options: SessionCliOptions, io: Io, deps: Sess
   const providers = pickProviders(options.providers);
   const timeoutMs = options.timeout ? parseDuration(options.timeout) : undefined;
   const names = mprisNames(options.mpris);
-  if (!deps.players && options.mpd === false && !names.length) throw new Error('No players: leave MPD or MPRIS on');
+  if (!deps.players && options.mpd === false && !names.length) throw new UsageError('No players: leave MPD or MPRIS on');
 
   let paths: MusicmanPaths | null = null;
   try {
@@ -112,7 +113,7 @@ export async function openSession(options: SessionCliOptions, io: Io, deps: Sess
       }
     }
   }
-  if (!players.length) throw new Error('No players: leave MPD or MPRIS on');
+  if (!players.length) throw new UsageError('No players: leave MPD or MPRIS on');
 
   // Settings made once: each player's output latency (config.json)
   const settings = deps.config ?? readConfig();

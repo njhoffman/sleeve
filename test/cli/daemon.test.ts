@@ -221,7 +221,7 @@ describe('sleeve daemon', () => {
       await startDaemon();
       expect(await ctlCommand('display', [], { socket, instance: 'one', style: ['--art-size=512', '--art-animation=sleeve-art-swirl'] }, io)).to.equal(0);
       expect(out.at(-1)).to.equal('Display of one changed');
-      // Refused: status 1 (2 is for sleeved not running, backdrop's contract), the reason on stderr
+      // Refused: status 1 (3 is for sleeved not running, backdrop's contract), the reason on stderr
       expect(await ctlCommand('display', [], { socket, style: ['--now-preset=full'] }, io)).to.equal(1);
       expect(err.at(-1)).to.match(/Invalid --style: --now-preset is not a stylesheet variable/);
       expect(await ctlCommand('display', [], { socket, style: ['--art-blur'] }, io)).to.equal(1);

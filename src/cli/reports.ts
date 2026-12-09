@@ -3,6 +3,7 @@ import type { FetchOptions } from '../core/fetchLyrics.ts';
 import { formatRef } from '../core/prefs.ts';
 import { openStores } from './stores.ts';
 import { paint, table, type Cell } from './style.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve reports`: the lyrics the user said were wrong or mistimed, the latest first. Files keep theirs until
 // `sleeve tag --fix-reported`. --reset forgets a track's, or everyone's with --all; lyrics a running sleeved already passed
@@ -19,8 +20,8 @@ export interface ReportsOptions {
 
 export async function reportsCommand(file: string | undefined, options: ReportsOptions, io: Io, given: Pick<FetchOptions, 'prefs' | 'tags'> = {}): Promise<number> {
   const named = Boolean(file || options.artist || options.title);
-  if (!options.reset && (named || options.all)) throw new Error('A track or --all goes with --reset');
-  if (options.reset && named === Boolean(options.all)) throw new Error('--reset needs a track (a file, or --artist and --title), or --all');
+  if (!options.reset && (named || options.all)) throw new UsageError('A track or --all goes with --reset');
+  if (options.reset && named === Boolean(options.all)) throw new UsageError('--reset needs a track (a file, or --artist and --title), or --all');
   const stores = openStores({ cache: false, prefs: true }, given);
   const prefs = stores.prefs!;
   try {

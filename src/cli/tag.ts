@@ -7,6 +7,7 @@ import { DEFAULT_DELAY_MS, DEFAULT_JOBS, listMp3s, pruneRetries, reportedFiles, 
 import { errStyle, outStyle, parseDuration, warn, pickProviders, type Io } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { elapsed, gradientBar, LiveLine, pad, paint, percent, shortenPath, stylePath, table, truncate, visibleWidth, type Cell, type Paint, type Painter, type StreamStyle } from './style.ts';
+import { UsageError } from './usage.ts';
 
 // `sleeve tag <paths...>`: synced lyrics into the USLT frame of mp3 files (see src/core/tagger.ts). Only says what it
 // would write unless --write; one line per file that needs attention (all of them with --verbose), then the counts.
@@ -83,7 +84,7 @@ export function summaryLines(counts: Record<TagStatus, number>, tookMs: number, 
 export function whole(text: string | undefined, name: string, fallback: number, least = 0): number {
   if (text === undefined) return fallback;
   const value = Number(text);
-  if (!Number.isInteger(value) || value < least) throw new Error(`Invalid ${name}: ${text} (a whole number${least ? ` from ${least}` : ''})`);
+  if (!Number.isInteger(value) || value < least) throw new UsageError(`Invalid ${name}: ${text} (a whole number${least ? ` from ${least}` : ''})`);
   return value;
 }
 
@@ -100,9 +101,9 @@ export async function tagCommand(paths: string[], options: TagCommandOptions, io
   const limit = options.limit === undefined ? undefined : whole(options.limit, '--limit', 0);
   const timeoutMs = options.timeout ? parseDuration(options.timeout) : DEFAULT_TIMEOUT_MS;
   const providers = forBatch(pickProviders(options.providers)!);
-  if (options.recheckFallbacks && options.force) throw new Error('Give --recheck-fallbacks or --force, not both');
-  if (options.fixReported && (options.recheckFallbacks || options.force)) throw new Error('Give --fix-reported alone, without --recheck-fallbacks or --force');
-  if (options.fixReported && options.prefs === false) throw new Error('--fix-reported reads your reports, so not with --no-prefs');
+  if (options.recheckFallbacks && options.force) throw new UsageError('Give --recheck-fallbacks or --force, not both');
+  if (options.fixReported && (options.recheckFallbacks || options.force)) throw new UsageError('Give --fix-reported alone, without --recheck-fallbacks or --force');
+  if (options.fixReported && options.prefs === false) throw new UsageError('--fix-reported reads your reports, so not with --no-prefs');
   const found = await listMp3s(paths);
   const base = paths.length === 1 ? path.resolve(paths[0]) : process.cwd();
   const shown = (file: string) => {
