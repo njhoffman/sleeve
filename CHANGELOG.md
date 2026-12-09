@@ -44,6 +44,9 @@ All notable changes to sleeve are recorded here. The format follows
   tab's once-a-minute timers always saw.
 - The now panel's cover no longer blinks and loads again on every look change (a `--style` change, backdrop
   switching presets): it is asked for again only when it comes back into the panel.
+- An overlay started by `sleeve shell` goes away when that command is killed outright (SIGKILL) or crashes: Electron
+  watches for its wrapper and quits within two seconds. It stayed on screen, and a new start put a second one beside
+  it.
 
 ## [0.90.0] - 2026-12-08
 

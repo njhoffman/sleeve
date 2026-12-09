@@ -105,6 +105,18 @@ export function stdinEndsWithProgram(fd = 0, stat: (fd: number) => { isFIFO(): b
   }
 }
 
+// The pid of `sleeve shell`, the wrapper that starts Electron, given in its environment: when the wrapper is gone
+// (SIGKILLed, crashed) while whatever started it lives on, its window would stay on screen with no one to stop it, and
+// a new start would add a second. The shell's parent is no longer that pid then (the process was given to init or a
+// subreaper), and it quits. Without the variable (Electron started some other way) nothing is watched.
+export const WRAPPER_PID_ENV = 'SLEEVE_SHELL_WRAPPER';
+export const PARENT_CHECK_MS = 2000;
+
+export function wrapperGone(env: NodeJS.ProcessEnv, ppid: number): boolean {
+  const wrapper = Number(env[WRAPPER_PID_ENV]);
+  return Number.isInteger(wrapper) && wrapper > 0 && ppid !== wrapper;
+}
+
 export function backdropStatePath(env: NodeJS.ProcessEnv = process.env): string | null {
   return env.XDG_RUNTIME_DIR ? path.join(env.XDG_RUNTIME_DIR, 'backdrop', 'state.json') : null;
 }

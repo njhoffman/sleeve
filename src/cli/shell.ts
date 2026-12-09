@@ -2,7 +2,7 @@ import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shellHelp } from '../shell/layout.ts';
+import { shellHelp, WRAPPER_PID_ENV } from '../shell/layout.ts';
 import { problem, type Io } from './lyrics.ts';
 
 // `sleeve shell`: the Electron window, a stable command for what starts it (a key binding, backdrop's sleeve engine).
@@ -12,7 +12,7 @@ export const SHELL_ROOT = fileURLToPath(new URL('../../shell/', import.meta.url)
 
 export interface ShellDeps {
   root?: string;
-  spawn?: (file: string, args: string[], options: { stdio: 'inherit' }) => ChildProcess;
+  spawn?: (file: string, args: string[], options: { stdio: 'inherit'; env: NodeJS.ProcessEnv }) => ChildProcess;
   // Ubuntu's AppArmor blocks the user namespaces Electron's sandbox needs, and Electron then aborts with a trace
   sandboxBlocked?: (root: string) => boolean;
 }
@@ -48,7 +48,8 @@ export async function shellCommand(args: string[], io: Io, { root = SHELL_ROOT, 
     problem(io, 'AppArmor blocks Electron\'s sandbox here: run just shell-sandbox once (sudo), or give --no-sandbox');
     return 2;
   }
-  const child = spawn(electron, [root, ...args], { stdio: 'inherit' });
+  // Its pid, so the window goes when this process is killed outright (wrapperGone)
+  const child = spawn(electron, [root, ...args], { stdio: 'inherit', env: { ...process.env, [WRAPPER_PID_ENV]: String(process.pid) } });
   const forward = (signal: NodeJS.Signals) => () => { child.kill(signal); };
   const handlers = (['SIGINT', 'SIGTERM'] as const).map(signal => [signal, forward(signal)] as const);
   for (const [signal, handler] of handlers) process.on(signal, handler);

@@ -41,8 +41,10 @@ describe('sleeve shell', () => {
   function fakeSpawn(end: { code?: number | null; signal?: string | null; error?: Error }) {
     const started: Array<{ file: string; args: string[] }> = [];
     const signals: string[] = [];
-    const spawn = (file: string, args: string[]) => {
+    const envs: NodeJS.ProcessEnv[] = [];
+    const spawn = (file: string, args: string[], options: { env: NodeJS.ProcessEnv }) => {
       started.push({ file, args });
+      envs.push(options.env);
       const child = Object.assign(new EventEmitter(), { kill: (signal: string) => { signals.push(signal); return true; } });
       setImmediate(() => {
         if (end.error) child.emit('error', end.error);
@@ -50,7 +52,7 @@ describe('sleeve shell', () => {
       });
       return child as unknown as ChildProcess;
     };
-    return { spawn, started, signals };
+    return { spawn, started, signals, envs };
   }
 
   it('says how to install the shell when it is not there', async () => {
@@ -63,6 +65,8 @@ describe('sleeve shell', () => {
     const fake = fakeSpawn({ code: 3 });
     expect(await shellCommand(['--managed', '--geometry', '800x600+0+0'], io, { root, spawn: fake.spawn, sandboxBlocked: () => false })).to.equal(3);
     expect(fake.started).to.deep.equal([{ file: path.join(root, 'node_modules/.bin/electron'), args: [root, '--managed', '--geometry', '800x600+0+0'] }]);
+    // Its own pid, for the shell to go when it is killed outright
+    expect(fake.envs[0].SLEEVE_SHELL_WRAPPER).to.equal(String(process.pid));
   });
 
   it('counts being stopped by a signal as a clean stop', async () => {

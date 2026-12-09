@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
-  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, type BackdropMonitor
+  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, wrapperGone, type BackdropMonitor
 } from '../../src/shell/layout.ts';
 
 const dp3: BackdropMonitor = { name: 'DP-3', x: 0, y: 0, width: 1920, height: 1080, primary: true, visualizer: { geometry: '1920x270+0+810', running: true } };
@@ -78,6 +78,14 @@ describe('the shell\'s managed mode, its stdin', () => {
     expect(stdinEndsWithProgram(0, kind(false, true))).to.equal(true);
     expect(stdinEndsWithProgram(0, kind(false, false))).to.equal(false);
     expect(stdinEndsWithProgram(0, () => { throw new Error('EBADF'); })).to.equal(false);
+  });
+
+  it('goes when sleeve shell, its wrapper, is gone: its parent is another process then', () => {
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: '4242' }, 4242)).to.equal(false);
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: '4242' }, 1)).to.equal(true);
+    // Started some other way: nothing to watch
+    expect(wrapperGone({}, 1)).to.equal(false);
+    expect(wrapperGone({ SLEEVE_SHELL_WRAPPER: 'x' }, 1)).to.equal(false);
   });
 
   it('tells a real /dev/null from a real pipe', async () => {
