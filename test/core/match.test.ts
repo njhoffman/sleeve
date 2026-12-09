@@ -101,6 +101,12 @@ describe('matching', () => {
     // Word times win over a higher score (both passed the threshold); among the worded, score decides
     const lower = rankCandidates([scored(1, synced, 'best score'), scored(0.7, words, 'worded'), scored(0.8, words, 'worded, higher'), scored(0.95, unsynced, 'unsynced')]);
     expect(lower.map(item => item.provider)).to.deep.equal(['worded, higher', 'worded', 'best score', 'unsynced']);
+    // Words on 1 of 4 sung lines (blank lines aside) are line-timed lyrics: score decides; on 2 of 4, word-timed
+    const line = (text: string, worded = false) => ({ time: 0, text, ...(worded ? { words: [{ time: 0, text }] } : {}) });
+    const few: Lyrics = { synced: true, instrumental: false, lines: [line('a', true), line('b'), line(''), line('c'), line('d')] };
+    const half: Lyrics = { ...few, lines: [line('a', true), line('b', true), line(''), line('c'), line('d')] };
+    expect(rankCandidates([scored(0.7, few, 'few'), scored(0.9, synced, 'lines')]).map(item => item.provider)).to.deep.equal(['lines', 'few']);
+    expect(rankCandidates([scored(0.7, half, 'half'), scored(0.9, synced, 'lines')]).map(item => item.provider)).to.deep.equal(['half', 'lines']);
   });
 
   describe('without a duration', () => {

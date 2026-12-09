@@ -7,7 +7,7 @@ import { embedded, sidecar } from './providers/local.ts';
 import { musixmatch } from './providers/musixmatch.ts';
 import { netease } from './providers/netease.ts';
 import { asUntimed, keepsOut, reportFor, withoutWords } from './reports.ts';
-import { overlayWords } from './words.ts';
+import { overlayWords, wordTimed } from './words.ts';
 import { latinCandidate, latinCandidates } from './script.ts';
 import { formatRef, offsetFor, sameCandidate, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
 import { networkDown, type Provider, type ProviderContext } from './providers/provider.ts';
@@ -150,7 +150,7 @@ function finish(candidates: ScoredCandidate[], rejected: ScoredCandidate[], pinn
   };
 }
 
-const hasWords = (candidate: ScoredCandidate) => candidate.lyrics.lines.some(line => line.words?.length);
+const hasWords = (candidate: ScoredCandidate) => wordTimed(candidate.lyrics);
 
 // The lyrics shown with the words of the first of sources (best first) whose words fit them, or as they are
 function withWords(shown: ScoredCandidate, sources: ScoredCandidate[]): ScoredCandidate {

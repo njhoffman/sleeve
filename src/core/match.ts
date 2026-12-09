@@ -1,4 +1,5 @@
 import type { Candidate, Lyrics, MatchedTrack, ScoreDetail, ScoredCandidate, TrackQuery } from './types.ts';
+import { wordTimed } from './words.ts';
 
 // Scoring a provider's candidate against the track asked for. Titles and artists are compared after
 // normalizing away what differs between catalogs for the same recording ("Remastered 2011", "feat. X",
@@ -157,7 +158,7 @@ export function typicalDuration(candidates: ScoredCandidate[]): number | undefin
 // too), then higher score, then more lines. Candidates asked only for their words (fetchLyrics' lenders) are not ranked
 // against a file's own lyrics, so those still win and borrow the words.
 export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[] {
-  const words = (candidate: ScoredCandidate) => candidate.lyrics.lines.some(line => line.words?.length);
+  const words = (candidate: ScoredCandidate) => wordTimed(candidate.lyrics);
   return [...candidates].sort((a, b) =>
     Number(b.lyrics.synced) - Number(a.lyrics.synced)
     || Number(words(b)) - Number(words(a))

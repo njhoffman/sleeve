@@ -21,6 +21,16 @@ import type { LyricLine, LyricWord, Lyrics } from './types.ts';
 // the provider and the line keeps its own text: "I love you" with "love" untimed must not become "I you".
 const EARLY_MS = 1000;
 
+// Lyrics timed word by word: at least half their sung lines (those with text) have words. A few lines with words in
+// lyrics otherwise timed by line (a lyricsfile or yrc whose words mostly did not fit) do not make them word-timed: they
+// rank as line-timed, and words from another source are laid over the rest (overlayWords skips lines with words).
+export const WORD_TIMED_SHARE = 0.5;
+
+export function wordTimed(lyrics: Lyrics): boolean {
+  const sung = lyrics.lines.filter(line => line.text.trim());
+  return sung.length > 0 && sung.filter(line => line.words?.length).length >= sung.length * WORD_TIMED_SHARE;
+}
+
 export function wordsFit(line: { time: number; text: string }, words: Array<{ time: unknown; text: unknown }>): words is LyricWord[] {
   if (!words.length) return false;
   let last = line.time - EARLY_MS;

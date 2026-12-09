@@ -2,6 +2,7 @@ import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from 
 import { networkDown, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS } from './tagger.ts';
 import { throttledFetch } from './throttle.ts';
 import type { LyricsResult } from './types.ts';
+import { wordTimed } from './words.ts';
 
 // `sleeve cache fill`: every file looked up as playback would look it up (word times wanted, the file's own lyrics
 // first, picks and marks honored), so that the answers are in sleeve.db before the song plays and it shows at once,
@@ -144,7 +145,7 @@ export function classify(result: LyricsResult, problems: string[], report: (stat
   const source = best.id !== undefined ? `${best.provider} ${best.id}` : best.provider;
   if (best.lyrics.instrumental) return report('instrumental', detail(source));
   if (!best.lyrics.synced) return report('unsynced', detail(source));
-  const worded = best.lyrics.lines.some(line => line.words?.length);
+  const worded = wordTimed(best.lyrics);
   if (!worded) return report('lines', detail(source));
   return report('words', detail(source, best.wordsFrom ? `words from ${best.wordsFrom.provider}` : null));
 }

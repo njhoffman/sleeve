@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Lyrics count as word-timed (ranked over a better match without word times, and counted `words` by `sleeve cache
+  fill`) only when at least half their sung lines have word times; with fewer they rank as line-timed, and words
+  from another source are laid over the rest.
+
 ### Fixed
 
 - A TSRC tag with no well-formed ISRC in it ("N/A", "0") no longer hides musicman's `TXXX:sp_isrc`: the ISRC is read
