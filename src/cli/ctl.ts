@@ -6,6 +6,7 @@ import { describeReport, describeSync, parseStylePairs, type ClientCommand, type
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 import { UsageError } from './usage.ts';
+import pkg from '../../package.json' with { type: 'json' };
 
 // `sleeve ctl`: one command to the running sleeved, for key bindings (i3's bindsym) and scripts. It acts on
 // whatever plays, so every display (the overlay included) follows. Exit status 0 when done, 1 when sleeved
@@ -91,7 +92,7 @@ export function parseLatencyArgs(args: string[]): { player?: string; ms?: number
 }
 
 // Every action sleeve ctl takes, for its help, its errors and the completions (docs.ts)
-export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark', 'unpick', 'wrong', 'mistimed', 'words', 'unreport', 'refresh', 'candidates', 'display', 'latency', 'sync'] as const;
+export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark', 'unpick', 'wrong', 'mistimed', 'words', 'unreport', 'refresh', 'candidates', 'display', 'latency', 'sync', 'version'] as const;
 
 export async function ctlCommand(action: string, args: string[], options: CtlOptions, io: Io): Promise<number> {
   const needs = (count: number, usage: string) => {
@@ -103,7 +104,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'offsets': needs(0, ''); break;
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
-    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': needs(0, ''); break;
+    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': case 'version': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new UsageError('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
     default: throw new UsageError(`Unknown action: ${action} (${CTL_ACTIONS.join(', ')})`);
   }
@@ -132,6 +133,13 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         if (!data) return 1;
         if (options.json) io.out(JSON.stringify(data, null, 2));
         else for (const line of describeOffsets(data)) io.out(line);
+        return 0;
+      }
+      case 'version': {
+        // sleeved's own version, from its hello: older than this sleeve's when it was not restarted after an upgrade
+        const version = client.mirror.version;
+        if (options.json) io.out(JSON.stringify({ sleeved: version, sleeve: pkg.version }, null, 2));
+        else io.out(version ?? 'unknown');
         return 0;
       }
       case 'sync': {

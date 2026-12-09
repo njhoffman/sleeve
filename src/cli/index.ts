@@ -118,11 +118,11 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   program.command('ctl')
-    .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; --shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, mark <none|instrumental>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player], sync (how far the player is from the lyrics\' clock)')
+    .description('Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; --shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, mark <none|instrumental>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|-ms] [player], sync (how far the player is from the lyrics\' clock), version (the running sleeved\'s; exits 3 when none runs)')
     .argument('<action>', `${CTL_ACTIONS.slice(0, -1).join(', ')} or ${CTL_ACTIONS.at(-1)}`)
     .argument('[args...]', 'for nudge and offset, milliseconds or seconds (+100, -250, 2.5s; offset reset forgets it, falling back to the shared one), a candidate for pick, for latency milliseconds (200, +50) and a player')
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
-    .option('--json', 'with candidates, sync, nudge, offset or offsets, print the answer as JSON')
+    .option('--json', 'with candidates, sync, nudge, offset, offsets or version, print the answer as JSON')
     .option('--shared', 'with nudge or offset: the offset shared by every player without its own, not the playing player\'s')
     .option('--instance <name>', 'with display: only the page of this instance (the shell\'s --instance); otherwise every page')
     .option('--preset <name>', 'with display: lyrics, minimal, full, card or strip')

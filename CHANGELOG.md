@@ -11,6 +11,8 @@ All notable changes to sleeve are recorded here. The format follows
 - sleeved shows a desktop notification as it starts, with its version: "sleeved 0.91.0 started", or "restarted" when
   one stopped within the minute before, saying the version it came from (an upgrade) or how long it was down.
   notifyd sends it when installed, else notify-send; `sleeve daemon --no-notify` leaves it out.
+- `sleeve ctl version` prints the running sleeved's version (`--json`: it and this sleeve's), to tell one not
+  restarted after an upgrade; it exits 3 when none runs.
 
 ### Changed
 

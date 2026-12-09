@@ -417,6 +417,9 @@ saves the one every player without its own uses instead. `sleeve ctl offset rese
 back to the shared one, and `sleeve ctl offsets` lists every one stored for the track (`--json` for scripts). The rofi
 applet `lyrics` (in the dotfiles' rofi config, `rofi-menu lyrics`) does all of it from a menu.
 
+`sleeve ctl version` prints the running sleeved's version (`--json` with this sleeve's beside it), so a script can tell
+one not restarted after an upgrade; it exits 3 when none runs.
+
 `sleeve ctl tap` (and Space in the window), pressed as a line or word starts in the song, moves the lyrics so the start
 shown nearest that moment lands on it, and saves the offset for the track: one press instead of many 100 ms nudges.
 It counts from when the key was pressed, not from when the command reached sleeved, and finds nothing more than 10 s

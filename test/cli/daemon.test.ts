@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { daemonCommand } from '../../src/cli/daemon.ts';
+import { main } from '../../src/cli/index.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { ctlCommand, parseLatencyArgs } from '../../src/cli/ctl.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';
@@ -194,6 +195,15 @@ describe('sleeve daemon', () => {
       expect(parseLatencyArgs(['200', 'mpd'])).to.deep.equal({ ms: 200, player: 'mpd' });
     });
 
+    it('says the running sleeved\'s version, beside its own with --json, and exits 3 when none runs', async () => {
+      await startDaemon();
+      expect(await ctlCommand('version', [], { socket }, io)).to.equal(0);
+      expect(out.at(-1)).to.equal(pkg.version);
+      expect(await ctlCommand('version', [], { socket, json: true }, io)).to.equal(0);
+      expect(JSON.parse(out.at(-1)!)).to.deep.equal({ sleeved: pkg.version, sleeve: pkg.version });
+      expect(await main(['ctl', 'version', '--socket', path.join(dir, 'none.sock')], io)).to.equal(3);
+    });
+
     it('reads how far the player is from the lyrics\' clock, as text or JSON, and says why it cannot', async () => {
       const spotify = fakePlayer('spotify', { playback: { ...deathCab, state: 'playing' } });
       spotify.probe = async () => ({ errorMs: -8, roundTripMs: 2 });
@@ -290,7 +300,7 @@ describe('sleeve daemon', () => {
     it('says when there is nothing to move, and refuses bad usage and a missing daemon', async () => {
       const failure = async (action: string, args: string[]) => (await ctlCommand(action, args, { socket }, io).catch(error => error)).message;
       expect(await failure('nudge', ['+100'])).to.equal(`sleeved is not running (nothing answers at ${socket})`);
-      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync)');
+      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync, version)');
       expect(await failure('wrong', ['x'])).to.equal('Usage: sleeve ctl wrong');
       expect(await failure('nudge', [])).to.equal('Usage: sleeve ctl nudge <ms | 2.5s>');
       expect(await failure('refresh', ['x'])).to.equal('Usage: sleeve ctl refresh');
