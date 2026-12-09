@@ -58,13 +58,15 @@ describe('fetchLyrics word times', () => {
     expect(result.best!.lyrics).to.deep.equal(lines);
   });
 
-  it('lays words from a lower-ranked online candidate over the best, and a provider failing is reported as usual', async () => {
+  it('ranks a word-timed online candidate over a better-scored one without words, and a provider failing is reported as usual', async () => {
     const best = await fetchLyrics(query, { providers: [
       words('lrclib', async () => [answer('lrclib', worded, { id: 'w', track: { artist: 'Artist', title: 'Song', durationMs: 206_000 } })]),
       provider('netease', false, async () => [answer('netease', lines, { id: 'n' })])
     ] });
-    expect(best.best).to.deep.include({ provider: 'netease', wordsFrom: { provider: 'lrclib', id: 'w' } });
-    expect(best.candidates.map(candidate => candidate.provider)).to.deep.equal(['netease', 'lrclib']);
+    expect(best.best!.score).to.be.below(best.candidates[1].score);
+    expect(best.best).to.deep.include({ provider: 'lrclib', id: 'w' });
+    expect(best.best).to.not.have.property('wordsFrom');
+    expect(best.candidates.map(candidate => candidate.provider)).to.deep.equal(['lrclib', 'netease']);
     const failed = await fetchLyrics(query, { providers: [
       provider('embedded', true, async () => [answer('embedded', lines, { exact: true })]),
       words('lrclib', async () => { throw new Error('503'); })

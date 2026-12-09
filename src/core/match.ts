@@ -142,13 +142,16 @@ export function typicalDuration(candidates: ScoredCandidate[]): number | undefin
 }
 
 // Best first among accepted candidates: synced over unsynced (the threshold already keeps out wrong songs, and
-// unsynced lyrics are no use to the display), then higher score, then word timing, then more lines
+// unsynced lyrics are no use to the display), then word timing over a higher score (since 0.89.0: every candidate
+// here passed the threshold, and word times are rare and closer to the singing; their sources' lines are timed better
+// too), then higher score, then more lines. Candidates asked only for their words (fetchLyrics' lenders) are not ranked
+// against a file's own lyrics, so those still win and borrow the words.
 export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[] {
   const words = (candidate: ScoredCandidate) => candidate.lyrics.lines.some(line => line.words?.length);
   return [...candidates].sort((a, b) =>
     Number(b.lyrics.synced) - Number(a.lyrics.synced)
-    || b.score - a.score
     || Number(words(b)) - Number(words(a))
+    || b.score - a.score
     || b.lyrics.lines.length - a.lyrics.lines.length);
 }
 
