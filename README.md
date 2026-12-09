@@ -54,6 +54,7 @@ sleeve line --split                            # KIND<TAB>SUNG<TAB>REST for a ba
 sleeved                                        # the daemon: serve what plays to displays (sleeve daemon)
 sleeve cache                                   # how many answers are stored, by provider (also --json)
 sleeve cache clear --not-found                 # forget "no lyrics" answers so those tracks are asked again
+sleeve cache fill ~/Music/Sorted               # look up the whole library now, word times included, so songs show at once
 sleeve tag ~/Music/Sorted/Some/Album           # what synced lyrics would go into these mp3s (nothing written)
 sleeve tag --write ~/Music/Sorted              # write them into the library's tags
 ```
@@ -88,7 +89,9 @@ duration, title or artist keeps a candidate under the 0.6 threshold, whatever th
 another version of the song: titles must agree on what their bracketed or dashed suffix calls it (remix or mix,
 live, acoustic, unplugged, stripped, edit, demo, instrumental, karaoke, cover, rework, bootleg, dub, VIP), so
 "Hey Now (SBMRGE Remix)" does not get the original's lyrics, while "Live Forever" and "Strobe (Original Mix)"
-count as no version at all. Of the candidates that pass, synced lyrics come first, then the higher score.
+count as no version at all. Of the candidates that pass, synced lyrics come first, then those with word times
+(since 0.89.0, whatever their score: their lines are timed closer too), then the higher score. A file's own lyrics
+still come before online ones, borrowing their word times.
 Without a duration (`sleeve lyrics` with only `-a` and `-t`), candidates are scored against the length most of
 them share, so the album version comes before live ones; another length lowers a score but never vetoes it.
 
@@ -126,6 +129,14 @@ matches them. Candidates are stored unscored,
 so scoring changes apply to stored answers too. Failures (timeouts, "server busy") are not stored, and
 local providers are never cached. `--no-cache` neither reads nor stores; `--refresh` asks again and replaces
 the stored answer; `sleeve cache clear [-p provider] [--not-found]` forgets answers.
+
+`sleeve cache fill PATHS` looks up every mp3 under the paths as playback would (the file's own lyrics first, your
+picks and marks honored, word times asked for when the lyrics have none) and stores the answers, so a song shows at
+once when it plays. It writes no file. Answers already stored are read rather than asked for again, so a run that
+stops (Ctrl-C, the network gone) picks up where it left off, and a provider at its daily limit (Musixmatch) is
+asked on a later run. Requests are paced as for `sleeve tag` (`--delay`, `--jobs`; LRCLIB one at a time, 700 ms
+apart, so a large library takes hours). It prints a line for each file that failed (all of them with `-v`) and the
+counts: `words`, `lines`, `unsynced`, `instrumental`, `none`, `offline`, `skipped`, `failed`.
 
 ## What plays
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { SleevedNotRunning } from '../daemon/client.ts';
 import { Command, CommanderError } from 'commander';
 import pkg from '../../package.json' with { type: 'json' };
-import { cacheClearCommand, cacheStatsCommand, type CacheOptions, type ClearCommandOptions } from './cache.ts';
+import { cacheClearCommand, cacheFillCommand, cacheStatsCommand, type CacheOptions, type ClearCommandOptions, type FillCommandOptions } from './cache.ts';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { DEFAULT_DELAY_MS, DEFAULT_JOBS } from '../core/tagger.ts';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
@@ -236,6 +236,20 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--expired', 'only the answers past their time (half a year with lyrics, a week without), as sleeved does when it starts')
     .action((options: ClearCommandOptions) => {
       setExit(cacheClearCommand(options, io));
+    });
+
+  cache.command('fill')
+    .description('Look up mp3 files as playback would, word times included, and store the answers, so each song shows at once; files are not written')
+    .argument('<paths...>', 'mp3 files, or directories to go through')
+    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time)', '300')
+    .option('-j, --jobs <count>', 'files looked up at once', '2')
+    .option('--limit <count>', 'stop after this many files')
+    .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics')
+    .option('--timeout <seconds>', 'per-provider timeout in seconds', '10')
+    .option('--no-prefs', 'ignore your picks, marks and offsets')
+    .option('-v, --verbose', 'a line for every file, not only those that failed')
+    .action(async (paths: string[], options: FillCommandOptions) => {
+      setExit(await cacheFillCommand(paths, options, io));
     });
 
   program.command('completion')

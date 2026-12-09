@@ -1,0 +1,109 @@
+import { expect } from 'chai';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { cacheFillCommand } from '../../src/cli/cache.ts';
+import type { Io } from '../../src/cli/lyrics.ts';
+import { LyricsCache } from '../../src/core/cache.ts';
+import { queryForFile } from '../../src/core/fetchLyrics.ts';
+import { fillFiles, type FillReport } from '../../src/core/fill.ts';
+import { TrackPrefs } from '../../src/core/prefs.ts';
+import type { Provider } from '../../src/core/providers/provider.ts';
+import type { Candidate, Lyrics, TrackQuery } from '../../src/core/types.ts';
+import { writeTaggedMp3 } from '../helpers/id3.ts';
+
+const lines: Lyrics = { synced: true, instrumental: false, lines: [{ time: 500, text: 'la la' }, { time: 1500, text: 'da da' }] };
+const worded: Lyrics = {
+  synced: true, instrumental: false, lines: [
+    { time: 500, text: 'la la', words: [{ time: 500, text: 'la ' }, { time: 800, text: 'la' }] },
+    { time: 1500, text: 'da da', words: [{ time: 1500, text: 'da ' }, { time: 1800, text: 'da' }] }
+  ]
+};
+
+// An online provider answering by title, counting what it is asked
+function online(name: string, answers: Record<string, Lyrics>, asked: string[], words = true): Provider {
+  return {
+    name, local: false, words,
+    async search(query: TrackQuery): Promise<Candidate[]> {
+      asked.push(`${name}:${query.title}`);
+      const lyrics = answers[query.title];
+      return lyrics ? [{ provider: name, id: query.title, track: { artist: query.artist, title: query.title }, lyrics }] : [];
+    }
+  };
+}
+
+describe('sleeve cache fill', () => {
+  let dir: string;
+  beforeEach(async () => { dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-fill-')); });
+  afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
+
+  it('looks each file up as playback would, word times included, stores the answers, and asks nothing twice', async () => {
+    const files = [];
+    for (const title of ['Worded', 'Lines', 'Nothing']) files.push(await writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'Artist', title }));
+    await writeFile(path.join(dir, 'untagged.mp3'), Buffer.alloc(0));
+    files.push(path.join(dir, 'untagged.mp3'));
+    const asked: string[] = [];
+    const providers = [
+      online('lrclib', { Lines: lines }, asked),
+      online('netease', { Worded: worded }, asked)
+    ];
+    const cache = new LyricsCache(':memory:');
+    const reports: FillReport[] = [];
+    const counts = await fillFiles(files, { providers, cache, delayMs: 0, jobs: 2, onFile: report => reports.push(report) });
+    // In the files' order, whichever finished first
+    expect(reports.map(report => [path.basename(report.file), report.status])).to.deep.equal([
+      ['Worded.mp3', 'words'], ['Lines.mp3', 'lines'], ['Nothing.mp3', 'none'], ['untagged.mp3', 'skipped']
+    ]);
+    expect(reports[0].detail).to.equal('netease Worded');
+    expect(counts).to.include({ words: 1, lines: 1, none: 1, skipped: 1, failed: 0 });
+    expect(asked).to.have.length(6);
+    // Again: every answer is read from sleeve.db
+    asked.length = 0;
+    await fillFiles(files, { providers, cache, delayMs: 0 });
+    expect(asked).to.deep.equal([]);
+    cache.close();
+  });
+
+  it('honors marks, names a lender of words, and stops after --limit files', async () => {
+    const files = [];
+    for (const title of ['Marked', 'Lent', 'Later']) files.push(await writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'Artist', title }));
+    const prefs = new TrackPrefs(':memory:');
+    prefs.setMark(await queryForFile(files[0]), 'instrumental');
+    const asked: string[] = [];
+    // A pick without words borrows them from a provider that has them
+    const picked: Candidate = { provider: 'lrclib', id: 'p', track: { artist: 'Artist', title: 'Lent' }, lyrics: lines };
+    prefs.setPick(await queryForFile(files[1]), picked);
+    const providers = [online('lrclib', {}, asked), online('netease', { Lent: worded }, asked)];
+    const reports: FillReport[] = [];
+    await fillFiles(files, { providers, prefs, cache: new LyricsCache(':memory:'), delayMs: 0, jobs: 1, limit: 2, onFile: report => reports.push(report) });
+    expect(reports.map(report => [path.basename(report.file), report.status, report.detail])).to.deep.equal([
+      ['Marked.mp3', 'instrumental', 'marked by you'],
+      ['Lent.mp3', 'words', 'lrclib p; words from netease']
+    ]);
+    expect(asked.some(call => call.endsWith(':Later'))).to.equal(false);
+    prefs.close();
+  });
+
+  it('stops when the network looks down, says so, and exits 1', async () => {
+    for (const name of ['a', 'b', 'c', 'd', 'e']) await writeTaggedMp3(path.join(dir, `${name}.mp3`), { artist: 'Artist', title: name });
+    const out: string[] = [];
+    const err: string[] = [];
+    const io: Io = { out: text => out.push(text), err: text => err.push(text) };
+    const fetch = (async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'EAI_AGAIN' } }); }) as unknown as typeof globalThis.fetch;
+    const cache = new LyricsCache(':memory:');
+    const status = await cacheFillCommand([dir], { prefs: false, delay: '0', jobs: '1', providers: 'lrclib' }, io, { fetch, cache });
+    expect(status).to.equal(1);
+    expect(out.filter(line => line.startsWith('offline'))).to.have.length(3);
+    expect(err[0]).to.equal('Looking up 5 files; answers stored before are read, not asked for again');
+    expect(err.join('\n')).to.match(/Stopped: 3 offline in /);
+    expect(err.join('\n')).to.include('The network looks down');
+    // Nothing stored for a provider that could not be asked
+    expect(cache.stats().answers).to.equal(0);
+  });
+
+  it('refuses bad numbers', async () => {
+    const io: Io = { out: () => {}, err: () => {} };
+    const error = await cacheFillCommand([dir], { jobs: '0' }, io, { cache: new LyricsCache(':memory:') }).catch(caught => caught);
+    expect(error.message).to.equal('Invalid --jobs: 0 (a whole number from 1)');
+  });
+});

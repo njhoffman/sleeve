@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.89.0] - 2026-12-08
+
+### Added
+
+- `sleeve cache fill PATHS`: looks up every mp3 under the paths as playback would, word times included, and stores
+  the answers, so each song shows at once when it plays. Files are not written; a run that stops picks up where it
+  left off.
+
+### Changed
+
+- Lyrics with word times come before better-scored lyrics without them, among those that pass the match: their
+  sources time lines closer too. A file's own lyrics still come first and borrow the words; a pick, and lyrics you
+  tuned an offset on, still win. `sleeve tag` writes the lines of word-timed lyrics when it finds them.
+
 ## [0.88.0] - 2026-12-08
 
 ### Added

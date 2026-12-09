@@ -66,7 +66,7 @@ describe('the manpage and the completions', () => {
     it('completes commands, subcommands, actions and options', () => {
       expect(complete('sleeve', 'c')).to.deep.equal(['ctl', 'cache', 'completion']);
       expect(complete('sleeve', 'ctl', '')).to.deep.equal([...CTL_ACTIONS]);
-      expect(complete('sleeve', 'cache', '')).to.deep.equal(['clear']);
+      expect(complete('sleeve', 'cache', '')).to.deep.equal(['clear', 'fill']);
       expect(complete('sleeve', 'cache', 'clear', '--n')).to.deep.equal(['--not-found']);
       expect(complete('sleeve', 'completion', '')).to.deep.equal(['zsh', 'bash']);
     });

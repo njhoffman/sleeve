@@ -1,8 +1,14 @@
+import path from 'node:path';
 import { LyricsCache } from '../core/cache.ts';
+import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
+import { DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
+import { listMp3s } from '../core/tagger.ts';
 import { configuredLimits } from '../core/providers/musixmatch.ts';
 import { ProviderQuota, utcDay, type QuotaBlock } from '../core/quota.ts';
-import { done, outStyle, type Io } from './lyrics.ts';
-import { gradientBar, paint, percent, table, type Cell } from './style.ts';
+import { done, errStyle, outStyle, parseDuration, pickProviders, warn, type Io } from './lyrics.ts';
+import { openStores } from './stores.ts';
+import { elapsed, gradientBar, LiveLine, paint, percent, shortenPath, stylePath, table, truncate, visibleWidth, type Cell, type Paint, type Painter, type StreamStyle } from './style.ts';
+import { forBatch, whole } from './tag.ts';
 
 // `sleeve cache` (what is stored) and `sleeve cache clear` (forget answers so providers are asked again)
 
@@ -96,4 +102,107 @@ export function cacheClearCommand(options: ClearCommandOptions, io: Io, open: ()
   const what = [options.expired ? 'expired' : '', options.notFound ? '"none" answers' : 'answers', options.provider ? `from ${options.provider.toLowerCase()}` : ''].filter(Boolean).join(' ');
   done(io, `Removed ${removed} ${what}`);
   return 0;
+}
+
+export interface FillCommandOptions {
+  delay?: string;
+  jobs?: string;
+  limit?: string;
+  providers?: string;
+  timeout?: string;
+  verbose?: boolean;
+  // commander's --no-prefs sets this false
+  prefs?: boolean;
+}
+
+// Lines for these only with --verbose: what a run over the library mostly finds
+const QUIET_FILL: FillStatus[] = ['words', 'lines', 'unsynced', 'instrumental', 'none'];
+const FILL_STATUS_WIDTH = 12;
+
+const fillColor = (status: FillStatus, paints: Paint): Painter => ({
+  words: paints.green, lines: (text: string) => text, unsynced: paints.dim, instrumental: paints.cyan, none: paints.dim,
+  offline: paints.red, skipped: paints.dim, failed: paints.red
+} as Record<FillStatus, Painter>)[status];
+
+function fillLine(report: FillReport, shown: string, style: StreamStyle): string {
+  const paints = paint(style);
+  const status = fillColor(report.status, paints)(report.status.padEnd(FILL_STATUS_WIDTH));
+  const width = style.columns ? Math.max(30, Math.floor((style.columns - FILL_STATUS_WIDTH - 1) * 0.55)) : null;
+  const file = stylePath(width ? shortenPath(shown, width) : shown, paints);
+  const detail = report.detail?.replaceAll('; ', ' · ');
+  return detail ? `${status} ${file}  ${paints.dim(detail)}` : `${status} ${file}`;
+}
+
+function fillProgress(finished: number, total: number, counts: Record<FillStatus, number>, tookMs: number, style: StreamStyle): string {
+  const fraction = total ? finished / total : 0;
+  const shown = (['words', 'lines', 'failed', 'offline'] as FillStatus[]).filter(status => counts[status] || status === 'words' || status === 'lines');
+  const tail = [`${percent(fraction).padStart(4)}`, `${finished}/${total}`, ...shown.map(status => `${counts[status]} ${status}`), elapsed(tookMs)].join(' · ');
+  const columns = style.columns ?? 80;
+  const room = columns - visibleWidth(tail) - 2;
+  if (room < 10) return truncate(tail, columns - 1);
+  return `${gradientBar(fraction, Math.min(32, room), style.depth)} ${tail}`;
+}
+
+// `sleeve cache fill <paths...>`: each mp3 looked up as playback would, its answers stored (src/core/fill.ts). One
+// line per file that failed (every file with --verbose), then the counts. Resolves to 1 when a file failed, else 0.
+export async function cacheFillCommand(paths: string[], options: FillCommandOptions, io: Io, given: FetchOptions & { signal?: AbortSignal; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> } = {}): Promise<number> {
+  const delayMs = whole(options.delay, '--delay', DEFAULT_FILL_DELAY_MS);
+  const jobs = whole(options.jobs, '--jobs', DEFAULT_FILL_JOBS, 1);
+  const limit = options.limit === undefined ? undefined : whole(options.limit, '--limit', 0);
+  const timeoutMs = options.timeout ? parseDuration(options.timeout) : DEFAULT_TIMEOUT_MS;
+  const providers = forBatch(pickProviders(options.providers)!);
+  const files = await listMp3s(paths);
+  const base = paths.length === 1 ? path.resolve(paths[0]) : process.cwd();
+  const shown = (file: string) => {
+    const relative = path.relative(base, path.resolve(file));
+    return relative && !relative.startsWith('..') ? relative : file;
+  };
+  const stores = openStores({ cache: true, prefs: options.prefs !== false }, given);
+  const started = Date.now();
+  const line = io.live && errStyle(io).tty ? new LiveLine(io.live) : null;
+  // Ctrl-C lets the lookups under way finish, so what they found is stored
+  const abort = new AbortController();
+  const signal = given.signal ? AbortSignal.any([abort.signal, given.signal]) : abort.signal;
+  const interrupted = () => {
+    line?.clear();
+    io.err('Stopping once the files under way are done (Ctrl-C again to quit now)');
+    abort.abort();
+    process.once('SIGINT', () => process.exit(130));
+  };
+  process.once('SIGINT', interrupted);
+  const { cache: _cache, prefs: _prefs, signal: _signal, ...rest } = given;
+  const total = Math.min(files.length, limit ?? files.length);
+  let counts: Record<FillStatus, number>;
+  let networkGone = false;
+  try {
+    const seen = Object.fromEntries(FILL_STATUSES.map(status => [status, 0])) as Record<FillStatus, number>;
+    let finished = 0;
+    const style = outStyle(io);
+    io.err(`Looking up ${total} file${total === 1 ? '' : 's'}; answers stored before are read, not asked for again`);
+    counts = await fillFiles(files, {
+      ...rest, providers, timeoutMs, delayMs, jobs, signal,
+      ...(limit !== undefined ? { limit } : {}),
+      cache: stores.cache!,
+      ...(stores.prefs ? { prefs: stores.prefs } : {}),
+      onNetworkDown: () => { networkGone = true; },
+      onFile: (report: FillReport) => {
+        finished++;
+        seen[report.status]++;
+        if (options.verbose || !QUIET_FILL.includes(report.status)) {
+          line?.clear();
+          io.out(style.rich ? fillLine(report, shown(report.file), style) : `${report.status.padEnd(FILL_STATUS_WIDTH)} ${shown(report.file)}${report.detail ? `  (${report.detail})` : ''}`);
+        }
+        line?.update(() => fillProgress(finished, total, seen, Date.now() - started, errStyle(io)));
+      }
+    });
+  } finally {
+    line?.clear();
+    process.off('SIGINT', interrupted);
+    stores.close();
+  }
+  const parts = FILL_STATUSES.filter(status => counts[status]).map(status => `${counts[status]} ${status}`);
+  const stopped = signal.aborted || networkGone;
+  io.err(`${stopped ? 'Stopped: ' : ''}${parts.join(', ') || 'no mp3 files'}${parts.length ? ` in ${elapsed(Date.now() - started)}` : ''}`);
+  if (networkGone) warn(io, 'The network looks down, so the run stopped. Run it again once the network is back: what was stored is read, not asked for again');
+  return counts.failed || counts.offline ? 1 : 0;
 }

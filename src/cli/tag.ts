@@ -80,7 +80,7 @@ export function summaryLines(counts: Record<TagStatus, number>, tookMs: number, 
   return [...table(rows, { right: [1, 3] }), paints.dim(`${total} files in ${elapsed(tookMs)}`)];
 }
 
-function whole(text: string | undefined, name: string, fallback: number, least = 0): number {
+export function whole(text: string | undefined, name: string, fallback: number, least = 0): number {
   if (text === undefined) return fallback;
   const value = Number(text);
   if (!Number.isInteger(value) || value < least) throw new Error(`Invalid ${name}: ${text} (a whole number${least ? ` from ${least}` : ''})`);

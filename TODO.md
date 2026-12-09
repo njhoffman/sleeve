@@ -83,7 +83,7 @@ build items that depend on it, listed in the later projects.
       providers again after 20 s, 1, 3 and 10 min (`takeLater` in `src/now/session.ts` decides whether the
       answer replaces what is shown). Batch tagging (0.14.0) defers such files in `tag_retries` (path,
       attempts, next attempt) and spaces online lookups with `--delay`, so a run skips and comes back.
-- [~] **A source of word timings.** (p2) [feature] (added 2026-11-02) Word-by-word highlight (0.12.0) needs `words`, and almost no
+- [ ] **A source of word timings.** (p2) [feature] (added 2026-11-02) Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`
       sidecar gives them; the rest falls back to `?words=estimate`. Candidates, best first:
@@ -114,6 +114,8 @@ build items that depend on it, listed in the later projects.
       provider builds its lyrics from yrc when it has words; schema 15 forgets its found answers. Words now come for
       ~51% of tracks from LRCLIB or Musixmatch where both were asked; NetEase's share adds to that. The 20-song alignment
       trial is running on charon (`trial-20.log` in the kit) for the rest.
+      Done in 0.89.0: word-timed lyrics rank above a higher score, and `sleeve cache fill` stores the library's answers
+      ahead of playback (run on charon's 8349 files, 2026-12-08).
 - [x] **Word timing from LRCLIB's lyricsfile.** (p3) [feature] (done 2026-12-04 21:46) LRCLIB records now carry `hasWordSync` and a
       `lyricsfile` (YAML: lines with `start_ms`/`end_ms`, words when word-synced). Parse it when
       `hasWordSync` is true for karaoke timing; needs a YAML parser and a recorded word-synced fixture.
