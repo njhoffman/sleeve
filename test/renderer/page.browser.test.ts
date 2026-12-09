@@ -634,6 +634,30 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('keeps the panel\'s cover through a style change, and asks for it again only when it comes back into the panel', async () => {
+    const { page, problems } = await open('?instance=thumb&now=card&now-position=center');
+    await page.waitForSelector('#now-art:not([hidden])');
+    // Counts each time the cover is hidden or its source set again: a blink and a reload
+    type Watched = { blinks: number; MutationObserver: new (callback: () => void) => { observe(target: unknown, options: unknown): void }; document: { getElementById(id: string): { hidden: boolean; getBoundingClientRect(): { width: number } } } };
+    await page.evaluate(() => {
+      const root = globalThis as unknown as Watched;
+      root.blinks = 0;
+      const art = root.document.getElementById('now-art');
+      new root.MutationObserver(() => { if (art.hidden) root.blinks++; }).observe(art, { attributes: true, attributeFilter: ['hidden', 'src'] });
+    });
+    await display({ instance: 'thumb', style: { '--now-scale': '1.5' } });
+    await page.waitForFunction(() => (globalThis as unknown as Watched).document.getElementById('now-art').getBoundingClientRect().width > 300);
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (globalThis as unknown as Watched).blinks)).to.equal(0);
+    // Out of the panel (lyrics alone) and back: shown again
+    await display({ instance: 'thumb', preset: 'lyrics' });
+    await page.waitForSelector('#now-art', { state: 'hidden' });
+    await display({ instance: 'thumb', preset: 'card' });
+    await page.waitForSelector('#now-art:not([hidden])');
+    await display({ instance: 'thumb', reset: true });
+    expect(problems).to.deep.equal([]);
+  });
+
   // The current line's words as the page draws them: each --fill, whether it lifts (.singing), and what lies under it
   type WordRoot = { document: { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string }; classList: { contains(name: string): boolean } }> }; getComputedStyle(element: unknown, pseudo?: string): { content: string; display: string; transform: string } };
   const currentWords = (page: Page) => page.evaluate(() => {

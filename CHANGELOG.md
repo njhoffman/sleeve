@@ -42,6 +42,8 @@ All notable changes to sleeve are recorded here. The format follows
 - A lyrics page in a background browser tab no longer reconnects to sleeved every minute while nothing changes: the
   page gives a connection up only when a ping it sent goes unanswered, not after a quiet spell, which a throttled
   tab's once-a-minute timers always saw.
+- The now panel's cover no longer blinks and loads again on every look change (a `--style` change, backdrop
+  switching presets): it is asked for again only when it comes back into the panel.
 
 ## [0.90.0] - 2026-12-08
 

@@ -609,6 +609,9 @@ function readDisplay(): void {
   // Word spans come and go with none: the lines are built again
   const rewords = display !== null && ((display.words === 'none') !== (next.words === 'none')
     || ['wave', 'bounce', 'pulse', 'trail'].some(effect => display!.wordEffects.includes(effect as WordEffect) !== next.wordEffects.includes(effect as WordEffect)));
+  // The panel's cover is asked for again only when it comes back into the panel (it is not kept up while hidden); a
+  // change of style or of anything else leaves the one shown, its retries included
+  const recover = display === null || nowShowsCover(display.preset) !== nowShowsCover(next.preset);
   display = next;
   if (rewords) rebuild(shownLyrics ?? null, shownMessage);
   document.documentElement.classList.toggle('page-hidden', !next.visible);
@@ -635,7 +638,7 @@ function readDisplay(): void {
   dataset.wordEffects = next.wordEffects.join(' ');
   wordFills = [];
   statusText = '';
-  thumbnailKey = undefined;
+  if (recover) thumbnailKey = undefined;
   placeAreas();
 }
 
