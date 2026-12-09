@@ -21,6 +21,10 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- NetEase's word-timed lyrics mark their breaks with a blank line, as Musixmatch's do, so the last line before an
+  instrumental break no longer stays lit through it. The NetEase lyrics stored since 0.88.0 lack them and are dropped
+  from sleeve.db (schema 16), to be asked for again; run `sleeve cache fill` again to have them all at once. A yrc line
+  without word times keeps its text.
 - `sleeve cache fill` and `sleeve tag` no longer time out a lookup while its Musixmatch or LRCLIB calls wait behind
   another file's (those services are asked one call at a time): a provider's timeout runs only while its own calls are
   out, which should end most of the Musixmatch timeouts of a fill with `--jobs 2`.

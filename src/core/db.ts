@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks.
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -230,6 +230,11 @@ const MIGRATIONS: Record<number, string> = {
   // off, so they are asked for again as each track comes up. Its misses stay (yrc comes only with lyrics), and so do
   // picks, offsets and reports.
   15: `
+    DELETE FROM answers WHERE provider = 'netease' AND found = 1;
+  `,
+  // 0.90.0 marks the breaks in NetEase's word-timed lyrics (yrc has no blank lines): those found since 0.88.0 have
+  // none, so the last line before a break stays lit through it. Asked for again as 15 did.
+  16: `
     DELETE FROM answers WHERE provider = 'netease' AND found = 1;
   `
 };

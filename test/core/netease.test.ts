@@ -127,8 +127,12 @@ describe('NetEase provider', () => {
         time: 57970, end: 64060, text: 'w10 w11 w12 w13',
         words: [{ time: 57970, text: 'w10 ' }, { time: 58480, text: 'w11 ' }, { time: 58600, text: 'w12 ' }, { time: 59500, text: 'w13' }]
       });
-      expect(lines.every(line => line.words?.length)).to.equal(true);
-      expect(lines).to.have.length(worded.yrc.lyric.split('\n').filter(row => row.startsWith('[') && !/作词|作曲/.test(row)).length);
+      const sung = lines.filter(line => line.text);
+      expect(sung.every(line => line.words?.length)).to.equal(true);
+      expect(sung).to.have.length(worded.yrc.lyric.split('\n').filter(row => row.startsWith('[') && !/作词|作曲/.test(row)).length);
+      // A break after the last line, and none where the credits were
+      expect(lines.at(-1)).to.deep.include({ text: '' });
+      expect(lines[0].text).to.not.equal('');
       expect(netease.words).to.equal(true);
     });
 
@@ -161,9 +165,23 @@ describe('NetEase provider', () => {
           { time: 5000, text: 'Out of order' },
           // Its duration ends before the last word starts: no end
           { time: 7000, text: 'Ends early', words: [{ time: 7000, text: 'Ends ' }, { time: 7300, text: 'early' }] },
-          { time: 9000, end: 11000, text: 'Second (ooh)', words: [{ time: 9000, text: 'Second ' }, { time: 9500, text: '(ooh)' }] }
+          { time: 9000, end: 11000, text: 'Second (ooh)', words: [{ time: 9000, text: 'Second ' }, { time: 9500, text: '(ooh)' }] },
+          // yrc has no blank lines: one where the last line ends
+          { time: 11000, text: '' }
         ]
       });
+      // A blank line in each gap of BREAK_MS or more after a line ends, as richsync's; a line without word tags keeps its text
+      expect(yrcLyrics([
+        '[1000,1000](1000,400,0)Before (1400,300,0)break',
+        '[2000,1000]Untagged words',
+        '[30000,1000](30000,400,0)After (30400,300,0)it'
+      ].join('\n'))!.lines).to.deep.equal([
+        { time: 1000, end: 2000, text: 'Before break', words: [{ time: 1000, text: 'Before ' }, { time: 1400, text: 'break' }] },
+        { time: 2000, text: 'Untagged words' },
+        { time: 3000, text: '' },
+        { time: 30000, end: 31000, text: 'After it', words: [{ time: 30000, text: 'After ' }, { time: 30400, text: 'it' }] },
+        { time: 31000, text: '' }
+      ]);
       expect(yrcLyrics('[5000,1000](5600,300,0)Out (5100,300,0)of order')).to.equal(null);
       expect(yrcLyrics('')).to.equal(null);
     });

@@ -3,6 +3,7 @@ import { likeliestTracks } from '../match.ts';
 import type { Candidate, LyricLine, LyricWord, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
 import { wordsFit } from '../words.ts';
 import { ProviderHttpError, type Provider, type ProviderContext } from './provider.ts';
+import { BREAK_MS } from './musixmatch.ts';
 
 // NetEase Cloud Music (music.163.com): synced LRC with no account. Its search ranks loosely (live versions,
 // covers and other songs of the artist come first), so the search results, which carry each song's length,
@@ -81,13 +82,14 @@ export function bestSongs(query: TrackQuery, songs: NeteaseSong[], count = LYRIC
 
 // NetEase's yrc, one sung line per text line: `[start,duration]`, then each word as `(start,duration,0)text`, in ms from
 // the start of the song, a word's text keeping the space after it. Lines in other forms (credits as JSON, on some of
-// its endpoints) are skipped. A line whose words do not make it up (wordsFit) keeps its time and text without words.
-// The line ends at start + duration. Null when no line has words.
+// its endpoints) are skipped. A line whose words do not make it up (wordsFit), or that has none, keeps its time and
+// text without words. The line ends at start + duration, and a blank line marks each gap of BREAK_MS or more after
+// one, as with Musixmatch's richsync: yrc has no blank lines of its own. Null when no line has words.
 const YRC_LINE = /^\[(\d+),(\d+)\](.*)$/;
 const YRC_WORD = /\((\d+),\d+,-?\d+\)/;
 
 export function yrcLyrics(text: string): Lyrics | null {
-  const lines: LyricLine[] = [];
+  const sung: Array<{ line: LyricLine; end: number }> = [];
   for (const row of text.split(/\r?\n/)) {
     const match = YRC_LINE.exec(row.trim());
     if (!match) continue;
@@ -97,14 +99,23 @@ export function yrcLyrics(text: string): Lyrics | null {
     const parts = match[3].split(YRC_WORD);
     const words: LyricWord[] = [];
     for (let at = 1; at < parts.length; at += 2) words.push({ time: Number(parts[at]), text: parts[at + 1] ?? '' });
-    const own = words.map(word => word.text).join('').replace(/\s+/g, ' ').trim();
+    const own = (words.length ? words.map(word => word.text).join('') : parts[0]).replace(/\s+/g, ' ').trim();
     if (!own) continue;
-    lines.push(wordsFit({ time, text: own }, words)
-      ? { time, text: own, words, ...(end >= words[words.length - 1].time ? { end } : {}) }
-      : { time, text: own });
+    sung.push({
+      end,
+      line: words.length && wordsFit({ time, text: own }, words)
+        ? { time, text: own, words, ...(end >= words[words.length - 1].time ? { end } : {}) }
+        : { time, text: own }
+    });
   }
-  if (!lines.some(line => line.words)) return null;
-  lines.sort((a, b) => a.time! - b.time!);
+  if (!sung.some(({ line }) => line.words)) return null;
+  sung.sort((a, b) => a.line.time! - b.line.time!);
+  const lines: LyricLine[] = [];
+  sung.forEach(({ line, end }, at) => {
+    lines.push(line);
+    const next = sung[at + 1];
+    if (!next || next.line.time! - end >= BREAK_MS) lines.push({ time: end, text: '' });
+  });
   return { synced: true, instrumental: false, lines };
 }
 
@@ -114,8 +125,10 @@ async function lyricsFor(song: NeteaseSong, context: ProviderContext): Promise<C
   const worded = body.yrc?.lyric ? yrcLyrics(body.yrc.lyric) : null;
   const text = body.lrc?.lyric?.trim();
   if (!worded && !text) return null;
-  const lyrics = stripCredits(worded ?? parseLrc(text!));
-  if (!lyrics.lines.length) return null;
+  const stripped = stripCredits(worded ?? parseLrc(text!));
+  // A break left behind by credit lines taken out: none at the start, none twice in a row
+  const lyrics = { ...stripped, lines: stripped.lines.filter((line, at, all) => line.text || (at > 0 && all[at - 1].text)) };
+  if (!lyrics.lines.some(line => line.text)) return null;
   if (isPureMusic(lyrics)) return { provider: 'netease', id: String(song.id), track: trackOf(song), lyrics: { synced: false, instrumental: true, lines: [] } };
   return { provider: 'netease', id: String(song.id), track: trackOf(song), lyrics };
 }

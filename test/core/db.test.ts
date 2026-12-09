@@ -77,8 +77,8 @@ describe('SleeveDatabase', () => {
     after.close();
   });
 
-  it('drops the lyrics NetEase found before its word times (schema 15), keeping its misses, the rest and picks', () => {
-    const file = path.join(dir, 'sleeve.db');
+  for (const [from, why] of [[14, 'its word times (schema 15)'], [15, 'the breaks in them (schema 16)']] as const) it(`drops the lyrics NetEase found before ${why}, keeping its misses, the rest and picks`, () => {
+    const file = path.join(dir, `sleeve-${from}.db`);
     const lines = { synced: true, instrumental: false, lines: [{ time: 1, text: 'a' }] };
     const track = { artist: 'Radiohead', title: 'Airbag' };
     const picked = { provider: 'netease', id: '3', track, lyrics: lines };
@@ -88,7 +88,7 @@ describe('SleeveDatabase', () => {
     cache.put('netease', { ...query, title: 'Other' }, []);
     cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
     new TrackPrefs(before).setPick(query, picked);
-    before.db.exec('PRAGMA user_version = 14');
+    before.db.exec(`PRAGMA user_version = ${from}`);
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);
