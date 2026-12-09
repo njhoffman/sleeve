@@ -449,8 +449,9 @@ one.
 `just install-service` writes a systemd user unit for this checkout, which finds `node` on the systemd user
 manager's PATH at each start, so a new Node needs nothing (run it again after moving the checkout); `systemctl --user enable --now sleeved` starts it, `just logs` follows its log.
 Each start shows a desktop notification with the version, "sleeved 0.92.0 started", or "restarted" when one stopped
-within the minute before (saying the version it came from after an upgrade); notifyd sends it when installed, else
-notify-send. `--no-notify` leaves it out.
+within the minute before (saying the version it came from after an upgrade), or "restarted after a crash" when the
+last one never stopped; each sleeved (by socket and port) keeps its own record, so a second one on another port does not
+count. notifyd sends it when installed and working, else notify-send. `--no-notify` leaves it out.
 The WebSocket refuses pages from other sites (`403`), since they could otherwise nudge and pick for you;
 `--allow-origin` lets one in. sleeved's own page is always let in, also from another machine on the LAN
 (`--host 0.0.0.0`, the page opened at `http://ADDRESS:6620/`, ADDRESS being an IP address: sleeved answers no host name,

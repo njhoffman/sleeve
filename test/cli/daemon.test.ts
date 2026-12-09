@@ -18,7 +18,7 @@ import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { fakePlayer } from '../helpers/players.ts';
 import { wsClient } from '../helpers/ws.ts';
 import pkg from '../../package.json' with { type: 'json' };
-import { notifyArgs, RESTART_WINDOW_MS, startNotice, type Notice } from '../../src/daemon/notice.ts';
+import { lastStopFile, notifyArgs, RESTART_WINDOW_MS, startNotice, type Notice } from '../../src/daemon/notice.ts';
 
 // Paused, so the position stays where it is whatever the clock
 const deathCab: Playback = {
@@ -96,6 +96,13 @@ describe('sleeve daemon', () => {
     await running;
     expect(startNotice('0.90.0', { version: '0.89.2', at: 0 }, 10_000, 'x')).to.deep.equal({ summary: 'sleeved 0.90.0 restarted', body: 'from 0.89.2, on x' });
     expect(startNotice('0.90.0', { version: '0.89.2', at: 0 }, RESTART_WINDOW_MS + 1, 'x').summary).to.equal('sleeved 0.90.0 started');
+    // The last start never stopped: it crashed
+    expect(startNotice('0.90.0', { version: '0.90.0', at: 0, running: true }, 10_000, 'x')).to.deep.equal({ summary: 'sleeved 0.90.0 restarted', body: 'after a crash, on x' });
+    expect(startNotice('0.90.0', { version: '0.89.2', at: 0, running: true }, 10_000, 'x').body).to.equal('after a crash of 0.89.2, on x');
+    // One file per sleeved: a dev one on another port keeps its own
+    expect(lastStopFile('/run/s', '/run/s/sleeved.sock', 6620)).to.equal('/run/s/sleeved-sleeved.sock-6620.state');
+    expect(lastStopFile('/run/s', '/run/s/sleeved.sock', 6621)).to.not.equal(lastStopFile('/run/s', '/run/s/sleeved.sock', 6620));
+    expect(lastStopFile('/run/s', null, null)).to.equal('/run/s/sleeved-none.state');
     expect(notifyArgs({ summary: 's', body: 'b' })).to.include('--app-name=sleeve');
   });
 

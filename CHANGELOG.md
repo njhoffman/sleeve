@@ -27,6 +27,8 @@ All notable changes to sleeve are recorded here. The format follows
   start: they were dropped from the line.
 - A wildcard player name (`firefox*`) whose newest match never answers is followed through an older match that does,
   rather than retrying the broken one.
+- sleeved's start notification says "restarted after a crash" when the last one never stopped, and a second sleeved
+  (a dev one on another port) no longer makes the main one's next start a restart.
 
 ## [0.92.1] - 2026-12-08
 

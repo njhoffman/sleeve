@@ -74,7 +74,7 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
   });
   const now = deps.now ?? Date.now;
   // Beside the socket, in the runtime directory
-  const stopped = lastStopFile(path.dirname(socketPath ?? defaultSocketPath(deps.env)));
+  const stopped = lastStopFile(path.dirname(socketPath ?? defaultSocketPath(deps.env)), socketPath, port);
   let listening = false;
   try {
     await daemon.listen();
@@ -84,6 +84,8 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
       const where = [port !== null ? `${options.host ?? DEFAULT_HOST}:${daemon.port ?? port}` : null, socketPath].filter(Boolean).join(' and ');
       (deps.notify ?? desktopNotify(deps.env))(startNotice(pkg.version, readLastStop(stopped), now(), where));
     }
+    // Replaced as it stops: found at the next start, this one crashed
+    writeLastStop(stopped, { version: pkg.version, at: now(), running: true });
     await stop;
     io.err('stopping');
     return 0;
