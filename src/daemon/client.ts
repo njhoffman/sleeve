@@ -17,6 +17,15 @@ export class SleevedNotRunning extends Error {
   }
 }
 
+// Something listens at the socket but sends no greeting in time (a sleeved busy or stuck, a tunnel too slow): not the
+// same as not running, so a command exits 1 for it, not 3
+export class SleevedNotAnswering extends Error {
+  constructor(socketPath: string, seconds: number) {
+    super(`sleeved does not answer at ${socketPath} (no greeting in ${seconds} s)`);
+    this.name = 'SleevedNotAnswering';
+  }
+}
+
 export class DaemonClient {
   readonly mirror: SessionMirror;
   readonly socketPath: string;
@@ -70,8 +79,11 @@ export class DaemonClient {
     });
   }
 
-  // Connects to the daemon; null when none answers at socketPath
-  static async connect(socketPath: string = defaultSocketPath(), { timeoutMs = 1000, clocks = {} }: { timeoutMs?: number; clocks?: MirrorClocks } = {}): Promise<DaemonClient | null> {
+  // Connects to the daemon; null when nothing listens at socketPath (or takes the connection within timeoutMs). Once
+  // connected the greeting, which carries every candidate's lyrics, has greetingMs to arrive: a sleeved blocked on the
+  // database by a fill, or reached through a slow tunnel, is late rather than gone. Throws SleevedNotAnswering when it is
+  // later still, or closes the connection unanswered.
+  static async connect(socketPath: string = defaultSocketPath(), { timeoutMs = 1000, greetingMs = 10_000, clocks = {} }: { timeoutMs?: number; greetingMs?: number; clocks?: MirrorClocks } = {}): Promise<DaemonClient | null> {
     const socket = await new Promise<Socket | null>(resolve => {
       const socket = connect(socketPath);
       const timer = setTimeout(() => { socket.destroy(); resolve(null); }, timeoutMs);
@@ -80,12 +92,12 @@ export class DaemonClient {
     });
     if (!socket) return null;
     const client = new DaemonClient(socket, socketPath, clocks);
-    const timer = setTimeout(() => socket.destroy(), timeoutMs);
+    const timer = setTimeout(() => socket.destroy(), greetingMs);
     try {
       await client.initial;
       return client;
     } catch {
-      return null;
+      throw new SleevedNotAnswering(socketPath, Math.round(greetingMs / 100) / 10);
     } finally {
       clearTimeout(timer);
     }

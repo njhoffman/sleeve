@@ -10,6 +10,9 @@ All notable changes to sleeve are recorded here. The format follows
 
 - Only usage errors exit 2 now: a failure that is not one (a data directory that cannot be made, sleeved already
   running, a port in use) exits 1, as the manpage's EXIT STATUS always meant. sleeved not running is still 3.
+- A sleeved that takes the connection but is slow to greet (busy with the database during a fill, or reached through
+  a slow tunnel) gets 10 seconds, not 1, and then `sleeve ctl` says it does not answer and exits 1; it said sleeved was
+  not running (3).
 
 ### Fixed
 

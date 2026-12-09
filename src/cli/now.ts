@@ -369,7 +369,11 @@ export async function nowCommand(options: NowOptions, io: Io, deps: NowDeps = {}
   const tryDaemon = options.daemon === true || (options.daemon === undefined && !own && !deps.players);
   if (tryDaemon) {
     const socketPath = options.socket ?? defaultSocketPath(deps.env);
-    const client = await DaemonClient.connect(socketPath);
+    // A sleeved that does not answer fails --daemon (exit 1); without it, the session runs here as when none runs
+    const client = await DaemonClient.connect(socketPath).catch((error: unknown) => {
+      if (options.daemon === true) throw error;
+      return null;
+    });
     if (client) return remote(client, options, io, deps);
     if (options.daemon === true) throw new SleevedNotRunning(socketPath);
   }

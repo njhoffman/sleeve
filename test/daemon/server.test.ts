@@ -3,12 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { request } from 'node:http';
-import { connect, type Socket } from 'node:net';
+import { connect, createServer, type Socket } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../../src/core/types.ts';
-import { DaemonClient } from '../../src/daemon/client.ts';
+import { DaemonClient, SleevedNotAnswering } from '../../src/daemon/client.ts';
 import { hostAllowed, originAllowed, SleeveDaemon, untrustedDirectory } from '../../src/daemon/server.ts';
 import { requestUrl, type StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
@@ -546,5 +546,28 @@ describe('sleeved', () => {
     await until(() => closed);
     expect(await client.send({ type: 'state' })).to.deep.equal({ type: 'reply', ok: false, error: 'sleeved closed the connection' });
     expect(await DaemonClient.connect(path.join(dir, 'none.sock'))).to.equal(null);
+  });
+
+  it('waits for a late greeting, and tells a sleeved that never sends one from none running', async () => {
+    // Greets after 1.2 s, past the second a connection is given, or not at all
+    let greet = true;
+    const server = createServer(socket => {
+      if (!greet) return;
+      setTimeout(() => socket.write(`${JSON.stringify({ type: 'players', players: [], active: null })}\n`), 1200);
+    });
+    const socketPath = path.join(dir, 'slow.sock');
+    await new Promise<void>(resolve => server.listen(socketPath, resolve));
+    try {
+      const client = await DaemonClient.connect(socketPath, { greetingMs: 3000 });
+      expect(client).to.not.equal(null);
+      client!.close();
+      greet = false;
+      let error: unknown;
+      await DaemonClient.connect(socketPath, { greetingMs: 200 }).catch((thrown: unknown) => { error = thrown; });
+      expect(error).to.be.instanceOf(SleevedNotAnswering);
+      expect((error as Error).message).to.equal(`sleeved does not answer at ${socketPath} (no greeting in 0.2 s)`);
+    } finally {
+      server.close();
+    }
   });
 });

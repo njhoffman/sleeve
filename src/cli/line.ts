@@ -75,7 +75,8 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
     io.out(text);
   };
   while (!signal.aborted) {
-    const client = await DaemonClient.connect(socketPath);
+    // Late or gone alike: wait and try again
+    const client = await DaemonClient.connect(socketPath).catch(() => null);
     if (client) {
       told = false;
       let line = '';
