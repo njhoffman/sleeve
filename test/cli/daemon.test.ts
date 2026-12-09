@@ -16,6 +16,8 @@ import { until } from '../helpers/fakeMpd.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { fakePlayer } from '../helpers/players.ts';
 import { wsClient } from '../helpers/ws.ts';
+import pkg from '../../package.json' with { type: 'json' };
+import { notifyArgs, RESTART_WINDOW_MS, startNotice, type Notice } from '../../src/daemon/notice.ts';
 
 // Paused, so the position stays where it is whatever the clock
 const deathCab: Playback = {
@@ -32,7 +34,7 @@ describe('sleeve daemon', () => {
     const stopped = new Promise<void>(resolve => { stop = resolve; });
     running = daemonCommand({ socket, port: '0', providers: 'lrclib', ...options }, io, {
       players: [fakePlayer('spotify', { playback: deathCab })], musicman: () => null, fetch: fake.fetch,
-      stop: stopped, listening: started => { daemon = started; }, ...extra
+      stop: stopped, listening: started => { daemon = started; }, notify: () => {}, ...extra
     });
     await until(() => daemon !== null || err.some(line => line.startsWith('Error')));
   }
@@ -65,6 +67,35 @@ describe('sleeve daemon', () => {
     stop();
     expect(await running).to.equal(0);
     expect(err.at(-1)).to.equal('stopping');
+  });
+
+  it('sends a desktop notification as it starts, saying it restarted with the version when one stopped just before', async () => {
+    const notices: Notice[] = [];
+    let clock = 1_000_000;
+    const extra = { notify: (notice: Notice) => notices.push(notice), now: () => clock };
+    await startDaemon({}, extra);
+    expect(notices).to.have.length(1);
+    expect(notices[0].summary).to.equal(`sleeved ${pkg.version} started`);
+    expect(notices[0].body).to.match(new RegExp(`^on 127\\.0\\.0\\.1:[1-9]\\d* and ${socket.replace(/[.]/g, '\\.')}$`));
+    stop();
+    await running;
+    // Up again 5 s later: a restart
+    daemon = null;
+    clock += 5000;
+    await startDaemon({}, extra);
+    expect(notices[1]).to.deep.include({ summary: `sleeved ${pkg.version} restarted` });
+    expect(notices[1].body).to.match(/^down 5 s, on /);
+    stop();
+    await running;
+    // --no-notify sends none; a start long after the last stop is a start again
+    daemon = null;
+    await startDaemon({ notify: false }, extra);
+    expect(notices).to.have.length(2);
+    stop();
+    await running;
+    expect(startNotice('0.90.0', { version: '0.89.2', at: 0 }, 10_000, 'x')).to.deep.equal({ summary: 'sleeved 0.90.0 restarted', body: 'from 0.89.2, on x' });
+    expect(startNotice('0.90.0', { version: '0.89.2', at: 0 }, RESTART_WINDOW_MS + 1, 'x').summary).to.equal('sleeved 0.90.0 started');
+    expect(notifyArgs({ summary: 's', body: 'b' })).to.include('--app-name=sleeve');
   });
 
   it('prunes the answers past their time as it starts', async () => {

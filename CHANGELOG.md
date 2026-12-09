@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- sleeved shows a desktop notification as it starts, with its version: "sleeved 0.91.0 started", or "restarted" when
+  one stopped within the minute before, saying the version it came from (an upgrade) or how long it was down.
+  notifyd sends it when installed, else notify-send; `sleeve daemon --no-notify` leaves it out.
+
 ### Changed
 
 - Lyrics count as word-timed (ranked over a better match without word times, and counted `words` by `sleeve cache

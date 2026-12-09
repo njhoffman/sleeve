@@ -1,4 +1,7 @@
+import path from 'node:path';
+import pkg from '../../package.json' with { type: 'json' };
 import { saveLatency } from '../core/config.ts';
+import { desktopNotify, lastStopFile, readLastStop, startNotice, writeLastStop, type Notify } from '../daemon/notice.ts';
 import { SleeveDaemon } from '../daemon/server.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath } from '../daemon/paths.ts';
 import { warn, type Io } from './lyrics.ts';
@@ -15,6 +18,8 @@ export interface DaemonCommandOptions extends SessionCliOptions {
   websocket?: boolean;
   socket?: string | boolean;
   allowOrigin?: string[];
+  // commander's --no-notify sets this false
+  notify?: boolean;
 }
 
 export interface DaemonDeps extends SessionDeps {
@@ -24,6 +29,9 @@ export interface DaemonDeps extends SessionDeps {
   listening?: (daemon: SleeveDaemon) => void;
   // Where a latency set over the socket is kept (config.json by default)
   saveLatency?: (player: string, ms: number) => void;
+  // The desktop notification once it listens (src/daemon/notice.ts); notify-send or notifyd by default
+  notify?: Notify;
+  now?: () => number;
 }
 
 function parsePort(text: string): number {
@@ -64,14 +72,25 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
     saveLatency: deps.saveLatency ?? ((player, ms) => saveLatency(player, ms)),
     log: text => io.err(text)
   });
+  const now = deps.now ?? Date.now;
+  // Beside the socket, in the runtime directory
+  const stopped = lastStopFile(path.dirname(socketPath ?? defaultSocketPath(deps.env)));
+  let listening = false;
   try {
     await daemon.listen();
+    listening = true;
     deps.listening?.(daemon);
+    if (options.notify !== false) {
+      const where = [port !== null ? `${options.host ?? DEFAULT_HOST}:${daemon.port ?? port}` : null, socketPath].filter(Boolean).join(' and ');
+      (deps.notify ?? desktopNotify(deps.env))(startNotice(pkg.version, readLastStop(stopped), now(), where));
+    }
     await stop;
     io.err('stopping');
     return 0;
   } finally {
     await daemon.close();
     await close();
+    // A start within a minute of this says it restarted
+    if (listening) writeLastStop(stopped, { version: pkg.version, at: now() });
   }
 }

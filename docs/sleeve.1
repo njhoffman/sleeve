@@ -165,6 +165,9 @@ leave the Unix socket out
 .TP
 .B \-\-allow\-origin \fIorigin\fR ...
 web origins that may connect besides localhost pages, file:// and sleeved's own page (* for any)
+.TP
+.B \-\-no\-notify
+send no desktop notification when it starts or restarts
 .SS "sleeve ctl [options] <action> [args...]"
 Tell the running sleeved what to do with what plays, e.g. from an i3 binding: nudge <ms>, offset <ms|reset> (for the playing player; \-\-shared for every player without its own), offsets (every one stored for the track), tap (as the current line or word starts: the offset that puts it here), pick <provider:id|n>, mark <none|instrumental>, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency [ms|+ms|\-ms] [player], sync (how far the player is from the lyrics' clock)
 .TP
