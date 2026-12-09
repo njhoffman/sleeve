@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.89.2] - 2026-12-08
+
+### Fixed
+
+- A track whose ISRC Musixmatch's matcher refuses (a 400 with no reason, for some well-formed codes) is looked for
+  there by artist and title, as one it does not know is. Musixmatch failed for those tracks and had no lyrics stored.
+
 ## [0.89.1] - 2026-12-08
 
 ### Fixed

@@ -63,6 +63,14 @@ describe('Musixmatch provider', () => {
     const [byName] = await provider.search({ ...query, isrc: 'GBAYE0200771' }, empty.context);
     expect(empty.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
     expect(byName.exact).to.equal(undefined);
+    // An ISRC its matcher refuses with a 400 is no match by ISRC either; a 400 by name is still a failure
+    const refusedIsrc = { message: { header: { status_code: 400 }, body: '' } };
+    const bad = context([{ match: /track_isrc/, body: refusedIsrc }, { match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);
+    expect(await provider.search({ ...query, isrc: 'GBBKS0700113' }, bad.context)).to.have.length(1);
+    expect(bad.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
+    const refusedByName = context([{ match: /matcher\.track\.get/, body: refusedIsrc }]);
+    const error = await provider.search(query, refusedByName.context).catch(caught => caught);
+    expect(error.message).to.equal('Musixmatch answered 400');
   });
 
   it('falls back to synced lines, then the words alone, and knows an instrumental', async () => {

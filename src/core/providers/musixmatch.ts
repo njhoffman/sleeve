@@ -270,7 +270,13 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
       // By ISRC first: the same recording, so exact (its length or names may differ from the file's, as another
       // edition's do); when that track has no lyrics, by artist and title
       if (query.isrc) {
-        const track = (await call('matcher.track.get', { track_isrc: query.isrc }, secret, context, daily))?.track as MusixmatchTrack | undefined;
+        // Its matcher answers some well-formed ISRCs with a 400 and no hint (seen 2026-12-08 on GBBKS0700113, 57 of the
+        // first 500 files of a library): as for a 404, the track is looked for by name
+        const byIsrc = await call('matcher.track.get', { track_isrc: query.isrc }, secret, context, daily).catch(error => {
+          if (error instanceof ProviderHttpError && error.status === 400) return null;
+          throw error;
+        });
+        const track = byIsrc?.track as MusixmatchTrack | undefined;
         const lyrics = track ? await lyricsFor(track, secret, context, refused, daily) : null;
         if (track && lyrics) return [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics, exact: true }];
       }
