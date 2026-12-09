@@ -540,7 +540,7 @@ describe('sleeve tag', () => {
         expect((await run([file], { providers: [provider], retries, write: true })).status).to.deep.equal(['a.mp3: written']);
       });
 
-      it('leaves a deferred file\'s pause and tries as they were, and takes no later provider\'s lyrics for having waited', async () => {
+      it('leaves a deferred file\'s pause and tries as they were when no provider can be reached, and takes one host out of reach for its failure', async () => {
         let clock = 0;
         const now = () => clock;
         const retries = new TagRetries(database, { now });
@@ -550,10 +550,13 @@ describe('sleeve tag', () => {
         const before = retries.get(key);
         clock = FALLBACK_AFTER_MS + 1;
         const second = online('second', () => [{ ...candidate(synced), provider: 'second' }]);
-        const result = await run([file], { providers: [online('first', () => noNetwork()), second], retries, now, retryNow: true, write: true });
+        const result = await run([file], { providers: [online('first', () => noNetwork()), online('second', () => noNetwork())], retries, now, retryNow: true, write: true });
         expect(result.status).to.deep.equal(['a.mp3: offline']);
         expect(retries.get(key)).to.deep.equal(before);
         expect((await readLyricsTag(file)).uslt).to.equal(null);
+        // The second answers, so the network is up: the first's host out of reach is it failing, waited out as any
+        const blocked = await run([file], { providers: [online('first', () => noNetwork()), second], retries, now, retryNow: true, write: true });
+        expect(blocked.status).to.deep.equal(['a.mp3: written']);
       });
 
       it('still writes what an earlier provider answered when a later one cannot be reached', async () => {

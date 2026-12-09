@@ -135,6 +135,24 @@ describe('sleeve cache fill', () => {
     cache.close();
   });
 
+  it('takes one provider out of reach for that provider failing, not the network down', async () => {
+    const files = [];
+    for (const title of ['a', 'b', 'c', 'd']) files.push(await writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'Artist', title }));
+    const blocked: Provider = {
+      name: 'netease', local: false,
+      async search() { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENOTFOUND' } }); }
+    };
+    const reports: FillReport[] = [];
+    let down = false;
+    await fillFiles(files, {
+      providers: [online('lrclib', { a: lines, b: lines, c: lines, d: lines }, []), blocked], cache: new LyricsCache(':memory:'),
+      delayMs: 0, jobs: 1, onNetworkDown: () => { down = true; }, onFile: report => reports.push(report)
+    });
+    expect(down).to.equal(false);
+    expect(reports.map(report => report.status)).to.deep.equal(['lines', 'lines', 'lines', 'lines']);
+    expect(reports[0].failedProviders).to.deep.equal(['netease']);
+  });
+
   it('refuses bad numbers', async () => {
     const io: Io = { out: () => {}, err: () => {} };
     const error = await cacheFillCommand([dir], { jobs: '0' }, io, { cache: new LyricsCache(':memory:') }).catch(caught => caught);

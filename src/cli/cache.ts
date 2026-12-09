@@ -162,12 +162,12 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   const stores = openStores({ cache: true, prefs: options.prefs !== false }, given);
   const started = Date.now();
   const line = io.live && errStyle(io).tty ? new LiveLine(io.live) : null;
-  // Ctrl-C lets the lookups under way finish, so what they found is stored
+  // Ctrl-C starts no more files and cuts the lookups under way short; what they had not stored is asked next run
   const abort = new AbortController();
   const signal = given.signal ? AbortSignal.any([abort.signal, given.signal]) : abort.signal;
   const interrupted = () => {
     line?.clear();
-    io.err('Stopping once the files under way are done (Ctrl-C again to quit now)');
+    io.err('Stopping: the lookups under way are cut short and asked again on the next run (Ctrl-C again to quit now)');
     abort.abort();
     process.once('SIGINT', () => process.exit(130));
   };

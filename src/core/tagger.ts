@@ -53,6 +53,14 @@ export type TagStatus =
   | 'skipped' // a file or tag sleeve does not write to
   | 'failed';
 
+// No network for this file: every online provider asked failed for want of one. One host out of reach (blocked by DNS,
+// say) while the others answer is that provider failing, not the network down, so it does not count towards stopping
+// the run (OFFLINE_STOP_AFTER).
+export function networkDown(errors: ProviderError[], asked: Iterable<string>): boolean {
+  const names = [...asked];
+  return names.length > 0 && names.every(name => errors.some(error => error.provider === name && error.offline));
+}
+
 export const TAG_STATUSES: TagStatus[] = ['written', 'would write', 'unchanged', 'has lyrics', 'instrumental', 'not found', 'doubtful', 'deferred', 'waiting', 'offline', 'skipped', 'failed'];
 
 export interface TagReport {
@@ -307,7 +315,7 @@ async function recheckFile(file: string, options: TagOptions & { fetch: typeof f
   });
   if (signal?.aborted) return report('failed', 'interrupted');
   const failed = result.errors.filter(error => online.has(error.provider));
-  if (failed.some(error => error.offline)) return report('offline', noNetwork(failed));
+  if (networkDown(failed, providers.map(provider => provider.name).filter(name => online.has(name)))) return report('offline', noNetwork(failed));
   if (failed.length) return report('deferred', `${failed.map(error => error.provider).join(', ')} failed again; ${record.provider}'s lyrics stay until the next recheck`);
   const chosen = result.candidates.find(candidate => candidate.lyrics.synced && doubts(query, candidate) === null);
   if (!chosen) return done('has lyrics', `${record.waitedFor.join(', ')} has nothing that fits; ${record.provider}'s lyrics stay`);
@@ -383,7 +391,7 @@ async function fixReportedFile(file: string, options: TagOptions & { fetch: type
   const order = providers!.map(provider => provider.name);
   const failed = result.errors.filter(error => online.has(error.provider));
   const earlier = chosen ? failed.filter(error => order.indexOf(error.provider) < order.indexOf(chosen.provider)) : failed;
-  if (earlier.some(error => error.offline)) return report('offline', noNetwork(earlier));
+  if (networkDown(earlier, online)) return report('offline', noNetwork(earlier));
   if (earlier.length) return report('deferred', `${earlier.map(error => error.provider).join(', ')} failed; run again later`);
   if (!chosen) return report('has lyrics', `nothing else fits; the lyrics reported ${reported} stay in the file`);
   const text = formatLrc(shiftLyrics(chosen.lyrics, chosen === result.best ? result.offsetMs : 0), { words: false });
@@ -458,7 +466,7 @@ async function tagFile(file: string, options: TagOptions & { fetch: typeof fetch
   }
   // A provider preferred to the one with the answer failed: wait for it
   const earlier = chosen ? failed.filter(error => order.indexOf(error.provider) < order.indexOf(chosen.provider)) : failed;
-  if (earlier.some(error => error.offline)) return report('offline', noNetwork(earlier));
+  if (networkDown(earlier, online)) return report('offline', noNetwork(earlier));
   // ...unless it has waited long enough for them, and the later provider has an answer
   const waitedOut = chosen !== null && earlier.length > 0 && gaveUp(retry, now());
   const waitFor = waitedOut ? [] : earlier;

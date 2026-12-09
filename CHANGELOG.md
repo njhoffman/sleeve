@@ -12,6 +12,12 @@ All notable changes to sleeve are recorded here. The format follows
   from there instead, rather than sent as it is (a refused Musixmatch call on every lookup).
 - When Musixmatch's track found by ISRC has no lyrics to give and the name finds the same track, its lyrics are not
   asked for a second time against the daily limit.
+- A file is counted `offline` by `sleeve cache fill` and `sleeve tag` only when every online provider asked failed
+  for want of a network. One host out of reach (blocked by DNS, say) while the others answer is that provider
+  failing: the run no longer stops after three files for it, and `sleeve tag` waits it out and falls back as for any
+  failure.
+- `sleeve cache fill`'s Ctrl-C message says what happens: the lookups under way are cut short and asked again on the
+  next run (it said they would finish).
 
 ## [0.90.0] - 2026-12-08
 

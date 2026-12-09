@@ -1,5 +1,5 @@
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from './fetchLyrics.ts';
-import { OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS } from './tagger.ts';
+import { networkDown, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS } from './tagger.ts';
 import { throttledFetch } from './throttle.ts';
 import type { LyricsResult } from './types.ts';
 
@@ -38,7 +38,8 @@ export interface FillOptions extends Pick<FetchOptions, 'providers' | 'timeoutMs
   jobs?: number;
   // Stop after this many files looked up
   limit?: number;
-  // Ends the run: no file is started after it, those under way finish (an interrupted lookup is not reported)
+  // Ends the run: no file is started after it, and the lookups under way are cut short, not reported and not stored
+  // (the next run asks them again)
   signal?: AbortSignal;
   // Told once when the run stops for want of a network
   onNetworkDown?: () => void;
@@ -128,7 +129,7 @@ async function fillFile(file: string, options: FillOptions & { fetch: typeof fet
     return report('failed', (error as Error).message);
   }
   const errors = result.errors.filter(error => error.provider !== 'prefs');
-  if (errors.some(error => error.offline)) return report('offline', `no network: ${errors.filter(error => error.offline).map(error => error.provider).join(', ')}`);
+  if (networkDown(errors, providers!.filter(provider => !provider.local).map(provider => provider.name))) return report('offline', `no network: ${errors.filter(error => error.offline).map(error => error.provider).join(', ')}`);
   const problems = errors.map(error => `${error.provider} failed: ${error.message}`);
   const failed = [...new Set(errors.map(error => error.provider))];
   const classified = classify(result, problems, report);
