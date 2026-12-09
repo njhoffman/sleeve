@@ -6,6 +6,30 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.92.1] - 2026-12-08
+
+### Fixed
+
+- `sleeve shell` no longer closes its own window within two seconds of starting (0.91.0): Electron's launcher stands
+  between them, so the window now checks that `sleeve shell` still exists rather than that it is its parent. A
+  `sleeve shell` killed outright still takes its window with it.
+- `sleeve cache history --json` and `--changes --json` print JSON (the table and the text came out), and a run asked
+  for that is not kept exits 1, not 2.
+- `sleeve cache fill` and `sleeve tag` stop when the network is down even with a provider left out (Musixmatch without
+  an API key or past its daily limit): they went through the whole library counting every file short.
+- The fill history keeps each file by its whole path, so a run over `.` and one over the same folder by name compare
+  file by file rather than listing every file as gone and new.
+- A Spotify (MPRIS) player that never answers is tried five times, waiting longer each time, rather than every two
+  seconds for as long as it runs; one gone meanwhile keeps saying it is not running.
+- `sleeve line` asks sleeved for the lyrics shown only, not every other candidate with them.
+- A value that looks like a negative offset (`-1s`) is read as an offset only by `sleeve offset` and `sleeve ctl nudge`
+  and `offset`: `sleeve lyrics -t -1s` looked for the title "-1000".
+- `sleeve tag`'s Ctrl-C message says what happens: the lookups under way are cut short and asked about again next run.
+- Help, manpage and completions: `--changes [run]` shown with its value optional, `cache fill` completes file paths,
+  and defaults read alike in `--help` (`(default: 10)`, no quotes). Docs brought up to date: the README's status, the
+  page's ping liveness and `subscribe` against older sleeved in docs/protocol.md, `ctl`'s exit 1 for a sleeved that
+  does not answer, AGENTS.md's layout.
+
 ## [0.92.0] - 2026-12-08
 
 ### Added
