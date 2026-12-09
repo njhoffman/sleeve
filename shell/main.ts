@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
-  parseShellArgs, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
+  parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
 import { validColors } from '../src/renderer/contrast.ts';
@@ -314,6 +314,12 @@ app.on('gpu-info-update', () => { if (app.isReady()) reportGpu(); });
 
 app.whenReady().then(async () => {
   reportGpu();
+  // `sleeve shell` killed outright: the window goes with it
+  setInterval(() => {
+    if (!wrapperGone(process.env, process.ppid)) return;
+    log('sleeve shell, which started this window, is gone');
+    app.quit();
+  }, PARENT_CHECK_MS).unref();
   let options: ShellOptions;
   try {
     options = parseShellArgs(process.argv.slice(2));
