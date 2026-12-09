@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { openShared, defaultDatabasePath, type SleeveDatabase } from './db.ts';
 import { ANSWER_KINDS, FILL_STATUSES, type AnswerKind, type FillReport, type FillStatus } from './fill.ts';
 
@@ -93,7 +94,8 @@ export class FillHistory {
 
   record(run: number, report: FillReport): void {
     this.db.prepare('INSERT OR REPLACE INTO fill_results (run_id, path, status, provider, words_from, answers) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(run, report.file, report.status, report.source?.provider ?? null, report.source?.wordsFrom ?? null, JSON.stringify(report.answers ?? {}));
+      // Whole, as the run's paths are: a run over . and one over the same folder by name compare file by file
+      .run(run, path.resolve(report.file), report.status, report.source?.provider ?? null, report.source?.wordsFrom ?? null, JSON.stringify(report.answers ?? {}));
   }
 
   finish(run: number, ended: FillEnd, at = Date.now()): void {

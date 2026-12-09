@@ -160,7 +160,9 @@ async function fillFile(file: string, options: FillOptions & { fetch: typeof fet
     return report('failed', (error as Error).message);
   }
   const errors = result.errors.filter(error => error.provider !== 'prefs');
-  if (networkDown(errors, providers!.filter(provider => !provider.local).map(provider => provider.name))) return report('offline', `no network: ${errors.filter(error => error.offline).map(error => error.provider).join(', ')}`);
+  // Only the online providers asked: one without an API key or past its daily limit fails nothing
+  const askedOnline = providers!.filter(provider => !provider.local && answers[provider.name] && answers[provider.name] !== 'limited').map(provider => provider.name);
+  if (networkDown(errors, askedOnline)) return report('offline', `no network: ${errors.filter(error => error.offline).map(error => error.provider).join(', ')}`);
   const problems = errors.map(error => `${error.provider} failed: ${error.message}`);
   const failed = [...new Set(errors.map(error => error.provider))];
   const classified = { ...classify(result, problems, report), answers };

@@ -111,6 +111,24 @@ describe('sleeve cache fill', () => {
     expect(cache.stats().answers).to.equal(0);
   });
 
+  it('takes the network as down with a provider left out (no API key), counting only those asked', async () => {
+    const files = [];
+    for (const title of ['a', 'b', 'c', 'd']) files.push(await writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'Artist', title }));
+    const offline = (name: string): Provider => ({
+      name, local: false,
+      async search() { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'EAI_AGAIN' } }); }
+    });
+    const keyless: Provider = { name: 'musixmatch', local: false, unavailable: () => 'no API key', async search() { return []; } };
+    const reports: FillReport[] = [];
+    let down = false;
+    await fillFiles(files, {
+      providers: [offline('lrclib'), offline('netease'), keyless], cache: new LyricsCache(':memory:'),
+      delayMs: 0, jobs: 1, onNetworkDown: () => { down = true; }, onFile: report => reports.push(report)
+    });
+    expect(down).to.equal(true);
+    expect(reports.map(report => report.status)).to.deep.equal(['offline', 'offline', 'offline']);
+  });
+
   it('names the files a provider failed for, counts them, and asks it again on the next run', async function () {
     // LRCLIB's own gap (700 ms) between its six calls
     this.timeout(10_000);
