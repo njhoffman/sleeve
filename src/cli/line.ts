@@ -105,7 +105,8 @@ export async function lineCommand(options: LineOptions, io: Io, { signal = signa
         });
         client.onClose(resolve);
         signal.addEventListener('abort', stopped, { once: true });
-        void client.send({ type: 'subscribe', lines: true });
+        // Only the lyrics shown are read here: the others' candidates are left out (an older sleeved ignores lyrics)
+        void client.send({ type: 'subscribe', lines: true, lyrics: 'best' });
       });
       signal.removeEventListener('abort', stopped);
       if (ticks) clearInterval(ticks);

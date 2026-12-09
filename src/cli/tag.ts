@@ -122,7 +122,7 @@ export async function tagCommand(paths: string[], options: TagCommandOptions, io
   const signal = given.signal ? AbortSignal.any([abort.signal, given.signal]) : abort.signal;
   const interrupted = () => {
     line?.clear();
-    io.err('Stopping once the files under way are done (Ctrl-C again to quit now)');
+    io.err('Stopping: the lookups under way are cut short, their files left as they were for the next run (Ctrl-C again to quit now)');
     abort.abort();
     process.once('SIGINT', () => process.exit(130));
   };

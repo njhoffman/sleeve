@@ -46,7 +46,11 @@ describe('sleeve pick and sleeve offset', function () {
 
   it('takes negative offsets with a unit as arguments, not options', async () => {
     expect(negativeOffsets(['ctl', 'nudge', '-1.5s', '--socket', 'x'])).to.deep.equal(['ctl', 'nudge', '-1500', '--socket', 'x']);
-    expect(negativeOffsets(['-250ms', '-1.1s', '-2s', '+2s', '-100', '-p', '--style=--x=-2s', '-1.5'])).to.deep.equal(['-250', '-1100', '-2000', '+2s', '-100', '-p', '--style=--x=-2s', '-1.5']);
+    expect(negativeOffsets(['offset', '-250ms', '-1.1s', '-2s', '+2s', '-100', '-p', '--style=--x=-2s', '-1.5'])).to.deep.equal(['offset', '-250', '-1100', '-2000', '+2s', '-100', '-p', '--style=--x=-2s', '-1.5']);
+    expect(negativeOffsets(['ctl', 'offset', '-2s'])).to.deep.equal(['ctl', 'offset', '-2000']);
+    // Elsewhere left as given: a title that looks like an offset
+    expect(negativeOffsets(['lyrics', '-a', 'x', '-t', '-1s'])).to.deep.equal(['lyrics', '-a', 'x', '-t', '-1s']);
+    expect(negativeOffsets(['ctl', 'display', '--style', '-1s'])).to.deep.equal(['ctl', 'display', '--style', '-1s']);
     expect(await main(['offset', file, '-1.5s', ...local], io)).to.equal(0);
     expect(out.at(-1)).to.equal(`Offset -1500ms, shared, on sidecar:${dir}/song.lrc (A - T)`);
     expect(await main(['offset', file, '-250ms', ...local], io)).to.equal(0);
