@@ -78,8 +78,17 @@ describe('matching', () => {
     expect([...versionMarkers('Song (Live) [2011 Remaster]')]).to.deep.equal(['live']);
   });
 
-  it('scores exact candidates 1 whatever their text', () => {
-    expect(scoreCandidate({ artist: 'A', title: 'B' }, candidate({}, { exact: true })).score).to.equal(1);
+  it('scores exact candidates 1 whatever their text, an online one less what its length misses', () => {
+    const query = { artist: 'A', title: 'B', durationMs: 200_000 };
+    expect(scoreCandidate(query, candidate({ durationMs: 230_000 }, { provider: 'sidecar', exact: true })).score).to.equal(1);
+    expect(scoreCandidate(query, candidate({ durationMs: 230_000 }, { provider: 'embedded', exact: true })).score).to.equal(1);
+    // Musixmatch by ISRC: names need not agree, but another edition's length does not pass
+    const isrc = (durationMs?: number) => scoreCandidate(query, candidate(durationMs ? { durationMs } : {}, { provider: 'musixmatch', exact: true })).score;
+    expect(isrc(201_000)).to.equal(1);
+    expect(isrc()).to.equal(1);
+    expect(isrc(206_000)).to.be.closeTo(1 - 0.25 * 0.5, 1e-9);
+    expect(isrc(230_000)).to.be.below(THRESHOLD);
+    expect(scoreCandidate({ artist: 'A', title: 'B' }, candidate({ durationMs: 230_000 }, { provider: 'musixmatch', exact: true })).score).to.equal(1);
   });
 
   it('ranks synced first, then word timing over score, then score and length', () => {

@@ -21,6 +21,9 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- A Musixmatch match by ISRC no longer scores 1 whatever its length: an ISRC can name another edition, so a length
+  10 or more seconds off rules it out as for any other match, and a smaller difference ranks it lower. Only the file's
+  own lyrics (sidecar, embedded) score 1 regardless.
 - NetEase's word-timed lyrics mark their breaks with a blank line, as Musixmatch's do, so the last line before an
   instrumental break no longer stays lit through it. The NetEase lyrics stored since 0.88.0 lack them and are dropped
   from sleeve.db (schema 16), to be asked for again; run `sleeve cache fill` again to have them all at once. A yrc line

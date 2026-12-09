@@ -85,6 +85,9 @@ export function durationScore(wanted: number | undefined, found: number | undefi
   return 1 - (apart - 2) / 8;
 }
 
+// The providers whose lyrics are the file's own (exact: they need no matching)
+export const FILE_PROVIDERS = ['sidecar', 'embedded'];
+
 // Candidates scoring under this are not offered as a match
 export const THRESHOLD = 0.6;
 
@@ -92,7 +95,10 @@ const WEIGHTS = { title: 0.4, artist: 0.3, album: 0.05, duration: 0.25 };
 
 // 0 to 1. Missing album or duration leave their weight out rather than counting as a mismatch. A duration
 // 10 or more seconds off, a title or artist that barely matches, or titles that disagree on the version (one a
-// remix or live, the other not) cap the score under the threshold whatever the rest says. Exact matches (found by identifier or from the file) score 1.
+// remix or live, the other not) cap the score under the threshold whatever the rest says. The file's own lyrics
+// (FILE_PROVIDERS) score 1. An online match found by an identifier (Musixmatch by ISRC) needs no names to agree, but
+// its length still counts: an ISRC can name another edition (a tag holding a remaster's and the original's), so it
+// scores 1 less the duration's share of what it misses, and a length 10 or more seconds off vetoes it as any other.
 //
 // A query without a duration may be scored against typical, the duration most candidates share
 // (typicalDuration): it ranks other lengths lower, but never vetoes them, since the user asked for no length.
@@ -103,7 +109,11 @@ export function scoreCandidate(query: TrackQuery, candidate: Candidate, typical?
     album: query.album && candidate.track.album ? similarity(normalizeTitle(query.album), normalizeTitle(candidate.track.album)) : null,
     duration: durationScore(query.durationMs ?? typical, candidate.track.durationMs)
   };
-  if (candidate.exact) return { ...candidate, score: 1, detail };
+  if (candidate.exact && FILE_PROVIDERS.includes(candidate.provider)) return { ...candidate, score: 1, detail };
+  if (candidate.exact) {
+    const fit = query.durationMs ? detail.duration : null;
+    return { ...candidate, score: fit === null ? 1 : fit === 0 ? THRESHOLD - 0.01 : 1 - WEIGHTS.duration * (1 - fit), detail };
+  }
   let weighted = WEIGHTS.title * detail.title + WEIGHTS.artist * detail.artist;
   let weights = WEIGHTS.title + WEIGHTS.artist;
   if (detail.album !== null) {

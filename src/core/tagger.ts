@@ -3,6 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from './fetchLyrics.ts';
 import { formatLrc, looksLikeLrc, parseLrc, plainText } from './lrc.ts';
+import { FILE_PROVIDERS } from './match.ts';
 import { formatRef } from './prefs.ts';
 import { keepsOut, reportFor } from './reports.ts';
 import { gaveUp, lyricsHash, type TagFallbacks, type TagRetries } from './retries.ts';
@@ -228,8 +229,6 @@ export const MIN_DURATION_SCORE = 0.75;
 export const LYRICS_SPAN: [number, number] = [0.15, 1.05];
 
 // Why these synced lyrics should not go into the file, or null when they may
-// The providers whose lyrics come from the file itself (src/core/providers/local.ts)
-const FILE_PROVIDERS = ['sidecar', 'embedded'];
 
 export function doubts(query: TrackQuery, candidate: ScoredCandidate): string | null {
   // The file's own lyrics belong to it; an online match by identifier (Musixmatch by ISRC) may still be another
