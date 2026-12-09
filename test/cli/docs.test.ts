@@ -83,5 +83,13 @@ describe('the manpage and the completions', () => {
       expect(complete('sleeve', 'shell', '--now-position', 'bottom-')).to.deep.equal(['bottom-left', 'bottom-center', 'bottom-right']);
       expect(complete('sleeve', 'lyrics', '-f', '')).to.deep.equal(['lrc', 'plain']);
     });
+
+    it('completes ctl\'s arguments by its action, and only stored providers for cache clear', () => {
+      expect(complete('sleeve', 'ctl', 'mark', '')).to.deep.equal(['none', 'instrumental']);
+      expect(complete('sleeve', 'ctl', '--preset', 'full', 'offset', 'r')).to.deep.equal(['reset']);
+      expect(complete('sleeve', 'ctl', 'nudge', '')).to.deep.equal([]);
+      expect(complete('sleeve', 'cache', 'clear', '-p', '')).to.deep.equal(['lrclib', 'musixmatch', 'netease']);
+      expect(complete('sleeve', 'lyrics', '-p', 's')).to.deep.equal(['sidecar']);
+    });
   });
 });

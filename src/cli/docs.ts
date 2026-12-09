@@ -10,9 +10,17 @@ import { CTL_ACTIONS } from './ctl.ts';
 import { FORMATS } from './lyrics.ts';
 
 // What a value completes to: a fixed list (one value, or several with commas between), files, directories, or nothing
-export type Completion = { words: readonly string[]; commas?: boolean } | 'files' | 'directories' | null;
+// after: the words by the command's first argument (ctl's action), for an argument that follows it
+export type Completion = { words: readonly string[]; commas?: boolean } | { after: Record<string, readonly string[]> } | 'files' | 'directories' | null;
 
 const PROVIDERS = DEFAULT_PROVIDERS.map(provider => provider.name);
+// Only these have stored answers: the file's own lyrics are read each time
+const ONLINE_PROVIDERS = DEFAULT_PROVIDERS.filter(provider => !provider.local).map(provider => provider.name);
+
+// An option's values in one command, where they differ from OPTION_VALUES', by command and long name
+const COMMAND_OPTION_VALUES: Record<string, Completion> = {
+  'cache clear --provider': { words: ONLINE_PROVIDERS }
+};
 
 // The values an option of the program takes, by its long name (only options that take a value)
 const OPTION_VALUES: Record<string, Completion> = {
@@ -32,6 +40,7 @@ const OPTION_VALUES: Record<string, Completion> = {
 // What a command's arguments complete to, by command and argument name; any other argument completes to nothing
 const ARGUMENT_VALUES: Record<string, Completion> = {
   'ctl action': { words: CTL_ACTIONS },
+  'ctl args': { after: { mark: ['none', 'instrumental'], offset: ['reset'] } },
   'lyrics file': 'files',
   'reports file': 'files',
   'review paths': 'files',
@@ -77,7 +86,7 @@ export interface CommandDoc {
   passesOn: boolean;
 }
 
-function optionDoc(option: Option): OptionDoc {
+function optionDoc(option: Option, command = ''): OptionDoc {
   const value = /[<[]([^>\]]+)[>\]]/.exec(option.flags)?.[1];
   const fallback = option.defaultValue !== undefined && typeof option.defaultValue !== 'boolean' && !option.description.includes('(default')
     ? ` (default: ${String(option.defaultValue)})` : '';
@@ -88,7 +97,7 @@ function optionDoc(option: Option): OptionDoc {
     ...(value && option.optional ? { optional: true } : {}),
     description: `${option.description}${fallback}`,
     repeats: option.variadic,
-    completion: value ? OPTION_VALUES[option.long ?? ''] ?? null : null
+    completion: value ? COMMAND_OPTION_VALUES[`${command} ${option.long}`] ?? OPTION_VALUES[option.long ?? ''] ?? null : null
   };
 }
 
@@ -110,7 +119,7 @@ function commandDoc(command: Command, path: string[]): CommandDoc {
     path,
     usage: passesOn ? '[options] [chromium options]' : command.usage(),
     description: command.description(),
-    options: passesOn ? shellOptions() : command.options.filter(option => !option.hidden).map(optionDoc),
+    options: passesOn ? shellOptions() : command.options.filter(option => !option.hidden).map(option => optionDoc(option, name)),
     arguments: args.map(argument => ({
       name: argument.name(), description: argument.description, required: argument.required, variadic: argument.variadic,
       completion: ARGUMENT_VALUES[`${name} ${argument.name()}`] ?? null
@@ -124,7 +133,7 @@ function commandDoc(command: Command, path: string[]): CommandDoc {
 export function describeProgram(program: Command): { version: OptionDoc[]; commands: CommandDoc[]; description: string } {
   return {
     description: program.description(),
-    version: program.options.map(optionDoc),
+    version: program.options.map(option => optionDoc(option)),
     commands: program.commands.filter(shown).map(command => commandDoc(command, [command.name()]))
   };
 }
@@ -225,6 +234,10 @@ function zshAction(completion: Completion, label: string): string {
   if (completion === 'files') return '_files';
   if (completion === 'directories') return '_files -/';
   if (!completion) return '';
+  if ('after' in completion) {
+    const cases = Object.entries(completion.after).map(([first, words]) => `(${first}) compadd -- ${words.join(' ')} ;;`);
+    return `{case $line[1] in ${cases.join(' ')} esac}`;
+  }
   return completion.commas ? `_values -s , ${label} ${completion.words.join(' ')}` : `(${completion.words.join(' ')})`;
 }
 
@@ -296,6 +309,10 @@ function bashValue(completion: Completion): string {
   if (completion === 'files') return '_sleeve_files';
   if (completion === 'directories') return '_sleeve_directories';
   if (!completion) return 'return 0';
+  if ('after' in completion) {
+    const cases = Object.entries(completion.after).map(([first, words]) => `${first}) _sleeve_words '${bashWords(words)}' ;;`);
+    return `case $first in ${cases.join(' ')} esac`;
+  }
   return completion.commas ? `_sleeve_list '${bashWords(completion.words)}'` : `_sleeve_words '${bashWords(completion.words)}'`;
 }
 
@@ -345,8 +362,8 @@ export function bashCompletion(program: Command): string {
     '_sleeve() {',
     '  local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}',
     '  COMPREPLY=()',
-    '  # The command (and a subcommand), and how many arguments come before the word, past options and their values',
-    '  local path="" positional=0 valued="" i word skip=0',
+    '  # The command (and a subcommand), how many arguments come before the word (past options and their values), the first',
+    '  local path="" positional=0 first="" valued="" i word skip=0',
     '  for ((i = 1; i < COMP_CWORD; i++)); do',
     '    word=${COMP_WORDS[i]}',
     '    if (( skip )); then skip=0; continue; fi',
@@ -356,7 +373,7 @@ export function bashCompletion(program: Command): string {
     '    fi',
     '    if [[ -z $path ]]; then path=$word',
     `    elif (( positional == 0 )) && [[ " ${every.filter(command => command.commands.length).map(command => command.path.join(' ')).join(' ')} " == *" $path "* ]]; then path="$path $word"`,
-    '    else (( positional++ )); fi',
+    '    else (( positional == 0 )) && first=$word; (( positional++ )); fi',
     '    case $path in',
     ...takesValue,
     '    esac',

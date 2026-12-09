@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Completions for `sleeve ctl mark` (none, instrumental) and `sleeve ctl offset` (reset); `sleeve cache clear -p`
+  offers only the providers with stored answers.
+
 ### Changed
 
 - The fill history keeps the last 20 runs, the oldest going with their files as a new one starts, and counts each
