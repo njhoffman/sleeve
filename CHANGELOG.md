@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The fill history keeps the last 20 runs, the oldest going with their files as a new one starts, and counts each
+  run in the database rather than reading it file by file.
+
 ### Fixed
 
 - LRCLIB's lyrics are kept when its follow-up search for word-timed copies is slow (LRCLIB overloaded during a

@@ -982,7 +982,7 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
 - [x] **NetEase yrc: text before a line's first word tag is dropped.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:56) `own` in
       `netease.ts` takes `parts[0]` only when a line has no tags: `[1000,3000]Oh (1200,300,0)yeah` reads "yeah". Lead it
       as an untimed word, or keep the line without words.
-- [ ] **The fill history grows without end.** (p3) [perf] (added 2026-12-08) Nothing prunes `fill_runs` or
+- [x] **The fill history grows without end.** (p3) [perf] (added 2026-12-08) (done 2026-12-08 21:57) Nothing prunes `fill_runs` or
       `fill_results` (a few MB a library run); `record` prepares its statement and commits once per file; `fromRow`
       parses every result to count them, and `--changes` loads both runs twice. Keep the last N runs, prepare once and
       batch, count in SQL.

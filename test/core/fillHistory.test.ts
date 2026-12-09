@@ -7,7 +7,7 @@ import { main } from '../../src/cli/index.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { SleeveDatabase } from '../../src/core/db.ts';
 import type { FillReport } from '../../src/core/fill.ts';
-import { FillHistory } from '../../src/core/fillHistory.ts';
+import { FillHistory, KEEP_RUNS } from '../../src/core/fillHistory.ts';
 
 const report = (file: string, status: FillReport['status'], answers: FillReport['answers'] = {}, source?: FillReport['source']): FillReport =>
   ({ file, status, answers, ...(source ? { source } : {}) });
@@ -98,6 +98,19 @@ describe('sleeve cache history', () => {
     const err: string[] = [];
     expect(cacheHistoryCommand({ changes: '99' }, { out: () => {}, err: text => err.push(text) }, () => history)).to.equal(1);
     expect(err.join('\n')).to.include('No fill run 99');
+  });
+
+  it('keeps the last KEEP_RUNS runs, the oldest going with their files', () => {
+    const ids: number[] = [];
+    for (let at = 0; at < KEEP_RUNS + 2; at++) {
+      const run = history.start({ version: '0.92.0', providers: ['lrclib'], paths: ['/m'], planned: 1 });
+      history.record(run, report('/m/a.mp3', 'lines', { lrclib: 'lines' }, { provider: 'lrclib' }));
+      history.finish(run, 'done');
+      ids.push(run);
+    }
+    expect(history.runs(100).map(run => run.id)).to.deep.equal(ids.slice(2));
+    expect(history.results(ids[0])).to.deep.equal([]);
+    expect(history.results(ids[2])).to.have.length(1);
   });
 
   it('keeps each file by its whole path, so a run over . and one over the folder by name compare', () => {

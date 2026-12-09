@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { StatementSync } from 'node:sqlite';
 import { openShared, defaultDatabasePath, type SleeveDatabase } from './db.ts';
 import { ANSWER_KINDS, FILL_STATUSES, type AnswerKind, type FillReport, type FillStatus } from './fill.ts';
 
@@ -55,28 +56,19 @@ export interface FillChange {
 type RunRow = { id: number; started_at: number; finished_at: number | null; version: string; providers: string; paths: string; planned: number; limited: number; ended: string | null };
 type ResultRow = { path: string; status: string; provider: string | null; words_from: string | null; answers: string };
 
-export function countResults(results: FillResult[]): FillCounts {
-  const counts: FillCounts = { status: {}, source: {}, wordsFrom: {}, answers: {} };
-  const add = <K extends string>(into: Partial<Record<K, number>>, key: K) => { into[key] = (into[key] ?? 0) + 1; };
-  for (const result of results) {
-    add(counts.status, result.status);
-    if (result.provider) add(counts.source, result.provider);
-    if (result.wordsFrom) add(counts.wordsFrom, result.wordsFrom);
-    for (const [provider, kind] of Object.entries(result.answers)) add(counts.answers[provider] ??= {}, kind);
-  }
-  // In a fixed order, so runs read alike
-  const ordered = <K extends string>(record: Partial<Record<K, number>>, order: K[]) =>
-    Object.fromEntries(order.filter(key => record[key]).map(key => [key, record[key]])) as Partial<Record<K, number>>;
-  counts.status = ordered(counts.status, FILL_STATUSES);
-  for (const provider of Object.keys(counts.answers)) counts.answers[provider] = ordered(counts.answers[provider], ANSWER_KINDS);
-  return counts;
-}
+// In a fixed order, so runs read alike
+const ordered = <K extends string>(record: Partial<Record<K, number>>, order: K[]) =>
+  Object.fromEntries(order.filter(key => record[key]).map(key => [key, record[key]])) as Partial<Record<K, number>>;
+
+// The runs kept: a new one past this many takes the oldest's place (a library run is a few MB)
+export const KEEP_RUNS = 20;
 
 const sameResult = (a: FillResult, b: FillResult) => a.status === b.status && a.provider === b.provider && a.wordsFrom === b.wordsFrom;
 
 export class FillHistory {
   readonly database: SleeveDatabase;
   private owned: boolean;
+  private insert: StatementSync | null = null;
 
   constructor(source: string | SleeveDatabase = defaultDatabasePath()) {
     ({ database: this.database, owned: this.owned } = openShared(source));
@@ -89,11 +81,17 @@ export class FillHistory {
   start({ version, providers, paths, planned, limited = false, at = Date.now() }: { version: string; providers: string[]; paths: string[]; planned: number; limited?: boolean; at?: number }): number {
     const row = this.db.prepare('INSERT INTO fill_runs (started_at, version, providers, paths, planned, limited) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
       .get(at, version, JSON.stringify(providers), JSON.stringify(paths), planned, limited ? 1 : 0) as { id: number };
+    this.database.transaction(() => {
+      const kept = 'SELECT id FROM fill_runs ORDER BY id DESC LIMIT ?';
+      this.db.prepare(`DELETE FROM fill_results WHERE run_id NOT IN (${kept})`).run(KEEP_RUNS);
+      this.db.prepare(`DELETE FROM fill_runs WHERE id NOT IN (${kept})`).run(KEEP_RUNS);
+    });
     return row.id;
   }
 
   record(run: number, report: FillReport): void {
-    this.db.prepare('INSERT OR REPLACE INTO fill_results (run_id, path, status, provider, words_from, answers) VALUES (?, ?, ?, ?, ?, ?)')
+    this.insert ??= this.db.prepare('INSERT OR REPLACE INTO fill_results (run_id, path, status, provider, words_from, answers) VALUES (?, ?, ?, ?, ?, ?)');
+    this.insert
       // Whole, as the run's paths are: a run over . and one over the same folder by name compare file by file
       .run(run, path.resolve(report.file), report.status, report.source?.provider ?? null, report.source?.wordsFrom ?? null, JSON.stringify(report.answers ?? {}));
   }
@@ -110,12 +108,28 @@ export class FillHistory {
     }));
   }
 
+  // What a run found, counted in SQL rather than read file by file
+  counts(run: number): { files: number; counts: FillCounts } {
+    const by = (column: string) => Object.fromEntries((this.db.prepare(`SELECT ${column} AS key, count(*) AS n FROM fill_results WHERE run_id = ? AND ${column} IS NOT NULL GROUP BY ${column} ORDER BY ${column}`)
+      .all(run) as Array<{ key: string; n: number }>).map(row => [row.key, row.n]));
+    const status = by('status') as Partial<Record<FillStatus, number>>;
+    const answers: FillCounts['answers'] = {};
+    const pairs = this.db.prepare('SELECT each.key AS provider, each.value AS kind, count(*) AS n FROM fill_results, json_each(fill_results.answers) AS each WHERE run_id = ? GROUP BY each.key, each.value ORDER BY each.key')
+      .all(run) as Array<{ provider: string; kind: AnswerKind; n: number }>;
+    for (const pair of pairs) (answers[pair.provider] ??= {})[pair.kind] = pair.n;
+    for (const provider of Object.keys(answers)) answers[provider] = ordered(answers[provider], ANSWER_KINDS);
+    return {
+      files: Object.values(status).reduce((sum, n) => sum + (n ?? 0), 0),
+      counts: { status: ordered(status, FILL_STATUSES), source: by('provider'), wordsFrom: by('words_from'), answers }
+    };
+  }
+
   private fromRow(row: RunRow): FillRun {
-    const results = this.results(row.id);
+    const { files, counts } = this.counts(row.id);
     return {
       id: row.id, startedAt: row.started_at, finishedAt: row.finished_at, version: row.version,
       providers: JSON.parse(row.providers) as string[], paths: JSON.parse(row.paths) as string[],
-      planned: row.planned, limited: row.limited === 1, files: results.length, ended: row.ended as FillEnd | null, counts: countResults(results)
+      planned: row.planned, limited: row.limited === 1, files, ended: row.ended as FillEnd | null, counts
     };
   }
 
