@@ -267,6 +267,7 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
       const secret = apiKey();
       if (!secret) return [];
       const daily = limits();
+      let asked: number | undefined;
       // By ISRC first: the same recording, so exact (its length or names may differ from the file's, as another
       // edition's do); when that track has no lyrics, by artist and title
       if (query.isrc) {
@@ -279,9 +280,11 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
         const track = byIsrc?.track as MusixmatchTrack | undefined;
         const lyrics = track ? await lyricsFor(track, secret, context, refused, daily) : null;
         if (track && lyrics) return [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics, exact: true }];
+        if (track) asked = track.track_id;
       }
       const track = (await call('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context, daily))?.track as MusixmatchTrack | undefined;
-      if (!track) return [];
+      // The name finding the track the ISRC did, whose lyrics were just asked for: no more calls against the daily limit
+      if (!track || track.track_id === asked) return [];
       const lyrics = await lyricsFor(track, secret, context, refused, daily);
       return lyrics ? [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics }] : [];
     }

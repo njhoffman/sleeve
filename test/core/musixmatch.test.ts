@@ -57,12 +57,16 @@ describe('Musixmatch provider', () => {
     const missed = context([{ match: /track_isrc/, body: miss }, { match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);
     expect(await provider.search({ ...query, isrc: 'GBAYE0200771' }, missed.context)).to.have.length(1);
     expect(missed.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
-    // The ISRC's track has no lyrics: artist and title, matched as usual (not exact)
-    const bare = withTrack({ has_richsync: 0, has_subtitles: 0, has_lyrics: 0 });
+    // The ISRC's track (another edition) has no lyrics: artist and title, matched as usual (not exact)
+    const bare = withTrack({ track_id: 1, has_richsync: 0, has_subtitles: 0, has_lyrics: 0 });
     const empty = context([{ match: /track_isrc/, body: bare }, { match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);
     const [byName] = await provider.search({ ...query, isrc: 'GBAYE0200771' }, empty.context);
     expect(empty.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
     expect(byName.exact).to.equal(undefined);
+    // The name finds the same track, whose lyrics were not to be had a moment ago: not asked for twice
+    const same = context([{ match: /track_isrc/, body: withTrack({ has_subtitles: 0, has_lyrics: 0 }) }, { match: /matcher\.track\.get/, body: withTrack({ has_subtitles: 0, has_lyrics: 0 }) }, { match: /track\.richsync\.get/, body: { message: { header: { status_code: 404 }, body: '' } } }]);
+    expect(await provider.search({ ...query, isrc: 'GBAYE0200771' }, same.context)).to.deep.equal([]);
+    expect(same.paths()).to.deep.equal(['matcher.track.get', 'track.richsync.get', 'matcher.track.get']);
     // An ISRC its matcher refuses with a 400 is no match by ISRC either; a 400 by name is still a failure
     const refusedIsrc = { message: { header: { status_code: 400 }, body: '' } };
     const bad = context([{ match: /track_isrc/, body: refusedIsrc }, { match: /matcher\.track\.get/, body: matcher }, { match: /track\.richsync\.get/, body: richsync }]);

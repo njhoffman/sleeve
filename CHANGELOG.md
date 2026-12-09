@@ -10,6 +10,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 - A TSRC tag with no well-formed ISRC in it ("N/A", "0") no longer hides musicman's `TXXX:sp_isrc`: the ISRC is read
   from there instead, rather than sent as it is (a refused Musixmatch call on every lookup).
+- When Musixmatch's track found by ISRC has no lyrics to give and the name finds the same track, its lyrics are not
+  asked for a second time against the daily limit.
 
 ## [0.90.0] - 2026-12-08
 
