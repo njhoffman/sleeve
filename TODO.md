@@ -114,6 +114,16 @@ build items that depend on it, listed in the later projects.
       provider builds its lyrics from yrc when it has words; schema 15 forgets its found answers. Words now come for
       ~51% of tracks from LRCLIB or Musixmatch where both were asked; NetEase's share adds to that. The 20-song alignment
       trial is running on charon (`trial-20.log` in the kit) for the rest.
+      2026-12-08: the 20-song trial (6108 words, LRCLIB's word times as truth): estimate median 446 ms (p90 1900), CTC
+      on the mix 200 ms (p90 1730, 158 s a song), on Demucs vocals 200 ms (p90 1690, 431 s a song with Demucs): vocals
+      add nothing. But its estimate was the pre-0.63.0 copy (90 ms a letter); the tuned one measured 202 ms (p90 946) on
+      the bench's 500 songs, so the aligner may not beat it. Next: the trial again, mix only (about 55 min on charon,
+      when it is free): `align_trial.py` now runs sleeve's own estimate (`estimate.mts`), counts words as sleeve does
+      (pieces up to a space), scores every method on the same words with each line's first word apart, strips the
+      aligner's words to letters (a hyphen broke two lines: "c != -"), and writes each word's times and aligner score
+      to a JSONL file; `--vocals` brings Demucs back. Then: drop alignment if it does not clearly beat the estimate,
+      try aligned times only above some score if its median wins but its misses stay, build it if it wins clearly.
+      Some 1561 of charon's files have lines but no words (the fill of 2026-12-08): about 68 h of CPU at 158 s each.
       Done in 0.89.0: word-timed lyrics rank above a higher score, and `sleeve cache fill` stores the library's answers
       ahead of playback (run on charon's 8349 files, 2026-12-08).
 - [x] **Word timing from LRCLIB's lyricsfile.** (p3) [feature] (done 2026-12-04 21:46) LRCLIB records now carry `hasWordSync` and a
