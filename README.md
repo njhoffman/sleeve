@@ -426,7 +426,8 @@ bindsym $mod+space exec --no-startup-id sleeve ctl tap
 `sleeve ctl nudge`, `offset` and `tap` save the offset for the player playing (`mpd`, `spotify`) alone; `--shared`
 saves the one every player without its own uses instead. `sleeve ctl offset reset` forgets the player's own, falling
 back to the shared one, and `sleeve ctl offsets` lists every one stored for the track (`--json` for scripts). The rofi
-applet `lyrics` (in the dotfiles' rofi config, `rofi-menu lyrics`) does all of it from a menu.
+applet `lyrics` (in the dotfiles' rofi config, `rofi-menu lyrics`) does all of it from a menu, along with picking other
+lyrics, reporting or marking them, looking up again and the player's latency (below).
 
 `sleeve ctl version` prints the running sleeved's version (`--json` with this sleeve's beside it), so a script can tell
 one not restarted after an upgrade; it exits 3 when none runs. Every `sleeve ctl` exits 1 when sleeved takes the
@@ -440,7 +441,8 @@ away.
 `sleeve ctl candidates` lists every provider's lyrics for what plays, numbered, and `sleeve ctl pick 2` (or
 `pick provider:id`) shows one of them from then on. `sleeve ctl mark none` (or `instrumental`) says none of them is
 right, so nothing shows from then on, and `sleeve tag` writes nothing for the track; lyrics already in its file stay.
-`sleeve ctl unpick` goes back to the ranking.
+`sleeve ctl unpick` goes back to the ranking. The rofi `lyrics` applet's Other lyrics and Report or mark views do the
+same from a menu.
 
 While sleeved runs, `sleeve now` shows its session instead of opening the players itself, so a nudge in the
 terminal moves the lyrics in every display. Any player, provider or store option (`--mpd`, `-p`,
