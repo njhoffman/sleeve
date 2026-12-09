@@ -4,9 +4,9 @@ Synced lyrics for the song playing in MPD or Spotify, from several sources, show
 desktop overlay above [backdrop](https://github.com/njhoffman/backdrop)'s wallpaper. A restart of
 [Sunamu](https://github.com/NyaomiDEV/Sunamu), whose maintainer has left it.
 
-> **Status:** the lyrics core, `sleeve now` (lyrics for what MPD or Spotify plays, in the terminal), the
-> `sleeve lyrics`, `pick` and `offset` commands, the daemon (`sleeved`) and its web renderer work. The
-> Electron overlay and writing lyrics into tags are planned; see [TODO.md](TODO.md).
+> **Status:** in daily use: the lyrics core, `sleeve now`, the daemon (`sleeved`) with its web renderer and the
+> Electron overlay (`sleeve shell`), writing lyrics into tags (`sleeve tag`), and filling the cache ahead of
+> playback (`sleeve cache fill`). What is still to do is in [TODO.md](TODO.md).
 
 ## Requirements
 
@@ -412,8 +412,8 @@ live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-eff
 `--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one
-command and prints the outcome, for i3 bindings. It exits 0 when done, 1 when sleeved could not do it, 2 on a usage
-error and 3 when sleeved is not running:
+command and prints the outcome, for i3 bindings. It exits 0 when done, 1 when sleeved could not do it or takes the
+connection but does not answer within 10 seconds, 2 on a usage error and 3 when sleeved is not running:
 
 ```
 bindsym $mod+equal exec --no-startup-id sleeve ctl nudge +100
@@ -448,7 +448,7 @@ one.
 
 `just install-service` writes a systemd user unit for this checkout, which finds `node` on the systemd user
 manager's PATH at each start, so a new Node needs nothing (run it again after moving the checkout); `systemctl --user enable --now sleeved` starts it, `just logs` follows its log.
-Each start shows a desktop notification with the version, "sleeved 0.90.0 started", or "restarted" when one stopped
+Each start shows a desktop notification with the version, "sleeved 0.92.0 started", or "restarted" when one stopped
 within the minute before (saying the version it came from after an upgrade); notifyd sends it when installed, else
 notify-send. `--no-notify` leaves it out.
 The WebSocket refuses pages from other sites (`403`), since they could otherwise nudge and pick for you;
@@ -557,7 +557,8 @@ replaced through a temporary file only if nothing else changed it meanwhile. Tha
 [musicman](https://github.com/njhoffman/musicman) (its `docs/09-contract.md`), whose tags share the files.
 
 A run lists only the files that need attention (`-v`: every file) and ends with counts; a second run passes by
-what the first wrote, so stopping it (Ctrl-C finishes the files in hand) loses nothing. Files a provider failed for
+what the first wrote, so stopping it loses nothing (Ctrl-C cuts the lookups under way short and writes none of their
+files; the next run asks about them again). Files a provider failed for
 (LRCLIB is often overloaded, for about a quarter of a library's first run) are deferred: a later run asks about
 them again after 10 minutes, then 1, 6 and 24 hours (`--retry-now` at once), so a library takes a few runs.
 LRCLIB is asked once per file, with no retry, since a second ask a moment later hardly ever gets through.

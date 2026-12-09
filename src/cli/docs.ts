@@ -36,6 +36,7 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'reports file': 'files',
   'review paths': 'files',
   'tag paths': 'files',
+  'cache fill paths': 'files',
   'pick args': 'files',
   'offset args': 'files',
   'completion shell': { words: ['zsh', 'bash'] }
@@ -52,6 +53,8 @@ export interface OptionDoc {
   description: string;
   repeats: boolean;
   completion: Completion;
+  // The value may be left out (--changes [run])
+  optional?: boolean;
 }
 
 export interface ArgumentDoc {
@@ -82,6 +85,7 @@ function optionDoc(option: Option): OptionDoc {
     long: option.long ?? option.flags,
     ...(option.short ? { short: option.short } : {}),
     ...(value ? { value: value.replace(/\.\.\.$/, '') } : {}),
+    ...(value && option.optional ? { optional: true } : {}),
     description: `${option.description}${fallback}`,
     repeats: option.variadic,
     completion: value ? OPTION_VALUES[option.long ?? ''] ?? null : null
@@ -158,7 +162,7 @@ export function manPage(program: Command): string {
   const { description, version, commands } = describeProgram(program);
   const option = (doc: OptionDoc) => [
     '.TP',
-    `.B ${roff([doc.short, doc.long].filter(Boolean).join(', '))}${doc.value ? ` \\fI${roff(doc.value)}\\fR` : ''}${doc.repeats ? ' ...' : ''}`,
+    `.B ${roff([doc.short, doc.long].filter(Boolean).join(', '))}${doc.value ? doc.optional ? ` [\\fI${roff(doc.value)}\\fR]` : ` \\fI${roff(doc.value)}\\fR` : ''}${doc.repeats ? ' ...' : ''}`,
     roff(doc.description)
   ];
   const section = (command: CommandDoc) => [
@@ -225,7 +229,7 @@ function zshAction(completion: Completion, label: string): string {
 }
 
 function zshOption(doc: OptionDoc): string[] {
-  const value = doc.value ? `:${doc.value.replace(/[:]/g, '')}:${zshAction(doc.completion, doc.value.replace(/\W/g, ''))}` : '';
+  const value = doc.value ? `${doc.optional ? '::' : ':'}${doc.value.replace(/[:]/g, '')}:${zshAction(doc.completion, doc.value.replace(/\W/g, ''))}` : '';
   const repeat = doc.repeats || doc.long === '--style' ? '*' : '';
   const spec = quoted(`[${optionBrief(doc.description)}]${value}`);
   if (doc.short) return [`'(${doc.short} ${doc.long})'{${doc.short},${doc.long}}${spec}`];
@@ -299,7 +303,7 @@ function bashCommand(command: CommandDoc): string[] {
   const key = command.path.join(' ');
   const options = [...command.options, HELP];
   const flags = options.flatMap(option => [option.short, option.long].filter((flag): flag is string => !!flag));
-  const valued = options.filter(option => option.value);
+  const valued = options.filter(option => option.value && !option.optional);
   const lines: string[] = [`    '${key}')`];
   if (valued.length) {
     lines.push('      case $prev in');
@@ -322,7 +326,7 @@ export function bashCompletion(program: Command): string {
   const { version, commands } = describeProgram(program);
   const every = allCommands(commands);
   // Each command's own options that take a value, so their values are not counted as arguments
-  const takesValue = every.map(command => `    '${command.path.join(' ')}') valued='${bashWords(command.options.filter(option => option.value).flatMap(option => [option.short, option.long].filter((flag): flag is string => !!flag)))}' ;;`);
+  const takesValue = every.map(command => `    '${command.path.join(' ')}') valued='${bashWords(command.options.filter(option => option.value && !option.optional).flatMap(option => [option.short, option.long].filter((flag): flag is string => !!flag)))}' ;;`);
   return [
     '# bash completion for sleeve',
     '# Made by src/cli/docs.ts from the program (sleeve completion bash)',

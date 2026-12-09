@@ -7,16 +7,19 @@ Guidance for coding agents working in this repository.
 sleeve: synced lyrics for what MPD or Spotify plays, from several sources, shown in a window or as a desktop
 overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference only). What is where:
 
-- `src/core/`: the lyrics core: providers (`providers/`: sidecar LRC, embedded tags, LRCLIB, NetEase), matching and
-  ranking (`match.ts`), Latin script only (`script.ts`), the stored answers (`cache.ts`), picks and offsets (`prefs.ts`)
-  and reports (`reports.ts`), all in `sleeve.db` (`db.ts`), and reading and writing tags (`tags/`, `tagger.ts`).
+- `src/core/`: the lyrics core: providers (`providers/`: sidecar LRC, embedded tags, LRCLIB, Musixmatch, NetEase), the
+  lookup (`fetchLyrics.ts`), matching and ranking (`match.ts`), word times (`words.ts`), Latin script only
+  (`script.ts`), the stored answers (`cache.ts`), picks and offsets (`prefs.ts`), reports (`reports.ts`), the daily
+  limits (`quota.ts`) and request pacing (`throttle.ts`), all in `sleeve.db` (`db.ts`); reading and writing tags
+  (`tags/`, `tagger.ts`); `sleeve cache fill` and its history (`fill.ts`, `fillHistory.ts`).
 - `src/players/`: MPD, MPRIS and the hub that picks the active one; `src/now/`: the session that follows them with lyrics.
 - `src/daemon/`: sleeved, serving the session over a WebSocket and a Unix socket (`src/protocol/`, `docs/protocol.md`),
-  and the renderer's files and the cover over HTTP.
+  the renderer's files and the cover over HTTP, and the desktop notification as it starts (`notice.ts`).
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `reports`, `review`,
-  `tag` and `cache`.
+  `tag`, `cache` (with `clear`, `fill` and `history`) and `completion`; the manpage and completions from them (`docs.ts`).
+- `src/bench/`: measures (`just bench-words`: the word estimate against real word times; the GPU).
 
 What is still to do, and the open design questions, are in `TODO.md`; `OUTLINE.md` is the original brief.
 

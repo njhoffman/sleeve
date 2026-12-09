@@ -38,7 +38,7 @@ function trackOptions(command: Command): Command {
     .option('--album <album>', 'album, to narrow the match')
     .option('-d, --duration <length>', 'track length in seconds or m:ss')
     .option('-p, --providers <names>', 'comma-separated providers, as for sleeve lyrics')
-    .option('--timeout <seconds>', 'per-provider timeout in seconds', '10');
+    .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)');
 }
 
 // The options that choose players, providers and stores, shared by now and daemon. Defaults are applied by
@@ -81,7 +81,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--album <album>', 'album, to narrow the match')
     .option('-d, --duration <length>', 'track length in seconds or m:ss, to match the right version')
     .option('-p, --providers <names>', `comma-separated providers to ask: ${DEFAULT_PROVIDERS.map(provider => provider.name).join(', ')}`)
-    .option('--timeout <seconds>', 'per-provider timeout in seconds', '10')
+    .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)')
     .option('-f, --format <format>', `output format: ${FORMATS.join(' or ')}`, 'lrc')
     .option('--all', 'list every candidate with its score instead of printing lyrics')
     .option('--json', 'print the query and every candidate as JSON')
@@ -213,11 +213,11 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--retry-now', 'ask about files deferred for a failing provider now, not after their pause')
     .option('--recheck-fallbacks', 'only ask a provider that kept failing again about the files written without it, replacing their lyrics with its own when those fit')
     .option('--fix-reported', 'only replace lyrics you reported as wrong or mistimed in the files that hold them, when others fit')
-    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time)', String(DEFAULT_DELAY_MS))
-    .option('-j, --jobs <count>', 'files looked up at once', String(DEFAULT_JOBS))
+    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time) (default: ' + DEFAULT_DELAY_MS + ')')
+    .option('-j, --jobs <count>', 'files looked up at once (default: ' + DEFAULT_JOBS + ')')
     .option('--limit <count>', 'stop after this many files written (or that would be)')
     .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics (the file\'s own lyrics never count)')
-    .option('--timeout <seconds>', 'per-provider timeout in seconds', '10')
+    .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)')
     .option('--no-cache', 'neither read nor store online answers')
     .option('--no-prefs', 'ignore your picks and offsets')
     .option('-v, --verbose', 'a line for every file, also those passed by')
@@ -243,21 +243,22 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 
   cache.command('history')
     .description('Show what the last runs of sleeve cache fill found, side by side: by status, by source, and what each provider had')
-    .option('-n, --runs <count>', 'how many runs, the latest last', '5')
+    .option('-n, --runs <count>', 'how many runs, the latest last (default: 5)')
     .option('--changes [run]', 'the files whose result changed from the run before (the latest run\'s, or this one\'s)')
     .option('--json', 'print it as JSON')
-    .action((options: HistoryCommandOptions) => {
-      setExit(cacheHistoryCommand(options, io));
+    // --json is cache's own option too, and commander gives it to cache wherever it stands: read it from both
+    .action((options: HistoryCommandOptions, command: Command) => {
+      setExit(cacheHistoryCommand({ ...options, json: Boolean(command.optsWithGlobals().json) }, io));
     });
 
   cache.command('fill')
     .description('Look up mp3 files as playback would, word times included, and store the answers, so each song shows at once; files are not written')
     .argument('<paths...>', 'mp3 files, or directories to go through')
-    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time)', String(DEFAULT_FILL_DELAY_MS))
-    .option('-j, --jobs <count>', 'files looked up at once', String(DEFAULT_FILL_JOBS))
+    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time) (default: ' + DEFAULT_FILL_DELAY_MS + ')')
+    .option('-j, --jobs <count>', 'files looked up at once (default: ' + DEFAULT_FILL_JOBS + ')')
     .option('--limit <count>', 'stop after this many files')
     .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics')
-    .option('--timeout <seconds>', 'per-provider timeout in seconds', '10')
+    .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)')
     .option('--no-prefs', 'ignore your picks, marks and offsets')
     .option('-v, --verbose', 'a line for every file, not only those that failed')
     .action(async (paths: string[], options: FillCommandOptions) => {
@@ -291,6 +292,10 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 // dash and a digit, and parseOffset reads both forms alike.
 const NEGATIVE_OFFSET = /^-(\d+(?:\.\d+)?)(ms|s)$/;
 export function negativeOffsets(argv: string[]): string[] {
+  // Only where an offset is an argument (sleeve offset, sleeve ctl nudge and offset): elsewhere -1s is a value as it
+  // stands (a title, say)
+  const offsets = argv[0] === 'offset' || (argv[0] === 'ctl' && (argv[1] === 'nudge' || argv[1] === 'offset'));
+  if (!offsets) return argv;
   return argv.map(arg => {
     const match = NEGATIVE_OFFSET.exec(arg);
     if (!match) return arg;
