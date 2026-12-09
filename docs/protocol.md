@@ -17,7 +17,8 @@ The same JSON messages go over two transports:
 The WebSocket accepts browser pages only from `localhost`, `127.0.0.1`, `[::1]` and `file://`, the origin of the
 request's own `Host` (a page sleeved served, reached by an address on the LAN; since 0.86.0), plus the origins given to
 `--allow-origin` (`*` for any); clients that send no `Origin` (non-browsers) are let in. Other pages
-get `403`. The Unix socket's directory is created `0700`.
+get `403`. The Unix socket's directory is created `0700`; a line over 1 MiB on it is answered with a `reply` of
+`ok: false` and `Line too long`, and the connection closed.
 
 From the shell:
 
@@ -79,7 +80,7 @@ A client on another machine (a page reached over SSH or the network) corrects fo
 daemon's `Date.now()` as it greeted, so `skew = now - Date.now()` on receipt (off by the one-way latency) and
 `Date.now() + skew` stands in for `Date.now()` above. `SessionMirror` does this.
 
-kept within `track.durationMs`. A client that times animations on `performance.now()` converts once on receipt
+The position is kept within `track.durationMs`. A client that times animations on `performance.now()` converts once on receipt
 (`fromWire` in `mirror.ts`). The line playing is the last synced line whose `time + offsetMs` is at or before
 the position (`lineAt` in `src/now/lines.ts`).
 
@@ -177,11 +178,14 @@ the track playing now, or a track with no cover, is `404`. backdrop's cover pale
 `Cache-Control: no-store`: `404` with `not the track playing` for another key, and with `no colors yet` before a page
 has sampled the cover (or when it has none).
 
-Anything else is `404`.
+Anything else is `404`. A request whose `Host` is not localhost or an IP address is refused with `421` (sleeved answers to
+no name a DNS rebinding could point at it, so a LAN page is reached by IP address), and a target it cannot read with
+`400`. `/art/*` answers carry `Cross-Origin-Resource-Policy: same-origin`, so pages of other sites cannot embed them.
 
 ## WebSocket details
 
 sleeved implements the server side of RFC 6455 itself (`src/daemon/websocket.ts`): text messages only (binary
-closes with 1003), fragmented messages reassembled, at most 1 MiB a message (1009), no extensions or
+closes with 1003), fragmented messages reassembled, at most 1 MiB a message (1009), a malformed frame or close
+code closing with 1002 and text that is not UTF-8 with 1007 (since 0.86.0), no extensions or
 subprotocols. It pings every 30 s and drops a client that has not answered the previous ping, and drops a client
 that leaves more than 8 MiB unread. TCP_NODELAY is set.

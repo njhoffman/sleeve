@@ -439,7 +439,8 @@ within the minute before (saying the version it came from after an upgrade); not
 notify-send. `--no-notify` leaves it out.
 The WebSocket refuses pages from other sites (`403`), since they could otherwise nudge and pick for you;
 `--allow-origin` lets one in. sleeved's own page is always let in, also from another machine on the LAN
-(`--host 0.0.0.0`, the page opened at `http://ADDRESS:6620/`).
+(`--host 0.0.0.0`, the page opened at `http://ADDRESS:6620/`, ADDRESS being an IP address: sleeved answers no host name,
+such as `box.lan` or `box.local`, with `421`, so a DNS rebinding cannot reach it, and `--allow-origin` does not change that).
 
 ## Picks and offsets
 
