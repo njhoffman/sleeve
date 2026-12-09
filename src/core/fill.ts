@@ -26,6 +26,9 @@ export interface FillReport {
   file: string;
   status: FillStatus;
   detail?: string;
+  // Providers that failed for the file (timed out, a server error): what they would have given is not stored, so a
+  // later run asks them again and may find more, word times among them
+  failedProviders?: string[];
 }
 
 export interface FillOptions extends Pick<FetchOptions, 'providers' | 'timeoutMs' | 'fetch' | 'cache' | 'prefs' | 'userAgent' | 'tags'> {
@@ -127,7 +130,9 @@ async function fillFile(file: string, options: FillOptions & { fetch: typeof fet
   const errors = result.errors.filter(error => error.provider !== 'prefs');
   if (errors.some(error => error.offline)) return report('offline', `no network: ${errors.filter(error => error.offline).map(error => error.provider).join(', ')}`);
   const problems = errors.map(error => `${error.provider} failed: ${error.message}`);
-  return classify(result, problems, report);
+  const failed = [...new Set(errors.map(error => error.provider))];
+  const classified = classify(result, problems, report);
+  return failed.length ? { ...classified, failedProviders: failed } : classified;
 }
 
 export function classify(result: LyricsResult, problems: string[], report: (status: FillStatus, detail?: string) => FillReport): FillReport {

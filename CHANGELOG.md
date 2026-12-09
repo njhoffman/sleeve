@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sleeve cache fill` names each file a provider failed for (a timeout, a server error), counts them as `short` on
+  its progress line, and ends saying how many there were and which providers failed: running it again asks only those.
+
 ### Changed
 
 - Only usage errors exit 2 now: a failure that is not one (a data directory that cannot be made, sleeved already

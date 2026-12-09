@@ -10,6 +10,7 @@ import { fillFiles, type FillReport } from '../../src/core/fill.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
 import type { Candidate, Lyrics, TrackQuery } from '../../src/core/types.ts';
+import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { writeTaggedMp3 } from '../helpers/id3.ts';
 
 const lines: Lyrics = { synced: true, instrumental: false, lines: [{ time: 500, text: 'la la' }, { time: 1500, text: 'da da' }] };
@@ -99,6 +100,39 @@ describe('sleeve cache fill', () => {
     expect(err.join('\n')).to.include('The network looks down');
     // Nothing stored for a provider that could not be asked
     expect(cache.stats().answers).to.equal(0);
+  });
+
+  it('names the files a provider failed for, counts them, and asks it again on the next run', async function () {
+    // LRCLIB's own gap (700 ms) between its six calls
+    this.timeout(10_000);
+    for (const name of ['found', 'failing']) await writeTaggedMp3(path.join(dir, `${name}.mp3`), { artist: 'Artist', title: name });
+    const out: string[] = [];
+    const err: string[] = [];
+    const io: Io = { out: text => out.push(text), err: text => err.push(text) };
+    const record = fixture('lrclib/get-death-cab-interior-decorator.json');
+    let failing = true;
+    const fake = fakeFetch([
+      { match: /\/api\/get\?.*track_name=found/, body: record },
+      { match: /\/api\/search\?.*track_name=found/, body: [] }
+    ]);
+    const fetch = (async (input: string | URL | Request, init?: RequestInit) => failing && String(input).includes('track_name=failing')
+      ? new Response('{"message":"down"}', { status: 500 }) : fake.fetch(input, init)) as typeof globalThis.fetch;
+    const cache = new LyricsCache(':memory:');
+    const options = { prefs: false, delay: '0', jobs: '1', providers: 'lrclib' };
+    expect(await cacheFillCommand([dir], options, io, { fetch, cache })).to.equal(0);
+    // Only the file short of an answer has its line without --verbose
+    expect(out).to.have.length(1);
+    expect(out[0]).to.match(/^none +failing\.mp3 +\(lrclib failed: .*500/);
+    expect(err.at(-2)).to.match(/^2 none in /);
+    expect(err.at(-1)).to.match(/1 file short of a provider that failed \(lrclib 1\): run again to ask it again/);
+    failing = false;
+    out.length = 0;
+    err.length = 0;
+    expect(await cacheFillCommand([dir], options, io, { fetch, cache })).to.equal(0);
+    expect(out).to.deep.equal([]);
+    expect(err.at(-1)).to.match(/^2 none in /);
+    expect(fake.calls.filter(call => call.url.includes('track_name=failing'))).to.have.length.above(0);
+    cache.close();
   });
 
   it('refuses bad numbers', async () => {

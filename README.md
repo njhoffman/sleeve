@@ -135,8 +135,11 @@ picks and marks honored, word times asked for when the lyrics have none) and sto
 once when it plays. It writes no file. Answers already stored are read rather than asked for again, so a run that
 stops (Ctrl-C, the network gone) picks up where it left off, and a provider at its daily limit (Musixmatch) is
 asked on a later run. Requests are paced as for `sleeve tag` (`--delay`, `--jobs`; LRCLIB one at a time, 700 ms
-apart, so a large library takes hours). It prints a line for each file that failed (all of them with `-v`) and the
-counts: `words`, `lines`, `unsynced`, `instrumental`, `none`, `offline`, `skipped`, `failed`.
+apart, so a large library takes hours). It prints a line for each file that failed or that a provider failed for
+(all of them with `-v`) and the counts: `words`, `lines`, `unsynced`, `instrumental`, `none`, `offline`, `skipped`,
+`failed`. A file a provider failed for (a timeout, a server error) is counted by what the others found, and the run
+ends saying how many such files there were: what the failed provider would give is not stored, so running it again
+asks only those.
 
 ## What plays
 

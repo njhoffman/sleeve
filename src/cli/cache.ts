@@ -133,10 +133,11 @@ function fillLine(report: FillReport, shown: string, style: StreamStyle): string
   return detail ? `${status} ${file}  ${paints.dim(detail)}` : `${status} ${file}`;
 }
 
-function fillProgress(finished: number, total: number, counts: Record<FillStatus, number>, tookMs: number, style: StreamStyle): string {
+function fillProgress(finished: number, total: number, counts: Record<FillStatus, number>, short: number, tookMs: number, style: StreamStyle): string {
   const fraction = total ? finished / total : 0;
   const shown = (['words', 'lines', 'failed', 'offline'] as FillStatus[]).filter(status => counts[status] || status === 'words' || status === 'lines');
-  const tail = [`${percent(fraction).padStart(4)}`, `${finished}/${total}`, ...shown.map(status => `${counts[status]} ${status}`), elapsed(tookMs)].join(' · ');
+  const tail = [`${percent(fraction).padStart(4)}`, `${finished}/${total}`, ...shown.map(status => `${counts[status]} ${status}`),
+    ...(short ? [`${short} short`] : []), elapsed(tookMs)].join(' · ');
   const columns = style.columns ?? 80;
   const room = columns - visibleWidth(tail) - 2;
   if (room < 10) return truncate(tail, columns - 1);
@@ -144,7 +145,8 @@ function fillProgress(finished: number, total: number, counts: Record<FillStatus
 }
 
 // `sleeve cache fill <paths...>`: each mp3 looked up as playback would, its answers stored (src/core/fill.ts). One
-// line per file that failed (every file with --verbose), then the counts. Resolves to 1 when a file failed, else 0.
+// line per file that failed or that a provider failed for (every file with --verbose), then the counts, and how many
+// files are short of a provider's answer. Resolves to 1 when a file failed, else 0.
 export async function cacheFillCommand(paths: string[], options: FillCommandOptions, io: Io, given: FetchOptions & { signal?: AbortSignal; sleep?: (ms: number, signal?: AbortSignal) => Promise<void> } = {}): Promise<number> {
   const delayMs = whole(options.delay, '--delay', DEFAULT_FILL_DELAY_MS);
   const jobs = whole(options.jobs, '--jobs', DEFAULT_FILL_JOBS, 1);
@@ -174,6 +176,9 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   const total = Math.min(files.length, limit ?? files.length);
   let counts: Record<FillStatus, number>;
   let networkGone = false;
+  // Files a provider failed for: found what the others had, short of its answer
+  const short = new Map<string, number>();
+  let shortFiles = 0;
   try {
     const seen = Object.fromEntries(FILL_STATUSES.map(status => [status, 0])) as Record<FillStatus, number>;
     let finished = 0;
@@ -188,11 +193,15 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
       onFile: (report: FillReport) => {
         finished++;
         seen[report.status]++;
-        if (options.verbose || !QUIET_FILL.includes(report.status)) {
+        if (report.failedProviders && report.status !== 'offline' && report.status !== 'failed') {
+          shortFiles++;
+          for (const provider of report.failedProviders) short.set(provider, (short.get(provider) ?? 0) + 1);
+        }
+        if (options.verbose || !QUIET_FILL.includes(report.status) || report.failedProviders) {
           line?.clear();
           io.out(style.rich ? fillLine(report, shown(report.file), style) : `${report.status.padEnd(FILL_STATUS_WIDTH)} ${shown(report.file)}${report.detail ? `  (${report.detail})` : ''}`);
         }
-        line?.update(() => fillProgress(finished, total, seen, Date.now() - started, errStyle(io)));
+        line?.update(() => fillProgress(finished, total, seen, shortFiles, Date.now() - started, errStyle(io)));
       }
     });
   } finally {
@@ -203,6 +212,10 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   const parts = FILL_STATUSES.filter(status => counts[status]).map(status => `${counts[status]} ${status}`);
   const stopped = signal.aborted || networkGone;
   io.err(`${stopped ? 'Stopped: ' : ''}${parts.join(', ') || 'no mp3 files'}${parts.length ? ` in ${elapsed(Date.now() - started)}` : ''}`);
+  if (shortFiles) {
+    const who = [...short].map(([provider, files]) => `${provider} ${files}`).join(', ');
+    warn(io, `${shortFiles} file${shortFiles === 1 ? '' : 's'} short of a provider that failed (${who}): run again to ask it again, the rest is read as stored`);
+  }
   if (networkGone) warn(io, 'The network looks down, so the run stopped. Run it again once the network is back: what was stored is read, not asked for again');
   return counts.failed || counts.offline ? 1 : 0;
 }
