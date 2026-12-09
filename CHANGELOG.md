@@ -12,6 +12,8 @@ All notable changes to sleeve are recorded here. The format follows
   fill): the search gets only the lookup's time left less a second, and past it LRCLIB's first answer is used and
   asked about again next time. It was lost with the timeout, leaving the song with nothing or a weaker source's
   lines.
+- NetEase word-timed lines keep words sung before the first timed one ("Oh" in "Oh yeah"), timed from the line's
+  start: they were dropped from the line.
 
 ## [0.92.1] - 2026-12-08
 

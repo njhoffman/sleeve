@@ -182,6 +182,10 @@ describe('NetEase provider', () => {
         { time: 30000, end: 31000, text: 'After it', words: [{ time: 30000, text: 'After ' }, { time: 30400, text: 'it' }] },
         { time: 31000, text: '' }
       ]);
+      // Text before the first tag is sung from the line's start
+      expect(yrcLyrics('[1000,3000]Oh (1200,300,0)yeah (1600,300,0)now')!.lines[0]).to.deep.equal({
+        time: 1000, end: 4000, text: 'Oh yeah now', words: [{ time: 1000, text: 'Oh ' }, { time: 1200, text: 'yeah ' }, { time: 1600, text: 'now' }]
+      });
       expect(yrcLyrics('[5000,1000](5600,300,0)Out (5100,300,0)of order')).to.equal(null);
       expect(yrcLyrics('')).to.equal(null);
     });

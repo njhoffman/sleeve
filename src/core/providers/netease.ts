@@ -99,6 +99,8 @@ export function yrcLyrics(text: string): Lyrics | null {
     const parts = match[3].split(YRC_WORD);
     const words: LyricWord[] = [];
     for (let at = 1; at < parts.length; at += 2) words.push({ time: Number(parts[at]), text: parts[at + 1] ?? '' });
+    // Text before the first tag ("Oh (1200,300,0)yeah"): sung from the line's start, a word of its own
+    if (words.length && parts[0].trim()) words.unshift({ time: Math.min(time, words[0].time), text: parts[0] });
     const own = (words.length ? words.map(word => word.text).join('') : parts[0]).replace(/\s+/g, ' ').trim();
     if (!own) continue;
     sung.push({
