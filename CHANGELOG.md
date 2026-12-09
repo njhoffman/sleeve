@@ -17,6 +17,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- sleeved's start notification goes through notify-send when notifyd is installed but fails (its server not
+  running), not only when notifyd is missing.
 - LRCLIB's lyrics are kept when its follow-up search for word-timed copies is slow (LRCLIB overloaded during a
   fill): the search gets only the lookup's time left less a second, and past it LRCLIB's first answer is used and
   asked about again next time. It was lost with the timeout, leaving the song with nothing or a weaker source's

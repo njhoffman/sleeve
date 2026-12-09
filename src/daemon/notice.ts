@@ -56,15 +56,23 @@ export function notifyArgs({ summary, body }: Notice): string[] {
   return ['--app-name=sleeve', '--urgency=low', '--icon=audio-x-generic', '--hint=string:x-dunst-stack-tag:sleeved', summary, body];
 }
 
-export function desktopNotify(env: NodeJS.ProcessEnv = process.env): Notify {
+// notifyd, else notify-send: when notifyd is not there, or exits with an error (its server not running)
+export function desktopNotify(env: NodeJS.ProcessEnv = process.env, run: typeof spawn = spawn): Notify {
   return notice => {
     const send = (file: string, args: string[], fallback?: () => void) => {
+      let fellBack = false;
+      const fall = () => {
+        if (fellBack) return;
+        fellBack = true;
+        fallback?.();
+      };
       try {
-        const child = spawn(file, args, { stdio: 'ignore', detached: true, env });
-        child.once('error', () => fallback?.());
+        const child = run(file, args, { stdio: 'ignore', detached: true, env });
+        child.once('error', fall);
+        child.once('exit', code => { if (code !== 0) fall(); });
         child.unref();
       } catch {
-        fallback?.();
+        fall();
       }
     };
     send('notifyd', ['send', ...notifyArgs(notice)], () => send('notify-send', notifyArgs(notice)));

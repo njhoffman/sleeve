@@ -994,8 +994,8 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
       reported record still counts as "lrclib had words". Score them as ranking does, or say so in the README.
 - [x] **A wildcard MPRIS name never tries the other players present.** (p3) [bug] (added 2026-12-08) (done 2026-12-08 21:58) When the newest
       match never answers, the retries (five, now bounded) stay on it; an older match that works is not tried.
-- [ ] **The start notification falls back to notify-send only when notifyd cannot start.** (p3) [robustness]
-      (added 2026-12-08) `notice.ts` falls back on `error` only: a notifyd that exits non-zero (its server down) shows
+- [x] **The start notification falls back to notify-send only when notifyd cannot start.** (p3) [robustness]
+      (added 2026-12-08) (done 2026-12-08 21:59) `notice.ts` falls back on `error` only: a notifyd that exits non-zero (its server down) shows
       nothing. Fall back on a non-zero exit too.
 - [ ] **"restarted" can be wrong.** (p3) [bug] (added 2026-12-08) The stop file is shared by every sleeved with one
       runtime directory: a dev `just daemon --port 6621` stopping makes the main one's next start say "restarted";
