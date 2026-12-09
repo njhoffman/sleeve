@@ -21,6 +21,7 @@ import { reviewCommand, type ReviewOptions } from './review.ts';
 import { tagCommand, type TagCommandOptions } from './tag.ts';
 import { paint, streamStyle } from './style.ts';
 import { UsageError } from './usage.ts';
+import { DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS } from '../core/fill.ts';
 
 const stdio: Io = {
   out: text => process.stdout.write(`${text}\n`),
@@ -243,8 +244,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
   cache.command('fill')
     .description('Look up mp3 files as playback would, word times included, and store the answers, so each song shows at once; files are not written')
     .argument('<paths...>', 'mp3 files, or directories to go through')
-    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time)', '300')
-    .option('-j, --jobs <count>', 'files looked up at once', '2')
+    .option('--delay <ms>', 'least time between two requests to one service, in milliseconds (LRCLIB: never under 700, one at a time)', String(DEFAULT_FILL_DELAY_MS))
+    .option('-j, --jobs <count>', 'files looked up at once', String(DEFAULT_FILL_JOBS))
     .option('--limit <count>', 'stop after this many files')
     .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics')
     .option('--timeout <seconds>', 'per-provider timeout in seconds', '10')

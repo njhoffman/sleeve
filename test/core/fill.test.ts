@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { cacheFillCommand } from '../../src/cli/cache.ts';
+import { main } from '../../src/cli/index.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';
@@ -157,5 +158,22 @@ describe('sleeve cache fill', () => {
     const io: Io = { out: () => {}, err: () => {} };
     const error = await cacheFillCommand([dir], { jobs: '0' }, io, { cache: new LyricsCache(':memory:') }).catch(caught => caught);
     expect(error.message).to.equal('Invalid --jobs: 0 (a whole number from 1)');
+    // Through main, a usage error (2)
+    const err: string[] = [];
+    expect(await main(['cache', 'fill', dir, '--jobs', '0'], { out: () => {}, err: text => err.push(text) })).to.equal(2);
+    expect(err.at(-1)).to.equal('Error: Invalid --jobs: 0 (a whole number from 1)');
+  });
+
+  it('prints every file with --verbose, in the files\' order', async function () {
+    // LRCLIB's own gap (700 ms) between its calls
+    this.timeout(10_000);
+    for (const title of ['a', 'b']) await writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'Artist', title });
+    const out: string[] = [];
+    const err: string[] = [];
+    const io: Io = { out: text => out.push(text), err: text => err.push(text) };
+    const quiet = (async () => new Response('', { status: 404 })) as unknown as typeof globalThis.fetch;
+    expect(await cacheFillCommand([dir], { prefs: false, delay: '0', providers: 'lrclib', verbose: true }, io, { fetch: quiet, cache: new LyricsCache(':memory:') })).to.equal(0);
+    expect(out).to.deep.equal(['none         a.mp3', 'none         b.mp3']);
+    expect(err.at(-1)).to.match(/^2 none in /);
   });
 });
