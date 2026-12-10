@@ -1,9 +1,11 @@
 import { readFileSync, statSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { readConfig } from '../config.ts';
 import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, LyricWord, Lyrics, MatchedTrack, TrackQuery } from '../types.ts';
+import { QuotaExhausted } from '../quota.ts';
 import { wordsFit } from '../words.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
 
@@ -14,8 +16,9 @@ import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit 
 // (header.status_code): 404 is "none", 401 a bad key, 402 the usage limit reached, 403 what the plan does not include.
 //
 // Every call is counted in sleeve.db (context.quota) against the plan's daily limits: calls in all, and lyrics calls
-// (lyrics, subtitles, richsync; matcher calls are not lyrics calls). At a limit, or on Musixmatch's own 402 or HTTP 429,
-// the provider is left out until the next UTC day. The limits are Grow's unless config.json gives others.
+// (lyrics, subtitles, richsync; matcher calls are not lyrics calls). At the limit of all calls, or on Musixmatch's own
+// 402, the provider is left out until the next UTC day; at the lyrics calls' limit, only its lyrics calls (and so its
+// lookups) are. A 429 is sent again once after a pause; a second leaves it out for PAUSE_429_MS. The limits are Grow's unless config.json gives others.
 
 const BASE = 'https://api.musixmatch.com/ws/1.1';
 export const MUSIXMATCH_RATE_LIMIT: RateLimit = { host: 'api.musixmatch.com', gapMs: 300, serial: true };
@@ -26,7 +29,17 @@ export const BREAK_MS = 4000;
 export interface MusixmatchLimits {
   dailyCalls: number;
   dailyLyricsCalls: number;
+  // The share of each limit left for others (sleeve musixmatch leaves the lookups theirs: LOOKUPS_SHARE)
+  keep?: number;
 }
+
+// What sleeve musixmatch leaves the lyrics lookups of each daily limit: a quarter (500 of Grow's 2,000 lyrics calls)
+export const LOOKUPS_SHARE = 0.25;
+// A 429 is Musixmatch asking for a slower pace: the call is sent again once after this long (or its Retry-After, up to
+// RETRY_MAX_MS); a second one leaves Musixmatch out for PAUSE_429_MS, not the day
+const RETRY_MS = 2000;
+const RETRY_MAX_MS = 10_000;
+export const PAUSE_429_MS = 15 * 60_000;
 
 // The Grow plan's (checked 2026-12-04): 20,000 calls a day, 2,000 of them for lyrics
 export const MUSIXMATCH_DAILY: MusixmatchLimits = { dailyCalls: 20_000, dailyLyricsCalls: 2000 };
@@ -172,17 +185,32 @@ export function callKind(method: string): 'lyrics' | 'matcher' | 'catalogue' {
 }
 
 // The body of a call, or null for 404; throws on any other status, with what it means, and QuotaExhausted at a daily limit
+// Every process's calls are spaced by MUSIXMATCH_RATE_LIMIT's gap through sleeve.db (quota.pace), as one process's are by
+// its throttled fetch.
 export async function musixmatchCall(method: string, params: Record<string, string>, key: string, context: Pick<ProviderContext, 'fetch' | 'signal' | 'userAgent' | 'quota'>, limits: MusixmatchLimits): Promise<Record<string, unknown> | null> {
   const kind = callKind(method);
-  context.quota?.take('musixmatch', kind, { total: limits.dailyCalls, ...(kind === 'lyrics' ? { kind: limits.dailyLyricsCalls } : {}) });
-  const response = await context.fetch(`${BASE}/${method}?${new URLSearchParams({ ...params, apikey: key })}`, {
-    headers: { 'User-Agent': context.userAgent, Accept: 'application/json' }, signal: context.signal
-  });
+  const send = async () => {
+    context.quota?.take('musixmatch', kind, { total: limits.dailyCalls, ...(kind === 'lyrics' ? { kind: limits.dailyLyricsCalls } : {}), ...(limits.keep ? { keep: limits.keep } : {}) });
+    const turn = context.quota?.pace('musixmatch', MUSIXMATCH_RATE_LIMIT.gapMs) ?? 0;
+    if (turn > 0) await delay(turn, undefined, { signal: context.signal });
+    return context.fetch(`${BASE}/${method}?${new URLSearchParams({ ...params, apikey: key })}`, {
+      headers: { 'User-Agent': context.userAgent, Accept: 'application/json' }, signal: context.signal
+    });
+  };
   const limited = (status: number) => {
     const reason = `Musixmatch answered ${status}: the plan's daily limit is reached`;
     return context.quota?.exhaust('musixmatch', reason) ?? new ProviderHttpError('Musixmatch', status, 'the plan\'s daily limit is reached');
   };
-  if (response.status === 429) throw limited(429);
+  let response = await send();
+  if (response.status === 429) {
+    const after = Number(response.headers.get('Retry-After')) * 1000;
+    await delay(Math.min(after > 0 ? after : RETRY_MS, RETRY_MAX_MS), undefined, { signal: context.signal });
+    response = await send();
+  }
+  if (response.status === 429) {
+    const reason = 'Musixmatch answered 429 twice: asked too fast';
+    throw context.quota?.exhaust('musixmatch', reason, { forMs: PAUSE_429_MS }) ?? new ProviderHttpError('Musixmatch', 429, 'asked too fast');
+  }
   if (!response.ok) throw new ProviderHttpError('Musixmatch', response.status, (await response.text().catch(() => '')).slice(0, 200));
   const { message } = await response.json() as { message: Message };
   const status = message.header.status_code;
@@ -286,6 +314,9 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
     async search(query: TrackQuery, context: ProviderContext): Promise<Candidate[]> {
       const secret = apiKey();
       if (!secret) return [];
+      // Its lyrics calls left out (their daily limit used up): no match asked for, whose lyrics could not be
+      const lyricsBlock = context.quota?.blocked('musixmatch', 'lyrics');
+      if (lyricsBlock) throw new QuotaExhausted('musixmatch', lyricsBlock.until, lyricsBlock.reason);
       const daily = limits();
       let asked: number | undefined;
       // By ISRC first: the same recording, so exact (its length or names may differ from the file's, as another

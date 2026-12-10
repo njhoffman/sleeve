@@ -112,9 +112,12 @@ restarts (403); a track with nothing else reports `track.richsync.get is not in 
 `the API key was refused`. A lookup costs two requests: the match, then the lyrics.
 
 Each request is counted in sleeve.db against the plan's daily limits, Grow's by default (20,000 calls, 2,000 of them
-for lyrics: the lyrics, subtitle and richsync requests). At a limit, or when Musixmatch answers 402 (its usage limit)
-or 429, Musixmatch is left out until 00:00 UTC: lookups go on with the other sources and nothing is stored for it,
-`sleeve lyrics` says so on stderr, and `sleeve cache` shows the day's calls and the block. Another plan's limits go in
+for lyrics: the lyrics, subtitle and richsync requests). At the limit of all calls, or when Musixmatch answers 402
+(its usage limit), Musixmatch is left out until 00:00 UTC; at the lyrics calls' limit, only its lyrics calls are, so
+`sleeve musixmatch`'s other calls go on. Either way lookups go on with the other sources and nothing is stored for it,
+`sleeve lyrics` says so on stderr, and `sleeve cache` shows the day's calls and the block. A 429 (too fast) is asked
+again once after a pause; a second leaves Musixmatch out for 15 minutes. Every process's calls (sleeved's, `sleeve
+tag`'s, `sleeve musixmatch`'s) keep one pace, 300 ms apart, through sleeve.db. Another plan's limits go in
 `~/.config/sleeve/config.json`:
 
 ```json
@@ -143,7 +146,8 @@ lookup would score it and was not reported wrong or mistimed; else the one `matc
 refuses with a 400 counts as none), then by the names, taken only when it scores as a match would. The matcher takes no
 Spotify id, so one with nothing stored that fits fails, unless names come with it. It exits 0 with a body
 or `null`, 1 when the call failed, 2 for a usage error, 4 without a key, 5 for a method the plan does not include
-(403) and 6 at a daily limit (sleeve's count, or Musixmatch's 402 or 429; the next try is after 00:00 UTC). A failure
+(403) and 6 at a daily limit (sleeve's count, or Musixmatch's 402; the next try is after 00:00 UTC). It stops at
+three quarters of each limit, leaving the rest to the lookups, so a run over a library keeps the lyrics on screen. A failure
 also goes to stderr as JSON: `{"method": ..., "status": ..., "error": ..., "until": ...}`, `status` Musixmatch's (or
 the HTTP one), `until` at a daily limit.
 

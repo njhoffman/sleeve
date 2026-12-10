@@ -52,14 +52,17 @@ const utc = (at: number) => `${new Date(at).toISOString().slice(0, 16).replace('
 // One line per provider asked today or left out: its calls, against its limits where sleeve knows them
 function todayLines({ calls, blocked }: Today): string[] {
   const lines: string[] = [];
-  for (const provider of [...new Set([...Object.keys(calls), ...Object.keys(blocked)])].sort()) {
+  const providerOf = (name: string) => name.split('/')[0];
+  for (const provider of [...new Set([...Object.keys(calls), ...Object.keys(blocked).map(providerOf)])].sort()) {
     const kinds = calls[provider] ?? {};
     const total = Object.values(kinds).reduce((sum, count) => sum + count, 0);
     const parts = Object.entries(kinds).map(([kind, count]) => `${count} ${kind}`).join(', ');
     const limits = provider === 'musixmatch' ? configuredLimits() : null;
     const of = limits ? ` (limits ${limits.dailyCalls}, ${limits.dailyLyricsCalls} lyrics)` : '';
     lines.push(`  ${provider} today: ${total} calls${parts ? `: ${parts}` : ''}${of}`);
-    if (blocked[provider]) lines.push(`  ${provider} left out until ${utc(blocked[provider].until)}: ${blocked[provider].reason}`);
+    for (const [, block] of Object.entries(blocked).filter(([name]) => providerOf(name) === provider)) {
+      lines.push(`  ${provider}${block.kind ? `'s ${block.kind} calls` : ''} left out until ${utc(block.until)}: ${block.reason}`);
+    }
   }
   return lines;
 }

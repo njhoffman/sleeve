@@ -172,7 +172,7 @@ const EXIT_STATUS = [
   ['3', 'sleeved not running, for a command that needs it (sleeve ctl, sleeve now --daemon); 2 before 0.87.0'],
   ['4', 'sleeve musixmatch: no Musixmatch API key'],
   ['5', 'sleeve musixmatch: a method the plan does not include (Musixmatch\'s 403)'],
-  ['6', 'sleeve musixmatch: a daily limit reached, sleeve\'s count or Musixmatch\'s (402, 429); asked again the next UTC day']
+  ['6', 'sleeve musixmatch: a daily limit reached, sleeve\'s count (three quarters of each, the rest kept for lookups) or Musixmatch\'s (402); asked again the next UTC day']
 ];
 
 export function manPage(program: Command): string {

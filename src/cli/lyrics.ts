@@ -199,7 +199,7 @@ export async function lyricsCommand(file: string | undefined, options: LyricsOpt
     // A provider whose daily limit is used up is left out of the lookup: say so, on stderr, before and whatever it finds
     const quota = quotaOf(stores.cache ?? undefined);
     for (const provider of providers ?? []) {
-      const block = provider.local || provider.unavailable?.() ? null : quota?.blocked(provider.name);
+      const block = provider.local || provider.unavailable?.() ? null : quota?.blocked(provider.name, 'lyrics');
       if (block) warn(io, `${provider.name} left out until ${new Date(block.until).toISOString().slice(0, 16).replace('T', ' ')} UTC: ${block.reason}`);
     }
     result = await fetchLyrics(query, {

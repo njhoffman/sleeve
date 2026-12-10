@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { BREAK_MS, createMusixmatch, musixmatchKeyFile, plainLines, readMusixmatchKey, richsyncLines, watchedMusixmatchKey, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
+import { BREAK_MS, createMusixmatch, PAUSE_429_MS, musixmatchKeyFile, plainLines, readMusixmatchKey, richsyncLines, watchedMusixmatchKey, type RichsyncLine } from '../../src/core/providers/musixmatch.ts';
 import type { ProviderContext } from '../../src/core/providers/provider.ts';
 import { ProviderQuota, QuotaExhausted } from '../../src/core/quota.ts';
 import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
@@ -113,9 +113,11 @@ describe('Musixmatch provider', () => {
     await provider.search(query, down.context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.match(/^Musixmatch answered 503/));
   });
 
-  it('counts its calls by kind against the daily limits, and stops for the day at one or at Musixmatch\'s 402 or 429', async () => {
+  it('counts its calls by kind against the daily limits, and stops for the day at one or at Musixmatch\'s 402, for a while at 429s', async () => {
     let now = Date.UTC(2026, 11, 4, 22);
-    const quota = new ProviderQuota(':memory:', { now: () => now });
+    // Each call a second after the last, so none waits its turn
+    let wall = 0;
+    const quota = new ProviderQuota(':memory:', { now: () => now, wall: () => wall += 1000 });
     const own = createMusixmatch({ key: () => 'test-key', limits: () => ({ dailyCalls: 100, dailyLyricsCalls: 2 }) });
     const routes = [{ match: /matcher/, body: matcher }, { match: /richsync/, body: richsync }];
     const ask = (given: Route[] = routes) => {
@@ -125,21 +127,32 @@ describe('Musixmatch provider', () => {
     await ask().search;
     await ask().search;
     expect(quota.usage()).to.deep.equal([{ provider: 'musixmatch', kind: 'lyrics', calls: 2 }, { provider: 'musixmatch', kind: 'matcher', calls: 2 }]);
-    // The third lyrics call would pass the limit: not sent, and Musixmatch is left out until midnight UTC
+    // The third lyrics call would pass the limit: not sent, and its lyrics calls are left out until midnight UTC
     const third = ask();
     const error = await third.search.then(() => expect.fail('should stop'), (caught: Error) => caught);
     expect(error).to.be.instanceOf(QuotaExhausted);
     expect(error.message).to.equal('musixmatch\'s daily limit of 2 lyrics calls is used up; not asked again until 2026-12-05 00:00 UTC');
     expect(third.made.paths()).to.deep.equal(['matcher.track.get']);
-    expect(quota.blocked('musixmatch')).to.deep.include({ until: Date.UTC(2026, 11, 5) });
-    // The next day it is asked again, and a 402 from Musixmatch itself stops it the same way
-    now = Date.UTC(2026, 11, 5, 1);
+    expect(quota.blocked('musixmatch', 'lyrics')).to.deep.include({ until: Date.UTC(2026, 11, 5) });
+    // Its other calls go on; a lookup is not even matched
     expect(quota.blocked('musixmatch')).to.equal(null);
+    const fourth = ask();
+    await fourth.search.then(() => expect.fail('should stop'), (caught: Error) => expect(caught).to.be.instanceOf(QuotaExhausted));
+    expect(fourth.made.paths()).to.deep.equal([]);
+    // The next day it is asked again, and a 402 from Musixmatch itself stops all its calls
+    now = Date.UTC(2026, 11, 5, 1);
+    expect(quota.blocked('musixmatch', 'lyrics')).to.equal(null);
     const limited = ask([{ match: /matcher/, body: status(402) }]);
     await limited.search.then(() => expect.fail('should stop'), (caught: Error) => expect(caught.message).to.match(/^Musixmatch answered 402: the plan's daily limit is reached; not asked again until 2026-12-06 00:00 UTC$/));
+    expect(quota.blocked('musixmatch')).to.deep.include({ until: Date.UTC(2026, 11, 6) });
+    // A 429 is sent again after its Retry-After; a second leaves Musixmatch out for a quarter of an hour
     now = Date.UTC(2026, 11, 6, 1);
-    await ask([{ match: /matcher/, status: 429, body: 'slow down' }]).search.then(() => expect.fail('should stop'), (caught: Error) => expect(caught).to.be.instanceOf(QuotaExhausted));
-    expect(quota.blocked('musixmatch')).to.deep.include({ until: Date.UTC(2026, 11, 7) });
+    const once = ask([{ match: /matcher/, sequence: [{ status: 429, body: 'slow down', headers: { 'Retry-After': '0.01' } }, { status: 200, body: matcher }] }, { match: /richsync/, body: richsync }]);
+    expect(await once.search).to.have.length(1);
+    expect(once.made.paths()).to.deep.equal(['matcher.track.get', 'matcher.track.get', 'track.richsync.get']);
+    const twice = ask([{ match: /matcher/, status: 429, body: 'slow down', headers: { 'Retry-After': '0.01' } }]);
+    await twice.search.then(() => expect.fail('should stop'), (caught: Error) => expect(caught).to.be.instanceOf(QuotaExhausted));
+    expect(quota.blocked('musixmatch')).to.deep.include({ until: now + PAUSE_429_MS, reason: 'Musixmatch answered 429 twice: asked too fast' });
     // Without a quota (no cache) a 402 is a plain failure
     const bare = context([{ match: /matcher/, body: status(402) }]);
     await own.search(query, bare.context).then(() => expect.fail('should fail'), (caught: Error) => expect(caught.message).to.equal('Musixmatch answered 402: the plan\'s daily limit is reached'));

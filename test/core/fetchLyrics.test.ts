@@ -189,7 +189,7 @@ describe('fetchLyrics', () => {
     expect(second.best?.provider).to.equal('online');
     expect(asked).to.equal(2);
     // Left out from then on, without being asked
-    expect(quotaOf(cache)!.blocked('limited')).to.not.equal(null);
+    expect(quotaOf(cache)!.blocked('limited', 'lyrics')).to.not.equal(null);
     await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
     expect(asked).to.equal(2);
     cache.close();

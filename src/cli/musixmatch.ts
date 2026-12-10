@@ -2,7 +2,7 @@ import { LyricsCache } from '../core/cache.ts';
 import { quotaOf, USER_AGENT } from '../core/fetchLyrics.ts';
 import { scoreCandidate, THRESHOLD } from '../core/match.ts';
 import { TrackPrefs } from '../core/prefs.ts';
-import { configuredLimits, matchIsrc, MUSIXMATCH_RATE_LIMIT, musixmatchCall, readMusixmatchKey, trackOf, type MusixmatchLimits, type MusixmatchTrack } from '../core/providers/musixmatch.ts';
+import { configuredLimits, LOOKUPS_SHARE, matchIsrc, MUSIXMATCH_RATE_LIMIT, musixmatchCall, readMusixmatchKey, trackOf, type MusixmatchLimits, type MusixmatchTrack } from '../core/providers/musixmatch.ts';
 import { ProviderHttpError } from '../core/providers/provider.ts';
 import { QuotaExhausted } from '../core/quota.ts';
 import { throttledFetch } from '../core/throttle.ts';
@@ -131,7 +131,8 @@ export async function musixmatchCommand(method: string, pairs: readonly string[]
     userAgent: USER_AGENT,
     ...(quota ? { quota } : {})
   };
-  const limits = deps.limits ?? configuredLimits();
+  // Stops short of the lookups' share of each limit, so a run over a library leaves the lyrics on screen
+  const limits = { keep: LOOKUPS_SHARE, ...(deps.limits ?? configuredLimits()) };
   let asked = method;
   try {
     if (track) {

@@ -9,9 +9,9 @@ import type { TrackQuery } from './types.ts';
 // (prefs.ts) share it, and so do the files `sleeve tag` is to ask about again (retries.ts). This file opens it and
 // owns the schema; each store keeps to its own tables.
 //
-// Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts).
+// Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts). Schema 18: provider_blocks by kind, provider_pace.
 
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 18;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -258,6 +258,25 @@ const MIGRATIONS: Record<number, string> = {
       words_from TEXT,
       answers TEXT NOT NULL,
       PRIMARY KEY (run_id, path)
+    );
+  `,
+  // Blocks by kind of call as well as for all of a provider's (kind ''); a block of the lyrics calls before kept its
+  // reason only. When each provider may be sent its next call, for every process (ProviderQuota.pace).
+  18: `
+    CREATE TABLE provider_blocks_by_kind (
+      provider TEXT NOT NULL,
+      kind TEXT NOT NULL DEFAULT '',
+      until INTEGER NOT NULL,
+      reason TEXT NOT NULL,
+      PRIMARY KEY (provider, kind)
+    );
+    INSERT INTO provider_blocks_by_kind (provider, kind, until, reason)
+      SELECT provider, CASE WHEN reason LIKE '% lyrics calls is used up' THEN 'lyrics' ELSE '' END, until, reason FROM provider_blocks;
+    DROP TABLE provider_blocks;
+    ALTER TABLE provider_blocks_by_kind RENAME TO provider_blocks;
+    CREATE TABLE IF NOT EXISTS provider_pace (
+      provider TEXT PRIMARY KEY,
+      next_at INTEGER NOT NULL
     );
   `
 };

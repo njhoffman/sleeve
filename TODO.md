@@ -311,7 +311,7 @@ build items that depend on it, listed in the later projects.
       under THRESHOLD). The matcher's best guess for `--artist/--title` is taken unscored as well. Score the
       candidates against the row's artist, title and duration, with reports applied, and return none under
       THRESHOLD; tell musicman to check what it fetched by `--for spotify:` since 0.98.0.
-- [ ] **One Musixmatch limit blocks all its calls.** (p2) [robustness] (added 2026-12-10)
+- [x] **One Musixmatch limit blocks all its calls.** (p2) [robustness] (added 2026-12-10) (done 2026-12-10 14:59)
       `Quota.take` blocks the provider until 00:00 UTC when only the 2,000 `lyrics` calls are used up, refusing some
       18,000 catalogue calls left; and analysis counts as lyrics, so a musicman run over 2,000 tracks takes
       Musixmatch's word times off the screen for the day. Block by provider and kind, with a lower lyrics ceiling

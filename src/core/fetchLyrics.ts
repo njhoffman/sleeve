@@ -252,7 +252,7 @@ export function quotaOf(cache: LyricsCache | undefined): ProviderQuota | undefin
 function blocked(quota: ProviderQuota | undefined, provider: Provider): boolean {
   if (!quota || provider.local) return false;
   try {
-    return quota.blocked(provider.name) !== null;
+    return quota.blocked(provider.name, 'lyrics') !== null;
   } catch {
     return false;
   }

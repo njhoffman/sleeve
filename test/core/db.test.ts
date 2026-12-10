@@ -106,7 +106,7 @@ describe('SleeveDatabase', () => {
     const before = new SleeveDatabase(file);
     const cache = new LyricsCache(before);
     cache.put('musixmatch', query, []);
-    cache.put('musixmatch', { ...query, title: 'Other' }, [{ provider: 'musixmatch', id: '1', track, lyrics: lines }]);
+    cache.put('musixmatch', { ...query, title: 'Other' }, [{ provider: 'musixmatch', id: '1', track: { ...track, title: 'Other' }, lyrics: lines }]);
     cache.put('netease', query, []);
     before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; PRAGMA user_version = 10');
     before.close();

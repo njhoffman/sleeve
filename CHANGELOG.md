@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Musixmatch's lyrics-call limit blocks only its lyrics calls (and so its lookups), not its catalogue calls; the limit
+  of all calls, and its 402, still leave it out for the day. `sleeve musixmatch` stops at three quarters of each limit,
+  leaving the rest to lyrics lookups.
+- A 429 from Musixmatch is asked again once after a pause, and a second leaves it out for 15 minutes rather than the
+  day. Its calls keep one pace across processes (sleeved, `sleeve tag`, `sleeve musixmatch`), through sleeve.db.
+
 ### Fixed
 
 - `sleeve musixmatch --for` no longer uses the Musixmatch id of a song sleeve rejected: a stored id counts only when
