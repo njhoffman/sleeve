@@ -74,6 +74,8 @@ export interface MprisPlayerOptions {
 
 // Attaches tried in a row before waiting for the player to come again
 const ATTACH_TRIES = 5;
+// ISRCs of tracks the queue gave as next, kept for when they start
+const QUEUED_ISRCS = 8;
 
 const STATES: Record<string, PlaybackState> = { Playing: 'playing', Paused: 'paused', Stopped: 'stopped' };
 
@@ -165,6 +167,7 @@ export class MprisPlayer implements Player {
   private nextOf: MprisPlayerOptions['next'];
   // The track next was asked for, and the answer once it came
   private following: { key: string; next: PlayingTrack | null } | null = null;
+  private queuedIsrcs = new Map<string, string>();
 
   // identity: the part of the bus name after org.mpris.MediaPlayer2. ('spotify')
   constructor(bus: MprisBus, identity: string, options: MprisPlayerOptions = {}) {
@@ -334,8 +337,11 @@ export class MprisPlayer implements Player {
     }
   }
 
+  // The track in the metadata, with the ISRC the queue gave for it when it was next (MPRIS names none)
   private trackOf(metadata: unknown): PlayingTrack | null {
-    return trackFromMetadata(metadata, !this.idRepeats);
+    const track = trackFromMetadata(metadata, !this.idRepeats);
+    const isrc = track && !track.isrc ? this.queuedIsrcs.get(track.key) : undefined;
+    return track && isrc ? { ...track, isrc } : track;
   }
 
   private changed(changed: Properties): void {
@@ -419,6 +425,11 @@ export class MprisPlayer implements Player {
     this.nextOf(track).then(next => {
       if (this.following !== following || this.closed || !next) return;
       following.next = next;
+      if (next.isrc) {
+        this.queuedIsrcs.set(next.key, next.isrc);
+        // The last few: a track skipped past is not coming back soon
+        for (const key of [...this.queuedIsrcs.keys()].slice(0, -QUEUED_ISRCS)) this.queuedIsrcs.delete(key);
+      }
       if (this.playback?.track?.key === track.key) {
         this.playback = { ...this.playback, next };
         this.listeners.emit(this.playback);

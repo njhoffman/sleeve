@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Spotify tracks are looked up by the ISRC musicman's queue gives for them (from when they are queued next): an exact
+  Musixmatch match rather than one by name, and stored answers, picks and offsets shared with the library file of the
+  same recording. The playback's `track` carries `isrc` (protocol).
+
 ### Changed
 
 - Musixmatch's lyrics-call limit blocks only its lyrics calls (and so its lookups), not its catalogue calls; the limit

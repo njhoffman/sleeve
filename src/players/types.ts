@@ -14,6 +14,9 @@ export interface PlayingTrack {
   // The local file playing, absolute (MPD, or an MPRIS player playing a file:// URL)
   file?: string;
   spotifyId?: string;
+  // The recording's ISRC, where the player's queue gives it (Spotify through musicman's queue), for an exact match and
+  // for what is stored for the track to be shared with its library file
+  isrc?: string;
   // The cover the player names (MPRIS mpris:artUrl: https for Spotify, file:// for local players)
   artUrl?: string;
 }

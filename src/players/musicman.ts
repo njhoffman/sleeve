@@ -86,6 +86,8 @@ interface QueueTrack {
   artists: string[];
   album: string | null;
   durationMs: number | null;
+  // Since musicman's queue had it; null when Spotify gives none
+  isrc?: string | null;
 }
 
 export type RunCommand = (command: string, args: string[], timeoutMs: number) => Promise<string>;
@@ -112,6 +114,7 @@ export async function spotifyNext(playingId: string, run: RunCommand = runComman
     title: next.title,
     ...(next.album ? { album: next.album } : {}),
     ...(next.durationMs ? { durationMs: next.durationMs } : {}),
-    spotifyId: next.id
+    spotifyId: next.id,
+    ...(next.isrc ? { isrc: next.isrc } : {})
   };
 }

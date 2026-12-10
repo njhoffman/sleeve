@@ -324,7 +324,7 @@ build items that depend on it, listed in the later projects.
       The provider takes the matcher's 400 for a well-formed ISRC as no match; the CLI (`src/cli/musixmatch.ts`)
       exits 1, which a library run retries for ever. Share the handling (null, exit 0), and take `--artist/--title`
       beside `--for` as the fallback.
-- [ ] **Use musicman's ISRC for Spotify tracks.** (p3) [feature] (added 2026-12-10)
+- [x] **Use musicman's ISRC for Spotify tracks.** (p3) [feature] (added 2026-12-10) (done 2026-12-10 15:01)
       musicman's spotify queue gives `isrc` for the playing and queued tracks, which `spotifyNext` drops, so
       streamed songs match on Musixmatch by name only, where its wrong matches come from. Carry it through
       `PlayingTrack` into the query: an exact match, and stored answers, picks and offsets shared with the library
@@ -1010,7 +1010,7 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       manpage's EXIT STATUS and the README say one thing.
       Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
       since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
-- [ ] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10)
+- [~] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10)
       For MPRIS with a constant trackid the key falls back to the `url` (0.83.6); when that is constant too
       (internet radio, a one-page web player) it never changes, so no lookup or cover follows. An MPD stream is
       keyed by its URL whatever its ICY title, with an empty artist, so it is never looked up. Key on url, artist

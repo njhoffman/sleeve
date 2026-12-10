@@ -39,6 +39,10 @@ describe('queryForPlayback', () => {
     expect(await queryForPlayback({ key: 'k', artist: '', title: 'T' })).to.equal(null);
   });
 
+  it('asks for a Spotify track by the ISRC its queue gave, beside its id', async () => {
+    expect(await queryForPlayback({ ...spotifyTrack, isrc: 'USA2P1912345' })).to.deep.include({ spotifyId: 'sp1', isrc: 'USA2P1912345' });
+  });
+
   it('gives a Spotify track its library file only when the lengths agree', async () => {
     const plain = { artist: 'A', title: 'T', album: 'Al', durationMs: 200_000, spotifyId: 'sp1' };
     expect(await queryForPlayback(spotifyTrack)).to.deep.equal(plain);

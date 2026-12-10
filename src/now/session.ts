@@ -58,6 +58,7 @@ function fromPlayer(track: PlayingTrack, extra: Partial<TrackQuery> = {}): Track
     ...(track.album ? { album: track.album } : {}),
     ...(track.durationMs ? { durationMs: track.durationMs } : {}),
     ...(track.spotifyId ? { spotifyId: track.spotifyId } : {}),
+    ...(track.isrc ? { isrc: track.isrc } : {}),
     ...extra
   };
 }

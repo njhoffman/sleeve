@@ -63,6 +63,9 @@ describe('musicman spotify queue', () => {
       key: `/com/spotify/track/${NEXT}`, artist: 'A, B', title: 'Next', album: 'Album', durationMs: 200_000, spotifyId: NEXT
     });
     expect(fake.calls).to.deep.equal([['musicman', 'spotify', 'queue', '--format', 'json']]);
+    // With its ISRC when Spotify gives one
+    const withIsrc = answer({ version: 1, playing: track(NOW, 'Now'), queue: [{ ...track(NEXT, 'Next'), isrc: 'USA2P1912345' }] });
+    expect(await spotifyNext(NOW, withIsrc.run)).to.deep.include({ isrc: 'USA2P1912345' });
   });
 
   it('gives nothing when the queue is not after the track playing, or is empty', async () => {

@@ -392,7 +392,7 @@ describe('MprisPlayer', () => {
   it('gives what plays next with the playback once asked, once per track, and drops an answer for a track gone', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
     const asked: string[] = [];
-    const answers = new Map<string, (track: { key: string; artist: string; title: string } | null) => void>();
+    const answers = new Map<string, (track: { key: string; artist: string; title: string; isrc?: string } | null) => void>();
     player = new MprisPlayer(fake.bus, 'spotify', {
       now: () => time, resyncMs: 0, settleMs: 0,
       next: track => { asked.push(track.key); return new Promise(resolve => answers.set(track.key, resolve)); }
@@ -401,7 +401,8 @@ describe('MprisPlayer', () => {
     await player.ready();
     await until(() => answers.has(`/com/spotify/track/${ID1}`));
     expect(player.current()!.next).to.equal(undefined);
-    answers.get(`/com/spotify/track/${ID1}`)!({ key: `/com/spotify/track/${ID2}`, artist: 'A', title: 'Next' });
+    answers.get(`/com/spotify/track/${ID1}`)!({ key: `/com/spotify/track/${ID2}`, artist: 'A', title: 'Next', isrc: 'GBAYE0000351' });
+    expect(player.current()!.track!.isrc).to.equal(undefined);
     await until(() => player.current()?.next?.title === 'Next');
     // A change that is not a new track keeps it, and does not ask again
     fake.change({ PlaybackStatus: 'Paused' });
@@ -409,10 +410,12 @@ describe('MprisPlayer', () => {
     expect(player.current()!.next?.title).to.equal('Next');
     expect(asked).to.have.length(1);
 
-    // The next track: asked again; the old answer, coming late, is dropped
+    // The next track: with the ISRC the queue gave for it, which MPRIS does not; asked again; the old answer, coming
+    // late, is dropped
     fake.change({ PlaybackStatus: 'Playing', Metadata: metadata(ID2, 'Other') });
     await until(() => answers.has(`/com/spotify/track/${ID2}`));
     expect(player.current()!.next).to.equal(undefined);
+    expect(player.current()!.track!.isrc).to.equal('GBAYE0000351');
     const shown: Array<string | undefined> = [];
     player.onChange(playback => shown.push(playback?.next?.title));
     answers.get(`/com/spotify/track/${ID1}`)!({ key: 'late', artist: 'A', title: 'Late' });

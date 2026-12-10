@@ -109,7 +109,8 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 `key` names the track as `player:track key` (`null` when nothing plays), and `trackKey` (since 0.59.1) is the track
 key alone, `playback.track.key`: read that rather than cutting `key` at a colon, since a player's name may hold one
 (an MPRIS bus name). `track` is
-`{ key, artist, title, album?, durationMs?, file?, spotifyId?, artUrl? }`, `artUrl` (since 0.23.0) the cover the player
+`{ key, artist, title, album?, durationMs?, file?, spotifyId?, isrc?, artUrl? }`, `isrc` (since 0.99.0) the recording's ISRC
+when the player's queue gave it (Spotify, through musicman), `artUrl` (since 0.23.0) the cover the player
 names (MPRIS `mpris:artUrl`); pages fetch the cover from sleeved's `/art/current` rather than from it. `result` is the lookup's `LyricsResult`
 (`src/core/types.ts`): `best` (the candidate shown, with `lyrics.lines[]` of `{ time, text, words? }`),
 `candidates`, `rejected`, `errors`, `pinned` and `offsetMs`, with `offsetScope` (since 0.75.0) when an offset is stored
