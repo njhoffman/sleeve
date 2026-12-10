@@ -47,6 +47,9 @@ function raster(picture: Picture | null | undefined): Picture | null {
 }
 const BESIDE = /^(cover|folder|front)\.(jpe?g|png|webp)$/i;
 
+// What a track's cover is looked for by: its key, the cover the player names and the file
+export const coverKey = (track: PlayingTrack): string => JSON.stringify([track.key, track.artUrl ?? null, track.file ?? null]);
+
 export interface CoverArtOptions {
   tags?: TagReader;
   fetch?: typeof globalThis.fetch;
@@ -57,7 +60,7 @@ export class CoverArt {
   private tags: TagReader;
   private fetch: typeof globalThis.fetch;
   private userAgent: string;
-  // By track key, the most recent last; null: looked for, none found
+  // By track key, artUrl and file (coverKey), the most recent last; null: looked for, none found
   private kept = new Map<string, Promise<Picture | null>>();
 
   constructor({ tags = musicMetadataReader, fetch = globalThis.fetch, userAgent = 'sleeve' }: CoverArtOptions = {}) {
@@ -87,18 +90,20 @@ export class CoverArt {
 
   // The track's cover, looked for once while it is among the last few. A look that failed for now (the network, a timeout,
   // the CDN's 5xx or 429) answers no cover but is not kept, so the next request looks again.
+  // Kept by what it is looked for by, not the key alone: a player may name the cover after the title, or name another.
   cover(track: PlayingTrack): Promise<Picture | null> {
-    const known = this.kept.get(track.key);
+    const id = coverKey(track);
+    const known = this.kept.get(id);
     if (known) {
-      this.kept.delete(track.key);
-      this.kept.set(track.key, known);
+      this.kept.delete(id);
+      this.kept.set(id, known);
       return known;
     }
     const found: Promise<Picture | null> = this.find(track).catch(() => {
-      if (this.kept.get(track.key) === found) this.kept.delete(track.key);
+      if (this.kept.get(id) === found) this.kept.delete(id);
       return null;
     });
-    this.kept.set(track.key, found);
+    this.kept.set(id, found);
     while (this.kept.size > KEEP) this.kept.delete(this.kept.keys().next().value!);
     return found;
   }

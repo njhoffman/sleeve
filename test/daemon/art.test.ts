@@ -122,6 +122,20 @@ describe('cover art', () => {
     expect(reader.asked).to.have.length(1);
   });
 
+  it('looks again for a track whose player names its cover after its title, or names another', async () => {
+    const calls: string[] = [];
+    const fetch = (async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return new Response(new Uint8Array(String(url).endsWith('.png') ? PNG : JPEG));
+    }) as typeof globalThis.fetch;
+    const art = new CoverArt({ tags: tags(null), fetch });
+    expect(await art.cover(track({}))).to.equal(null);
+    expect((await art.cover(track({ artUrl: 'https://i.example/one.jpg' })))?.format).to.equal('image/jpeg');
+    expect((await art.cover(track({ artUrl: 'https://i.example/two.png' })))?.format).to.equal('image/png');
+    await art.cover(track({ artUrl: 'https://i.example/two.png' }));
+    expect(calls).to.have.length(2);
+  });
+
   it('serves only the track playing, at /art/current', async () => {
     const file = path.join(dir, 'song.mp3');
     const playback: Playback = { player: 'mpd', state: 'playing', positionMs: 0, at: 0, rate: 1, changedAt: 0, track: track({ key: '/m/song.mp3', file }) };

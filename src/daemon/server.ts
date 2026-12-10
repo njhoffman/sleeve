@@ -153,6 +153,8 @@ export class SleeveDaemon {
   private displays: Displays = {};
   // The playing track's cover colors, as the first page to sample them sent them (coverColors); dropped on a track change
   private coverColors: CoverMessage | null = null;
+  // The artUrl they were sampled under: a cover the player names later, or anew, is sampled again
+  private coverColorsArt: string | undefined = undefined;
   private last: NowState;
   private lastProblems = '[]';
   private lastPrefetch: string | null = null;
@@ -265,7 +267,7 @@ export class SleeveDaemon {
     this.last = state;
     if (state.playback !== last.playback) this.broadcast({ type: 'playback', playback: this.wirePlayback(state.playback) });
     const sameTrack = trackKey(state.playback) === trackKey(last.playback);
-    if (this.coverColors && this.coverColors.key !== state.playback?.track?.key) this.coverColors = null;
+    if (this.coverColors && (this.coverColors.key !== state.playback?.track?.key || this.coverColorsArt !== state.playback?.track?.artUrl)) this.coverColors = null;
     const sameLookup = sameTrack && state.query === last.query && state.loading === last.loading && state.error === last.error;
     if (!sameLookup || state.result !== last.result) {
       const before = last.result, after = state.result;
@@ -454,6 +456,7 @@ export class SleeveDaemon {
         if (command.key !== this.session.current().playback?.track?.key) throw new Error('Not the track playing');
         if (this.coverColors?.key === command.key) return {};
         this.coverColors = { type: 'cover', key: command.key, colors: parseCoverColors(command.colors)! };
+        this.coverColorsArt = this.session.current().playback?.track?.artUrl;
         this.broadcast(this.coverColors);
         return {};
       }

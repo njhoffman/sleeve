@@ -22,6 +22,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- A cover the player names after the title (MPRIS `mpris:artUrl` arriving late) is shown, and a changed one replaces
+  the old: sleeved keeps covers by key, cover URL and file, and the page asks again when the cover URL changes.
 - Internet radio and one-page web players: an MPRIS player that keeps one track id and one url for every song is
   followed by url, artist and title, so each song is looked up; metadata that comes in pieces (the title, then the
   artist) waits for the player's settle time, so it is one track. An MPD stream's songs are told apart by their title,

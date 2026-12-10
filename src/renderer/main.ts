@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -506,7 +506,7 @@ let coverTrack: string | null | undefined = undefined;
 // Each layer gets the cover its place wants, or none, on its own: a change to one never draws the other again, and the
 // cover is fetched once per track whichever layers show it
 function updateArt(state: NowState): void {
-  const key = state.playback?.track?.key ?? null;
+  const key = coverId(state.playback?.track);
   if (key !== coverTrack) {
     coverTrack = key;
     coverCheck = true;
@@ -563,7 +563,7 @@ function loadCover(key: string, tries = 0): void {
     if (loaded) {
       // Layers that settled on this track without a cover take it now
       for (const layer of [windowArt, lyricsArt]) if (layer.key === key) layer.key = null;
-      reportColors(key, loaded);
+      reportColors(coverTrackKey(key), loaded);
       return;
     }
     const delay = coverRetryDelay(tries);
@@ -571,7 +571,7 @@ function loadCover(key: string, tries = 0): void {
   };
   image.onload = () => done(image);
   image.onerror = () => done(null);
-  image.src = `/art/current?key=${encodeURIComponent(key)}${tries ? `&try=${tries}` : ''}`;
+  image.src = coverUrl(key, tries);
 }
 
 // The now-playing panel and the lyrics' alignment, read as often as the flow's settings
@@ -717,7 +717,7 @@ function updateThumbnail(key: string | null): void {
   thumbnailTries = 0;
   nowArt.hidden = true;
   nowArt.removeAttribute('src');
-  if (key) nowArt.src = `/art/current?key=${encodeURIComponent(key)}`;
+  if (key) nowArt.src = coverUrl(key);
 }
 nowArt.addEventListener('load', () => { nowArt.hidden = false; });
 // Asked for again as the cover behind is (loadCover), while the same track plays
@@ -729,7 +729,7 @@ nowArt.addEventListener('error', () => {
   setTimeout(() => {
     if (thumbnailKey !== key || !key) return;
     thumbnailTries++;
-    nowArt.src = `/art/current?key=${encodeURIComponent(key)}&try=${thumbnailTries}`;
+    nowArt.src = coverUrl(key, thumbnailTries);
   }, delay);
 });
 
@@ -1307,7 +1307,7 @@ function frame(now: number): void {
     panelLine(albumLine, shown.album);
     panelLine(source, view.source);
   }
-  if (nowShowsCover(display!.preset) && !held) updateThumbnail(key);
+  if (nowShowsCover(display!.preset) && !held) updateThumbnail(coverId(state.playback?.track));
   if (nowShowsProgress(display!.preset)) {
     updateProgress(state, now);
     const badge = syncBadge(state, estimateWords);

@@ -168,7 +168,7 @@ back. Replies may come after the broadcasts the command caused.
 | `subscribe`  | `lines` (boolean), `lyrics` (`all` or `best`), at least one | `lines` starts or stops `line` messages for this client; `lyrics: "best"` (since 0.91.0) sends it `lyrics` messages with `result.candidates` and `result.rejected` empty, for a client that needs only what shows, and `"all"` whole again. What is not given is left as it was. The greeting's `lyrics` comes before any `subscribe`, so it is whole: send `state` after subscribing to have it again light. A sleeved before 0.91.0 refuses a `subscribe` without `lines` and ignores `lyrics`, so a client that may meet one sends both (`lines: false` when it wants no lines) | |
 | `ping`       |                     | nothing: answered at once, so a client can tell a connection that still works from one half gone (a browser does not show its page the WebSocket's own pings). The page pings every 10 s and, when a ping has had no message at all after it for 25 s, gives the connection up and opens another; any message counts as the answer, an older sleeved's `Unknown command: ping` too. Timed from the ping, so a background tab whose timers run once a minute keeps a quiet connection. Since 0.85.0 | |
 | `demo`       | `step`? (integer, at most 1000 either way), `paused`?, `song`? (`demo` or `playing`), `quit`? | moves `sleeve demo`'s tour by `step` looks (negative: back, wrapping around) and stops or restarts its timer; `song` shows the looks over the demo's song or what the system plays (refused when no player can be reached), and `quit` ends the demo after the reply; sleeved, which runs no tour, refuses it. Since 0.94.0; `song` and `quit` since 0.96.0 | the `demo` message now in force, without `type` |
-| `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing. Since 0.58.0 | |
+| `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing (until its `artUrl` changes, since 0.99.0). Since 0.58.0 | |
 
 A command that cannot be done is answered `ok: false` with `error`, e.g. `No lyrics to move`, `Nothing playing`,
 `Picks are off (--no-prefs)`, `Not the track playing`, `Unknown command: …`.
@@ -183,7 +183,10 @@ browser-safe sources it imports, TypeScript turned into JavaScript on request, a
 player names (an https URL fetched by sleeved, or a `file://` image), else the picture embedded in the file, else a
 `cover`, `folder` or `front` image beside it. It is sent only as the JPEG, PNG, GIF or WebP its bytes show, with
 `Cache-Control: private, max-age=3600`, `X-Content-Type-Options: nosniff` and a CSP that runs nothing. A key that is not
-the track playing now, or a track with no cover, is `404`. backdrop's cover palette (`palette.source: cover`) reads it.
+the track playing now, or a track with no cover, is `404`. Since 0.99.0 a cover is looked for again when the track's
+`artUrl` comes or changes (a player may name it after the title), so a `404` is not the track's for good; a page adds
+`&art=<token>` (any token naming the `artUrl`) so a browser does not keep one cover for another, and its `coverColors`
+are taken again for the new cover. backdrop's cover palette (`palette.source: cover`) reads it.
 
 `GET /art/colors?key=<key>` (since 0.58.0) is the last `cover` message's `colors` as JSON, with
 `Cache-Control: no-store`: `404` with `not the track playing` for another key, and with `no colors yet` before a page

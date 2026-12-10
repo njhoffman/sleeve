@@ -535,6 +535,35 @@ export function ignoredRepeat(key: string, repeat: boolean): boolean {
 // the network, a timeout, the CDN's 5xx), by the tries so far; null once it has tried enough. A track with no cover at all
 // fails each time, which sleeved answers from memory.
 const COVER_RETRY_MS = [2_000, 10_000, 30_000];
+// A track's cover as the page tells covers apart: its key, with the cover the player names (artUrl), so a cover the
+// player names after the title, or names anew, is loaded anew rather than kept as the track's none or old one
+const COVER_ART_MARK = '\u0000';
+
+export function coverId(track: { key: string; artUrl?: string } | null | undefined): string | null {
+  if (!track) return null;
+  return track.artUrl ? `${track.key}${COVER_ART_MARK}${track.artUrl}` : track.key;
+}
+
+// The track key in a coverId
+export function coverTrackKey(id: string): string {
+  const at = id.lastIndexOf(COVER_ART_MARK);
+  return at < 0 ? id : id.slice(0, at);
+}
+
+// FNV-1a, for a short token of the artUrl in the cover's address (a cover the browser kept for one is not the other's)
+function shortHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index++) hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+  return hash.toString(36);
+}
+
+// Where the page asks sleeved for the cover: the track's key, a token of its artUrl, and the try when asked again
+export function coverUrl(id: string, tries = 0): string {
+  const key = coverTrackKey(id);
+  const art = id.length > key.length ? `&art=${shortHash(id.slice(key.length + 1))}` : '';
+  return `/art/current?key=${encodeURIComponent(key)}${art}${tries ? `&try=${tries}` : ''}`;
+}
+
 export function coverRetryDelay(tries: number): number | null {
   return COVER_RETRY_MS[tries] ?? null;
 }
