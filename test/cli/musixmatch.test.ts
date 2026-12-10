@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import { musixmatchCommand, parseFor, parseParams, EXIT_DAILY_LIMIT, EXIT_NO_KEY, EXIT_NOT_IN_PLAN } from '../../src/cli/musixmatch.ts';
 import { UsageError } from '../../src/cli/usage.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
+import { TrackPrefs } from '../../src/core/prefs.ts';
 import { quotaOf } from '../../src/core/fetchLyrics.ts';
 import { callKind } from '../../src/core/providers/musixmatch.ts';
 import type { Candidate } from '../../src/core/types.ts';
@@ -39,7 +40,7 @@ describe('sleeve musixmatch', () => {
     const cases: Array<[string, string[], Record<string, string>]> = [
       ['track.lyrics.get', [], {}], ['track.lyrics.translation.get', [], {}], ['artist.get', ['apikey=x'], {}], ['artist.get', ['artist_id'], {}],
       ['artist.get', ['Artist=1'], {}], ['artist.get', [], { for: `spotify:${SPOTIFY}` }], ['track.get', [], { for: 'deezer:1' }],
-      ['track.get', [], { for: 'isrc:short' }], ['track.get', [], { artist: 'A' }], ['track.get', [], { for: `spotify:${SPOTIFY}`, artist: 'A', title: 'B' }],
+      ['track.get', [], { for: 'isrc:short' }], ['track.get', [], { artist: 'A' }],
       ['track.get', ['track_id=1'], { for: `spotify:${SPOTIFY}` }], ['track.get', [], { timeout: 'soon' }]
     ];
     for (const [method, pairs, options] of cases) {
@@ -130,6 +131,45 @@ describe('sleeve musixmatch', () => {
     const failedMatch = run('track.lyrics.analysis.get', [], { for: 'isrc:GBAYE0601498' }, [{ match: /matcher\.track\.get/, body: answered(500) }]);
     expect(await failedMatch.status).to.equal(1);
     expect(JSON.parse(err.at(-1)!)).to.include({ method: 'matcher.track.get', status: 500 });
+  });
+
+  it('passes over a stored id that does not fit the track or was reported, and a name match under the threshold', async () => {
+    const query = { artist: '2Pac', title: 'Brenda\'s Got a Baby', spotifyId: SPOTIFY };
+    const lyrics = { synced: true, instrumental: false, lines: [{ time: 0, text: 'a' }] };
+    // Another song stored for the Spotify id: not used, and no match tried without an ISRC or names
+    cache.put('musixmatch', query, [{ provider: 'musixmatch', id: '7', track: { artist: 'Someone Else', title: 'Other Song' }, lyrics }]);
+    const wrongSong = run('track.lyrics.analysis.get', [], { for: `spotify:${SPOTIFY}` }, []);
+    expect(await wrongSong.status).to.equal(1);
+    expect(wrongSong.fake.calls).to.have.length(0);
+    expect(JSON.parse(err[0]).error).to.include('that fits it');
+    // The right song, reported wrong by the user: passed over too
+    const right = { provider: 'musixmatch', id: '8', track: { artist: '2Pac', title: 'Brenda\'s Got a Baby' }, lyrics };
+    cache.put('musixmatch', query, [right]);
+    expect(cache.knownId('musixmatch', { spotifyId: SPOTIFY })).to.equal('8');
+    new TrackPrefs(cache.database).addReport(query, 'wrong', right);
+    const reported = run('track.lyrics.analysis.get', [], { for: `spotify:${SPOTIFY}` }, []);
+    expect(await reported.status).to.equal(1);
+    // With names beside the Spotify id, the matcher, whose answer for another song is none
+    const named = run('track.lyrics.analysis.get', [], { for: `spotify:${SPOTIFY}`, artist: '2Pac', title: 'Brenda\'s Got a Baby' }, [
+      { match: /matcher\.track\.get/, body: ok({ track: { track_id: 9, track_name: 'Dear Mama', artist_name: '2Pac' } }) }
+    ]);
+    expect(await named.status).to.equal(0);
+    expect(out.at(-1)).to.equal('null');
+    expect(named.fake.calls).to.have.length(1);
+  });
+
+  it('takes an ISRC the matcher refuses as none, and then the names beside it', async () => {
+    const refused = run('track.get', [], { for: 'isrc:GBBKS0700113' }, [{ match: /matcher\.track\.get/, body: answered(400) }]);
+    expect(await refused.status).to.equal(0);
+    expect(out.at(-1)).to.equal('null');
+    const fallback = run('track.lyrics.analysis.get', [], { for: 'isrc:GBBKS0700113', artist: 'Artist', title: 'Song' }, [
+      { match: /track_isrc/, body: answered(400) },
+      { match: /matcher\.track\.get/, body: ok({ track: { track_id: 42, track_name: 'Song', artist_name: 'Artist' } }) },
+      { match: /track\.lyrics\.analysis\.get/, body: ok({ analysis: {} }) }
+    ]);
+    expect(await fallback.status).to.equal(0);
+    expect(fallback.fake.calls.map(call => new URL(call.url).searchParams.has('track_isrc') ? 'isrc' : new URL(call.url).pathname.split('/').at(-1))).to.deep.equal(['isrc', 'matcher.track.get', 'track.lyrics.analysis.get']);
+    expect(new URL(fallback.fake.calls[2].url).searchParams.get('track_id')).to.equal('42');
   });
 
   it('counts each method as lyrics, matcher or catalogue', () => {

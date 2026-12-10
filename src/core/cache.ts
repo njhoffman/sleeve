@@ -1,6 +1,8 @@
 import { DURATION_WINDOW_MS, defaultDatabasePath, normalizeIsrc, normalizeSpotifyId, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
-import { normalizeArtist, normalizeTitle } from './match.ts';
-import type { Candidate, TrackQuery } from './types.ts';
+import { normalizeArtist, normalizeTitle, scoreCandidate, THRESHOLD } from './match.ts';
+import { keepsOut, reportFor, type LyricsReport } from './reports.ts';
+import { latinCandidates } from './script.ts';
+import type { Candidate, ScoredCandidate, TrackQuery } from './types.ts';
 
 // What online providers answered, so the same track is not fetched again: the candidates a provider returned
 // for a track (or that it had none), kept per provider. Candidates are stored unscored, so a change to the
@@ -8,8 +10,9 @@ import type { Candidate, TrackQuery } from './types.ts';
 // cached: they are cheap and their files can change.
 //
 // A track is matched as db.ts defines (its ISRC or Spotify id, else normalized names and a duration within
-// DURATION_WINDOW_MS). Found answers
-// are kept for FOUND_TTL_MS, "none" answers for NOT_FOUND_TTL_MS, after which the provider is asked again.
+// DURATION_WINDOW_MS). Found answers (one candidate at least that could be shown: in the Latin script and scoring at
+// THRESHOLD) are kept for FOUND_TTL_MS; "none" answers, and those whose every candidate is the wrong song, length or
+// script, for NOT_FOUND_TTL_MS, after which the provider is asked again.
 
 export { DURATION_WINDOW_MS, defaultDatabasePath };
 export const FOUND_TTL_MS = 180 * 24 * 3600 * 1000;
@@ -42,6 +45,37 @@ interface Row extends TrackRow {
   found: number;
 }
 
+// The candidates that could be shown for the track: in the Latin script and scoring at THRESHOLD, best first
+export function usableCandidates(query: TrackQuery, candidates: Candidate[]): ScoredCandidate[] {
+  return latinCandidates(candidates).map(candidate => scoreCandidate(query, candidate)).filter(candidate => candidate.score >= THRESHOLD)
+    .sort((a, b) => b.score - a.score);
+}
+
+interface KeyRow {
+  artist_key: string;
+  title_key: string;
+  duration_ms: number | null;
+  isrc: string | null;
+  spotify_id: string | null;
+  candidates: string;
+}
+
+// A stored row's track as a query, from its keys (the names normalized)
+function keyQuery(row: KeyRow): TrackQuery {
+  return {
+    artist: row.artist_key, title: row.title_key, ...(row.duration_ms ? { durationMs: row.duration_ms } : {}),
+    ...(row.isrc ? { isrc: row.isrc } : {}), ...(row.spotify_id ? { spotifyId: row.spotify_id } : {})
+  };
+}
+
+// usableCandidates against a stored row, whose names are kept normalized: the candidates' names normalized the same
+// way, so the comparison is like for like (a version in brackets is a word of the title on both sides)
+function usableForKeys(row: KeyRow): ScoredCandidate[] {
+  const candidates = JSON.parse(row.candidates) as Candidate[];
+  const keyed = candidates.map(candidate => ({ ...candidate, track: { ...candidate.track, artist: normalizeArtist(candidate.track.artist), title: normalizeTitle(candidate.track.title) } }));
+  return usableCandidates(keyQuery(row), keyed);
+}
+
 export class LyricsCache {
   readonly file: string;
   // Shared with the other stores of sleeve.db (the provider quota)
@@ -69,9 +103,10 @@ export class LyricsCache {
     return rankRows(this.db.prepare(sql).all(provider, ...params) as unknown as Row[], key);
   }
 
-  // The provider's own id for the track's lyrics found last (its best candidate's), by Spotify id, ISRC or names at any
-  // length, however old: an id stays the track's. null when nothing found for it is stored.
-  knownId(provider: string, track: { spotifyId?: string; isrc?: string; artist?: string; title?: string }): string | null {
+  // The provider's own id for the track found last, by Spotify id, ISRC or names at any length, however old (an id stays
+  // the track's): its best candidate that could be shown, scored against the stored track, and not reported wrong or
+  // mistimed by reportsOf (the user's reports for that track). null when no stored answer has one.
+  knownId(provider: string, track: { spotifyId?: string; isrc?: string; artist?: string; title?: string }, reportsOf: (query: TrackQuery) => LyricsReport[] = () => []): string | null {
     const clauses: string[] = [];
     const params: string[] = [];
     const spotifyId = normalizeSpotifyId(track.spotifyId);
@@ -89,11 +124,12 @@ export class LyricsCache {
       params.push(normalizeArtist(track.artist), normalizeTitle(track.title));
     }
     if (!clauses.length) return null;
-    const rows = this.db.prepare(`SELECT candidates FROM answers WHERE provider = ? AND found = 1 AND (${clauses.join(' OR ')}) ORDER BY fetched_at DESC`)
-      .all(provider, ...params) as Array<{ candidates: string }>;
+    const rows = this.db.prepare(`SELECT artist_key, title_key, duration_ms, isrc, spotify_id, candidates FROM answers WHERE provider = ? AND found = 1 AND (${clauses.join(' OR ')}) ORDER BY fetched_at DESC`)
+      .all(provider, ...params) as unknown as KeyRow[];
     for (const row of rows) {
-      const id = (JSON.parse(row.candidates) as Candidate[])[0]?.id;
-      if (id) return id;
+      const reports = reportsOf(keyQuery(row));
+      const best = usableForKeys(row).find(candidate => candidate.id && !keepsOut(reportFor(candidate, reports, false)));
+      if (best) return best.id!;
     }
     return null;
   }
@@ -116,11 +152,26 @@ export class LyricsCache {
     const insert = this.db.prepare('INSERT INTO answers (provider, artist_key, title_key, duration_ms, isrc, spotify_id, found, candidates, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     this.database.transaction(() => {
       for (const id of replaced) remove.run(id);
-      insert.run(provider, artist, title, duration, isrc, spotifyId, candidates.length ? 1 : 0, JSON.stringify(candidates), this.now());
+      insert.run(provider, artist, title, duration, isrc, spotifyId, usableCandidates(query, candidates).length ? 1 : 0, JSON.stringify(candidates), this.now());
     });
   }
 
+  // Found answers none of whose candidates could be shown now (the scoring changed, or they were stored before 0.99.0, when
+  // any candidate counted) become "none" answers, kept NOT_FOUND_TTL_MS from when they were fetched; returns how many
+  reassess(): number {
+    const rows = this.db.prepare('SELECT id, artist_key, title_key, duration_ms, isrc, spotify_id, candidates FROM answers WHERE found = 1').all() as unknown as Array<KeyRow & { id: number }>;
+    const unusable = rows.filter(row => !usableForKeys(row).length).map(row => row.id);
+    if (unusable.length) {
+      const update = this.db.prepare('UPDATE answers SET found = 0 WHERE id = ?');
+      this.database.transaction(() => {
+        for (const id of unusable) update.run(id);
+      });
+    }
+    return unusable.length;
+  }
+
   stats(): CacheStats {
+    this.reassess();
     const rows = this.db.prepare('SELECT provider, found, COUNT(*) AS count FROM answers GROUP BY provider, found').all() as Array<{ provider: string; found: number; count: number }>;
     const byProvider: CacheStats['byProvider'] = {};
     let found = 0;
@@ -155,6 +206,7 @@ export class LyricsCache {
   // Removes the answers past their time, as sleeved does when it starts, and gives the write-ahead log's pages back to
   // the file; returns how many
   prune(): number {
+    this.reassess();
     const removed = this.clear({ expiredOnly: true });
     if (removed && this.file !== ':memory:') {
       try { this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* another process is writing: the next checkpoint will */ }

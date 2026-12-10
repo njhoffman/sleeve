@@ -305,7 +305,7 @@ build items that depend on it, listed in the later projects.
       it is why NetEase's answer depends on the query's length. Move the pre-filter into `match.ts` as a helper, or
       name the exception in AGENTS.md. Done in 0.84.0: `likeliestTracks` in match.ts, named in AGENTS.md; the answer's
       dependence on the length asked is the cache's to keep apart (above).
-- [ ] **`sleeve musixmatch --for` can use the id of a song sleeve rejected.** (p2) [bug] (added 2026-12-10)
+- [x] **`sleeve musixmatch --for` can use the id of a song sleeve rejected.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 14:56)
       `knownId` (`src/core/cache.ts`) returns `candidates[0].id` of any found row, unscored, reported-wrong ones
       too, so musicman can store another song's metadata and analysis (36 of 276 stored Musixmatch answers score
       under THRESHOLD). The matcher's best guess for `--artist/--title` is taken unscored as well. Score the
@@ -316,11 +316,11 @@ build items that depend on it, listed in the later projects.
       18,000 catalogue calls left; and analysis counts as lyrics, so a musicman run over 2,000 tracks takes
       Musixmatch's word times off the screen for the day. Block by provider and kind, with a lower lyrics ceiling
       for `sleeve musixmatch` than for lookups. The pace is also per process, and any 429 blocks the day.
-- [ ] **Answers with nothing usable are kept 180 days.** (p3) [bug] (added 2026-12-10)
+- [x] **Answers with nothing usable are kept 180 days.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 14:56)
       `found` (`src/core/cache.ts`) is set by there being candidates at all, so one where every candidate is the
       wrong song, length or script waits half a year rather than 7 days before it is asked again (52 of 850 stored).
       Use NOT_FOUND_TTL when none scores at THRESHOLD after `latinCandidates`, in `prune` and `stats` too.
-- [ ] **`sleeve musixmatch --for isrc:` fails on an ISRC Musixmatch refuses.** (p3) [bug] (added 2026-12-10)
+- [x] **`sleeve musixmatch --for isrc:` fails on an ISRC Musixmatch refuses.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 14:56)
       The provider takes the matcher's 400 for a well-formed ISRC as no match; the CLI (`src/cli/musixmatch.ts`)
       exits 1, which a library run retries for ever. Share the handling (null, exit 0), and take `--artist/--title`
       beside `--for` as the fallback.

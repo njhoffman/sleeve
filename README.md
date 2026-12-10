@@ -137,9 +137,11 @@ sleeve musixmatch track.lyrics.analysis.get --for isrc:USIR19100900
 sleeve musixmatch track.lyrics.analysis.get --artist 2Pac --title "Brenda's Got a Baby"
 ```
 
-`--for spotify:ID` or `isrc:CODE` (or `--artist` and `--title`) names the track for `track.get` and
-`track.lyrics.analysis.get`: the Musixmatch track sleeve stored when it found the lyrics, else the one
-`matcher.track.get` finds (by ISRC or names; it takes no Spotify id, so an unknown one fails). It exits 0 with a body
+`--for spotify:ID` or `isrc:CODE`, `--artist` and `--title`, or both, name the track for `track.get` and
+`track.lyrics.analysis.get`: the Musixmatch track sleeve stored when it found the lyrics, if it fits the track as a
+lookup would score it and was not reported wrong or mistimed; else the one `matcher.track.get` finds, by ISRC (one it
+refuses with a 400 counts as none), then by the names, taken only when it scores as a match would. The matcher takes no
+Spotify id, so one with nothing stored that fits fails, unless names come with it. It exits 0 with a body
 or `null`, 1 when the call failed, 2 for a usage error, 4 without a key, 5 for a method the plan does not include
 (403) and 6 at a daily limit (sleeve's count, or Musixmatch's 402 or 429; the next try is after 00:00 UTC). A failure
 also goes to stderr as JSON: `{"method": ..., "status": ..., "error": ..., "until": ...}`, `status` Musixmatch's (or
@@ -148,7 +150,8 @@ the HTTP one), `until` at a daily limit.
 ## Stored answers
 
 What online providers answer, found or not, is stored in `$XDG_DATA_HOME/sleeve/sleeve.db` (SQLite) and
-used instead of asking again: answers with lyrics for 180 days, answers without for 7 days. A track is its
+used instead of asking again: answers with lyrics for 180 days, answers without for 7 days (and, since 0.99.0,
+answers whose every candidate is the wrong song, length or script, as `sleeve cache` counts them). A track is its
 ISRC or Spotify id when it has one (from the file's tags, or from Spotify), else its normalized artist and
 title plus the duration asked with, within 2 seconds. So a file and Spotify share what is stored for one
 recording even when they name it differently, and two recordings with the same name but different ISRCs

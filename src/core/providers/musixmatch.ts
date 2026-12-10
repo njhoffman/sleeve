@@ -195,6 +195,15 @@ export async function musixmatchCall(method: string, params: Record<string, stri
   return (message.body ?? {}) as Record<string, unknown>;
 }
 
+// matcher.track.get by ISRC: its body, or null when it has no track for it. Its matcher answers some well-formed ISRCs
+// with a 400 and no hint (seen 2026-12-08 on GBBKS0700113, 57 of the first 500 files of a library): as for a 404, none.
+export async function matchIsrc(isrc: string, key: string, context: Pick<ProviderContext, 'fetch' | 'signal' | 'userAgent' | 'quota'>, limits: MusixmatchLimits): Promise<Record<string, unknown> | null> {
+  return musixmatchCall('matcher.track.get', { track_isrc: isrc }, key, context, limits).catch((error: unknown) => {
+    if (error instanceof ProviderHttpError && error.status === 400) return null;
+    throw error;
+  });
+}
+
 // Restricted plans cut lyrics_body to about 30% and end it with "...", this notice and a tracking number: such a body is an
 // excerpt, not the lyrics (null). Plans with full lyrics (Grow, checked 2026-12-04) send the words alone.
 const EXCERPT = /^\*+\s*This Lyrics is NOT for Commercial use\s*\*+$/im;
@@ -282,12 +291,8 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
       // By ISRC first: the same recording, so exact (its length or names may differ from the file's, as another
       // edition's do); when that track has no lyrics, by artist and title
       if (query.isrc) {
-        // Its matcher answers some well-formed ISRCs with a 400 and no hint (seen 2026-12-08 on GBBKS0700113, 57 of the
-        // first 500 files of a library): as for a 404, the track is looked for by name
-        const byIsrc = await musixmatchCall('matcher.track.get', { track_isrc: query.isrc }, secret, context, daily).catch(error => {
-          if (error instanceof ProviderHttpError && error.status === 400) return null;
-          throw error;
-        });
+        // An ISRC the matcher has nothing for, or refuses (matchIsrc), is looked for by name
+        const byIsrc = await matchIsrc(query.isrc, secret, context, daily);
         const track = byIsrc?.track as MusixmatchTrack | undefined;
         const lyrics = track ? await lyricsFor(track, secret, context, refused, daily) : null;
         if (track && lyrics) return [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics, exact: true }];

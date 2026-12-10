@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `sleeve musixmatch --for` no longer uses the Musixmatch id of a song sleeve rejected: a stored id counts only when
+  its candidate scores as a match for the track and was not reported wrong or mistimed, and the matcher's answer by
+  names only when it scores as a match. Metadata or analysis fetched by `--for spotify:` with 0.98.0 is worth checking.
+- `sleeve musixmatch --for isrc:` takes an ISRC the matcher refuses (400) as no match (`null`, exit 0), and
+  `--artist` and `--title` can now come with `--for`, as the names to match by when the ISRC finds nothing.
+- Stored answers whose every candidate is the wrong song, length or script are kept 7 days, as answers with nothing,
+  not 180; those stored before are counted again when sleeved starts and by `sleeve cache`.
+
 ## [0.98.0] - 2026-12-10
 
 ### Added

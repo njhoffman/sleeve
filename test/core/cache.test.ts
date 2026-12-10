@@ -46,6 +46,38 @@ describe('LyricsCache', () => {
     expect(cache.get('other', query)).to.equal(null);
   });
 
+  it('keeps an answer whose every candidate is the wrong song, length or script a week, as one with none', () => {
+    const wrongSong = { ...candidate, track: { ...candidate.track, artist: 'Someone Else', title: 'Other Song' } };
+    const wrongLength = { ...candidate, track: { ...candidate.track, durationMs: 200_000 } };
+    const cyrillic = { ...candidate, track: { ...candidate.track, title: 'Эйрбэг' } };
+    cache.put('lrclib', query, [wrongSong, wrongLength, cyrillic]);
+    cache.put('other', query, [wrongSong, candidate]);
+    expect(cache.stats().byProvider).to.deep.equal({ lrclib: { found: 0, notFound: 1 }, other: { found: 1, notFound: 0 } });
+    time += NOT_FOUND_TTL_MS + 1;
+    expect(cache.get('lrclib', query)).to.equal(null);
+    expect(cache.get('other', query)).to.not.equal(null);
+  });
+
+  it('takes found answers stored before their candidates were scored for none, by their stored names', () => {
+    cache.put('lrclib', query, [candidate]);
+    cache.put('other', query, [candidate]);
+    // As 0.98.0 stored it: found for having candidates at all
+    cache.database.db.prepare("UPDATE answers SET found = 1, candidates = ? WHERE provider = 'other'").run(JSON.stringify([{ ...candidate, track: { artist: 'Someone Else', title: 'Other Song' } }]));
+    time += NOT_FOUND_TTL_MS + 1;
+    expect(cache.prune()).to.equal(1);
+    expect(cache.get('lrclib', query)).to.not.equal(null);
+    expect(cache.stats().byProvider).to.deep.equal({ lrclib: { found: 1, notFound: 0 } });
+  });
+
+  it('gives the id of the stored candidate that fits the track, by Spotify id, ISRC or names', () => {
+    const ids = { spotifyId: '7ujL8Is7FyIE8uoe4O3807', isrc: 'GBAYE0000351' };
+    const wrong = { ...candidate, id: 'wrong', track: { artist: 'Someone Else', title: 'Other Song' } };
+    cache.put('lrclib', { ...query, ...ids }, [wrong, { ...candidate, id: 'right' }]);
+    for (const track of [{ spotifyId: ids.spotifyId }, { isrc: ids.isrc }, { artist: 'Radiohead', title: 'Airbag' }]) expect(cache.knownId('lrclib', track)).to.equal('right');
+    expect(cache.knownId('lrclib', { spotifyId: ids.spotifyId }, () => [{ kind: 'wrong', provider: 'lrclib', id: 'right', artist: 'Radiohead', title: 'Airbag', words: '', times: [], reportedAt: 0 }])).to.equal(null);
+    expect(cache.knownId('lrclib', { spotifyId: '0000000000000000000000' })).to.equal(null);
+  });
+
   it('removes only the answers past their time, by provider too', () => {
     cache.put('lrclib', query, []);
     cache.put('other', query, [candidate]);
