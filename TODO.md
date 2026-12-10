@@ -305,6 +305,30 @@ build items that depend on it, listed in the later projects.
       it is why NetEase's answer depends on the query's length. Move the pre-filter into `match.ts` as a helper, or
       name the exception in AGENTS.md. Done in 0.84.0: `likeliestTracks` in match.ts, named in AGENTS.md; the answer's
       dependence on the length asked is the cache's to keep apart (above).
+- [ ] **`sleeve musixmatch --for` can use the id of a song sleeve rejected.** (p2) [bug] (added 2026-12-10)
+      `knownId` (`src/core/cache.ts`) returns `candidates[0].id` of any found row, unscored, reported-wrong ones
+      too, so musicman can store another song's metadata and analysis (36 of 276 stored Musixmatch answers score
+      under THRESHOLD). The matcher's best guess for `--artist/--title` is taken unscored as well. Score the
+      candidates against the row's artist, title and duration, with reports applied, and return none under
+      THRESHOLD; tell musicman to check what it fetched by `--for spotify:` since 0.98.0.
+- [ ] **One Musixmatch limit blocks all its calls.** (p2) [robustness] (added 2026-12-10)
+      `Quota.take` blocks the provider until 00:00 UTC when only the 2,000 `lyrics` calls are used up, refusing some
+      18,000 catalogue calls left; and analysis counts as lyrics, so a musicman run over 2,000 tracks takes
+      Musixmatch's word times off the screen for the day. Block by provider and kind, with a lower lyrics ceiling
+      for `sleeve musixmatch` than for lookups. The pace is also per process, and any 429 blocks the day.
+- [ ] **Answers with nothing usable are kept 180 days.** (p3) [bug] (added 2026-12-10)
+      `found` (`src/core/cache.ts`) is set by there being candidates at all, so one where every candidate is the
+      wrong song, length or script waits half a year rather than 7 days before it is asked again (52 of 850 stored).
+      Use NOT_FOUND_TTL when none scores at THRESHOLD after `latinCandidates`, in `prune` and `stats` too.
+- [ ] **`sleeve musixmatch --for isrc:` fails on an ISRC Musixmatch refuses.** (p3) [bug] (added 2026-12-10)
+      The provider takes the matcher's 400 for a well-formed ISRC as no match; the CLI (`src/cli/musixmatch.ts`)
+      exits 1, which a library run retries for ever. Share the handling (null, exit 0), and take `--artist/--title`
+      beside `--for` as the fallback.
+- [ ] **Use musicman's ISRC for Spotify tracks.** (p3) [feature] (added 2026-12-10)
+      musicman's spotify queue gives `isrc` for the playing and queued tracks, which `spotifyNext` drops, so
+      streamed songs match on Musixmatch by name only, where its wrong matches come from. Carry it through
+      `PlayingTrack` into the query: an exact match, and stored answers, picks and offsets shared with the library
+      file.
 
 ## 4. Tag writing
 - [x] **Batch-write lyrics into ID3 tags.** (p2) [feature] (done 2026-11-02 19:04) `sleeve tag DIR [--missing-only] [--dry-run]` over the
@@ -986,6 +1010,18 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       manpage's EXIT STATUS and the README say one thing.
       Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
       since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
+- [ ] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10)
+      For MPRIS with a constant trackid the key falls back to the `url` (0.83.6); when that is constant too
+      (internet radio, a one-page web player) it never changes, so no lookup or cover follows. An MPD stream is
+      keyed by its URL whatever its ICY title, with an empty artist, so it is never looked up. Key on url, artist
+      and title when an id repeats, and on file and title for a stream, splitting "Artist - Title"; debounce over
+      `settleMs` for metadata arriving in pieces. Seen with fake players only.
+- [ ] **A cover that arrives after the title is never shown.** (p3) [bug] (added 2026-12-10)
+      `cover()` (`src/daemon/art.ts`) caches by `track.key` alone and keeps "no cover", so a page asking before the
+      player sends `mpris:artUrl` gets 404 on every retry, and a changed artUrl is ignored. Key on the artUrl and
+      file too.
+- [ ] **Dependency updates of 2026-12-10.** (p3) [chore] (added 2026-12-10)
+      electron 45.7.0 in `shell/`, music-metadata 13.2.2, playwright-core 1.66.0.
 
 ## Completed
 
