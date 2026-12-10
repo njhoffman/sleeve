@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { durationScore, normalizeArtist, normalizeTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
+import { durationScore, maskedLyrics, normalizeArtist, normalizeTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
 import type { Candidate, Lyrics, ScoredCandidate } from '../../src/core/types.ts';
 
 const synced: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'a' }] };
@@ -107,6 +107,31 @@ describe('matching', () => {
     const half: Lyrics = { ...few, lines: [line('a', true), line('b', true), line(''), line('c'), line('d')] };
     expect(rankCandidates([scored(0.7, few, 'few'), scored(0.9, synced, 'lines')]).map(item => item.provider)).to.deep.equal(['lines', 'few']);
     expect(rankCandidates([scored(0.7, half, 'half'), scored(0.9, synced, 'lines')]).map(item => item.provider)).to.deep.equal(['half', 'lines']);
+  });
+
+  it('tells lyrics with words masked by asterisks', () => {
+    const lyrics = (...texts: string[]): Lyrics => ({ synced: true, instrumental: false, lines: texts.map(text => ({ time: 0, text })) });
+    for (const text of ['what the f**k', 'b***h', 'Mother****ers', 'N***as', 's*it', 'f***', 'sh** happens', 'ты с*ка'])
+      expect(maskedLyrics(lyrics('clean line', text)), text).to.equal(true);
+    for (const text of ['*laughs*', 'stars*', '***', 'a * b', 'ah ** ah', '2*3', 'no asterisks at all'])
+      expect(maskedLyrics(lyrics(text)), text).to.equal(false);
+  });
+
+  it('ranks unmasked lyrics over masked ones, after synced and before word timing', () => {
+    const scored = (score: number, lyrics: Lyrics, provider: string): ScoredCandidate => ({
+      ...candidate({}, { lyrics, provider }), score, detail: { title: 1, artist: 1, album: null, duration: null }
+    });
+    const lines = (text: string, worded = false): Lyrics => ({
+      synced: true, instrumental: false, lines: [{ time: 0, text, ...(worded ? { words: [{ time: 0, text }] } : {}) }]
+    });
+    const ranked = rankCandidates([
+      scored(1, lines('f**k it', true), 'masked, worded'), scored(0.7, lines('fuck it'), 'whole'),
+      scored(1, { ...lines('fuck it'), synced: false, lines: [{ time: null, text: 'fuck it' }] }, 'unsynced')
+    ]);
+    expect(ranked.map(item => item.provider)).to.deep.equal(['whole', 'masked, worded', 'unsynced']);
+    // Both masked: the rest decides as before
+    expect(rankCandidates([scored(0.7, lines('f**k'), 'lines'), scored(0.8, lines('f**k', true), 'words')]).map(item => item.provider))
+      .to.deep.equal(['words', 'lines']);
   });
 
   describe('without a duration', () => {

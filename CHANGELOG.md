@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-09
+
+### Changed
+
+- Lyrics with swear words masked by asterisks ("f**k", "b***h", as NetEase gives some songs) rank below synced lyrics
+  without them, even when the masked ones have word times; their word times can still be laid over the lyrics shown.
+
 ## [0.94.0] - 2026-12-09
 
 ### Added

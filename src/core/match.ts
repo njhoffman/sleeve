@@ -152,8 +152,19 @@ export function typicalDuration(candidates: ScoredCandidate[]): number | undefin
   return best.length >= 2 && !tied ? best[Math.floor(best.length / 2)] : undefined;
 }
 
+// A word with letters masked by asterisks, as some sources censor ("f**k", "b***h", "s*it", "mother****er"): asterisks
+// between letters, or two or more after a stem of one or two letters ("f***", "sh**"). A word with an asterisk only at
+// its end or around it ("laughs*", "*sigh*") is not masked.
+const MASKED_WORD = /\p{L}\*+\p{L}|(?<!\p{L})\p{L}{1,2}\*{2,}(?!\p{L})/u;
+
+export function maskedLyrics(lyrics: Lyrics): boolean {
+  return lyrics.lines.some(line => MASKED_WORD.test(line.text));
+}
+
 // Best first among accepted candidates: synced over unsynced (the threshold already keeps out wrong songs, and
-// unsynced lyrics are no use to the display), then word timing over a higher score (since 0.89.0: every candidate
+// unsynced lyrics are no use to the display), then unmasked over masked (since 0.95.0: a source that censors words
+// with asterisks loses to one that has them whole; its word times can still be laid over the winner's lines), then
+// word timing over a higher score (since 0.89.0: every candidate
 // here passed the threshold, and word times are rare and closer to the singing; their sources' lines are timed better
 // too), then higher score, then more lines. Candidates asked only for their words (fetchLyrics' lenders) are not ranked
 // against a file's own lyrics, so those still win and borrow the words.
@@ -161,6 +172,7 @@ export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[]
   const words = (candidate: ScoredCandidate) => wordTimed(candidate.lyrics);
   return [...candidates].sort((a, b) =>
     Number(b.lyrics.synced) - Number(a.lyrics.synced)
+    || Number(maskedLyrics(a.lyrics)) - Number(maskedLyrics(b.lyrics))
     || Number(words(b)) - Number(words(a))
     || b.score - a.score
     || b.lyrics.lines.length - a.lyrics.lines.length);

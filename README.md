@@ -537,6 +537,10 @@ results are scored by title, artist and length before any lyrics are fetched, an
 fetched; credit lines at the top of its lyrics ("作词 : ...") are dropped, and lyrics that only say the song is
 instrumental ("纯音乐，请欣赏", pure music, please enjoy) make it an instrumental.
 
+sleeve shows lyrics as their source wrote them and censors nothing. Some sources mask swear words with asterisks
+("f**k", "b***h"; NetEase does on some songs), so lyrics with a masked word rank below synced lyrics that have none,
+whatever their word times; those times can still be laid over the winner's lines.
+
 sleeve shows and writes Latin script only, from every provider and from the file itself. Letters that only look
 Latin (a Cyrillic "е" in "hеre") are made Latin; a line with any other non-Latin letter is dropped (NetEase's
 lyrics often carry uploaders' credits, album notes or a translated title in Chinese); and lyrics with more than a
