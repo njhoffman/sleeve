@@ -14,6 +14,7 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Changed
 
+- Dependencies: music-metadata 13.2.2, playwright-core 1.66.0, and Electron 45.7.0 for the shell.
 - Musixmatch's lyrics-call limit blocks only its lyrics calls (and so its lookups), not its catalogue calls; the limit
   of all calls, and its 402, still leave it out for the day. `sleeve musixmatch` stops at three quarters of each limit,
   leaving the rest to lyrics lookups.
@@ -22,6 +23,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- Lyrics in a USLT frame that hold LRC are read as written again, with music-metadata 13.2 (which parses them into
+  timed lines in its common lyrics): ID3 lyrics come from the frames themselves.
 - A cover the player names after the title (MPRIS `mpris:artUrl` arriving late) is shown, and a changed one replaces
   the old: sleeved keeps covers by key, cover URL and file, and the page asks again when the cover URL changes.
 - Internet radio and one-page web players: an MPRIS player that keeps one track id and one url for every song is

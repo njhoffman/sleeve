@@ -7,7 +7,7 @@
   "type": "module",
   "main": "main.ts",
   "dependencies": {
-    "electron": "^45.4.1",
+    "electron": "^45.7.0",
     "x11": "^4.4.0"
   }
 }

@@ -25,7 +25,7 @@
   "dependencies": {
     "@jellybrick/dbus-next": "^0.11.4",
     "commander": "^15.1.0",
-    "music-metadata": "^13.0.5",
+    "music-metadata": "^13.2.2",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
@@ -35,7 +35,7 @@
     "@types/sinon": "^22.0.2",
     "chai": "^6.3.0",
     "mocha": "^12.0.3",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.66.0",
     "sinon": "^22.1.0",
     "typescript": "^7.0.2"
   }

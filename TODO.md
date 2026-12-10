@@ -1020,7 +1020,7 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       `cover()` (`src/daemon/art.ts`) caches by `track.key` alone and keeps "no cover", so a page asking before the
       player sends `mpris:artUrl` gets 404 on every retry, and a changed artUrl is ignored. Key on the artUrl and
       file too.
-- [ ] **Dependency updates of 2026-12-10.** (p3) [chore] (added 2026-12-10)
+- [x] **Dependency updates of 2026-12-10.** (p3) [chore] (added 2026-12-10) (done 2026-12-10 15:08)
       electron 45.7.0 in `shell/`, music-metadata 13.2.2, playwright-core 1.66.0.
 
 ## Completed

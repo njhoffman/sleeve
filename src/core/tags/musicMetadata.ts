@@ -56,8 +56,20 @@ export function fromMetadata(metadata: IAudioMetadata): FileTags {
     ...(common.mbRecordingId ? { musicbrainzId: common.mbRecordingId } : {}),
     ...(nativeValue(metadata, 'TXXX:sp_track_id') ? { spotifyId: nativeValue(metadata, 'TXXX:sp_track_id') } : {}),
     ...(Number.isFinite(spotifyDuration) && spotifyDuration > 0 ? { spotifyDurationMs: spotifyDuration } : {}),
-    lyrics: (common.lyrics ?? []).map(storedLyrics).filter((item): item is StoredLyrics => item !== null)
+    lyrics: lyricsOf(metadata)
   };
+}
+
+// The lyrics frames as the file holds them. For ID3 the native USLT and SYLT frames: since 13.2, music-metadata's common
+// lyrics parse LRC in a USLT into timed lines and drop the timestamps from its text, so a USLT holding LRC would read
+// as a SYLT. Other formats (Vorbis comments, MP4) through the common lyrics.
+function lyricsOf(metadata: IAudioMetadata): StoredLyrics[] {
+  const frames = Object.entries(metadata.native).filter(([format]) => format.startsWith('ID3v2')).flatMap(([, tags]) => tags)
+    .filter(tag => tag.id === 'USLT' || tag.id === 'SYLT');
+  const stored = frames.length
+    ? frames.map(tag => tag.id === 'USLT' ? storedLyrics({ text: String((tag.value as { text?: unknown }).text ?? '') } as ILyricsTag) : storedLyrics(tag.value as ILyricsTag))
+    : (metadata.common.lyrics ?? []).map(storedLyrics);
+  return stored.filter((item): item is StoredLyrics => item !== null);
 }
 
 export const musicMetadataReader: TagReader = {
