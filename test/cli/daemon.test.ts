@@ -288,6 +288,14 @@ describe('sleeve daemon', () => {
       expect(daemon!.display({})).to.deep.equal({ one: { replace: true } });
     });
 
+    it('sends how the lyrics run, and sleeved refuses a direction it does not know', async () => {
+      await startDaemon();
+      expect(await ctlCommand('display', [], { socket, instance: 'row', direction: 'horizontal', align: 'center' }, io)).to.equal(0);
+      expect(daemon!.display({})).to.deep.include({ row: { align: 'center', direction: 'horizontal' } });
+      expect(await ctlCommand('display', [], { socket, direction: 'diagonal' }, io)).to.equal(1);
+      expect(err.at(-1)).to.include('direction to be vertical, horizontal');
+    });
+
     it('lays a background behind the lyrics alone, and refuses one a page does not take', async () => {
       await startDaemon();
       expect(await ctlCommand('display', [], { socket, instance: 'one', lyricsBackground: 'cover@0.5' }, io)).to.equal(0);

@@ -781,11 +781,14 @@ out of the words once they are there.
       Done in 0.77.0: `--lyrics-current-color`, `--lyrics-word-{color,glow,scale,lift}`, and `--lyrics-word-effects`
       (pulse, ripple, wave, swell, spotlight, bounce, rise, trail) driven each frame from view.ts `wordLooks` and
       `bounceAt`. With gradients each word paints its own part of the line's gradient, so moved words keep it.
-- [ ] **Horizontal scrolling mode.** (p3) [feature] (added 2026-12-05) A mode where the lyrics run across the screen
+- [x] **Horizontal scrolling mode.** (p3) [feature] (added 2026-12-05) (done 2026-12-10 11:19) A mode where the lyrics run across the screen
       in one row, right to left, the word being sung kept at a fixed point (a third in, or the middle), with the same
       word looks and effects (`--lyrics-word-*`, `--lyrics-word-effects`) as the lines. Questions: one row of the
       whole song or line by line with a gap; how it sits with `--lyrics-area` (a strip) and the now panel's strip;
       whether lines with no word times scroll at a steady rate through the line; and what backdrop's overlay wants.
+      Done in 0.97.0 as decided 2026-12-10: one row of the whole song with `--lyrics-row-gap` between lines, the fixed
+      point from `--lyrics-align` (a third in, the middle, two thirds in), lines without word times at an even rate, and a
+      display setting (`direction`) so backdrop can switch to it live; `view.ts` `rowPosition`, demo presets `ticker*`.
 - [x] **What word fill costs.** (p3) [perf] (added 2026-12-04) (done 2026-12-05 05:31) Each word of the current line is drawn twice (a clipped full-color copy);
       add a word-timed scene to `bench-gpu` (a long line, `?words=estimate` on a fixed song) to see what it costs on
       the overlay against whole lines.

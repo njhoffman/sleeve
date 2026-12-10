@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -603,9 +603,14 @@ function applyStyle(rule: string): void {
 function readDisplay(): void {
   const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance));
   const rule = styleRule(next.style);
-  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.words === display.words && next.wordEase === display.wordEase && next.wordEffects.join() === display.wordEffects.join() && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
+  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.direction === display.direction && next.words === display.words && next.wordEase === display.wordEase && next.wordEffects.join() === display.wordEffects.join() && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
   applyStyle(rule);
   if (display && !display.visible && next.visible) snap = true;
+  // From line under line to the row or back: the lyrics are placed at once, not slid over from the other way
+  if (display && display.direction !== next.direction) {
+    snap = true;
+    back = NO_SCROLL_BACK;
+  }
   // The lyrics' own cover goes with them (--lyrics-area none)
   if (display && lyricsShown(display) !== lyricsShown(next)) coverCheck = true;
   // Word spans come and go with none: the lines are built again
@@ -636,6 +641,7 @@ function readDisplay(): void {
   dataset.now = next.preset;
   dataset.nowPosition = panelPosition(next.preset, next.position);
   dataset.lyricsAlign = next.align;
+  dataset.lyricsDirection = next.direction;
   dataset.lyricsWords = next.words;
   dataset.wordEffects = next.wordEffects.join(' ');
   wordFills = [];
@@ -789,6 +795,17 @@ let back: ScrollBack = NO_SCROLL_BACK;
 // Where playback puts the lyrics, and the anchor line's place, last frame: what the wheel scrolls from
 let playbackTarget = 0;
 let anchorY = 0;
+// The horizontal row (display.direction): per line its text's left and right in the row's pixels, and its words' (measure),
+// the segments the row runs through made from them and the lyrics' times, the row's height, the fixed point and the
+// last frame's target (followMoving)
+let rowLines: Array<{ left: number; right: number }> = [];
+let rowWords: Array<Array<{ left: number; right: number }>> = [];
+let rowSegments: { key: string; segments: RowSegment[] } | null = null;
+let rowHeight = 0;
+let anchorX = 0;
+let rowLastTarget = 0;
+// A line with no time after it and none of its own end runs through for this long
+const ROW_LAST_LINE_MS = 4000;
 let statusText = '';
 let entries: CandidateEntry[] = [];
 // The offset last seen for the lyrics shown, to say when it changes (from any client: this page, sleeve ctl)
@@ -807,7 +824,57 @@ function measure(): void {
   wordPlaces = display?.wordEffects.includes('bounce')
     ? wordElements.map(words => words.map(word => ({ x: word.offsetLeft + word.offsetWidth / 2, y: word.offsetTop })))
     : [];
+  const horizontal = display?.direction === 'horizontal';
+  rowLines = horizontal ? lineElements.map(line => {
+    const text = line.querySelector<HTMLElement>(':scope > .halo > .text');
+    const left = line.offsetLeft + (text ? offsetWithin(text, line) : 0);
+    return { left, right: left + (text?.offsetWidth ?? line.offsetWidth) };
+  }) : [];
+  rowWords = horizontal ? wordElements.map((words, at) => words.map(word => {
+    const left = lineElements[at].offsetLeft + offsetWithin(word, lineElements[at]);
+    return { left, right: left + word.offsetWidth };
+  })) : [];
+  rowHeight = linesBox.offsetHeight;
+  rowSegments = null;
   alignGradients();
+}
+
+// An element's left in an ancestor's own pixels, through the positioned boxes between (the layout's, transforms aside)
+function offsetWithin(element: HTMLElement, ancestor: HTMLElement): number {
+  let left = 0;
+  for (let at: HTMLElement | null = element; at && at !== ancestor; at = at.offsetParent as HTMLElement | null) left += at.offsetLeft;
+  return left;
+}
+
+// The row's segments for the lyrics shown (rowPosition): each word with its time, as fillWords times it, or a whole line
+// without word times from its start to the next line's (or its own end); blank lines left out, crossed as a gap. Made
+// again with each measure and each change of offset.
+function rowSegmentsFor(result: LyricsResult): RowSegment[] {
+  const offsetMs = result.offsetMs;
+  const key = `${effectsVersion}|${offsetMs}`;
+  if (rowSegments?.key === key) return rowSegments.segments;
+  const lines = result.best?.lyrics.lines ?? [];
+  const segments: RowSegment[] = [];
+  lines.forEach((line, at) => {
+    const place = rowLines[at];
+    if (line.time === null || !line.text.trim() || !place) return;
+    const next = lines.slice(at + 1).find(other => other.time !== null);
+    const nextTime = next ? next.time! + offsetMs : null;
+    const words = rowWords[at];
+    if (words?.length) {
+      const timings = wordTimings(line, offsetMs, nextTime);
+      if (timings.length === words.length) {
+        timings.forEach((timing, index) => segments.push({ start: timing.start, end: timing.end, left: words[index].left, right: words[index].right }));
+        return;
+      }
+    }
+    const start = line.time + offsetMs;
+    const end = line.end !== undefined ? Math.min(nextTime ?? Infinity, line.end + offsetMs) : nextTime ?? start + ROW_LAST_LINE_MS;
+    segments.push({ start, end, left: place.left, right: place.right });
+  });
+  segments.sort((a, b) => a.start - b.start);
+  rowSegments = { key, segments };
+  return segments;
 }
 
 // With gradients, each word's sung copy gets its row's gradient, sized to the row and moved by where the word sits in
@@ -1259,6 +1326,9 @@ function frame(now: number): void {
   seenOffset = { best, offsetMs, offsetScope };
 
   const anchor = viewport.clientHeight * (overlay ? 0.5 : 0.42);
+  // The row: the word sung held at the fixed point across the lyrics' width (rowAnchor), the row's middle at the anchor
+  const horizontal = display!.direction === 'horizontal';
+  anchorX = viewport.clientWidth * rowAnchor(display!.align);
   let target = 0;
   const lyrics = shownMessage ? null : shownLyrics?.lyrics;
   if (lyrics?.synced && centers.length) {
@@ -1268,19 +1338,29 @@ function frame(now: number): void {
     if (index >= 0) fillWords(state, index, position);
     else stopEffects();
     showCountIn(lyrics, offsetMs, position);
-    target = anchor - centers[Math.max(0, index)];
+    target = horizontal ? anchorX - rowPosition(rowSegmentsFor(state.result!), position) : anchor - centers[Math.max(0, index)];
   } else if (lyrics && centers.length) {
     // Unsynced: drift through the text as the track plays
-    const height = linesBox.offsetHeight;
     const share = progress(connection.mirror.position(now), state.playback?.track?.durationMs);
-    target = viewport.clientHeight * 0.2 - share * Math.max(0, height - viewport.clientHeight * 0.6);
+    if (horizontal) target = anchorX - share * (rowLines.at(-1)?.right ?? 0);
+    else {
+      const height = linesBox.offsetHeight;
+      target = viewport.clientHeight * 0.2 - share * Math.max(0, height - viewport.clientHeight * 0.6);
+    }
   }
   playbackTarget = target;
   anchorY = anchor;
   target += scrollBackOffset(back, now);
-  scroll = snap ? target : follow(scroll, target, dt, SCROLL_TAU_MS);
+  if (horizontal) {
+    // The row runs on with the song: followed exactly, only a jump eased (followMoving)
+    scroll = snap ? target : followMoving(scroll, rowLastTarget, target, dt, SCROLL_TAU_MS);
+    rowLastTarget = target;
+    linesBox.style.transform = `translate3d(${scroll.toFixed(2)}px, ${(anchor - rowHeight / 2).toFixed(2)}px, 0)`;
+  } else {
+    scroll = snap ? target : follow(scroll, target, dt, SCROLL_TAU_MS);
+    linesBox.style.transform = `translate3d(0, ${scroll.toFixed(2)}px, 0)`;
+  }
   snap = false;
-  linesBox.style.transform = `translate3d(0, ${scroll.toFixed(2)}px, 0)`;
 }
 
 // Commands
@@ -1454,9 +1534,13 @@ viewport.addEventListener('wheel', event => {
   if (overlay || !centers.length || !picker.hidden) return;
   event.preventDefault();
   const synced = !shownMessage && shownLyrics?.lyrics.synced;
-  // Synced: a line at the anchor at either end; unsynced: the text's top and bottom within the view
-  const min = synced ? anchorY - centers.at(-1)! - playbackTarget : -linesBox.offsetHeight - playbackTarget + viewport.clientHeight * 0.6;
-  const max = synced ? anchorY - centers[0] - playbackTarget : viewport.clientHeight * 0.2 - playbackTarget;
+  // Synced: a line at the anchor at either end; unsynced: the text's top and bottom within the view. The row: its start
+  // or its end at the fixed point
+  const horizontal = display?.direction === 'horizontal';
+  const min = horizontal ? anchorX - (rowLines.at(-1)?.right ?? 0) - playbackTarget
+    : synced ? anchorY - centers.at(-1)! - playbackTarget : -linesBox.offsetHeight - playbackTarget + viewport.clientHeight * 0.6;
+  const max = horizontal ? anchorX - (rowLines[0]?.left ?? 0) - playbackTarget
+    : synced ? anchorY - centers[0] - playbackTarget : viewport.clientHeight * 0.2 - playbackTarget;
   back = wheel(back, event.deltaY, event.deltaMode, performance.now(), Math.min(min, 0), Math.max(max, 0));
 }, { passive: false });
 

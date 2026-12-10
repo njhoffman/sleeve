@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel } from '../../src/renderer/view.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -49,6 +49,57 @@ describe('renderer sources', () => {
 });
 
 describe('renderer view', () => {
+  describe('the horizontal row', () => {
+    const segments = [
+      { start: 1000, end: 2000, left: 0, right: 100 },
+      { start: 2000, end: 3000, left: 100, right: 160 },
+      // A gap of two seconds to the next line, 80 pixels on
+      { start: 5000, end: 9000, left: 240, right: 640 }
+    ];
+
+    it('holds the word sung at a third in, the middle or two thirds in, as the lyrics are aligned', () => {
+      expect(rowAnchor('left')).to.be.closeTo(1 / 3, 1e-9);
+      expect(rowAnchor('center')).to.equal(0.5);
+      expect(rowAnchor('right')).to.be.closeTo(2 / 3, 1e-9);
+    });
+
+    it('runs through each segment at its own pace and across the gaps between them', () => {
+      expect(rowPosition([], 5000)).to.equal(0);
+      // Before the first, at its left; through a word as it is sung
+      expect(rowPosition(segments, 0)).to.equal(0);
+      expect(rowPosition(segments, 1500)).to.equal(50);
+      expect(rowPosition(segments, 2500)).to.equal(130);
+      // Across the gap: from the last word's right to the next line's left over the time between
+      expect(rowPosition(segments, 3000)).to.equal(160);
+      expect(rowPosition(segments, 4000)).to.equal(200);
+      // A whole line without word times at an even rate, then held at the end
+      expect(rowPosition(segments, 7000)).to.equal(440);
+      expect(rowPosition(segments, 20_000)).to.equal(640);
+    });
+
+    it('never runs back over segments that overlap or have no length', () => {
+      const odd = [{ start: 0, end: 1000, left: 0, right: 100 }, { start: 500, end: 500, left: 100, right: 150 }, { start: 600, end: 2000, left: 150, right: 290 }];
+      let last = -Infinity;
+      for (let at = 0; at <= 2200; at += 50) {
+        const x = rowPosition(odd, at);
+        expect(x, String(at)).to.be.at.least(last);
+        last = x;
+      }
+    });
+
+    it('follows a moving target exactly and eases only a jump', () => {
+      // Moving on steadily: no lag
+      expect(followMoving(100, 100, 110, 16, 110)).to.equal(110);
+      // A jump of 300 from where it was: part of it eased this frame, then on toward the target
+      const eased = followMoving(0, 0, 300, 16, 110);
+      expect(eased).to.be.above(0).and.below(300);
+      expect(followMoving(eased, 300, 310, 16, 110)).to.be.above(eased + 10);
+      expect(followMoving(eased, 300, 310, 0, 110)).to.equal(310 - (300 - eased));
+      // A fast run is a run, not a jump: 30 px in a 16 ms frame
+      expect(followMoving(500, 500, 530, 16, 110)).to.equal(530);
+    });
+  });
+
   describe('the now-playing panel', () => {
     const params = (text = '') => new URLSearchParams(text);
     const reading = (values: Record<string, string> = {}) => (name: string) => values[name] ?? '';
@@ -87,6 +138,13 @@ describe('renderer view', () => {
       expect(displaySettings(reading({ '--lyrics-word-effects': 'wave' }), params('lyrics-word-effects=none'), true).wordEffects).to.deep.equal([]);
       expect(displaySettings(reading({}), params('lyrics-word-effects=wave'), true, { wordEffects: 'bounce,rise' }).wordEffects).to.deep.equal(['bounce', 'rise']);
       expect(displaySettings(css, params('now=minimal'), true, { preset: 'lyrics', visible: false })).to.deep.include({ preset: 'lyrics', visible: false });
+      // How the lyrics run: vertical unless told, a change over the URL over the stylesheet, an unknown one passed over
+      expect(displaySettings(reading(), params(), true).direction).to.equal('vertical');
+      expect(displaySettings(reading({ '--lyrics-direction': 'horizontal' }), params('lyrics-direction=diagonal'), true).direction).to.equal('horizontal');
+      expect(displaySettings(reading({ '--lyrics-direction': 'horizontal' }), params('lyrics-direction=vertical'), true).direction).to.equal('vertical');
+      expect(displaySettings(reading(), params('lyrics-direction=vertical'), true, { direction: 'horizontal' }).direction).to.equal('horizontal');
+      // and left out with the rest of the URL's look under a replacing change
+      expect(displaySettings(reading(), params('lyrics-direction=horizontal'), true, { replace: true }).direction).to.equal('vertical');
     });
 
     it('gives the full panel lines of its own, and the others one line', () => {

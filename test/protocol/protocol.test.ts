@@ -27,6 +27,8 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"unreport"}')).to.deep.equal({ command: { type: 'unreport' } });
     expect(parseCommand('{"type":"display","words":"pop"}')).to.deep.equal({ command: { type: 'display', words: 'pop' } });
     expect(parseCommand('{"type":"display","words":"loud"}')).to.deep.equal({ error: 'display needs words to be fill, word, pop, underline, none' });
+    expect(parseCommand('{"type":"display","direction":"horizontal"}')).to.deep.equal({ command: { type: 'display', direction: 'horizontal' } });
+    expect(parseCommand('{"type":"display","direction":"up"}')).to.deep.equal({ error: 'display needs direction to be vertical, horizontal' });
     expect(parseCommand('{"type":"display","wordEase":"steps"}')).to.deep.equal({ command: { type: 'display', wordEase: 'steps' } });
     expect(parseCommand('{"type":"display","wordEase":"bounce"}')).to.deep.equal({ error: 'display needs wordEase to be linear, ease-out, ease-in-out, steps' });
     expect(parseCommand('{"type":"display","wordEffects":"pulse wave"}')).to.deep.equal({ command: { type: 'display', wordEffects: 'pulse wave' } });
@@ -123,6 +125,7 @@ describe('parseCommand', () => {
       // The page's own options go as options, never as style (0.57.2)
       [{ '--lyrics-area': '50%x100%+0+0' }, 'own option'],
       [{ '--lyrics-align': 'center' }, 'own option'],
+      [{ '--lyrics-direction': 'horizontal' }, 'own option'],
       [{ '--lyrics-background': 'cover' }, 'own option'],
       [{ '--swirl-tint-color': '#102030' }, '--swirl-tint-color'],
       [{ '--art-layer-opacity': '1' }, '--art-layer-opacity'],

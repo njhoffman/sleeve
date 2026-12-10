@@ -2,7 +2,7 @@ import { fstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
-import { isLyricsArea, LYRICS_ALIGNS, parseWordEffects, WORD_EASES, WORD_EFFECTS, WORD_STYLES, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStylePairs, styleParam, type StyleVariables } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, LYRICS_DIRECTIONS, parseWordEffects, WORD_EASES, WORD_EFFECTS, WORD_STYLES, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStylePairs, styleParam, type StyleVariables } from '../protocol/messages.ts';
 import { validColors, type OverlayColors } from '../renderer/contrast.ts';
 
 // What the Electron shell (shell/main.ts) decides before it opens a window: its options, whether backdrop runs,
@@ -37,6 +37,8 @@ export interface ShellOptions {
   now: string | null;
   nowPosition: string | null;
   lyricsAlign: string | null;
+  // The page's ?lyrics-direction= (since 0.97.0)
+  lyricsDirection: string | null;
   // The page's ?lyrics-words= and ?lyrics-word-ease=
   lyricsWords: string | null;
   lyricsWordEase: string | null;
@@ -180,6 +182,7 @@ const SHELL_OPTIONS = {
   now: { type: 'string' },
   'now-position': { type: 'string' },
   'lyrics-align': { type: 'string' },
+  'lyrics-direction': { type: 'string' },
   'lyrics-words': { type: 'string' },
   'lyrics-word-ease': { type: 'string' },
   'lyrics-word-effects': { type: 'string' },
@@ -213,7 +216,8 @@ export const SHELL_HELP: Record<keyof typeof SHELL_OPTIONS, ShellOptionHelp> = {
   instance: { value: 'name', description: 'the page\'s name, for sleeve ctl display --instance' },
   now: { value: 'preset', description: 'what shows besides the lyrics', choices: NOW_PRESETS },
   'now-position': { value: 'place', description: 'where the now-playing panel goes', choices: NOW_POSITIONS },
-  'lyrics-align': { value: 'side', description: 'how the lyrics line up', choices: LYRICS_ALIGNS },
+  'lyrics-align': { value: 'side', description: 'how the lyrics line up; horizontal: where the word sung is held', choices: LYRICS_ALIGNS },
+  'lyrics-direction': { value: 'direction', description: 'how the lyrics run: line under line, or the whole song in one row, right to left', choices: LYRICS_DIRECTIONS },
   'lyrics-words': { value: 'style', description: 'how words are shown being sung', choices: WORD_STYLES },
   'lyrics-word-ease': { value: 'ease', description: 'how fill and underline move through a word', choices: WORD_EASES },
   'lyrics-word-effects': { value: 'effects', description: 'effects over the word style, commas between; none for none', choices: ['none', ...WORD_EFFECTS] },
@@ -315,7 +319,7 @@ export function parseShellArgs(argv: string[]): ShellOptions {
   const parsedStyle = parseStylePairs(styleFlags, '=');
   if ('error' in parsedStyle) throw new Error(`Invalid --style: ${parsedStyle.error}`);
   const style = Object.keys(parsedStyle.style).length ? parsedStyle.style : null;
-  const page = { background: fill, lyricsBackground: lyricsFill, style, lyricsArea: area('lyrics-area', true), nowArea: area('now-area'), title: text('title') ?? null, instance: text('instance') ?? null, now: known('now', NOW_PRESETS), nowPosition: known('now-position', NOW_POSITIONS), lyricsAlign: known('lyrics-align', LYRICS_ALIGNS), lyricsWords: known('lyrics-words', WORD_STYLES), lyricsWordEase: known('lyrics-word-ease', WORD_EASES), lyricsWordEffects: effects() };
+  const page = { background: fill, lyricsBackground: lyricsFill, style, lyricsArea: area('lyrics-area', true), nowArea: area('now-area'), title: text('title') ?? null, instance: text('instance') ?? null, now: known('now', NOW_PRESETS), nowPosition: known('now-position', NOW_POSITIONS), lyricsAlign: known('lyrics-align', LYRICS_ALIGNS), lyricsDirection: known('lyrics-direction', LYRICS_DIRECTIONS), lyricsWords: known('lyrics-words', WORD_STYLES), lyricsWordEase: known('lyrics-word-ease', WORD_EASES), lyricsWordEffects: effects() };
   return { managed, mapBelow, ...page, mode, url, geometry, monitor: text('monitor') ?? null, position, stack, waitBackdropS, estimateWords: values['estimate-words'] === true };
 }
 
@@ -395,7 +399,7 @@ export function overlayGeometry(monitor: BackdropMonitor, gap = 12): Geometry {
 }
 
 // The renderer's URL for a mode (the overlay draws on a transparent page) and the options the page takes
-export function rendererUrl(base: string, mode: ShellMode, estimateWords = false, page: Partial<Pick<ShellOptions, 'instance' | 'now' | 'nowPosition' | 'lyricsAlign' | 'lyricsWords' | 'lyricsWordEase' | 'lyricsWordEffects' | 'lyricsArea' | 'nowArea' | 'background' | 'lyricsBackground' | 'style'>> = {}): string {
+export function rendererUrl(base: string, mode: ShellMode, estimateWords = false, page: Partial<Pick<ShellOptions, 'instance' | 'now' | 'nowPosition' | 'lyricsAlign' | 'lyricsDirection' | 'lyricsWords' | 'lyricsWordEase' | 'lyricsWordEffects' | 'lyricsArea' | 'nowArea' | 'background' | 'lyricsBackground' | 'style'>> = {}): string {
   const url = new URL(base);
   if (mode === 'overlay') url.searchParams.set('mode', 'overlay');
   if (estimateWords) url.searchParams.set('words', 'estimate');
@@ -403,6 +407,7 @@ export function rendererUrl(base: string, mode: ShellMode, estimateWords = false
   if (page.now) url.searchParams.set('now', page.now);
   if (page.nowPosition) url.searchParams.set('now-position', page.nowPosition);
   if (page.lyricsAlign) url.searchParams.set('lyrics-align', page.lyricsAlign);
+  if (page.lyricsDirection) url.searchParams.set('lyrics-direction', page.lyricsDirection);
   if (page.lyricsWords) url.searchParams.set('lyrics-words', page.lyricsWords);
   if (page.lyricsWordEase) url.searchParams.set('lyrics-word-ease', page.lyricsWordEase);
   if (page.lyricsWordEffects) url.searchParams.set('lyrics-word-effects', page.lyricsWordEffects);

@@ -51,6 +51,8 @@ describe('the shell\'s managed mode', () => {
     expect(() => parseShellArgs(['--now', 'huge'])).to.throw('Invalid --now: huge');
     expect(() => parseShellArgs(['--now-position', 'middle'])).to.throw('Invalid --now-position: middle');
     expect(() => parseShellArgs(['--lyrics-align', 'up'])).to.throw('Invalid --lyrics-align: up');
+    expect(() => parseShellArgs(['--lyrics-direction', 'diagonal'])).to.throw('Invalid --lyrics-direction: diagonal');
+    expect(parseShellArgs(['--lyrics-direction', 'horizontal'])).to.deep.include({ lyricsDirection: 'horizontal' });
     expect(() => parseShellArgs(['--style', '--now-preset=full'])).to.throw('Invalid --style: --now-preset');
     expect(() => parseShellArgs(['--style', '--art-size'])).to.throw('Invalid --style: --art-size is not NAME=VALUE');
     expect(parseShellArgs([]).style).to.equal(null);
@@ -58,8 +60,8 @@ describe('the shell\'s managed mode', () => {
   });
 
   it('hands the page its instance and look in the URL', () => {
-    const url = new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { instance: 'DP-3 lyrics', now: 'full', nowPosition: 'top-right', lyricsAlign: 'right', lyricsWords: 'pop', lyricsWordEase: 'ease-out', lyricsArea: '33%x100%+0+0' }));
-    expect(Object.fromEntries(url.searchParams)).to.deep.equal({ mode: 'overlay', instance: 'DP-3 lyrics', now: 'full', 'now-position': 'top-right', 'lyrics-align': 'right', 'lyrics-words': 'pop', 'lyrics-word-ease': 'ease-out', 'lyrics-area': '33%x100%+0+0' });
+    const url = new URL(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { instance: 'DP-3 lyrics', now: 'full', nowPosition: 'top-right', lyricsAlign: 'right', lyricsDirection: 'horizontal', lyricsWords: 'pop', lyricsWordEase: 'ease-out', lyricsArea: '33%x100%+0+0' }));
+    expect(Object.fromEntries(url.searchParams)).to.deep.equal({ mode: 'overlay', instance: 'DP-3 lyrics', now: 'full', 'now-position': 'top-right', 'lyrics-align': 'right', 'lyrics-direction': 'horizontal', 'lyrics-words': 'pop', 'lyrics-word-ease': 'ease-out', 'lyrics-area': '33%x100%+0+0' });
     expect(parseShellArgs(['--lyrics-word-ease', 'steps']).lyricsWordEase).to.equal('steps');
     expect(parseShellArgs(['--lyrics-word-effects', 'pulse,trail']).lyricsWordEffects).to.equal('pulse,trail');
     expect(() => parseShellArgs(['--lyrics-word-effects', 'pulse glitter'])).to.throw('Invalid --lyrics-word-effects: pulse glitter (none, or some of pulse, ripple, wave, swell, spotlight, bounce, rise, trail)');

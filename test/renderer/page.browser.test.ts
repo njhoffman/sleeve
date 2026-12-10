@@ -1138,6 +1138,50 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(await running).to.equal(0);
   });
 
+  it('runs the whole song in one row, the word sung held at the fixed point the alignment gives, and back to lines', async () => {
+    type Row = {
+      innerWidth: number;
+      document: {
+        documentElement: { dataset: Record<string, string | undefined> };
+        getElementById(id: string): { getBoundingClientRect(): { left: number; right: number; top: number; bottom: number } } | null;
+        querySelectorAll(selector: string): ArrayLike<{ getBoundingClientRect(): { left: number; right: number; top: number; bottom: number } }>;
+        querySelector(selector: string): { getBoundingClientRect(): { left: number; right: number; top: number; bottom: number } } | null;
+      };
+    };
+    const { page, problems } = await open('?words=estimate&instance=row');
+    await wordsShown(page);
+    for (const [align, share] of [['center', 0.5], ['left', 1 / 3], ['right', 2 / 3]] as const) {
+      await display({ instance: 'row', direction: 'horizontal', align });
+      await page.waitForSelector(`html[data-lyrics-direction="horizontal"][data-lyrics-align="${align}"] #lines .line.current .word.singing`);
+      // The word being sung spans the fixed point (within its width and a little for the frame between), every line in
+      // one row at the same height
+      const seen = await page.waitForFunction(fixed => {
+        const root = globalThis as unknown as Row;
+        const viewport = root.document.getElementById('viewport')!.getBoundingClientRect();
+        const word = root.document.querySelector('#lines .line.current .word.singing');
+        if (!word) return null;
+        const box = word.getBoundingClientRect();
+        const point = viewport.left + (viewport.right - viewport.left) * fixed;
+        // Lines of other heights (a translation under one) are centered on the row: their middles agree
+        const middles = Array.from(root.document.querySelectorAll('#lines .line:not(.blank)')).map(line => { const at = line.getBoundingClientRect(); return Math.round((at.top + at.bottom) / 4); });
+        const result = { left: box.left - point, right: box.right - point, rows: new Set(middles).size };
+        // Once it has eased over from where the last alignment held it
+        return result.left < 4 && result.right > -4 ? result : null;
+      }, share, { timeout: 5000 });
+      const { left, right, rows } = (await seen.jsonValue())!;
+      expect(left, align).to.be.below(4);
+      expect(right, align).to.be.above(-4);
+      expect(rows, align).to.equal(1);
+    }
+    // Back to line under line: the lines stacked again
+    await display({ instance: 'row', direction: 'vertical' });
+    await page.waitForSelector('html[data-lyrics-direction="vertical"]');
+    const tops = await page.evaluate(() => Array.from((globalThis as unknown as Row).document.querySelectorAll('#lines .line:not(.blank)')).map(line => Math.round(line.getBoundingClientRect().top)));
+    expect(new Set(tops).size).to.be.above(1);
+    await display({ instance: 'row', reset: true });
+    expect(problems).to.deep.equal([]);
+  });
+
   it('starts the ball\'s hops on the words as the alignment lays them out, when bounce and the alignment change together', async () => {
     type Ball = {
       document: { querySelector(selector: string): { parentElement: { querySelectorAll(selector: string): ArrayLike<{ offsetLeft: number; offsetWidth: number }> }; getAnimations(): Array<{ playState: string; effect: { getKeyframes(): Array<{ transform?: string }> } }> } | null };

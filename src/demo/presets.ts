@@ -26,6 +26,11 @@ export const DEMO_PRESETS: readonly DemoPreset[] = [
   { name: 'swell-spotlight', description: 'The word sung swells, and the rest of the line dims around it', change: { wordEffects: 'swell spotlight', style: { '--lyrics-swell-size': '0.35' } } },
   { name: 'bounce', description: 'A ball bounces from word to word, karaoke style', change: { align: 'center', words: 'word', wordEffects: 'bounce' } },
   { name: 'rise-trail', description: 'Words to come wait low and rise as they are sung, leaving a glow behind; the fill eases out', change: { wordEase: 'ease-out', wordEffects: 'rise trail' } },
+  { name: 'ticker', description: 'The whole song in one row running right to left, the word sung held in the middle', change: { direction: 'horizontal', align: 'center' } },
+  { name: 'ticker-bounce', description: 'The row along the bottom, the word sung held a third in, a ball hopping along it, the song on a strip above', change: { direction: 'horizontal', words: 'word', wordEffects: 'bounce', preset: 'strip', position: 'top-center', lyricsArea: '100%x30%+0+70%' } },
+  { name: 'ticker-band', description: 'The row on a dark band across the middle, the word sung held two thirds in and lifted in warm colors, faded far at the sides', change: { direction: 'horizontal', align: 'right', words: 'pop', lyricsArea: '100%x24%+0+38%', lyricsBackground: '#05070cb0', style: { '--lyrics-sung-color': '#f6d365 #fda085', '--lyrics-fade-side': '18%', '--lyrics-row-gap': '4em' } } },
+  { name: 'karaoke', description: 'Large centered lyrics in gold, a ball on the words and the rest of the line dimmed, a halo behind', change: { align: 'center', wordEffects: 'bounce spotlight', style: { '--lyrics-scale': '1.3', '--lyrics-sung-color': '#ffd479', '--lyrics-halo': '0.6' } } },
+  { name: 'word-look', description: 'The word sung in a color, glow, size and lift of its own', change: { words: 'word', style: { '--lyrics-word-color': '#7ee8fa', '--lyrics-word-glow': '12px', '--lyrics-word-scale': '1.15', '--lyrics-word-lift': '0.08em' } } },
   { name: 'card-left', description: 'A card with the cover and the seek bar on the left, the lyrics on the right', change: { preset: 'card', position: 'center-left', nowArea: '40%x100%+0+0', lyricsArea: '60%x100%+40%+0', style: { '--now-scale': '1.6' } } },
   { name: 'full-bottom-right', description: 'The cover, title, artist and album with the seek bar at the bottom right', change: { preset: 'full', position: 'bottom-right', style: { '--now-scale': '1.3' } } },
   { name: 'strip', description: 'The song and its seek bar on a strip along the bottom, the lyrics centered above it', change: { preset: 'strip', position: 'bottom-center', align: 'center', lyricsArea: '70%x86%+15%+0' } },
@@ -37,6 +42,10 @@ export const DEMO_PRESETS: readonly DemoPreset[] = [
   { name: 'lyrics-panel', description: 'The lyrics on a rounded panel of their own in the middle of the window', change: { align: 'center', lyricsArea: '56%x64%+22%+18%', lyricsBackground: '#0b0f18c8', style: { '--lyrics-background-radius': '24px' } } },
   { name: 'big-and-bold', description: 'Larger lyrics, light around the line sung, which is bolder than the rest', change: { style: { '--lyrics-scale': '1.4', '--lyrics-weight': '500', '--lyrics-current-weight': '800', '--lyrics-current-glow': '14px' } } },
   { name: 'faded-edges', description: 'Lines fade out well before the edges, and past and coming lines dim', change: { style: { '--lyrics-fade-top': '40%', '--lyrics-fade-bottom': '40%', '--lyrics-past-opacity': '0.4', '--lyrics-coming-opacity': '0.6' } } },
+  { name: 'minimal-right', description: 'The song on one line at the bottom right, the lyrics right aligned, a bar easing out under the words', change: { position: 'bottom-right', align: 'right', words: 'underline', wordEase: 'ease-out' } },
+  { name: 'panel-backed', description: 'The full panel on a dark rounded backing at the bottom left, each word sung lifting with a flash', change: { preset: 'full', position: 'bottom-left', words: 'pop', wordEffects: 'pulse', style: { '--now-background': '#0b0f18c0', '--now-background-radius': '16px' } } },
+  { name: 'cover-ellipse', description: 'The lyrics centered on a soft oval of their own cover, the window\'s cover darker around it', change: { align: 'center', lyricsArea: '64%x70%+18%+15%', lyricsBackground: 'cover@0.7', style: { '--lyrics-background-shape': 'ellipse', '--art-dim': '0.7' } } },
+  { name: 'breathe-strip-top', description: 'The cover breathing slowly, the song on a strip along the top, a ring and an afterglow on each word', change: { preset: 'strip', position: 'top-center', align: 'center', wordEffects: 'ripple trail', style: { '--art-animation': 'sleeve-art-breathe' } } },
   { name: 'halo', description: 'A soft dark halo behind each line, so it reads over a bright cover', change: { style: { '--lyrics-halo': '0.7', '--lyrics-halo-size': '0.5em', '--art-dim': '0' } } }
 ];
 
@@ -56,7 +65,7 @@ const settingsFor = (change: DisplayChange): DisplaySettings => displaySettings(
 
 // The sleeve shell option for each setting, in the order shown
 const OPTIONS: Array<[keyof DisplaySettings, string]> = [
-  ['preset', '--now'], ['position', '--now-position'], ['align', '--lyrics-align'], ['words', '--lyrics-words'],
+  ['preset', '--now'], ['position', '--now-position'], ['align', '--lyrics-align'], ['direction', '--lyrics-direction'], ['words', '--lyrics-words'],
   ['wordEase', '--lyrics-word-ease'], ['wordEffects', '--lyrics-word-effects'], ['lyricsArea', '--lyrics-area'],
   ['nowArea', '--now-area'], ['background', '--background'], ['lyricsBackground', '--lyrics-background']
 ];

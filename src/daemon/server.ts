@@ -461,8 +461,8 @@ export class SleeveDaemon {
   }
 
   // Changes how one instance's page looks, or every page's without one, and tells every client; the displays now in force
-  display({ instance = ALL_INSTANCES, preset, position, align, words, wordEase, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset, replace }: DisplayRequest): Displays {
-    const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(words ? { words } : {}), ...(wordEase ? { wordEase } : {}), ...(wordEffects ? { wordEffects } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }), ...(replace ? { replace: true } : {}) };
+  display({ instance = ALL_INSTANCES, preset, position, align, direction, words, wordEase, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset, replace }: DisplayRequest): Displays {
+    const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(direction ? { direction } : {}), ...(words ? { words } : {}), ...(wordEase ? { wordEase } : {}), ...(wordEffects ? { wordEffects } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }), ...(replace ? { replace: true } : {}) };
     const displays = { ...this.displays };
     // Without an instance, a reset forgets every page's changes
     if (reset && instance === ALL_INSTANCES) for (const name of Object.keys(displays)) delete displays[name];

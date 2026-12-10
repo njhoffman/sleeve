@@ -248,6 +248,7 @@ or `unsynced`; the source line under the title says where the word times come fr
   --now-preset: full;            /* lyrics, minimal, full, card or strip */
   --now-position: bottom-left;   /* top-left (default), top-center, top-right, center-left, center, center-right, bottom-left, bottom-center, bottom-right */
   --lyrics-align: center;        /* left (default), center or right */
+  --lyrics-direction: vertical;  /* vertical (default, line under line) or horizontal (the whole song in one row, right to left; below) */
   --lyrics-words: pop;           /* words being sung: fill (default, a sweep), word (each lit whole), pop (lit, the one sung lifts), underline (a bar sweeps under the line) or none (whole lines) */
   --lyrics-count-in: 3s;         /* after 5 s or more without singing, three dots over the next line fill in turn over its last 3 s: or 2.5s, 800ms, off */
   --lyrics-word-ease: linear;    /* how fill and underline move through a word: linear (default, steady), ease-out (quick, then slowing), ease-in-out (slow at both ends) or steps (a jump per two letters) */
@@ -347,11 +348,20 @@ over a blurred one in the window is
 }
 ```
 
+With `--lyrics-direction horizontal` (`direction` in a display change, `--direction` for `sleeve ctl display`) the
+lyrics run as a ticker: the whole song in one row, each line on one line with `--lyrics-row-gap` (2.5em) between them,
+moving right to left so the word being sung stays at one point across the lyrics' width: a third in for `left`, the
+middle for `center`, two thirds in for `right` (`--lyrics-align`). Words with times (or estimated ones) pass the point as
+they are sung; a line without word times passes it at an even rate until the next line, and the row glides across the
+gap between lines. The row's sides fade over `--lyrics-fade-side` (10%) in place of the top and bottom fades. Word
+styles and effects work as on lines; the wheel scrolls the row. A strip of the window suits it best, e.g.
+`--lyrics-area 100%x30%+0+70%`.
+
 A cover in one place costs one layer, as before; only with both does a second one draw, its own shader included when
 it has one. The lyrics get colors for what they stand on, while the panel keeps the window's, and a lyrics background
 stands in for the scrim.
 
-`?now=full&now-position=bottom-left&lyrics-align=center&lyrics-words=pop&lyrics-word-ease=ease-out&lyrics-area=...&background=...&lyrics-background=...` in the URL does the same for one page and wins over the
+`?now=full&now-position=bottom-left&lyrics-align=center&lyrics-direction=horizontal&lyrics-words=pop&lyrics-word-ease=ease-out&lyrics-area=...&background=...&lyrics-background=...` in the URL does the same for one page and wins over the
 stylesheet, and `?style=--art-animation:sleeve-art-swirl;--art-size:512` sets the cover's, the animation's and the lyrics' variables
 (`--art-*`, `--flow-*`, `--swirl-*`, `--lyrics-*`, `--now-scale`, `--now-margin`, the opacities above) over it. On the overlay the seek bar only shows, since the overlay takes no mouse.
 
@@ -407,10 +417,10 @@ home, so it survives moving the checkout and reinstalling Electron (it asks for 
 --no-sandbox` runs without the sandbox instead.
 
 `sleeve shell` opens the same window from anywhere once `sleeve` is on your `PATH`, with the same options, plus `--now`,
-`--now-position`, `--lyrics-align`, `--lyrics-words`, `--lyrics-word-ease`, `--lyrics-word-effects`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
+`--now-position`, `--lyrics-align`, `--lyrics-direction`, `--lyrics-words`, `--lyrics-word-ease`, `--lyrics-word-effects`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
 backdrop's sleeve engine, as promised in its `docs/specs/sleeve.md`. Such a window stops when its stdin, a pipe or a
 socket, ends, so it goes with the program that started it even when that is killed. `sleeve ctl display` changes a page's look
-live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-effects`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`, `--replace`), for one `--instance` or for every page.
+live (`--preset`, `--position`, `--align`, `--direction`, `--words`, `--word-ease`, `--word-effects`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`, `--replace`), for one `--instance` or for every page.
 `--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one. A change
 stands over the options the page started with; with `--replace` it stands instead of them, so what it leaves out goes
 back to the defaults rather than to the start options (it drops the change before it, later ones merge over it, and

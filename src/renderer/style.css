@@ -42,6 +42,8 @@
                    or bottom-right; the lyrics keep clear of it, but for center (keep them apart with the areas). A strip
                    lies along the top edge for a top position, else along the bottom
   --lyrics-align:  left (default), center or right
+  --lyrics-direction: vertical (default), line under line, or horizontal: the whole song in one row running right to
+                   left, the word sung held a third in (left), in the middle (center) or two thirds in (right)
   --lyrics-words:  how the words of the current line show as they are sung: fill (default, a sweep through each word),
                    word, pop, underline or none
   --lyrics-word-ease: how that sweep moves through a word: linear (default), ease-out, ease-in-out or steps
@@ -56,6 +58,8 @@
   --lyrics-fade-bottom: 24%;     /* the same toward the bottom */
   --lyrics-clear-top: 8%;        /* the empty strip above that fade */
   --lyrics-clear-bottom: 0%;     /* and below the other */
+  --lyrics-row-gap: 2.5em;       /* horizontal: the space between one line and the next in the row */
+  --lyrics-fade-side: 10%;       /* horizontal: how far the row takes to fade out toward either side, in percent of its width */
   --lyrics-scrim: auto;          /* a soft layer behind the lyrics over a cover, in the shadow's color: auto follows how busy the
                                     cover is (none over the blurred default, 0.6 over a sharp one); 0 to 1 sets it */
   --lyrics-scrim-blur: 0px;      /* blur of the cover behind that layer, frosted glass; costs GPU every frame under a moving cover */
@@ -735,6 +739,32 @@ html[data-lyrics-align="center"] #lines, html[data-lyrics-align="center"] #messa
 html[data-lyrics-align="center"] .line { transform-origin: center center; }
 html[data-lyrics-align="right"] #lines, html[data-lyrics-align="right"] #message { text-align: right; }
 html[data-lyrics-align="right"] .line { transform-origin: right center; }
+
+/* horizontal: the whole song in one row (main.ts moves it), each line on one line, the gap between them, faded at the
+   sides instead of the top and bottom; lines keep their size whether current or not, so the row stays where it was
+   measured */
+html[data-lyrics-direction="horizontal"] #viewport {
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--lyrics-fade-side), #000 calc(100% - var(--lyrics-fade-side)), transparent 100%);
+}
+html[data-lyrics-direction="horizontal"] #lines {
+  left: 0;
+  right: auto;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  text-align: left;
+}
+html[data-lyrics-direction="horizontal"] .line {
+  flex: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  padding: 0.28em calc(var(--lyrics-row-gap) / 2);
+}
+html[data-lyrics-direction="horizontal"] .line, html[data-lyrics-direction="horizontal"] .line.current,
+html[data-lyrics-direction="horizontal"] .unsynced .line { transform: none; }
+html[data-lyrics-direction="horizontal"] .line.blank { min-height: 0; padding: 0; }
+html[data-lyrics-direction="horizontal"] .line .translation { text-align: center; }
+html[data-lyrics-direction="horizontal"] .count-in { left: calc(var(--lyrics-row-gap) / 2); right: auto; transform: none; }
 html.overlay .line, html.art .line, html.solid .line, html.themed .line {
   color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha));
   --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7));

@@ -2,7 +2,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type OffsetReply, type OffsetsReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
+import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type LyricsDirection, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type OffsetReply, type OffsetsReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
 import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
 import { parseOffset } from './prefs.ts';
 import { UsageError } from './usage.ts';
@@ -21,6 +21,7 @@ export interface CtlOptions {
   preset?: string;
   position?: string;
   align?: string;
+  direction?: string;
   words?: string;
   wordEase?: string;
   wordEffects?: string;
@@ -209,6 +210,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
           ...(options.preset ? { preset: options.preset as NowPreset } : {}),
           ...(options.position ? { position: options.position as NowPosition } : {}),
           ...(options.align ? { align: options.align as LyricsAlign } : {}),
+          ...(options.direction ? { direction: options.direction as LyricsDirection } : {}),
           ...(options.words ? { words: options.words as WordStyle } : {}),
           ...(options.wordEase ? { wordEase: options.wordEase as WordEase } : {}),
           ...(options.wordEffects ? { wordEffects: options.wordEffects } : {}),

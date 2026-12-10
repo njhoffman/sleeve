@@ -6,6 +6,22 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.97.0] - 2026-12-10
+
+### Added
+
+- A horizontal mode, `--lyrics-direction horizontal` (`sleeve shell --lyrics-direction`, `sleeve ctl display
+  --direction`, `direction` in a display change, `?lyrics-direction=`): the whole song in one row moving right to left,
+  the word being sung held a third in, in the middle or two thirds in by `--lyrics-align`. Lines without word times pass
+  at an even rate, the row glides across the gaps between lines, and every word style and effect works on it.
+  `--lyrics-row-gap` sets the space between lines and `--lyrics-fade-side` the fade at either side.
+- `sleeve demo` presets for it (`ticker`, `ticker-bounce`, `ticker-band`) and more combinations of the settings:
+  `karaoke`, `word-look`, `minimal-right`, `panel-backed`, `cover-ellipse` and `breathe-strip-top`.
+
+### Fixed
+
+- `sleeve demo`'s card lists `s` and `q` among its keys.
+
 ## [0.96.0] - 2026-12-10
 
 ### Added

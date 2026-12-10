@@ -4,7 +4,7 @@ import type { DemoSong, WordEffect } from '../protocol/messages.ts';
 import { lyricsTiming, wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import type { PageBackground } from '../protocol/messages.ts';
-import { isLyricsArea, LYRICS_ALIGNS, parseWordEffects, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
+import { isLyricsArea, LYRICS_ALIGNS, LYRICS_DIRECTIONS, parseWordEffects, WORD_EASES, WORD_STYLES, NO_LYRICS, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStyle, parseStylePairs, type AreaLength, type StyleVariables, type DisplayChange, type LyricsAlign, type LyricsDirection, type WordEase, type WordStyle, type NowPosition, type NowPreset } from '../protocol/messages.ts';
 import type { OverlayColors } from './contrast.ts';
 
 // What the renderer shows, worked out without the DOM, so it is tested in Node.
@@ -15,6 +15,16 @@ export function follow(value: number, target: number, dtMs: number, tauMs: numbe
   if (tauMs <= 0 || dtMs <= 0) return dtMs <= 0 ? value : target;
   const next = target + (value - target) * Math.exp(-dtMs / tauMs);
   return Math.abs(next - target) < 0.05 ? target : next;
+}
+
+// follow for a target that moves on its own (the horizontal row, which runs with the song): a steady run is followed
+// exactly, only what the value was already off carried on and eased out, while a jump (a seek, a new layout, the wheel),
+// a move of more than JUMP_PX plus JUMP_PX_PER_MS of the frame's time, is eased from where the value was over tauMs
+export const JUMP_PX = 40;
+export const JUMP_PX_PER_MS = 3;
+export function followMoving(value: number, lastTarget: number, target: number, dtMs: number, tauMs: number): number {
+  const jumped = Math.abs(target - lastTarget) > JUMP_PX + JUMP_PX_PER_MS * Math.max(0, dtMs);
+  return target + follow(jumped ? value - target : value - lastTarget, 0, dtMs, tauMs);
 }
 
 // "+250 ms", "-1.2 s"
@@ -122,6 +132,8 @@ export interface DisplaySettings {
   preset: NowPreset;
   position: NowPosition;
   align: LyricsAlign;
+  // Line under line, or the whole song in one row (LYRICS_DIRECTIONS), since 0.97.0
+  direction: LyricsDirection;
   // How the current line shows its words being sung (WORD_STYLES)
   words: WordStyle;
   // How fill and underline move through a word (WORD_EASES)
@@ -158,7 +170,7 @@ function pageStyle(text: string | null, given: StyleVariables | undefined): Styl
 }
 
 // The URL's parameters for how the page looks, which a replacing change leaves out
-export const LOOK_PARAMS = ['now', 'now-position', 'lyrics-align', 'lyrics-words', 'lyrics-word-ease', 'lyrics-word-effects', 'lyrics-area', 'now-area', 'background', 'lyrics-background', 'style'];
+export const LOOK_PARAMS = ['now', 'now-position', 'lyrics-align', 'lyrics-direction', 'lyrics-words', 'lyrics-word-ease', 'lyrics-word-effects', 'lyrics-area', 'now-area', 'background', 'lyrics-background', 'style'];
 
 // Each setting from the first place that names a known value: given (a live change), the URL, then the variable
 export function displaySettings(read: (name: string) => string, outer: { get(name: string): string | null }, overlay: boolean, given: DisplayChange = {}): DisplaySettings {
@@ -181,6 +193,7 @@ export function displaySettings(read: (name: string) => string, outer: { get(nam
     preset: choose(NOW_PRESETS, overlay ? 'lyrics' : 'minimal', given.preset, params.get('now'), read('--now-preset')),
     position: choose(NOW_POSITIONS, 'top-left', given.position, params.get('now-position'), read('--now-position')),
     align: choose(LYRICS_ALIGNS, 'left', given.align, params.get('lyrics-align'), read('--lyrics-align')),
+    direction: choose(LYRICS_DIRECTIONS, 'vertical', given.direction, params.get('lyrics-direction'), read('--lyrics-direction')),
     words: choose(WORD_STYLES, 'fill', given.words, params.get('lyrics-words'), read('--lyrics-words')),
     wordEase: choose(WORD_EASES, 'linear', given.wordEase, params.get('lyrics-word-ease'), read('--lyrics-word-ease')),
     wordEffects: [given.wordEffects, params.get('lyrics-word-effects'), read('--lyrics-word-effects')]
@@ -938,4 +951,37 @@ export function demoKey(key: string, demo: { paused: boolean; song: DemoSong }):
 // The card's count line: which preset of how many, over what the system plays when it is, and paused while the tour waits
 export function demoCount(index: number, count: number, paused: boolean, song: DemoSong = 'demo'): string {
   return `sleeve demo · ${index + 1} of ${count}${song === 'playing' ? ' · playing now' : ''}${paused ? ' · paused' : ''}`;
+}
+
+// The horizontal row (since 0.97.0): the whole song in one row, moving right to left, the word sung held at a fixed point
+// across the lyrics' width, a third in for left, the middle for center, two thirds in for right
+export function rowAnchor(align: LyricsAlign): number {
+  return align === 'center' ? 0.5 : align === 'right' ? 2 / 3 : 1 / 3;
+}
+
+// A stretch of the row passed through at an even rate from start to end (ms into the track, the offset applied): a word
+// with its time, or a whole line without word times, its left and right edges in the row's pixels
+export interface RowSegment {
+  start: number;
+  end: number;
+  left: number;
+  right: number;
+}
+
+// Where the fixed point stands in the row at positionMs: through each segment at its own pace, then across the gap to the
+// next one (a line's last word to the next line's first) over the time between them; at the first one's left before it
+// and the last one's right after it. Segments in time order; one starting before the last ended counts from its end.
+export function rowPosition(segments: readonly RowSegment[], positionMs: number): number {
+  if (!segments.length) return 0;
+  if (positionMs <= segments[0].start) return segments[0].left;
+  let at = 0;
+  for (let index = 1; index < segments.length && segments[index].start <= positionMs; index++) at = index;
+  const segment = segments[at];
+  const end = Math.max(segment.start, segment.end);
+  if (positionMs < end) return segment.left + (segment.right - segment.left) * (positionMs - segment.start) / (end - segment.start);
+  const next = segments[at + 1];
+  if (!next) return segment.right;
+  const gap = next.start - end;
+  if (gap <= 0) return next.left;
+  return segment.right + (next.left - segment.right) * Math.min(1, (positionMs - end) / gap);
 }

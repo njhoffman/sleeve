@@ -4,7 +4,7 @@
 // completions, which just install-docs puts in place.
 import type { Argument, Command, Option } from 'commander';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
-import { LYRICS_ALIGNS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
+import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
 import { describeShellOption, SHELL_HELP } from '../shell/layout.ts';
 import { DEMO_PRESETS } from '../demo/presets.ts';
 import { CTL_ACTIONS } from './ctl.ts';
@@ -32,6 +32,7 @@ const OPTION_VALUES: Record<string, Completion> = {
   '--preset': { words: NOW_PRESETS },
   '--position': { words: NOW_POSITIONS },
   '--align': { words: LYRICS_ALIGNS },
+  '--direction': { words: LYRICS_DIRECTIONS },
   '--words': { words: WORD_STYLES },
   '--word-ease': { words: WORD_EASES },
   '--word-effects': { words: ['none', ...WORD_EFFECTS], commas: true },
