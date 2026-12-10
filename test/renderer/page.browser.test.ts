@@ -990,7 +990,10 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const whole = await places();
     expect(await page.locator('#lines .line[data-probe] .letter').count()).to.equal(0);
     await page.waitForSelector('#lines .line.current[data-probe] .word > .letter');
-    expect(await places()).to.deep.equal(whole);
+    // Within a pixel: offsets round the subpixel layout, and a split word can round the other way (seen on CI's fonts)
+    const split = await places();
+    expect(split.length).to.equal(whole.length);
+    split.forEach((word, index) => word.forEach((value, at) => expect(Math.abs(value - whole[index][at]), JSON.stringify({ split, whole })).to.be.at.most(1)));
     expect(await page.locator('#lines .line:not(.current) .letter').count()).to.equal(0);
     // What keeps them so, as these lines have no kerned pairs: split, AVATAR in Inter is 7px wider kerned, 0.05 not
     type Kerned = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { fontKerning: string; fontVariantLigatures: string } };
