@@ -6,6 +6,8 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-10
+
 ### Added
 
 - Spotify tracks are looked up by the ISRC musicman's queue gives for them (from when they are queued next): an exact

@@ -7,52 +7,6 @@ Reviewed: 2026-12-08
 
 Categories: robustness cleanup security
 
-## 2. Plan gaps (address later)
-
-Design questions raised in the stack review of 2026-11-02. Each is a decision to settle before the
-build items that depend on it, listed in the later projects.
-
-- [x] **Overlay text contrast against the wallpaper.** (p2) [chore] (done 2026-11-02 18:03) In overlay mode the lyrics sit on backdrop's
-      wallpaper, not the cover. Source settled: backdrop 2.41.0 writes `{ background, main }` per overlay
-      into `state.json` (average shown after dim, main colors with shares), rewritten on loads and dim
-      changes; it covers the whole overlay window, so ask for a sub-region later if that is too coarse.
-      Still open: which contrast measure (APCA or WCAG 2) and the fallback (shadow, outline).
-      Done in 0.11.0: WCAG 2 against every color covering 10% or more; the shadow (opposite color) and the
-      dim lines' opacity grow as contrast falls. The shell passes the colors to its page (`preload.cjs`).
-- [x] **Window stacking ownership.** (p2) [chore] (done 2026-11-02 15:41) Settled 2026-11-02 with backdrop 2.41.0: sleeve marks its overlay
-      window `_BACKDROP_OVERLAY` = `below` or `above` (per overlay, changeable at runtime) and runs
-      `backdrop restack` when the window maps, when the mark changes, and when backdrop's daemon pid in
-      `state.json` changes. backdrop detected = a live `state.json`; otherwise sleeve stacks itself.
-      Contract: Overlays in `~/git/backdrop/docs/specs/visualizer.md`.
-- [x] **Seamless, cheap background animation.** (p2) [chore] (done 2026-11-04 01:34) CSS keyframes restart when edited and the
-      `blur(180px)` layers cost GPU all day. Prototype a WebGL shader on a downscaled cover with
-      parameters interpolated over the socket, and compare its GPU use against Sunamu's CSS.
-      Measured 2026-11-04 on Iris Xe in Chrome, 1245x1205, render engine time of Chrome's GPU process from fdinfo, three
-      16 s rounds each: no cover 1.2%, static cover (the default) 1.8%, `sleeve-art-drift` 9.3%, a WebGL warp of the
-      64 px cover at quarter resolution and 30 fps 4.9%, the same at full resolution and frame rate 12.4%. The blur that
-      prompted this item is Sunamu's; sleeve's default already costs next to nothing.
-      Done in 0.30.0: `sleeve-art-flow`, the quarter-resolution warp, opt-in; the still cover stays the default.
-- [x] **Weak lyrics sources and first-hit selection.** (p2) [chore] (done 2026-11-22 04:37) Musixmatch's token is unofficial, NetEase
-      mismatches, LRCLIB is missing, and Sunamu takes the first synced hit.
-      Settle the scoring rules and provider order before porting providers.
-      Settled by other items: LRCLIB provider and Candidate matching (0.1.0: every candidate scored, threshold 0.6,
-      alternatives kept), Port the NetEase provider (scored the same, credits stripped, Latin only), and the order
-      sidecar, embedded, LRCLIB, NetEase (`DEFAULT_PROVIDERS`). Musixmatch is its own item (Look into Musixmatch again).
-- [x] **MPD protocol versus MPRIS.** (p2) [chore] (done 2026-11-02 16:48) MPD gives idle events, exact elapsed time and the file path
-      (needed for sidecar LRC, embedded lyrics, tag IDs and cover art). Confirm MPD direct as the primary
-      player and MPRIS for Spotify and the rest.
-      Confirmed in 0.5.0: MPD directly, MPRIS for Spotify (any other player by name); mpd's MPRIS bridge and
-      playerctld are refused so MPD is not seen twice.
-- [x] **ID3 lyrics frame: USLT or SYLT.** (p2) [chore] (done 2026-11-02 19:04) USLT with LRC text is read by most players but is
-      officially unsynced; SYLT is synced but poorly supported. Proposed default: USLT with LRC text,
-      SYLT as an option. Check what mpd, ncmpcpp and the phone player read.
-      Decided 2026-11-02: USLT with LRC text (0.14.0). MPD serves no lyrics and ncmpcpp fetches its own; the phone
-      (Android) plays Spotify so far, not the library. Writing SYLT was dropped 2026-12-05: no player here needs it;
-      musicman's contract still allows one, should a player ever want it. Reading it stays (embedded).
-- [x] **MPL-2.0 obligations from Sunamu.** (p3) [docs] (done 2026-11-04 01:18) Files ported closely from Sunamu stay MPL-2.0 with their
-      notice. Decide sleeve's license and mark ported files.
-      Done 2026-11-04 in 0.29.2, with the item above.
-
 ## 3. Lyrics fetching
 
 - [x] **Musixmatch metadata for musicman.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:43) musicman wants Musixmatch's
@@ -419,224 +373,6 @@ build items that depend on it, listed in the later projects.
       another path to the file finds none. Use real paths for both stores and the roots; a test with a symlinked root.
       Done in 0.84.1; fallbacks stored under the old form are still read.
 
-## 8. Renderer and backdrop integration
-
-Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
-- [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] (done 2026-12-04 20:38) `updateArt` (`src/renderer/main.ts`)
-      captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
-      display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first
-      one's `onload` still passes and draws into the old list: say `?background=cover` then a stored `display --background
-      transparent` arriving after the first playback (sleeved sends playback before displays), leaving the cover and
-      `html.art` on until the next track, and running the cross-fade twice. Keep a load generation (or the pending `Image`)
-      and drop any load but the newest; check `layer.wanted()` in `onload` too.
-      Done in 0.57.1: `loadCover` keeps only the newest load; each layer draws what `updateArt` decides on its own.
-- [x] **One layer's change redraws the other's cover.** (p2) [perf] (done 2026-12-04 20:38) Both layers share `artKey`: turning the lyrics background on or
-      off, `--lyrics-area none`, or an edit to `--lyrics-art-size` reloads the cover and shows it again on the window's layer too,
-      cross-fading it over itself (the `--art-fit: contain` image visibly dips to about 0.75), every time backdrop's lyrics menu
-      toggles it. Mark layers stale one by one (`CoverLayer.stale`), redraw only those whose `wanted` or look changed, and keep
-      the loaded image so the cover is not fetched again.
-      Done in 0.57.1: `CoverLayer.key` per layer, the loaded image kept for the track (`cover`), `coverCheck` for when to look.
-- [x] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] (done 2026-12-04 20:38) `pageTheme` (`contrast.ts`)
-      returns the colors behind when the cover's are unknown, but `cover` without an alpha paints `--bg` at once
-      (`html.cover-page`, and `#lyrics-art.opaque` since 0.57.0): over a light wallpaper, dark text on the dark `--bg` until the
-      cover loads, or for good when the track has none. For an opaque cover with no colors, return `--bg`'s.
-      Done in 0.57.1: `pageTheme` takes the page's base color for an opaque cover with no colors yet.
-- [x] **A fixed coming color skips the contrast check.** (p3) [bug] (done 2026-12-04 20:40) `textTheme` picks the shadow and its strength from the sung
-      color only: `--lyrics-color: #ffffff` with `--lyrics-color-coming: #202020` over a dark cover leaves the coming lines
-      near black with a dark shadow. Take the worse contrast of the two, and the shadow for the weaker one (0.56.0 promised
-      a fixed color still goes through the check).
-      Done in 0.57.2: `textTheme` takes the weaker of the two colors' contrast, and the shadow furthest from it.
-- [x] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] (done 2026-12-04 20:40) Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
-      `--lyrics-area`, `--lyrics-align` and `--lyrics-background` among them, which `displaySettings` reads as fallbacks: a
-      second way to set what their options set, past their own checks, and a second late since `readDisplay` reads before
-      `applyStyle`. Refuse the three in `styleNameError` (a list of option names beside `STYLE_COMPUTED`).
-      Done in 0.57.2: `STYLE_OPTIONS` in `messages.ts`, refused with a pointer to the option.
-- [x] **The lyrics layer's WebGL context is never let go.** (p3) [perf] (done 2026-12-04 20:42) Once the lyrics cover ran a shader, its `CoverFlow`, textures
-      and canvas live as long as the page, the CSS swirl's box too, though the lyrics background is off: a managed shell
-      running all day under backdrop's preset changes keeps a second context. Add `CoverFlow.dispose()` (`WEBGL_lose_context`,
-      remove the canvas) and call it from `readFlow` once a layer has been unwanted for a while.
-      Done in 0.57.3: `CoverFlow.dispose()`, and `CoverLayer.release` after `--art-release` unused (the CSS swirl too).
-- [x] **A display for instance `__proto__` is lost.** (p3) [bug] (done 2026-12-04 20:40) `displays[instance] = ...` (`server.ts`) on a plain object sets
-      the prototype for `__proto__`: the command answers ok, and nothing is kept or sent. Refuse the name in `parseCommand`,
-      or keep the displays in a `Map` (`mirror.ts` too).
-      Done in 0.57.2: `parseCommand` refuses the name.
-- [x] **Shell options without a value.** (p3) [bug] (done 2026-12-04 20:40) `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
-      `--style` throws `pair.trim is not a function`, a bare `--background` or `--lyrics-background` is dropped without a word,
-      and `--title --managed` takes `--managed` as the title. Refuse a string option given as a flag or followed by another option.
-      Done in 0.57.2: `parseShellArgs` refuses a known string option given no value or another option (but `--style`).
-- [x] **No test changes the lyrics background live.** (p3) [test] (done 2026-12-04 20:38) The page's browser cases set it only in the URL. Add one sending
-      `display` changes that turn it on and off, counting the canvases in `#art` and `#lyrics-art`, to hold the two above.
-      Done in 0.57.1: a browser case sends `display` changes and checks the window's canvas is the same one.
-- [x] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] (done 2026-12-04 20:40) The refused style names in `docs/protocol.md` leave
-      out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
-      on `GET /art/current?key=` (the track playing only, raster types only). Document both.
-      Done in 0.57.2: an HTTP part on `/art/current` and `/user.css`; `--lyrics-veil` among the refused names.
-- [x] **Cover colors for backdrop.** (p3) [feature] (done 2026-12-04 20:50) backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
-      and k-means on it (`palette.js`), where sleeve's page already samples the cover. A `GET /art/colors?key=` (or a `cover`
-      message with a few main colors) would save the ffmpeg run per song and keep both sides' colors the same. Only if
-      backdrop wants it: ask its session first.
-      Done in 0.58.0: the page sends `coverColors`; sleeved keeps the first for the track, sends `cover` and serves
-      `/art/colors?key=`. Only while a page is open, so backdrop keeps its ffmpeg path as the fallback.
-- [x] **A track key of its own on `lyrics`.** (p3) [feature] (done 2026-12-04 22:12) backdrop cuts the track's key out of the `lyrics` message's
-      `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
-      could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.
-      Done in 0.59.1: `trackKey` on `lyrics` and `line`, in docs/protocol.md; backdrop told.
-- [x] **Electron 45.6 and the other updates.** (p2) [chore] (done 2026-12-04 20:43) The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
-      fixes); x11 4.4.0, music-metadata 13 (a major: check the TagReader against its changelog), playwright-core 1.65.2 and
-      @types/node also behind. `npm audit` finds nothing.
-      Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
-      stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
-- [x] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] (done 2026-12-04 23:42) `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
-      backdrop's contract (its docs/specs/sleeve.md): 0 done, 1 refused, 2 not running. A bad `--style` (`novalue`,
-      `--color=red`) is thrown in the CLI and every thrown error maps to 2, so backdrop reads a refused style as
-      "sleeved is gone"; `--preset bogus` is refused by the server and exits 1 as it should. `--hide --show` together
-      is accepted and hide wins, exit 0. Map validation errors to 1 and refuse the conflicting flags. Reproduced against
-      a scratch sleeved. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
-      Done in 0.63.1: a refused `--style` and `--hide` with `--show` exit 1 with the reason.
-- [x] **An open page never picks up a new sleeved.** (p2) [bug] (done 2026-12-04 23:45) `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
-      The mirror records `version` and `protocol` from hello but nothing acts on them: after `just install` and a
-      restart of sleeved the long-running overlay reconnects with the old renderer code (new options missing, old code
-      kept, an old protocol after a PROTOCOL_VERSION bump). Reload the page when a reconnect brings another version.
-      Done in 0.64.0: `Connection.onUpgrade` hears a reconnect's hello with another version or protocol; main.ts reloads.
-- [x] **A crashed renderer leaves the window blank.** (p2) [bug] (done 2026-12-04 23:45) `shell/main.ts:36-54`
-      Only `did-fail-load` is handled; no `render-process-gone` or `unresponsive`, so a page process that dies (memory
-      after days of covers and WebGL, a GPU process crash) leaves the overlay empty while the shell process lives on,
-      unseen by systemd or backdrop. Reload with a backoff and log it. No handler verified; the blank window is
-      Electron's default, not reproduced.
-      Done in 0.64.0: `render-process-gone` reloads after `crashDelay` (2 s doubling to 60 s, reset after 5 minutes
-      steady); `unresponsive` for `HUNG_MS` (10 s) ends the renderer so it reloads. Not tried on a real crash.
-- [x] **Pages on another machine run on their own wall clock.** (p2) [bug] (done 2026-12-04 23:45) `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
-      `fromWire` takes `playback.at` as the page's own wall time; backdrop's audio relay (`audio_relay.lyrics`) points
-      pages at the other machine's sleeved over SSH, so any clock offset between the two shifts lines and word fills one
-      for one. Send the daemon's `Date.now()` in hello and a periodic ping, and let the mirror estimate the offset from
-      round trips.
-      Done in 0.64.0: hello's `now`; `SessionMirror.skew` from it, applied in `fromWire`. Measured once per connection
-      (off by the one-way latency); a periodic ping was not needed for the offset alone.
-- [x] **Any website can test whether a track is playing.** (p3) (done 2026-12-05 00:17) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
-      `<img src="http://127.0.0.1:6620/art/current?key=...">` loads only for the playing track, and Spotify ids and MPD
-      paths are guessable, so a site can probe a list (Firefox allows it; Chrome's local network access may prompt).
-      `Cross-Origin-Resource-Policy: same-origin` on /art/*, a Host allowlist (127.0.0.1, localhost, [::1] with the port)
-      on every HTTP route against DNS rebinding of `/user.css` and the page, and perhaps a per-run token the page gets
-      in hello (backdrop's `web.json` model). Headers missing by reading; exploitability depends on the browser.
-      Done in 0.67.1: CORP same-origin on /art/*, `hostAllowed` (localhost, IP literals, --host) on HTTP and upgrades
-      (421 otherwise). Not done: a per-run token.
-- [x] **The /tmp socket directory can be taken by another user.** (p3) (done 2026-12-05 00:17) [security] `src/daemon/paths.ts`, `server.ts:442`
-      Without XDG_RUNTIME_DIR (cron, ssh without pam_systemd) the socket lives in `os.tmpdir()/sleeve-<uid>`;
-      `mkdirSync(..., { recursive: true, mode: 0o700 })` accepts a directory another user made first, who can then put
-      their own socket there. lstat after mkdir and refuse it unless owned by this uid with mode 0700.
-      Done in 0.67.1: `untrustedDirectory` checks the socket's directory and its parent (owner, writable without sticky).
-- [x] **Two daemons starting together can delete each other's socket.** (p3) [bug] (done 2026-12-05 00:17) `server.ts:443-444`
-      answers(), rmSync, listen is not atomic: started together (the unit and `just daemon`), B removes A's socket, then
-      fails on the port and removes its own, leaving A with the WebSocket and no Unix socket (`sleeve now`, `ctl` and
-      polybar see no daemon, and a new start fails on the port). The same rmSync removes a busy daemon's socket that
-      does not answer within 500 ms. Take a lock first, or bind the port before touching the socket. Suspected.
-      Done in 0.67.1: the port is bound before the socket is touched. With `--no-websocket` two daemons can still race.
-- [x] **A failed cover download is kept as "no cover".** (p3) [bug] (done 2026-12-05 00:17) `src/daemon/art.ts:94`
-      `this.find(track).catch(() => null)` goes into `kept`, so one CDN timeout or 5xx leaves the track without a cover
-      and `/art/colors` for its play and replays while it stays among the last 8. Keep only definitive answers.
-      Reproduced.
-      Done in 0.67.1: a failure (throw, 5xx, 429) is not kept; 404 and refused images are.
-- [x] **WebSocket empty fragments are not limited.** (p3) [perf] (done 2026-12-05 00:17) `src/daemon/websocket.ts:232`
-      `fragmentBytes` counts payload only, so a text frame without FIN followed by endless zero-length continuations
-      grows `fragments` without tripping the size check. Only allowed origins can do it. Cap the fragment count.
-      Done in 0.67.1: `MAX_FRAGMENTS` (1024) frames per message; empty fragments not kept.
-- [x] **Tests that only wait for nothing to happen.** (p3) [test] (done 2026-12-05 00:23) `test/cli/line.test.ts:105`, `:120`;
-      `server.test.ts:127`; `mpris.test.ts:159`; `session.test.ts:452`, `:474` assert that nothing happened after a
-      fixed 10-50 ms sleep: never a false failure, but vacuous on a slow machine. Wait for a positive signal first.
-      Done in 0.67.2: `sleeve line`'s `seen` hook, message order, and the current answer after the late one; the session
-      tests' sleeps are past their retry timers (timers run in order), commented.
-
-- [x] **Soft lyrics backings.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 07:01) Asked from backdrop's session: backings without hard
-      edges. A shape option for the lyrics background (`--lyrics-background-shape: rect | ellipse`, the ellipse a
-      radial mask fading from the middle, `--lyrics-background-edge` setting how much fades) for every background; a
-      halo hugging the text (a blurred dark or light backing per row, its color picked as the shadow's is); and the
-      cover blurred inside the pool (`--lyrics-background-blur`). Reply with names, defaults, costs and the version.
-      Done in 0.79.0: `--lyrics-background-shape`, `--lyrics-background-blur` (behind the pool, a backdrop-filter; the
-      pool's own cover: `--lyrics-art-blur`), `--lyrics-halo`, `--lyrics-halo-size`. Halo and ellipse cost nothing
-      measurable; the blur about doubles the compositor's time (headless, SwiftShader).
-- [x] **An opacity for each part.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 06:56) Asked from backdrop's session, 0 to 1, default 1,
-      as --style names: the lyrics block, the current line, the lines to come and those sung, the current line's glow,
-      the lyrics background, the page's background apart from `--art-opacity`, and the now panel (with its cover and
-      text). `--lyrics-backing-opacity` is backing vocals, so the lyrics background needs a name of its own.
-      Done in 0.78.0: `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`,
-      `--lyrics-glow-opacity`, `--lyrics-background-opacity`, `--background-opacity`, `--now-opacity`,
-      `--now-cover-opacity`, `--now-text-opacity`.
-- [x] **Styling the now panel.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 07:07) Asked from backdrop's session: `--now-text-scale`,
-      `--now-cover-scale`, `--now-color`/`--now-color-dim` (gradients if cheap), `--now-glow`, a backing like the
-      lyrics' (`--now-background`, its edge and radius, the soft shapes above), `--now-opacity`, `--now-weight`.
-      Done in 0.80.0 (`--now-opacity` in 0.78.0). Colors only, no gradients: the panel's lines end in an ellipsis,
-      which a gradient clipped to the text does not draw. `--now-background` is a color (a cover would need a third
-      cover layer); `--now-title-weight` beside `--now-weight`.
-- [x] **Help, manpage and completions.** (p2) [docs] (added 2026-12-05) (done 2026-12-05 07:53) A manpage and zsh and bash
-      completions, generated from buildProgram and SHELL_HELP (src/cli/docs.ts) so they cannot fall behind; `sleeve
-      shell --help` without starting Electron. Done in 0.83.0.
-- [x] **A halo for the now panel.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:23)
-      `--now-halo` and `--now-halo-size`, as the lyrics' halo, per line of the panel's text and the times. Done in
-      0.82.0: the text in a span of its own (panelLine); where lines end in an ellipsis the span clips instead of the
-      line, which cut the halo's edges.
-- [x] **Crossfade on a song change.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:11) Asked from backdrop's session: the cover
-      background, the now panel's cover and text and the colors worked out from the cover change at once today. Fade
-      the old cover layer out over the new and ease the colors, over `--song-fade` (ms, about 800 by default, 0 for
-      the cut).
-      Done in 0.81.0: the panel dips (a filter: opacity animation, over --now-opacity) and swaps at the bottom, the
-      new lyrics fade in, the panel's colors transition; the window's cover already crossfaded over `--art-fade`.
-
-- [x] **The same lyrics sent again are rebuilt and faded in.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 16:17) The page tells other
-      lyrics by object identity (`best !== shownLyrics`, `main.ts:815` and `:1184`), but each `lyrics` message is
-      parsed afresh: a refresh (`r`, `sleeve ctl refresh`) and a lookup's partial then final answer with the same best
-      each rebuild the lines, fade them in from 0, snap the scroll and restart the word effects. Compare a content key
-      (provider and id, synced, word source, line count); a browser case sending the same lyrics twice.
-      Done in 0.85.0: `sameLyrics` compares the lyrics in full, only when the object changes.
-- [x] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:20) The keydown handler (`main.ts:1307`)
-      ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
-      now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
-      for `+` and `-`. Done in 0.85.0 (`ignoredRepeat`).
-- [x] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:23) The page stores `{ key, image:
-      null }` on a failed load (`main.ts:555`, the thumbnail's error handler at `:691`) and never asks again for that
-      track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
-      thumbnail and colors sent to backdrop stay missing until the song changes. Retry after a few seconds.
-      Done in 0.85.0: after 2, 10 and 30 s (`coverRetryDelay`), the background and the thumbnail alike.
-- [x] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:24) `phase` (`view.ts:322`)
-      grows from page load and goes to the shader as a float32 (`flow.ts:199`): past 2^19, about 6 days at speed 1, it
-      steps by 0.0625 and the flow moves in jumps. Wrap it modulo 200π, seamless as every shader frequency is a
-      multiple of 0.01. Done in 0.85.0 (`FLOW_PHASE_PERIOD`).
-- [x] **No liveness check on the page's WebSocket.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:29) A browser answers sleeved's
-      pings without telling the page, so a half-open connection (another machine, a dropped network, a suspend) never
-      closes and the page plays on from its last playback instead of showing "Waiting for sleeved". A heartbeat
-      message from sleeved, the page reconnecting after some seconds without one.
-      Done in 0.85.0 the other way round: the page sends `ping` every 10 s and gives up after 25 s of silence, so no
-      other client changes, and an older sleeved's refusal of `ping` counts as an answer.
-- [x] **One exception ends the frame loop.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:26) `render()` (`main.ts:1128`) asks for
-      its next frame as its last statement, so anything that throws leaves the page frozen, and the shell's
-      unresponsive watchdog never sees it. No trigger found. Schedule the next frame in a `finally` and log the error
-      once. Done in 0.85.0.
-- [x] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:54) `shell/main.ts:236` reads
-      stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
-      stdin ends after a first line was read, so a launch with stdin at /dev/null still works.
-      Done in 0.85.1, by stdin's kind rather than a first line: a pipe or socket ending stops it, /dev/null and a
-      terminal never do. In backdrop's spec first (its 93956e0), with an item there to pipe stdin to every sleeve
-      instance (it pipes only with `pipe` set). The Electron glue is unrun here; `stdinEndsWithProgram` is tested.
-- [x] **Browser cases for the page's interaction.** (p3) [test] (added 2026-12-05) (done 2026-12-08 16:43) No case presses keys, opens the
-      picker, clicks a line to seek, scrolls back with the wheel, or loses sleeved and reconnects ("Waiting for
-      sleeved"); `clickStart` and `wheel` are tested in Node only.
-      Done in 0.85.0: the picker by `p`, a click to seek, the wheel back and its return, losing sleeved and following it
-      back (held keys were added with their fix).
-- [x] **The browser tests' playback runs from 0.** (p3) [test] (added 2026-12-08) (done 2026-12-08 17:05) `page.browser.test.ts` stamps
-      playback `at` with `Date.now()`, but players run on the monotonic clock (`src/players/clock.ts`), so the
-      5 s the setup asks for clamps to 0 and every case plays from the song's start ("line 1"). Cases written for 5 s
-      (the count-in's "Playing from 5 s") pass by other means. Stamp with `monotonic()` there and check each case still
-      tests what it says; the wheel case already does. Done in 0.86.0: every stamp is `monotonic()`; the one case that
-      passed only by the old timing (a throwing frame) now waits for the throw before watching the lines go on.
-- [x] **A demo of every look.** (p2) [feature] (added 2026-12-09) (done 2026-12-09 18:29) `sleeve demo`: a tour of presets over a
-      song of its own with word times and a cover it draws, on a server of its own, in the shell's window; each preset
-      named on a card with the settings that differ from the defaults, as `sleeve shell` options; arrow keys (window
-      and terminal) step, Space pauses, `--interval` sets the pace. The `demo` message and command in the protocol.
-- [x] **A display change that replaces the start options.** (p2) [feature] (added 2026-12-09) (done 2026-12-09 18:29) Asked by
-      backdrop 3.88.0, which keeps a page open across preset switches but had to restart it when the next look left out
-      an option the page started with. `replace: true` on `display` (and `sleeve ctl display --replace`): the change
-      stands instead of the URL's look, drops the instance's earlier change, stays replaced under later ones, and
-      `reset` brings the start options back.
-
 ## 9. Timed words
 
 Ideas of 2026-12-04, once LRCLIB's lyricsfile (0.59.0) and Musixmatch's richsync (0.60.0) made word times common (about
@@ -930,98 +666,6 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       round trip in `sleeve now --once`, `ctl` JSON and the page's status, so late words can be diagnosed.
       Done in 0.72.0 as a probe on demand, not the last resync (MPD never resyncs while playing): `Player.probe`,
       `PlayerHub.probe`, protocol `sync`, `sleeve ctl sync`, `now --once`, the page's `s`.
-
-## 10. Players, daemon and CLI upkeep
-
-From the review of 2026-12-05: sleeved, the players it follows and the commands that talk to it.
-
-- [x] **A malformed request target crashes sleeved.** (p1) [security] (added 2026-12-05) (done 2026-12-08 15:44)
-      `new URL(request.url, ...)` runs unguarded in the upgrade handler (`server.ts:487`, before the Host check), `serveCoverColors` (`:453`),
-      `static.ts:100` and `art.ts:70`; Node's parser accepts targets like `//[/` that `new URL` throws on. `GET //[/`
-      to a scratch daemon killed it (exit 1): any local user, or the LAN with `--host`, can, and every page's display
-      settings (backdrop's presets) go with the restart. Parse once per request in a try (400), and catch the async
-      handler (500); tests for both. Done in 0.83.3: `requestUrl` (static.ts) parses every target, 400 for none,
-      and the request and upgrade handlers catch what else they run into (500, or the connection ended), logged.
-- [x] **`sleeve line` subscribers stop while a lookup runs.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:47) `scheduleLines`
-      (`server.ts:288`) sets no timer while `state.loading`, yet lyrics are shown while loading: partial answers while
-      word or slower providers answer (up to 10 s, more with LRCLIB's retries), and `pick`, `refresh` and reports,
-      which reload with the old result shown. `sleeve line` and polybar hold one line until the lookup ends. Drop
-      `state.loading` from the condition; a test. Done in 0.83.4.
-- [x] **A dropped MPD connection goes unnoticed.** (p2) [robustness] (added 2026-12-05) (done 2026-12-08 15:51) `MpdConnection.open`
-      (`src/players/mpd.ts:58`) sets no keepalive and no timeout: with a remote MPD a dead link (host off, VPN or
-      Wi-Fi change) leaves `idle` waiting forever and the clock running through the track; a connect to an unreachable
-      host waits for the OS's SYN timeout (about 2 minutes) before sleeved opens its sockets, and `close()` awaits it,
-      so a stop can outlast systemd's. `setKeepAlive(true, 10_000)`, a 5 s connect timeout, and destroy the socket on
-      close; a test with a stalled fake MPD.
-      Done in 0.83.5, without a TCP keepalive (when Node's would notice a dead link under Linux's probe defaults is
-      uncertain): idle is ended with noidle every 30 s, any command must be answered within 10 s, and the greeting
-      within 10 s, else the connection ends and is tried again; close() ends a connect still waiting.
-- [x] **MPRIS players with a constant track id never change track.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:55) The track key is
-      `mpris:trackid` alone (`src/players/mpris.ts:103`), so a player sending
-      `/org/mpris/MediaPlayer2/TrackList/NoTrack` or a fixed path keeps one key, and neither the lookup nor the cover
-      follows the next track. Unconfirmed for real players: Firefox (the `firefox*` wildcard) is the one to check. Key
-      on the id with the url, title and artist, or ignore NoTrack.
-      Done in 0.83.6: NoTrack counts as no id, and a player that sends one id for another url, title or artist is
-      keyed by the song from then on (each instance proving itself as it attaches); Spotify's keys are as they were.
-      Still unchecked against a real browser (none was running): what Firefox and Chromium send.
-- [x] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 17:00) After `q`, Ctrl-C or SIGTERM,
-      `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
-      sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
-      checks; a test quitting while following. Done in 0.86.0.
-- [x] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 15:52) `src/players/settings.ts:30` splits at the
-      last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
-      address with several colons as having no port; tests. Done in 0.83.5.
-- [x] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:01) If the name's owner leaves while `await
-      proxy.properties()` is pending (`mpris.ts:209`), detach runs first, then attach goes on: a resync timer no
-      detach clears, and the problem shown is the raw D-Bus error instead of "not running". Check `this.proxy ===
-      proxy` after each await. Done in 0.86.0, and a wildcard then goes on to the next match, which it never
-      did (its own attach joined the stale one).
-- [x] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) (done 2026-12-08 17:01) A Volume or CanSeek change
-      (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
-      the lines. Emit only when state, track, rate or position changed. Done in 0.86.0: emitted only when the playback differs.
-- [x] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:09) `tap` uses `Date.now()` and the
-      imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
-      uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
-      injected ones throughout. Done in 0.84.2.
-- [x] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:03) `answerClose`
-      (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
-      not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB
-      `maxBufferedBytes` drop and the Unix socket's line-too-long path too. Done in 0.86.0 (an invalid reason fails with 1007, as Autobahn expects).
-- [x] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) (done 2026-12-08 17:03) With `--host 0.0.0.0`, a page
-      loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
-      origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the
-      request's Host (`hostAllowed` already refuses rebound names). Done in 0.86.0.
-- [x] **`sleeve line` keeps an abort listener per sleeved restart.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:10)
-      `src/cli/line.ts:94` adds one per connection and removes it only on abort, keeping each closed client and its
-      mirror for the life of the status bar. Remove it once the connection ends. Done in 0.84.2.
-- [x] **Protocol doc behind the code.** (p3) [docs] (added 2026-12-05) (done 2026-12-08 16:10) `docs/protocol.md` lists `track` without
-      `artUrl` (line 108) and says `state` resends playback, lyrics and players where `snapshot()` sends `display` and
-      `cover` too (line 154); the `WirePlayback` comment in `messages.ts` still says daemon and clients share one
-      machine. Done in 0.84.2.
-- [x] **Manpage: exit status and environment.** (p3) [docs] (added 2026-12-05) (done 2026-12-08 16:12) The generated manpage has no EXIT
-      STATUS section (lyrics 0/1/2, ctl 0/1/2 with display refusals 1, `now --once` 1 when nothing plays, shell 2 on
-      bad options), and ENVIRONMENT leaves out `NO_COLOR`, `FORCE_COLOR` and `XDG_STATE_HOME` (`src/cli/docs.ts:135`).
-      style.css's header list of what user.css can set lacks `--lyrics-word-ease`.
-      Done in 0.84.2, with `--lyrics-words` and `--lyrics-word-effects`, missing from that list too.
-- [x] **Usage errors exit 1 or 2 by who finds them.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 17:16) An unknown command or option
-      (commander's own errors) exits 1, a bad or missing argument sleeve finds exits 2 (`main` in `src/cli/index.ts`),
-      and the README says usage errors exit 2. A test asserts the 1 (`test/cli/lyrics.test.ts`, "reports bad usage").
-      Exiting 2 for both is the convention, but changes what scripts see for a mistyped option: decide, then make the
-      manpage's EXIT STATUS and the README say one thing.
-      Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
-      since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
-- [x] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 15:03)
-      For MPRIS with a constant trackid the key falls back to the `url` (0.83.6); when that is constant too
-      (internet radio, a one-page web player) it never changes, so no lookup or cover follows. An MPD stream is
-      keyed by its URL whatever its ICY title, with an empty artist, so it is never looked up. Key on url, artist
-      and title when an id repeats, and on file and title for a stream, splitting "Artist - Title"; debounce over
-      `settleMs` for metadata arriving in pieces. Seen with fake players only.
-- [x] **A cover that arrives after the title is never shown.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:05)
-      `cover()` (`src/daemon/art.ts`) caches by `track.key` alone and keeps "no cover", so a page asking before the
-      player sends `mpris:artUrl` gets 404 on every retry, and a changed artUrl is ignored. Key on the artUrl and
-      file too.
-- [x] **Dependency updates of 2026-12-10.** (p3) [chore] (added 2026-12-10) (done 2026-12-10 15:08)
-      electron 45.7.0 in `shell/`, music-metadata 13.2.2, playwright-core 1.66.0.
 
 ## Completed
 
@@ -1427,3 +1071,359 @@ as typed, the MPRIS retry, `sleeve line`'s subscription, the negative-offset rew
       itself since 3.33.0 (its `docs/specs/visualizer.md`, Overlays), yet `shell/main.ts` runs `backdrop restack` on
       every map and backdrop restart, a whole Node process each time. Skip it when `state.json`'s version is 3.33.0
       or later; update `layout.ts`'s comment and AGENTS.md.
+
+### 2. Plan gaps (address later) (completed 2026-12-10)
+
+Design questions raised in the stack review of 2026-11-02. Each is a decision to settle before the
+build items that depend on it, listed in the later projects.
+
+- [x] **Overlay text contrast against the wallpaper.** (p2) [chore] (done 2026-11-02 18:03) In overlay mode the lyrics sit on backdrop's
+      wallpaper, not the cover. Source settled: backdrop 2.41.0 writes `{ background, main }` per overlay
+      into `state.json` (average shown after dim, main colors with shares), rewritten on loads and dim
+      changes; it covers the whole overlay window, so ask for a sub-region later if that is too coarse.
+      Still open: which contrast measure (APCA or WCAG 2) and the fallback (shadow, outline).
+      Done in 0.11.0: WCAG 2 against every color covering 10% or more; the shadow (opposite color) and the
+      dim lines' opacity grow as contrast falls. The shell passes the colors to its page (`preload.cjs`).
+- [x] **Window stacking ownership.** (p2) [chore] (done 2026-11-02 15:41) Settled 2026-11-02 with backdrop 2.41.0: sleeve marks its overlay
+      window `_BACKDROP_OVERLAY` = `below` or `above` (per overlay, changeable at runtime) and runs
+      `backdrop restack` when the window maps, when the mark changes, and when backdrop's daemon pid in
+      `state.json` changes. backdrop detected = a live `state.json`; otherwise sleeve stacks itself.
+      Contract: Overlays in `~/git/backdrop/docs/specs/visualizer.md`.
+- [x] **Seamless, cheap background animation.** (p2) [chore] (done 2026-11-04 01:34) CSS keyframes restart when edited and the
+      `blur(180px)` layers cost GPU all day. Prototype a WebGL shader on a downscaled cover with
+      parameters interpolated over the socket, and compare its GPU use against Sunamu's CSS.
+      Measured 2026-11-04 on Iris Xe in Chrome, 1245x1205, render engine time of Chrome's GPU process from fdinfo, three
+      16 s rounds each: no cover 1.2%, static cover (the default) 1.8%, `sleeve-art-drift` 9.3%, a WebGL warp of the
+      64 px cover at quarter resolution and 30 fps 4.9%, the same at full resolution and frame rate 12.4%. The blur that
+      prompted this item is Sunamu's; sleeve's default already costs next to nothing.
+      Done in 0.30.0: `sleeve-art-flow`, the quarter-resolution warp, opt-in; the still cover stays the default.
+- [x] **Weak lyrics sources and first-hit selection.** (p2) [chore] (done 2026-11-22 04:37) Musixmatch's token is unofficial, NetEase
+      mismatches, LRCLIB is missing, and Sunamu takes the first synced hit.
+      Settle the scoring rules and provider order before porting providers.
+      Settled by other items: LRCLIB provider and Candidate matching (0.1.0: every candidate scored, threshold 0.6,
+      alternatives kept), Port the NetEase provider (scored the same, credits stripped, Latin only), and the order
+      sidecar, embedded, LRCLIB, NetEase (`DEFAULT_PROVIDERS`). Musixmatch is its own item (Look into Musixmatch again).
+- [x] **MPD protocol versus MPRIS.** (p2) [chore] (done 2026-11-02 16:48) MPD gives idle events, exact elapsed time and the file path
+      (needed for sidecar LRC, embedded lyrics, tag IDs and cover art). Confirm MPD direct as the primary
+      player and MPRIS for Spotify and the rest.
+      Confirmed in 0.5.0: MPD directly, MPRIS for Spotify (any other player by name); mpd's MPRIS bridge and
+      playerctld are refused so MPD is not seen twice.
+- [x] **ID3 lyrics frame: USLT or SYLT.** (p2) [chore] (done 2026-11-02 19:04) USLT with LRC text is read by most players but is
+      officially unsynced; SYLT is synced but poorly supported. Proposed default: USLT with LRC text,
+      SYLT as an option. Check what mpd, ncmpcpp and the phone player read.
+      Decided 2026-11-02: USLT with LRC text (0.14.0). MPD serves no lyrics and ncmpcpp fetches its own; the phone
+      (Android) plays Spotify so far, not the library. Writing SYLT was dropped 2026-12-05: no player here needs it;
+      musicman's contract still allows one, should a player ever want it. Reading it stays (embedded).
+- [x] **MPL-2.0 obligations from Sunamu.** (p3) [docs] (done 2026-11-04 01:18) Files ported closely from Sunamu stay MPL-2.0 with their
+      notice. Decide sleeve's license and mark ported files.
+      Done 2026-11-04 in 0.29.2, with the item above.
+
+### 8. Renderer and backdrop integration (completed 2026-12-10)
+
+Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (its 3.30 and phase 6 work).
+- [x] **A cover that loads late is drawn on layers that no longer want it.** (p2) [bug] (done 2026-12-04 20:38) `updateArt` (`src/renderer/main.ts`)
+      captures the layers to show when the load starts, and its `onload` checks only that `artKey` is still the key. A
+      display change during the load resets `artKey`, the next frame starts a second load for the same key, and the first
+      one's `onload` still passes and draws into the old list: say `?background=cover` then a stored `display --background
+      transparent` arriving after the first playback (sleeved sends playback before displays), leaving the cover and
+      `html.art` on until the next track, and running the cross-fade twice. Keep a load generation (or the pending `Image`)
+      and drop any load but the newest; check `layer.wanted()` in `onload` too.
+      Done in 0.57.1: `loadCover` keeps only the newest load; each layer draws what `updateArt` decides on its own.
+- [x] **One layer's change redraws the other's cover.** (p2) [perf] (done 2026-12-04 20:38) Both layers share `artKey`: turning the lyrics background on or
+      off, `--lyrics-area none`, or an edit to `--lyrics-art-size` reloads the cover and shows it again on the window's layer too,
+      cross-fading it over itself (the `--art-fit: contain` image visibly dips to about 0.75), every time backdrop's lyrics menu
+      toggles it. Mark layers stale one by one (`CoverLayer.stale`), redraw only those whose `wanted` or look changed, and keep
+      the loaded image so the cover is not fetched again.
+      Done in 0.57.1: `CoverLayer.key` per layer, the loaded image kept for the track (`cover`), `coverCheck` for when to look.
+- [x] **Text over an opaque cover that has not loaded is colored for what is under it.** (p2) [bug] (done 2026-12-04 20:38) `pageTheme` (`contrast.ts`)
+      returns the colors behind when the cover's are unknown, but `cover` without an alpha paints `--bg` at once
+      (`html.cover-page`, and `#lyrics-art.opaque` since 0.57.0): over a light wallpaper, dark text on the dark `--bg` until the
+      cover loads, or for good when the track has none. For an opaque cover with no colors, return `--bg`'s.
+      Done in 0.57.1: `pageTheme` takes the page's base color for an opaque cover with no colors yet.
+- [x] **A fixed coming color skips the contrast check.** (p3) [bug] (done 2026-12-04 20:40) `textTheme` picks the shadow and its strength from the sung
+      color only: `--lyrics-color: #ffffff` with `--lyrics-color-coming: #202020` over a dark cover leaves the coming lines
+      near black with a dark shadow. Take the worse contrast of the two, and the shadow for the weaker one (0.56.0 promised
+      a fixed color still goes through the check).
+      Done in 0.57.2: `textTheme` takes the weaker of the two colors' contrast, and the shadow furthest from it.
+- [x] **`--style` takes the page's own options among `--lyrics-*`.** (p3) [bug] (done 2026-12-04 20:40) Since 0.56.0 `STYLE_NAME` takes any `--lyrics-*`,
+      `--lyrics-area`, `--lyrics-align` and `--lyrics-background` among them, which `displaySettings` reads as fallbacks: a
+      second way to set what their options set, past their own checks, and a second late since `readDisplay` reads before
+      `applyStyle`. Refuse the three in `styleNameError` (a list of option names beside `STYLE_COMPUTED`).
+      Done in 0.57.2: `STYLE_OPTIONS` in `messages.ts`, refused with a pointer to the option.
+- [x] **The lyrics layer's WebGL context is never let go.** (p3) [perf] (done 2026-12-04 20:42) Once the lyrics cover ran a shader, its `CoverFlow`, textures
+      and canvas live as long as the page, the CSS swirl's box too, though the lyrics background is off: a managed shell
+      running all day under backdrop's preset changes keeps a second context. Add `CoverFlow.dispose()` (`WEBGL_lose_context`,
+      remove the canvas) and call it from `readFlow` once a layer has been unwanted for a while.
+      Done in 0.57.3: `CoverFlow.dispose()`, and `CoverLayer.release` after `--art-release` unused (the CSS swirl too).
+- [x] **A display for instance `__proto__` is lost.** (p3) [bug] (done 2026-12-04 20:40) `displays[instance] = ...` (`server.ts`) on a plain object sets
+      the prototype for `__proto__`: the command answers ok, and nothing is kept or sent. Refuse the name in `parseCommand`,
+      or keep the displays in a `Map` (`mirror.ts` too).
+      Done in 0.57.2: `parseCommand` refuses the name.
+- [x] **Shell options without a value.** (p3) [bug] (done 2026-12-04 20:40) `parseShellArgs` (`src/shell/layout.ts`, `strict: false`): a bare trailing
+      `--style` throws `pair.trim is not a function`, a bare `--background` or `--lyrics-background` is dropped without a word,
+      and `--title --managed` takes `--managed` as the title. Refuse a string option given as a flag or followed by another option.
+      Done in 0.57.2: `parseShellArgs` refuses a known string option given no value or another option (but `--style`).
+- [x] **No test changes the lyrics background live.** (p3) [test] (done 2026-12-04 20:38) The page's browser cases set it only in the URL. Add one sending
+      `display` changes that turn it on and off, counting the canvases in `#art` and `#lyrics-art`, to hold the two above.
+      Done in 0.57.1: a browser case sends `display` changes and checks the window's canvas is the same one.
+- [x] **protocol.md misses `--lyrics-veil` and `/art/current`.** (p2) [docs] (done 2026-12-04 20:40) The refused style names in `docs/protocol.md` leave
+      out `--lyrics-veil` (0.57.0), and its HTTP part says anything but the page is 404, though backdrop's cover palette relies
+      on `GET /art/current?key=` (the track playing only, raster types only). Document both.
+      Done in 0.57.2: an HTTP part on `/art/current` and `/user.css`; `--lyrics-veil` among the refused names.
+- [x] **Cover colors for backdrop.** (p3) [feature] (done 2026-12-04 20:50) backdrop's `palette.source: cover` downloads each cover again and runs ffmpeg
+      and k-means on it (`palette.js`), where sleeve's page already samples the cover. A `GET /art/colors?key=` (or a `cover`
+      message with a few main colors) would save the ffmpeg run per song and keep both sides' colors the same. Only if
+      backdrop wants it: ask its session first.
+      Done in 0.58.0: the page sends `coverColors`; sleeved keeps the first for the track, sends `cover` and serves
+      `/art/colors?key=`. Only while a page is open, so backdrop keeps its ffmpeg path as the fallback.
+- [x] **A track key of its own on `lyrics`.** (p3) [feature] (done 2026-12-04 22:12) backdrop cuts the track's key out of the `lyrics` message's
+      `player:key` at the first colon (`NowPlaying.js`), which holds only while no player name has a colon (MPRIS bus names
+      could). A `trackKey` on `lyrics`, or pointing backdrop at `playback.track.key`, makes it a promise.
+      Done in 0.59.1: `trackKey` on `lyrics` and `line`, in docs/protocol.md; backdrop told.
+- [x] **Electron 45.6 and the other updates.** (p2) [chore] (done 2026-12-04 20:43) The shell runs Electron 45.2.1, with 45.6.1 out (Chromium security
+      fixes); x11 4.4.0, music-metadata 13 (a major: check the TagReader against its changelog), playwright-core 1.65.2 and
+      @types/node also behind. `npm audit` finds nothing.
+      Done in 0.57.4: Electron 45.6.1, x11 4.4.0, music-metadata 13 (`isrcs`, `mbRecordingId`), patch updates. Left: @types/node
+      stays on 24 (the oldest Node supported), and `npm audit` reports mocha's glob and minimatch (dev only, fixed by a mocha major).
+- [x] **`sleeve ctl display` exits 2 for values it refuses.** (p2) [bug] (done 2026-12-04 23:42) `src/cli/ctl.ts:106`, `src/cli/index.ts:243`
+      backdrop's contract (its docs/specs/sleeve.md): 0 done, 1 refused, 2 not running. A bad `--style` (`novalue`,
+      `--color=red`) is thrown in the CLI and every thrown error maps to 2, so backdrop reads a refused style as
+      "sleeved is gone"; `--preset bogus` is refused by the server and exits 1 as it should. `--hide --show` together
+      is accepted and hide wins, exit 0. Map validation errors to 1 and refuse the conflicting flags. Reproduced against
+      a scratch sleeved. From a review of 0.60.0 (a9ac945, 2026-12-04); line numbers are that commit's.
+      Done in 0.63.1: a refused `--style` and `--hide` with `--show` exit 1 with the reason.
+- [x] **An open page never picks up a new sleeved.** (p2) [bug] (done 2026-12-04 23:45) `src/protocol/mirror.ts:51-59`, `src/renderer/main.ts`
+      The mirror records `version` and `protocol` from hello but nothing acts on them: after `just install` and a
+      restart of sleeved the long-running overlay reconnects with the old renderer code (new options missing, old code
+      kept, an old protocol after a PROTOCOL_VERSION bump). Reload the page when a reconnect brings another version.
+      Done in 0.64.0: `Connection.onUpgrade` hears a reconnect's hello with another version or protocol; main.ts reloads.
+- [x] **A crashed renderer leaves the window blank.** (p2) [bug] (done 2026-12-04 23:45) `shell/main.ts:36-54`
+      Only `did-fail-load` is handled; no `render-process-gone` or `unresponsive`, so a page process that dies (memory
+      after days of covers and WebGL, a GPU process crash) leaves the overlay empty while the shell process lives on,
+      unseen by systemd or backdrop. Reload with a backoff and log it. No handler verified; the blank window is
+      Electron's default, not reproduced.
+      Done in 0.64.0: `render-process-gone` reloads after `crashDelay` (2 s doubling to 60 s, reset after 5 minutes
+      steady); `unresponsive` for `HUNG_MS` (10 s) ends the renderer so it reloads. Not tried on a real crash.
+- [x] **Pages on another machine run on their own wall clock.** (p2) [bug] (done 2026-12-04 23:45) `src/protocol/mirror.ts:20`, `src/daemon/server.ts:141-149`
+      `fromWire` takes `playback.at` as the page's own wall time; backdrop's audio relay (`audio_relay.lyrics`) points
+      pages at the other machine's sleeved over SSH, so any clock offset between the two shifts lines and word fills one
+      for one. Send the daemon's `Date.now()` in hello and a periodic ping, and let the mirror estimate the offset from
+      round trips.
+      Done in 0.64.0: hello's `now`; `SessionMirror.skew` from it, applied in `fromWire`. Measured once per connection
+      (off by the one-way latency); a periodic ping was not needed for the offset alone.
+- [x] **Any website can test whether a track is playing.** (p3) (done 2026-12-05 00:17) [security] `src/daemon/art.ts:27`, `:81`; `server.ts:400`
+      `<img src="http://127.0.0.1:6620/art/current?key=...">` loads only for the playing track, and Spotify ids and MPD
+      paths are guessable, so a site can probe a list (Firefox allows it; Chrome's local network access may prompt).
+      `Cross-Origin-Resource-Policy: same-origin` on /art/*, a Host allowlist (127.0.0.1, localhost, [::1] with the port)
+      on every HTTP route against DNS rebinding of `/user.css` and the page, and perhaps a per-run token the page gets
+      in hello (backdrop's `web.json` model). Headers missing by reading; exploitability depends on the browser.
+      Done in 0.67.1: CORP same-origin on /art/*, `hostAllowed` (localhost, IP literals, --host) on HTTP and upgrades
+      (421 otherwise). Not done: a per-run token.
+- [x] **The /tmp socket directory can be taken by another user.** (p3) (done 2026-12-05 00:17) [security] `src/daemon/paths.ts`, `server.ts:442`
+      Without XDG_RUNTIME_DIR (cron, ssh without pam_systemd) the socket lives in `os.tmpdir()/sleeve-<uid>`;
+      `mkdirSync(..., { recursive: true, mode: 0o700 })` accepts a directory another user made first, who can then put
+      their own socket there. lstat after mkdir and refuse it unless owned by this uid with mode 0700.
+      Done in 0.67.1: `untrustedDirectory` checks the socket's directory and its parent (owner, writable without sticky).
+- [x] **Two daemons starting together can delete each other's socket.** (p3) [bug] (done 2026-12-05 00:17) `server.ts:443-444`
+      answers(), rmSync, listen is not atomic: started together (the unit and `just daemon`), B removes A's socket, then
+      fails on the port and removes its own, leaving A with the WebSocket and no Unix socket (`sleeve now`, `ctl` and
+      polybar see no daemon, and a new start fails on the port). The same rmSync removes a busy daemon's socket that
+      does not answer within 500 ms. Take a lock first, or bind the port before touching the socket. Suspected.
+      Done in 0.67.1: the port is bound before the socket is touched. With `--no-websocket` two daemons can still race.
+- [x] **A failed cover download is kept as "no cover".** (p3) [bug] (done 2026-12-05 00:17) `src/daemon/art.ts:94`
+      `this.find(track).catch(() => null)` goes into `kept`, so one CDN timeout or 5xx leaves the track without a cover
+      and `/art/colors` for its play and replays while it stays among the last 8. Keep only definitive answers.
+      Reproduced.
+      Done in 0.67.1: a failure (throw, 5xx, 429) is not kept; 404 and refused images are.
+- [x] **WebSocket empty fragments are not limited.** (p3) [perf] (done 2026-12-05 00:17) `src/daemon/websocket.ts:232`
+      `fragmentBytes` counts payload only, so a text frame without FIN followed by endless zero-length continuations
+      grows `fragments` without tripping the size check. Only allowed origins can do it. Cap the fragment count.
+      Done in 0.67.1: `MAX_FRAGMENTS` (1024) frames per message; empty fragments not kept.
+- [x] **Tests that only wait for nothing to happen.** (p3) [test] (done 2026-12-05 00:23) `test/cli/line.test.ts:105`, `:120`;
+      `server.test.ts:127`; `mpris.test.ts:159`; `session.test.ts:452`, `:474` assert that nothing happened after a
+      fixed 10-50 ms sleep: never a false failure, but vacuous on a slow machine. Wait for a positive signal first.
+      Done in 0.67.2: `sleeve line`'s `seen` hook, message order, and the current answer after the late one; the session
+      tests' sleeps are past their retry timers (timers run in order), commented.
+
+- [x] **Soft lyrics backings.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 07:01) Asked from backdrop's session: backings without hard
+      edges. A shape option for the lyrics background (`--lyrics-background-shape: rect | ellipse`, the ellipse a
+      radial mask fading from the middle, `--lyrics-background-edge` setting how much fades) for every background; a
+      halo hugging the text (a blurred dark or light backing per row, its color picked as the shadow's is); and the
+      cover blurred inside the pool (`--lyrics-background-blur`). Reply with names, defaults, costs and the version.
+      Done in 0.79.0: `--lyrics-background-shape`, `--lyrics-background-blur` (behind the pool, a backdrop-filter; the
+      pool's own cover: `--lyrics-art-blur`), `--lyrics-halo`, `--lyrics-halo-size`. Halo and ellipse cost nothing
+      measurable; the blur about doubles the compositor's time (headless, SwiftShader).
+- [x] **An opacity for each part.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 06:56) Asked from backdrop's session, 0 to 1, default 1,
+      as --style names: the lyrics block, the current line, the lines to come and those sung, the current line's glow,
+      the lyrics background, the page's background apart from `--art-opacity`, and the now panel (with its cover and
+      text). `--lyrics-backing-opacity` is backing vocals, so the lyrics background needs a name of its own.
+      Done in 0.78.0: `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`,
+      `--lyrics-glow-opacity`, `--lyrics-background-opacity`, `--background-opacity`, `--now-opacity`,
+      `--now-cover-opacity`, `--now-text-opacity`.
+- [x] **Styling the now panel.** (p2) [feature] (added 2026-12-05) (done 2026-12-05 07:07) Asked from backdrop's session: `--now-text-scale`,
+      `--now-cover-scale`, `--now-color`/`--now-color-dim` (gradients if cheap), `--now-glow`, a backing like the
+      lyrics' (`--now-background`, its edge and radius, the soft shapes above), `--now-opacity`, `--now-weight`.
+      Done in 0.80.0 (`--now-opacity` in 0.78.0). Colors only, no gradients: the panel's lines end in an ellipsis,
+      which a gradient clipped to the text does not draw. `--now-background` is a color (a cover would need a third
+      cover layer); `--now-title-weight` beside `--now-weight`.
+- [x] **Help, manpage and completions.** (p2) [docs] (added 2026-12-05) (done 2026-12-05 07:53) A manpage and zsh and bash
+      completions, generated from buildProgram and SHELL_HELP (src/cli/docs.ts) so they cannot fall behind; `sleeve
+      shell --help` without starting Electron. Done in 0.83.0.
+- [x] **A halo for the now panel.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:23)
+      `--now-halo` and `--now-halo-size`, as the lyrics' halo, per line of the panel's text and the times. Done in
+      0.82.0: the text in a span of its own (panelLine); where lines end in an ellipsis the span clips instead of the
+      line, which cut the halo's edges.
+- [x] **Crossfade on a song change.** (p3) [feature] (added 2026-12-05) (done 2026-12-05 07:11) Asked from backdrop's session: the cover
+      background, the now panel's cover and text and the colors worked out from the cover change at once today. Fade
+      the old cover layer out over the new and ease the colors, over `--song-fade` (ms, about 800 by default, 0 for
+      the cut).
+      Done in 0.81.0: the panel dips (a filter: opacity animation, over --now-opacity) and swaps at the bottom, the
+      new lyrics fade in, the panel's colors transition; the window's cover already crossfaded over `--art-fade`.
+
+- [x] **The same lyrics sent again are rebuilt and faded in.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 16:17) The page tells other
+      lyrics by object identity (`best !== shownLyrics`, `main.ts:815` and `:1184`), but each `lyrics` message is
+      parsed afresh: a refresh (`r`, `sleeve ctl refresh`) and a lookup's partial then final answer with the same best
+      each rebuild the lines, fade them in from 0, snap the scroll and restart the word effects. Compare a content key
+      (provider and id, synced, word source, line count); a browser case sending the same lyrics twice.
+      Done in 0.85.0: `sameLyrics` compares the lyrics in full, only when the object changes.
+- [x] **Held keys repeat into taps and reports.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:20) The keydown handler (`main.ts:1307`)
+      ignores `event.repeat`: Space held past the repeat delay taps again and again, each moving the line start to
+      now, and a long press of `x`, `t` or `w` under a short i3 repeat rate files the report twice. Ignore repeats but
+      for `+` and `-`. Done in 0.85.0 (`ignoredRepeat`).
+- [x] **A failed cover is kept for the whole track.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 16:23) The page stores `{ key, image:
+      null }` on a failed load (`main.ts:555`, the thumbnail's error handler at `:691`) and never asks again for that
+      track, though sleeved keeps no transient failure (`art.ts:88`) so that the next request retries: the background,
+      thumbnail and colors sent to backdrop stay missing until the song changes. Retry after a few seconds.
+      Done in 0.85.0: after 2, 10 and 30 s (`coverRetryDelay`), the background and the thumbnail alike.
+- [x] **The flow's phase loses precision over days.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:24) `phase` (`view.ts:322`)
+      grows from page load and goes to the shader as a float32 (`flow.ts:199`): past 2^19, about 6 days at speed 1, it
+      steps by 0.0625 and the flow moves in jumps. Wrap it modulo 200π, seamless as every shader frequency is a
+      multiple of 0.01. Done in 0.85.0 (`FLOW_PHASE_PERIOD`).
+- [x] **No liveness check on the page's WebSocket.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:29) A browser answers sleeved's
+      pings without telling the page, so a half-open connection (another machine, a dropped network, a suspend) never
+      closes and the page plays on from its last playback instead of showing "Waiting for sleeved". A heartbeat
+      message from sleeved, the page reconnecting after some seconds without one.
+      Done in 0.85.0 the other way round: the page sends `ping` every 10 s and gives up after 25 s of silence, so no
+      other client changes, and an older sleeved's refusal of `ping` counts as an answer.
+- [x] **One exception ends the frame loop.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:26) `render()` (`main.ts:1128`) asks for
+      its next frame as its last statement, so anything that throws leaves the page frozen, and the shell's
+      unresponsive watchdog never sees it. No trigger found. Schedule the next frame in a `finally` and log the error
+      once. Done in 0.85.0.
+- [x] **A `--managed` overlay outlives its program.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 16:54) `shell/main.ts:236` reads
+      stdin with no `close` handler, so if backdrop dies (SIGKILL, a crash) the overlay stays on screen. Quit when
+      stdin ends after a first line was read, so a launch with stdin at /dev/null still works.
+      Done in 0.85.1, by stdin's kind rather than a first line: a pipe or socket ending stops it, /dev/null and a
+      terminal never do. In backdrop's spec first (its 93956e0), with an item there to pipe stdin to every sleeve
+      instance (it pipes only with `pipe` set). The Electron glue is unrun here; `stdinEndsWithProgram` is tested.
+- [x] **Browser cases for the page's interaction.** (p3) [test] (added 2026-12-05) (done 2026-12-08 16:43) No case presses keys, opens the
+      picker, clicks a line to seek, scrolls back with the wheel, or loses sleeved and reconnects ("Waiting for
+      sleeved"); `clickStart` and `wheel` are tested in Node only.
+      Done in 0.85.0: the picker by `p`, a click to seek, the wheel back and its return, losing sleeved and following it
+      back (held keys were added with their fix).
+- [x] **The browser tests' playback runs from 0.** (p3) [test] (added 2026-12-08) (done 2026-12-08 17:05) `page.browser.test.ts` stamps
+      playback `at` with `Date.now()`, but players run on the monotonic clock (`src/players/clock.ts`), so the
+      5 s the setup asks for clamps to 0 and every case plays from the song's start ("line 1"). Cases written for 5 s
+      (the count-in's "Playing from 5 s") pass by other means. Stamp with `monotonic()` there and check each case still
+      tests what it says; the wheel case already does. Done in 0.86.0: every stamp is `monotonic()`; the one case that
+      passed only by the old timing (a throwing frame) now waits for the throw before watching the lines go on.
+- [x] **A demo of every look.** (p2) [feature] (added 2026-12-09) (done 2026-12-09 18:29) `sleeve demo`: a tour of presets over a
+      song of its own with word times and a cover it draws, on a server of its own, in the shell's window; each preset
+      named on a card with the settings that differ from the defaults, as `sleeve shell` options; arrow keys (window
+      and terminal) step, Space pauses, `--interval` sets the pace. The `demo` message and command in the protocol.
+- [x] **A display change that replaces the start options.** (p2) [feature] (added 2026-12-09) (done 2026-12-09 18:29) Asked by
+      backdrop 3.88.0, which keeps a page open across preset switches but had to restart it when the next look left out
+      an option the page started with. `replace: true` on `display` (and `sleeve ctl display --replace`): the change
+      stands instead of the URL's look, drops the instance's earlier change, stays replaced under later ones, and
+      `reset` brings the start options back.
+
+### 10. Players, daemon and CLI upkeep (completed 2026-12-10)
+
+From the review of 2026-12-05: sleeved, the players it follows and the commands that talk to it.
+
+- [x] **A malformed request target crashes sleeved.** (p1) [security] (added 2026-12-05) (done 2026-12-08 15:44)
+      `new URL(request.url, ...)` runs unguarded in the upgrade handler (`server.ts:487`, before the Host check), `serveCoverColors` (`:453`),
+      `static.ts:100` and `art.ts:70`; Node's parser accepts targets like `//[/` that `new URL` throws on. `GET //[/`
+      to a scratch daemon killed it (exit 1): any local user, or the LAN with `--host`, can, and every page's display
+      settings (backdrop's presets) go with the restart. Parse once per request in a try (400), and catch the async
+      handler (500); tests for both. Done in 0.83.3: `requestUrl` (static.ts) parses every target, 400 for none,
+      and the request and upgrade handlers catch what else they run into (500, or the connection ended), logged.
+- [x] **`sleeve line` subscribers stop while a lookup runs.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:47) `scheduleLines`
+      (`server.ts:288`) sets no timer while `state.loading`, yet lyrics are shown while loading: partial answers while
+      word or slower providers answer (up to 10 s, more with LRCLIB's retries), and `pick`, `refresh` and reports,
+      which reload with the old result shown. `sleeve line` and polybar hold one line until the lookup ends. Drop
+      `state.loading` from the condition; a test. Done in 0.83.4.
+- [x] **A dropped MPD connection goes unnoticed.** (p2) [robustness] (added 2026-12-05) (done 2026-12-08 15:51) `MpdConnection.open`
+      (`src/players/mpd.ts:58`) sets no keepalive and no timeout: with a remote MPD a dead link (host off, VPN or
+      Wi-Fi change) leaves `idle` waiting forever and the clock running through the track; a connect to an unreachable
+      host waits for the OS's SYN timeout (about 2 minutes) before sleeved opens its sockets, and `close()` awaits it,
+      so a stop can outlast systemd's. `setKeepAlive(true, 10_000)`, a 5 s connect timeout, and destroy the socket on
+      close; a test with a stalled fake MPD.
+      Done in 0.83.5, without a TCP keepalive (when Node's would notice a dead link under Linux's probe defaults is
+      uncertain): idle is ended with noidle every 30 s, any command must be answered within 10 s, and the greeting
+      within 10 s, else the connection ends and is tried again; close() ends a connect still waiting.
+- [x] **MPRIS players with a constant track id never change track.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 15:55) The track key is
+      `mpris:trackid` alone (`src/players/mpris.ts:103`), so a player sending
+      `/org/mpris/MediaPlayer2/TrackList/NoTrack` or a fixed path keeps one key, and neither the lookup nor the cover
+      follows the next track. Unconfirmed for real players: Firefox (the `firefox*` wildcard) is the one to check. Key
+      on the id with the url, title and artist, or ignore NoTrack.
+      Done in 0.83.6: NoTrack counts as no id, and a player that sends one id for another url, title or artist is
+      keyed by the song from then on (each instance proving itself as it attaches); Spotify's keys are as they were.
+      Still unchecked against a real browser (none was running): what Firefox and Chromium send.
+- [x] **`sleeve now` says sleeved stopped when you quit.** (p2) [bug] (added 2026-12-05) (done 2026-12-08 17:00) After `q`, Ctrl-C or SIGTERM,
+      `remote()`'s `finally` closes the client (`src/cli/now.ts:353`), whose `onClose` resolves `view.lost`: "--
+      sleeved stopped" goes to stderr and `quit(1)` runs a second time. Set a flag in `quit()` that the lost handler
+      checks; a test quitting while following. Done in 0.86.0.
+- [x] **`MPD_HOST` with an IPv6 address.** (p3) [bug] (added 2026-12-05) (done 2026-12-08 15:52) `src/players/settings.ts:30` splits at the
+      last colon: `::1` gives host `:` port 1, and `[::1]:6600` keeps its brackets. Take `[addr]:port`, and a bare
+      address with several colons as having no port; tests. Done in 0.83.5.
+- [x] **MPRIS attach racing a detach.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:01) If the name's owner leaves while `await
+      proxy.properties()` is pending (`mpris.ts:209`), detach runs first, then attach goes on: a resync timer no
+      detach clears, and the problem shown is the raw D-Bus error instead of "not running". Check `this.proxy ===
+      proxy` after each await. Done in 0.86.0, and a wildcard then goes on to the next match, which it never
+      did (its own attach joined the stale one).
+- [x] **Every MPRIS property change goes out as playback.** (p3) [perf] (added 2026-12-05) (done 2026-12-08 17:01) A Volume or CanSeek change
+      (`mpris.ts:228`) emits a new Playback, and sleeved sends an identical `playback` to every client and reschedules
+      the lines. Emit only when state, track, rate or position changed. Done in 0.86.0: emitted only when the playback differs.
+- [x] **The daemon bypasses its injected clocks.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:09) `tap` uses `Date.now()` and the
+      imported `monotonic()`, and hello's `now` uses `Date.now()` (`server.ts:347`, `:349`, `:439`), where playback
+      uses `this.wall()` and `this.monotonic()`: with injected clocks the skew and tap ages mix two clocks. Use the
+      injected ones throughout. Done in 0.84.2.
+- [x] **WebSocket close frames unchecked.** (p3) [robustness] (added 2026-12-05) (done 2026-12-08 17:03) `answerClose`
+      (`src/daemon/websocket.ts:255`) echoes any code, 1005, 1006 and 1015 included, accepts a 1-byte payload and does
+      not check the reason is UTF-8; RFC 6455 fails each with 1002. Validate, with tests, and cover the 8 MiB
+      `maxBufferedBytes` drop and the Unix socket's line-too-long path too. Done in 0.86.0 (an invalid reason fails with 1007, as Autobahn expects).
+- [x] **A LAN page cannot open its own WebSocket.** (p3) [feature] (added 2026-12-05) (done 2026-12-08 17:03) With `--host 0.0.0.0`, a page
+      loaded from `http://192.168.x.y:6620/` gets 403 from `originAllowed` (`server.ts:76`), which takes localhost
+      origins and `file://` only, unless `--allow-origin` is given. Also accept an Origin whose host and port are the
+      request's Host (`hostAllowed` already refuses rebound names). Done in 0.86.0.
+- [x] **`sleeve line` keeps an abort listener per sleeved restart.** (p3) [cleanup] (added 2026-12-05) (done 2026-12-08 16:10)
+      `src/cli/line.ts:94` adds one per connection and removes it only on abort, keeping each closed client and its
+      mirror for the life of the status bar. Remove it once the connection ends. Done in 0.84.2.
+- [x] **Protocol doc behind the code.** (p3) [docs] (added 2026-12-05) (done 2026-12-08 16:10) `docs/protocol.md` lists `track` without
+      `artUrl` (line 108) and says `state` resends playback, lyrics and players where `snapshot()` sends `display` and
+      `cover` too (line 154); the `WirePlayback` comment in `messages.ts` still says daemon and clients share one
+      machine. Done in 0.84.2.
+- [x] **Manpage: exit status and environment.** (p3) [docs] (added 2026-12-05) (done 2026-12-08 16:12) The generated manpage has no EXIT
+      STATUS section (lyrics 0/1/2, ctl 0/1/2 with display refusals 1, `now --once` 1 when nothing plays, shell 2 on
+      bad options), and ENVIRONMENT leaves out `NO_COLOR`, `FORCE_COLOR` and `XDG_STATE_HOME` (`src/cli/docs.ts:135`).
+      style.css's header list of what user.css can set lacks `--lyrics-word-ease`.
+      Done in 0.84.2, with `--lyrics-words` and `--lyrics-word-effects`, missing from that list too.
+- [x] **Usage errors exit 1 or 2 by who finds them.** (p3) [cleanup] (added 2026-12-08) (done 2026-12-08 17:16) An unknown command or option
+      (commander's own errors) exits 1, a bad or missing argument sleeve finds exits 2 (`main` in `src/cli/index.ts`),
+      and the README says usage errors exit 2. A test asserts the 1 (`test/cli/lyrics.test.ts`, "reports bad usage").
+      Exiting 2 for both is the convention, but changes what scripts see for a mistyped option: decide, then make the
+      manpage's EXIT STATUS and the README say one thing.
+      Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
+      since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
+- [x] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 15:03)
+      For MPRIS with a constant trackid the key falls back to the `url` (0.83.6); when that is constant too
+      (internet radio, a one-page web player) it never changes, so no lookup or cover follows. An MPD stream is
+      keyed by its URL whatever its ICY title, with an empty artist, so it is never looked up. Key on url, artist
+      and title when an id repeats, and on file and title for a stream, splitting "Artist - Title"; debounce over
+      `settleMs` for metadata arriving in pieces. Seen with fake players only.
+- [x] **A cover that arrives after the title is never shown.** (p3) [bug] (added 2026-12-10) (done 2026-12-10 15:05)
+      `cover()` (`src/daemon/art.ts`) caches by `track.key` alone and keeps "no cover", so a page asking before the
+      player sends `mpris:artUrl` gets 404 on every retry, and a changed artUrl is ignored. Key on the artUrl and
+      file too.
+- [x] **Dependency updates of 2026-12-10.** (p3) [chore] (added 2026-12-10) (done 2026-12-10 15:08)
+      electron 45.7.0 in `shell/`, music-metadata 13.2.2, playwright-core 1.66.0.
