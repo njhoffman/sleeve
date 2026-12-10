@@ -5,8 +5,8 @@ import type { Playback } from '../players/types.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
-import { describeReport, describeSync, parseBackground, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
+import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -39,6 +39,8 @@ const picker = element<HTMLElement>('picker');
 const candidateList = element<HTMLOListElement>('candidates');
 const help = element<HTMLElement>('help');
 const toast = element<HTMLDivElement>('toast');
+const demoCard = element<HTMLElement>('demo');
+const demoTimer = element<HTMLDivElement>('demo-timer-fill');
 const art = element<HTMLDivElement>('art');
 const lyricsBackdrop = element<HTMLDivElement>('lyrics-backdrop');
 const lyricsArtBox = element<HTMLDivElement>('lyrics-art');
@@ -1163,7 +1165,33 @@ function render(now: number): void {
   }
 }
 
+// sleeve demo's card, drawn again when its server sends the next step; the timer bar runs over the interval, empty while paused
+let shownDemo: DemoMessage | null = null;
+let demoCardHidden = false;
+function updateDemo(): void {
+  const demo = connection.mirror.demo;
+  if (demo === shownDemo) return;
+  shownDemo = demo;
+  demoCard.hidden = !demo || demoCardHidden;
+  if (!demo) return;
+  element<HTMLElement>('demo-count').textContent = demoCount(demo.index, demo.count, demo.paused);
+  element<HTMLElement>('demo-name').textContent = demo.name;
+  element<HTMLElement>('demo-description').textContent = demo.description;
+  const list = element<HTMLUListElement>('demo-options');
+  list.replaceChildren(...(demo.options.length ? demo.options : ['the defaults: nothing set']).map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    if (!demo.options.length) item.className = 'none';
+    return item;
+  }));
+  demoTimer.style.animation = 'none';
+  void demoTimer.offsetWidth;
+  demoTimer.style.animation = demo.paused ? 'none' : `sleeve-demo-timer ${demo.intervalMs}ms linear forwards`;
+  demoTimer.style.width = demo.paused ? '0' : '';
+}
+
 function frame(now: number): void {
+  updateDemo();
   const dt = lastFrame ? Math.min(now - lastFrame, 250) : 0;
   lastFrame = now;
   const state: NowState = connection.mirror.current();
@@ -1347,6 +1375,20 @@ document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key;
   if (ignoredRepeat(key, event.repeat)) return;
+  const demo = connection.mirror.demo;
+  const demoAction = demo && picker.hidden ? demoKey(key, demo.paused) : null;
+  if (demoAction) {
+    event.preventDefault();
+    if ('card' in demoAction) {
+      demoCardHidden = !demoCardHidden;
+      demoCard.hidden = demoCardHidden;
+    } else {
+      void connection.send({ type: 'demo', ...demoAction }).then(reply => {
+        if (!reply.ok) showToast(reply.error ?? 'Failed');
+      });
+    }
+    return;
+  }
   if (!picker.hidden) {
     if (key === 'Escape' || key === 'p') picker.hidden = true;
     else if (/^[1-9]$/.test(key) && entries[Number(key) - 1]) void pick(entries[Number(key) - 1]);

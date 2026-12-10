@@ -52,6 +52,8 @@ sleeve line --between ' '                      # the same, with this instead of 
 sleeve line --word                             # the word being sung, for lyrics with word times (the line for the rest)
 sleeve line --split                            # KIND<TAB>SUNG<TAB>REST for a bar that colors the words sung: KIND words or lines
 sleeved                                        # the daemon: serve what plays to displays (sleeve daemon)
+sleeve demo                                    # a tour of the page's looks over a song of its own (see below)
+sleeve demo --interval 4 --start pop           # 4 s a look, from the pop preset; --list prints them all
 sleeve cache                                   # how many answers are stored, by provider (also --json)
 sleeve cache clear --not-found                 # forget "no lyrics" answers so those tracks are asked again
 sleeve cache fill ~/Music/Sorted               # look up the whole library now, word times included, so songs show at once
@@ -408,8 +410,21 @@ home, so it survives moving the checkout and reinstalling Electron (it asks for 
 `--now-position`, `--lyrics-align`, `--lyrics-words`, `--lyrics-word-ease`, `--lyrics-word-effects`, `--lyrics-area`, `--now-area`, `--background` and `--lyrics-background` for its look, and `--style NAME=VALUE` (once for each) for those variables. `sleeve shell --managed` is for a program that places the window itself:
 backdrop's sleeve engine, as promised in its `docs/specs/sleeve.md`. Such a window stops when its stdin, a pipe or a
 socket, ends, so it goes with the program that started it even when that is killed. `sleeve ctl display` changes a page's look
-live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-effects`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`), for one `--instance` or for every page.
-`--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one.
+live (`--preset`, `--position`, `--align`, `--words`, `--word-ease`, `--word-effects`, `--lyrics-area`, `--now-area`, `--background`, `--lyrics-background`, `--style NAME=VALUE`, `--hide`, `--show`, `--reset`, `--replace`), for one `--instance` or for every page.
+`--style` merges name by name with the last change, and an empty value (`--style --art-size=`) drops one. A change
+stands over the options the page started with; with `--replace` it stands instead of them, so what it leaves out goes
+back to the defaults rather than to the start options (it drops the change before it, later ones merge over it, and
+`--reset` brings the start options back), which lets a program switch between whole looks without restarting the page.
+
+`sleeve demo` shows what the page can look like without sleeved or a song playing: it runs a server of its own on a
+free port, with a song written for it (a time for every word, held notes, gaps for the count-in, backing vocals) and a
+cover it draws, and opens the shell's window on it. Every few seconds (`--interval`, 8 by default) the next preset
+shows: the panels and where they stand, every word style, ease and effect, the window's backgrounds and the cover's
+animations, the lyrics' own background, and the stylesheet variables that change the most. A card in the corner names
+the preset and gives the settings that make it, those that differ from a window's defaults, as `sleeve shell` options
+to copy. Left and Right step through the presets, in the window or in the terminal it runs in, Space pauses, `i` hides
+the card and `q` (in the terminal) quits. `--list` prints the presets, `--start` picks the first by name or number,
+`--browser` prints the page's address instead of opening the window, and `--user-css` loads your own stylesheet too.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one
 command and prints the outcome, for i3 bindings. It exits 0 when done, 1 when sleeved could not do it or takes the

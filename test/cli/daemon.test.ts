@@ -278,6 +278,16 @@ describe('sleeve daemon', () => {
       expect(err.at(-1)).to.match(/Give --hide or --show, not both$/);
     });
 
+    it('sends a change that replaces the page\'s start options with --replace', async () => {
+      await startDaemon();
+      expect(await ctlCommand('display', [], { socket, instance: 'one', preset: 'full', align: 'center' }, io)).to.equal(0);
+      expect(await ctlCommand('display', [], { socket, instance: 'one', words: 'pop', replace: true }, io)).to.equal(0);
+      expect(out.at(-1)).to.equal('Display of one changed');
+      expect(daemon!.display({})).to.deep.equal({ one: { words: 'pop', replace: true } });
+      expect(await ctlCommand('display', [], { socket, instance: 'one', replace: true }, io)).to.equal(0);
+      expect(daemon!.display({})).to.deep.equal({ one: { replace: true } });
+    });
+
     it('lays a background behind the lyrics alone, and refuses one a page does not take', async () => {
       await startDaemon();
       expect(await ctlCommand('display', [], { socket, instance: 'one', lyricsBackground: 'cover@0.5' }, io)).to.equal(0);

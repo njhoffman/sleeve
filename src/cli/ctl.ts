@@ -33,6 +33,7 @@ export interface CtlOptions {
   hide?: boolean;
   show?: boolean;
   reset?: boolean;
+  replace?: boolean;
   // nudge, offset: the offset shared by every player without its own, not the playing player's
   shared?: boolean;
 }
@@ -217,7 +218,8 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
           ...(options.lyricsBackground ? { lyricsBackground: options.lyricsBackground } : {}),
           ...(Object.keys(style.style).length ? { style: style.style } : {}),
           ...(options.hide ? { visible: false } : options.show ? { visible: true } : {}),
-          ...(options.reset ? { reset: true } : {})
+          ...(options.reset ? { reset: true } : {}),
+          ...(options.replace ? { replace: true } : {})
         };
         if (await send(client, command, io) === undefined) return 1;
         done(io, `Display of ${options.instance ?? 'every page'} changed`);

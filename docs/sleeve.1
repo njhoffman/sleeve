@@ -230,6 +230,9 @@ with display: show it again
 .TP
 .B \-\-reset
 with display: forget the changes made, for this instance or for every page
+.TP
+.B \-\-replace
+with display: this change instead of the page's start options, not over them: what it leaves out goes back to the defaults; it drops the earlier change, and \-\-reset brings the start options back
 .SS "sleeve shell [options] [chromium options]"
 Open the Electron window: an overlay, \-\-window, or \-\-managed for a program that places it (see docs/ for backdrop). Its options follow, and go to the shell
 .TP
@@ -306,6 +309,26 @@ behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6
 a stylesheet variable over the page's stylesheet, e.g. \-\-art\-animation=sleeve\-art\-swirl; once for each
 .PP
 Any other option goes to Chromium, as \-\-no\-sandbox does.
+.SS "sleeve demo [options]"
+Show what the page can look like: a tour of presets over a song of its own with a time for every word, in a window of its own, each preset named with the settings that make it. Left and Right (in the window or the terminal) step through them, Space pauses. Leaves sleeved alone
+.TP
+.B \-\-interval \fIseconds\fR
+how long each preset shows before the next (default: 8)
+.TP
+.B \-\-start \fIpreset\fR
+the preset to start with, by name or number (see \-\-list)
+.TP
+.B \-\-list
+print the presets and the options that make each, and exit
+.TP
+.B \-\-browser
+print the page's address instead of opening the shell's window, and run until Ctrl\-C
+.TP
+.B \-\-port \fIport\fR
+port for the demo's own server (default: a free one)
+.TP
+.B \-\-user\-css
+load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve's defaults
 .SS "sleeve line [options]"
 Print the line playing each time it changes, for status bars (polybar, i3blocks); an empty line for none. Waits for sleeved, and comes back to it when it restarts
 .TP

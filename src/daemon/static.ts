@@ -78,10 +78,11 @@ function strip(source: string, sourceUrl: string): string {
 
 export class StaticFiles {
   private root: string;
-  private userCss: string;
+  // null: no stylesheet of the user's, /user.css served empty (sleeve demo)
+  private userCss: string | null;
   private cache = new Map<string, { mtimeMs: number; body: Buffer }>();
 
-  constructor(root: string = SOURCE_ROOT, userCss: string = userStylesheet()) {
+  constructor(root: string = SOURCE_ROOT, userCss: string | null = userStylesheet()) {
     this.root = root;
     this.userCss = userCss;
   }
@@ -111,17 +112,17 @@ export class StaticFiles {
     if (urlPath === undefined) return false;
     const user = urlPath === USER_CSS_PATH;
     const file = user ? this.userCss : sourceFor(urlPath, this.root);
-    if (!file) return false;
+    if (!file && !user) return false;
     let body: Buffer | null;
     try {
-      body = await this.body(file) ?? (user ? Buffer.alloc(0) : null);
+      body = (file ? await this.body(file) : null) ?? (user ? Buffer.alloc(0) : null);
     } catch (error) {
       response.writeHead(500, { 'Content-Type': 'text/plain' }).end(`${error instanceof Error ? error.message : String(error)}\n`);
       return true;
     }
     if (!body) return false;
     response.writeHead(200, {
-      'Content-Type': user ? TYPES['.css'] : TYPES[path.extname(file)],
+      'Content-Type': user || !file ? TYPES['.css'] : TYPES[path.extname(file)],
       'Content-Length': body.length,
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',

@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-09
+
+### Added
+
+- `sleeve demo`: a tour of the looks the page can take, over a song of its own with a time for every word and a cover
+  it draws, in a window of its own, never touching sleeved. A card names each preset and gives the settings that make
+  it as `sleeve shell` options; Left and Right (in the window or the terminal) step through them, Space pauses, `i`
+  hides the card. `--interval` sets how long each shows, `--start` where to begin, `--list` prints them, `--browser`
+  serves the page without opening the window and `--user-css` loads your own stylesheet too.
+- `sleeve ctl display --replace` (`replace: true` on the `display` command): the change stands instead of the page's
+  start options rather than over them, so what it leaves out goes back to the defaults; `--reset` brings the start
+  options back. For backdrop, which can now switch between looks without restarting the page.
+- The `demo` message and command in the protocol, sent and answered only by `sleeve demo`'s server.
+
 ## [0.93.0] - 2026-12-08
 
 ### Added

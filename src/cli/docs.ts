@@ -6,6 +6,7 @@ import type { Argument, Command, Option } from 'commander';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { LYRICS_ALIGNS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
 import { describeShellOption, SHELL_HELP } from '../shell/layout.ts';
+import { DEMO_PRESETS } from '../demo/presets.ts';
 import { CTL_ACTIONS } from './ctl.ts';
 import { FORMATS } from './lyrics.ts';
 
@@ -19,6 +20,7 @@ const ONLINE_PROVIDERS = DEFAULT_PROVIDERS.filter(provider => !provider.local).m
 
 // An option's values in one command, where they differ from OPTION_VALUES', by command and long name
 const COMMAND_OPTION_VALUES: Record<string, Completion> = {
+  'demo --start': { words: DEMO_PRESETS.map(preset => preset.name) },
   'cache clear --provider': { words: ONLINE_PROVIDERS }
 };
 

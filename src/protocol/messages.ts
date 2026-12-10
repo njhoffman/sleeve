@@ -176,6 +176,10 @@ export interface DisplayChange {
   style?: StyleVariables;
   // false hides the lyrics and the panel without closing the page; the background stays
   visible?: boolean;
+  // Since 0.94.0: this change stands instead of the page's start options (its URL's look), not over them: what it leaves
+  // out falls back to the stylesheet and the defaults. It drops the instance's earlier change, later ones merge over it
+  // and it stays so, until a reset brings the start options back.
+  replace?: boolean;
 }
 // For every page, and by the instance a page names (?instance=); an instance's change wins for it
 export const ALL_INSTANCES = '*';
@@ -306,7 +310,21 @@ export interface ReplyMessage {
   data?: unknown;
 }
 
-export type ServerMessage = HelloMessage | PlaybackMessage | LyricsMessage | OffsetMessage | PlayersMessage | LineMessage | DisplayMessage | CoverMessage | ReplyMessage;
+// sleeve demo's tour of looks (since 0.94.0), sent only by the server sleeve demo runs: on connecting, and at each step.
+// options are the look's settings that differ from a window's defaults, as sleeve shell's options; intervalMs is how
+// long each look shows before the next, paused true while the tour waits
+export interface DemoMessage {
+  type: 'demo';
+  index: number;
+  count: number;
+  name: string;
+  description: string;
+  options: string[];
+  intervalMs: number;
+  paused: boolean;
+}
+
+export type ServerMessage = HelloMessage | PlaybackMessage | LyricsMessage | OffsetMessage | PlayersMessage | LineMessage | DisplayMessage | CoverMessage | DemoMessage | ReplyMessage;
 
 // Client to daemon. Every command is answered with a reply carrying its id.
 
@@ -377,10 +395,15 @@ export function describeSync({ player, errorMs, roundTripMs, latencyMs }: SyncRe
   return `${player}: off by ${errorMs > 0 ? '+' : ''}${errorMs} ms, round trip ${roundTripMs} ms${latency}`;
 }
 
-export type ClientCommand = NudgeCommand | OffsetCommand | UnoffsetCommand | OffsetsCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand | PingCommand;
+// Moves sleeve demo's tour (since 0.94.0): step looks on (negative: back), and paused stops or restarts the timer.
+// Replies with the DemoMessage now in force; sleeved itself, which runs no tour, refuses it.
+export interface DemoCommand extends Command { type: 'demo'; step?: number; paused?: boolean }
+export const DEMO_MAX_STEP = 1000;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync', 'ping'];
+export type ClientCommand = NudgeCommand | OffsetCommand | UnoffsetCommand | OffsetsCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
+  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand | PingCommand | DemoCommand;
+
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync', 'ping', 'demo'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found
@@ -448,7 +471,8 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     }
     if (record.visible !== undefined && typeof record.visible !== 'boolean') return failed('display needs visible to be true or false');
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
-    if (['preset', 'position', 'align', 'words', 'wordEase', 'wordEffects', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset'].every(key => record[key] === undefined)) return failed('display needs something to change');
+    if (record.replace !== undefined && typeof record.replace !== 'boolean') return failed('display needs replace to be true or false');
+    if (['preset', 'position', 'align', 'words', 'wordEase', 'wordEffects', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset', 'replace'].every(key => record[key] === undefined)) return failed('display needs something to change');
   }
   if (type === 'subscribe') {
     if (record.lines !== undefined && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
@@ -458,6 +482,10 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   if (type === 'coverColors') {
     if (typeof record.key !== 'string' || !record.key) return failed('coverColors needs key, the track playing\'s');
     if (!parseCoverColors(record.colors)) return failed('coverColors needs colors: background, main (at most six of color and share) and darkVibrant, as #rrggbb');
+  }
+  if (type === 'demo') {
+    if (record.step !== undefined && (!Number.isInteger(record.step) || Math.abs(record.step as number) > DEMO_MAX_STEP)) return failed(`demo's step must be a whole number of looks, at most ${DEMO_MAX_STEP} either way`);
+    if (record.paused !== undefined && typeof record.paused !== 'boolean') return failed('demo\'s paused must be true or false');
   }
   return { command: record as unknown as ClientCommand };
 }

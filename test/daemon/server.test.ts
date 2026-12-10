@@ -345,6 +345,14 @@ describe('sleeved', () => {
     client.send({ type: 'display', instance: 'one', lyricsBackground: 'cover@0.5', id: 8 });
     await until(() => displays()?.one?.lyricsBackground === 'cover@0.5');
 
+    // A replacing change drops the instance's earlier one, and later ones merge over it as it stays replaced
+    client.send({ type: 'display', instance: 'one', words: 'pop', replace: true, id: 9 });
+    await until(() => displays()?.one?.replace === true);
+    expect(displays()?.one).to.deep.equal({ words: 'pop', replace: true });
+    client.send({ type: 'display', instance: 'one', align: 'right', id: 10 });
+    await until(() => displays()?.one?.align === 'right');
+    expect(displays()?.one).to.deep.equal({ words: 'pop', replace: true, align: 'right' });
+
     client.send({ type: 'display', instance: 'one', reset: true, id: 4 });
     await until(() => displays()?.one === undefined);
     expect(displays()).to.deep.equal({ '*': { align: 'center' } });

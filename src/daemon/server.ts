@@ -11,7 +11,7 @@ import { monotonic, positionAt } from '../players/clock.ts';
 import type { LatencyControl } from '../players/hub.ts';
 import type { Playback } from '../players/types.ts';
 import {
-  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DisplayChange, type Displays, type LyricsMessage,
+  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DemoMessage, type DisplayChange, type DisplayCommand, type Displays, type LyricsMessage,
   type LatencyReply, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type TapReply, type WireLine, type WirePlayback
 } from '../protocol/messages.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from './paths.ts';
@@ -53,7 +53,20 @@ export interface DaemonOptions {
   log?: (text: string) => void;
   wall?: () => number;
   monotonic?: () => number;
+  // sleeve demo's tour of looks (src/demo/tour.ts): sent to clients as demo messages, moved by the demo command
+  demo?: DemoControl;
 }
+
+// A tour of looks the daemon reports and lets clients move; it changes the look itself through display()
+export interface DemoControl {
+  current(): Omit<DemoMessage, 'type'>;
+  onChange(listener: (demo: Omit<DemoMessage, 'type'>) => void): () => void;
+  step(delta: number): void;
+  pause(paused: boolean): void;
+}
+
+// A display change as display() takes it: a display command without its type and id
+export type DisplayRequest = Omit<DisplayCommand, 'type' | 'id'>;
 
 interface Client {
   id: number;
@@ -143,6 +156,7 @@ export class SleeveDaemon {
   private lineTimer: NodeJS.Timeout | null = null;
   private problemTimer: NodeJS.Timeout | null = null;
   private unsubscribe: (() => void) | null = null;
+  private unsubscribeDemo: (() => void) | null = null;
   private http: HttpServer | null = null;
   private unix: NetServer | null = null;
   private sockets = new Set<Socket>();
@@ -165,6 +179,7 @@ export class SleeveDaemon {
 
   async listen(): Promise<void> {
     this.unsubscribe = this.session.onChange(state => this.changed(state));
+    this.unsubscribeDemo = this.options.demo?.onChange(demo => this.broadcast({ type: 'demo', ...demo })) ?? null;
     this.last = this.session.current();
     if (this.last.playback?.track) this.logTrack(this.last);
     this.lastProblems = JSON.stringify(this.problems());
@@ -221,6 +236,7 @@ export class SleeveDaemon {
     this.sendLyrics(state, [client]);
     if (Object.keys(this.displays).length) client.send({ type: 'display', displays: this.displays });
     if (this.coverColors) client.send(this.coverColors);
+    if (this.options.demo) client.send({ type: 'demo', ...this.options.demo.current() });
     client.send({ type: 'players', problems: this.problems() });
     if (client.lines) this.sendLine(client, true);
   }
@@ -388,22 +404,15 @@ export class SleeveDaemon {
         return { data };
       }
       case 'display': {
-        const { instance = ALL_INSTANCES, preset, position, align, words, wordEase, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset } = command;
-        const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(words ? { words } : {}), ...(wordEase ? { wordEase } : {}), ...(wordEffects ? { wordEffects } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }) };
-        const displays = { ...this.displays };
-        // Without an instance, a reset forgets every page's changes
-        if (reset && instance === ALL_INSTANCES) for (const name of Object.keys(displays)) delete displays[name];
-        if (reset) delete displays[instance];
-        if (Object.keys(change).length) displays[instance] = { ...displays[instance], ...change };
-        // Style merges name by name over the last change's, an empty value removing a name
-        if (style && Object.keys(style).length) {
-          const merged = { ...displays[instance]?.style, ...style };
-          for (const [name, value] of Object.entries(merged)) if (!value) delete merged[name];
-          displays[instance] = { ...displays[instance], style: merged };
-        }
-        this.displays = displays;
-        this.broadcast({ type: 'display', displays });
-        return { data: { displays } };
+        const { type: _type, id: _id, ...request } = command;
+        return { data: { displays: this.display(request) } };
+      }
+      case 'demo': {
+        const demo = this.options.demo;
+        if (!demo) throw new Error('No demo runs here: start one with sleeve demo');
+        if (command.paused !== undefined) demo.pause(command.paused);
+        if (command.step) demo.step(command.step);
+        return { data: demo.current() };
       }
       case 'refresh':
         await this.session.refresh();
@@ -432,6 +441,27 @@ export class SleeveDaemon {
         return {};
       }
     }
+  }
+
+  // Changes how one instance's page looks, or every page's without one, and tells every client; the displays now in force
+  display({ instance = ALL_INSTANCES, preset, position, align, words, wordEase, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset, replace }: DisplayRequest): Displays {
+    const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(words ? { words } : {}), ...(wordEase ? { wordEase } : {}), ...(wordEffects ? { wordEffects } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }), ...(replace ? { replace: true } : {}) };
+    const displays = { ...this.displays };
+    // Without an instance, a reset forgets every page's changes
+    if (reset && instance === ALL_INSTANCES) for (const name of Object.keys(displays)) delete displays[name];
+    if (reset) delete displays[instance];
+    // A replacing change stands alone, not over the instance's earlier one
+    if (replace) delete displays[instance];
+    if (Object.keys(change).length) displays[instance] = { ...displays[instance], ...change };
+    // Style merges name by name over the last change's, an empty value removing a name
+    if (style && Object.keys(style).length) {
+      const merged = { ...displays[instance]?.style, ...style };
+      for (const [name, value] of Object.entries(merged)) if (!value) delete merged[name];
+      displays[instance] = { ...displays[instance], style: merged };
+    }
+    this.displays = displays;
+    this.broadcast({ type: 'display', displays });
+    return displays;
   }
 
   private async receive(client: Client, text: string): Promise<void> {
@@ -616,6 +646,8 @@ export class SleeveDaemon {
   async close(): Promise<void> {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.unsubscribeDemo?.();
+    this.unsubscribeDemo = null;
     if (this.lineTimer) clearTimeout(this.lineTimer);
     if (this.problemTimer) clearInterval(this.problemTimer);
     for (const client of [...this.clients]) client.close();

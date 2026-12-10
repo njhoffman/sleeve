@@ -58,6 +58,17 @@ describe('renderer view', () => {
       expect(displaySettings(reading(), params(), false)).to.deep.include({ preset: 'minimal', position: 'top-left', align: 'left', visible: true });
     });
 
+    it('leaves the URL\'s look out under a change that replaces it, the stylesheet and defaults standing instead', () => {
+      const url = params('now=card&now-position=center&lyrics-align=right&lyrics-words=pop&lyrics-word-ease=steps&lyrics-word-effects=wave&lyrics-area=50%25x50%25%2B0%2B0&now-area=10%25x10%25%2B0%2B0&background=%23112233&lyrics-background=cover&style=--lyrics-scale:2');
+      const kept = displaySettings(reading(), url, false, { words: 'word' });
+      expect(kept).to.deep.include({ preset: 'card', position: 'center', align: 'right', words: 'word', wordEase: 'steps', lyricsArea: '50%x50%+0+0', background: '#112233' });
+      expect(kept.style).to.deep.equal({ '--lyrics-scale': '2' });
+      const replaced = displaySettings(reading({ '--lyrics-align': 'center' }), url, false, { words: 'word', replace: true });
+      expect(replaced).to.deep.include({ preset: 'minimal', position: 'top-left', align: 'center', words: 'word', wordEase: 'linear', wordEffects: [], lyricsArea: null, nowArea: null, background: null, lyricsBackground: null, visible: true });
+      expect(replaced.style).to.deep.equal({});
+      expect(displaySettings(reading(), url, false, { replace: true, style: { '--lyrics-scale': '3' } }).style).to.deep.equal({ '--lyrics-scale': '3' });
+    });
+
     it('takes a live change over the URL over the stylesheet, passing over what it does not know', () => {
       const css = reading({ '--now-preset': ' full ', '--now-position': 'bottom-right', '--lyrics-align': 'center' });
       expect(displaySettings(css, params(), true)).to.deep.include({ preset: 'full', position: 'bottom-right', align: 'center', visible: true });

@@ -2,7 +2,7 @@ import type { NowState } from '../now/state.ts';
 import { lineAt, type CurrentLine } from '../now/lines.ts';
 import { monotonic, positionAt } from '../players/clock.ts';
 import { Listeners, type Playback } from '../players/types.ts';
-import { ALL_INSTANCES, type DisplayChange, type Displays, type PlayerProblem, type ServerMessage, type WirePlayback } from './messages.ts';
+import { ALL_INSTANCES, type DemoMessage, type DisplayChange, type Displays, type PlayerProblem, type ServerMessage, type WirePlayback } from './messages.ts';
 
 // The daemon's session as a client sees it, rebuilt from the messages it sends: the same NowState, position and
 // current line NowPlaying gives in-process, so a display does not care which one it reads. Free of Node imports,
@@ -30,6 +30,8 @@ export class SessionMirror {
   private displays: Displays = {};
   // Bumped by every change to displays, for a page to notice
   displaysSeen = 0;
+  // sleeve demo's tour, from its server's demo messages; null from sleeved, which runs none
+  demo: DemoMessage | null = null;
   version: string | null = null;
   protocol: number | null = null;
   // The daemon's wall clock less this one's, from hello (its own latency aside, a few ms on a network)
@@ -58,6 +60,7 @@ export class SessionMirror {
           this.displays = {};
           this.displaysSeen++;
         }
+        this.demo = null;
         this.protocol = message.protocol;
         this.skew = typeof message.now === 'number' ? message.now - (this.clocks.wall ?? Date.now)() : 0;
         return false;
@@ -79,6 +82,9 @@ export class SessionMirror {
       case 'display':
         this.displays = message.displays;
         this.displaysSeen++;
+        return false;
+      case 'demo':
+        this.demo = message;
         return false;
       default:
         return false;

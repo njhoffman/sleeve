@@ -10,6 +10,8 @@ import { CoverArt } from '../../src/daemon/art.ts';
 import { SleeveDaemon } from '../../src/daemon/server.ts';
 import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
+import { demoCommand } from '../../src/cli/demo.ts';
+import { DEMO_PRESETS } from '../../src/demo/presets.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
@@ -606,6 +608,18 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     if (!answer.ok) throw new Error(`display refused: ${answer.error}`);
   }
 
+  it('takes a change that replaces its start options, and has them back on a reset', async () => {
+    const { page, problems } = await open('?instance=swap&now=card&lyrics-align=right&lyrics-words=pop');
+    await page.waitForSelector('html[data-now="card"][data-lyrics-align="right"][data-lyrics-words="pop"]');
+    await display({ instance: 'swap', words: 'underline', replace: true });
+    await page.waitForSelector('html[data-now="minimal"][data-lyrics-align="left"][data-lyrics-words="underline"]');
+    await display({ instance: 'swap', align: 'center' });
+    await page.waitForSelector('html[data-now="minimal"][data-lyrics-align="center"][data-lyrics-words="underline"]');
+    await display({ instance: 'swap', reset: true });
+    await page.waitForSelector('html[data-now="card"][data-lyrics-align="right"][data-lyrics-words="pop"]');
+    expect(problems).to.deep.equal([]);
+  });
+
   it('turns the lyrics background on and off live, never drawing the window\'s cover again', async () => {
     const { page, problems } = await open(`?instance=live&lyrics-area=${HALF}`);
     let fetched = 0;
@@ -1085,5 +1099,39 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     await classes(page, ['swirl-css'], problems);
     expect(await page.locator('#art .swirl > div').count()).to.equal(2);
     expect(problems).to.deep.equal([]);
+  });
+
+  it('shows sleeve demo\'s card with each preset\'s settings, its arrow keys stepping through them and Space pausing', async () => {
+    let stop!: () => void;
+    const stopped = new Promise<void>(resolve => { stop = resolve; });
+    let url = '';
+    const io = { out: () => {}, err: () => {} };
+    const running = demoCommand({ browser: true, interval: '600', start: 'pop' }, io, { stop: stopped, listening: at => { url = at; } });
+    try {
+      await until(() => !!url);
+      base = url.replace(/\/$/, '');
+      const { page, problems } = await open();
+      await page.waitForSelector('#demo:not([hidden])');
+      expect(await page.locator('#demo-name').textContent()).to.equal('pop');
+      expect(await page.locator('#demo-options li').allTextContents()).to.deep.equal(['--lyrics-words pop']);
+      await page.waitForSelector('html[data-lyrics-words="pop"]');
+      await page.keyboard.press('ArrowRight');
+      const next = DEMO_PRESETS[DEMO_PRESETS.findIndex(preset => preset.name === 'pop') + 1];
+      await page.waitForFunction(name => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('demo-name').textContent === name, next.name);
+      await page.waitForSelector('html[data-lyrics-words="underline"]');
+      await page.keyboard.press(' ');
+      await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('demo-count').textContent.endsWith('paused'));
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('demo-name').textContent === 'word');
+      await page.keyboard.press('i');
+      expect(await page.locator('#demo').isHidden()).to.equal(true);
+      expect(problems).to.deep.equal([]);
+      await page.close();
+      pages = pages.filter(each => each !== page);
+    } finally {
+      stop();
+    }
+    expect(await running).to.equal(0);
   });
 });

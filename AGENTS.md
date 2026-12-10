@@ -18,7 +18,9 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `reports`, `review`,
-  `tag`, `cache` (with `clear`, `fill` and `history`) and `completion`; the manpage and completions from them (`docs.ts`).
+  `tag`, `cache` (with `clear`, `fill` and `history`), `demo` and `completion`; the manpage and completions from them (`docs.ts`).
+- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws, its presets and the tour through them,
+  served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
 - `src/bench/`: measures (`just bench-words`: the word estimate against real word times; the GPU).
 
 What is still to do, and the open design questions, are in `TODO.md`; `OUTLINE.md` is the original brief.

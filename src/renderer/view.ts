@@ -157,13 +157,20 @@ function pageStyle(text: string | null, given: StyleVariables | undefined): Styl
   return merged;
 }
 
+// The URL's parameters for how the page looks, which a replacing change leaves out
+export const LOOK_PARAMS = ['now', 'now-position', 'lyrics-align', 'lyrics-words', 'lyrics-word-ease', 'lyrics-word-effects', 'lyrics-area', 'now-area', 'background', 'lyrics-background', 'style'];
+
 // Each setting from the first place that names a known value: given (a live change), the URL, then the variable
-export function displaySettings(read: (name: string) => string, params: { get(name: string): string | null }, overlay: boolean, given: DisplayChange = {}): DisplaySettings {
+export function displaySettings(read: (name: string) => string, outer: { get(name: string): string | null }, overlay: boolean, given: DisplayChange = {}): DisplaySettings {
+  let params = outer;
   const choose = <T extends string>(known: readonly T[], fallback: T, ...values: Array<string | null | undefined>): T =>
     values.map(value => value?.trim()).find((value): value is T => (known as readonly string[]).includes(value ?? '')) ?? fallback;
   const area = (...values: Array<string | null | undefined>) => values.map(value => value?.trim()).find(value => !!value && parseArea(value)) ?? null;
   const lyricsArea = (...values: Array<string | null | undefined>) => values.map(value => value?.trim()).find(value => !!value && isLyricsArea(value)) ?? null;
   const fill = (...values: Array<string | null | undefined>) => values.map(value => value?.trim()).find(value => !!value && parseBackground(value)) ?? null;
+  // A change that replaces the start options (since 0.94.0) leaves the URL's look out: the stylesheet and the defaults
+  // stand under it instead
+  if (given.replace) params = { get: name => LOOK_PARAMS.includes(name) ? null : outer.get(name) };
   // ?background=none predates the others, and meant no cover
   const urlBackground = params.get('background') === 'none' ? 'transparent' : params.get('background');
   return {
@@ -912,4 +919,20 @@ export function hopAnimation(from: { x: number; y: number }, to: { x: number; y:
       return { offset: f, transform: ballAt({ x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f }, 4 * f * (1 - f) * height) };
     })
   };
+}
+
+// What a key does while sleeve demo's tour runs: the arrows step through its presets, Space pauses or goes on, i hides
+// or shows its card; null for a key it leaves to the page
+export type DemoKey = { step: number } | { paused: boolean } | { card: true };
+export function demoKey(key: string, paused: boolean): DemoKey | null {
+  if (key === 'ArrowRight') return { step: 1 };
+  if (key === 'ArrowLeft') return { step: -1 };
+  if (key === ' ') return { paused: !paused };
+  if (key === 'i') return { card: true };
+  return null;
+}
+
+// The card's count line: which preset of how many, and paused while the tour waits
+export function demoCount(index: number, count: number, paused: boolean): string {
+  return `sleeve demo · ${index + 1} of ${count}${paused ? ' · paused' : ''}`;
 }

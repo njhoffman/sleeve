@@ -596,6 +596,15 @@ Found 2026-12-04 by a review of sleeve 0.57.0 and of backdrop's sleeve engine (i
       (the count-in's "Playing from 5 s") pass by other means. Stamp with `monotonic()` there and check each case still
       tests what it says; the wheel case already does. Done in 0.86.0: every stamp is `monotonic()`; the one case that
       passed only by the old timing (a throwing frame) now waits for the throw before watching the lines go on.
+- [x] **A demo of every look.** (p2) [feature] (added 2026-12-09) (done 2026-12-09 18:29) `sleeve demo`: a tour of presets over a
+      song of its own with word times and a cover it draws, on a server of its own, in the shell's window; each preset
+      named on a card with the settings that differ from the defaults, as `sleeve shell` options; arrow keys (window
+      and terminal) step, Space pauses, `--interval` sets the pace. The `demo` message and command in the protocol.
+- [x] **A display change that replaces the start options.** (p2) [feature] (added 2026-12-09) (done 2026-12-09 18:29) Asked by
+      backdrop 3.88.0, which keeps a page open across preset switches but had to restart it when the next look left out
+      an option the page started with. `replace: true` on `display` (and `sleeve ctl display --replace`): the change
+      stands instead of the URL's look, drops the instance's earlier change, stays replaced under later ones, and
+      `reset` brings the start options back.
 
 ## 9. Timed words
 

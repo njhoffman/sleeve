@@ -102,6 +102,7 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 | `line`     | `key`, `trackKey`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)   | to subscribers, as the line changes    |
 | `display`  | `displays`: every display change in force, by instance                                    | when one is made                       |
 | `cover`    | `key` (`playback.track.key`), `colors`: `{ background, main, darkVibrant }` (since 0.58.0) | once a page has sampled the cover of the track playing |
+| `demo`     | `index`, `count`, `name`, `description`, `options`, `intervalMs`, `paused` (since 0.94.0) | only from `sleeve demo`'s server: after `display` on connecting, and at each step of its tour |
 | `reply`    | `id` (the command's), `ok`, `error` or `data`                                             | once per command                       |
 
 `key` names the track as `player:track key` (`null` when nothing plays), and `trackKey` (since 0.59.1) is the track
@@ -131,6 +132,12 @@ page's for the track, so a client gets one `cover` per track at most, and none f
 page is open: keep a way of your own for those. It is dropped on the next track; a `playback` for a new track means
 the colors are not known yet.
 
+`demo` comes only from the server `sleeve demo` runs, never from sleeved: the look of its tour showing now (`index` of
+`count`, from 0), its `name` and `description`, `options` (the look's settings that differ from a window's defaults,
+as `sleeve shell` options, e.g. `--lyrics-words pop` or `--style --lyrics-sung-glow=8px`), how long each look shows
+(`intervalMs`) and whether the tour is `paused`. The look itself comes as a `display` change for every page, sent
+before it.
+
 ## Client to daemon
 
 Each command is one JSON object with a `type`, and an optional `id` (string or number) that its `reply` carries
@@ -151,12 +158,13 @@ back. Replies may come after the broadcasts the command caused.
 | `sync`       | | the active player's position read now (MPD on a connection of its own, MPRIS `Position`) and set against where sleeved runs it on; refused when nothing plays. `errorMs` is positive when the player is ahead, so lyrics show late by that much; `latencyMs` is the latency set for the player. Since 0.72.0 | `{ player, errorMs, roundTripMs, latencyMs }` |
 | `tap`        | `at`? (sleeved's wall clock, ms) | tap to sync: the line or word start shown nearest the position at `at` (on arrival without it; refused when over 10 s old) is taken as starting then, and the offset set and saved to put it there; nothing within 10 s is refused. Since 0.68.0 | `{ offsetMs, line, word? }` |
 | `latency`    | `player`?, `ms`? or `nudge`? | a player's output latency (the active player's without `player`): given, set to `ms`, or moved by `nudge`; saved in config.json. Playback positions are sent moved back by it. Since 0.66.0 | `{ player, latencyMs }` |
-| `display`    | any of `instance`, `preset`, `position`, `align`, `words` (`fill`, `word`, `pop`, `underline`, `none`), `wordEase` (`linear`, `ease-out`, `ease-in-out`, `steps`), `wordEffects` (`none`, or any of `pulse`, `ripple`, `wave`, `swell`, `spotlight`, `bounce`, `rise`, `trail`, spaces or commas between), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes | `{ displays }` |
+| `display`    | any of `instance`, `preset`, `position`, `align`, `words` (`fill`, `word`, `pop`, `underline`, `none`), `wordEase` (`linear`, `ease-out`, `ease-in-out`, `steps`), `wordEffects` (`none`, or any of `pulse`, `ripple`, `wave`, `swell`, `spotlight`, `bounce`, `rise`, `trail`, spaces or commas between), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style`, `visible`, `reset`, `replace` | changes how a page looks without a reload: the one that named this instance (`?instance=`), or all without one; `reset` forgets the changes. A change stands over the look the page's URL gave it; with `replace: true` (since 0.94.0) it stands instead of it, so what it leaves out comes from the stylesheet and the defaults: it drops the instance's earlier change first, is kept with `replace` in `displays`, later changes merge over it and it stays replaced, and `reset` brings the URL's look back. `replace` alone is a change | `{ displays }` |
 | `unpick`     |                     | forgets the pick or mark and reloads                                                         | `{ removed }`          |
 | `refresh`    |                     | looks the track up again, asking online providers instead of their stored answers            |                        |
 | `state`      |                     | sends `playback`, `lyrics`, `display` and `cover` (when there are any) and `players` again, and `line` to a subscriber, as on connecting |                        |
 | `subscribe`  | `lines` (boolean), `lyrics` (`all` or `best`), at least one | `lines` starts or stops `line` messages for this client; `lyrics: "best"` (since 0.91.0) sends it `lyrics` messages with `result.candidates` and `result.rejected` empty, for a client that needs only what shows, and `"all"` whole again. What is not given is left as it was. The greeting's `lyrics` comes before any `subscribe`, so it is whole: send `state` after subscribing to have it again light. A sleeved before 0.91.0 refuses a `subscribe` without `lines` and ignores `lyrics`, so a client that may meet one sends both (`lines: false` when it wants no lines) | |
 | `ping`       |                     | nothing: answered at once, so a client can tell a connection that still works from one half gone (a browser does not show its page the WebSocket's own pings). The page pings every 10 s and, when a ping has had no message at all after it for 25 s, gives the connection up and opens another; any message counts as the answer, an older sleeved's `Unknown command: ping` too. Timed from the ping, so a background tab whose timers run once a minute keeps a quiet connection. Since 0.85.0 | |
+| `demo`       | `step`? (integer, at most 1000 either way), `paused`? | moves `sleeve demo`'s tour by `step` looks (negative: back, wrapping around) and stops or restarts its timer; sleeved, which runs no tour, refuses it. Since 0.94.0 | the `demo` message now in force, without `type` |
 | `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing. Since 0.58.0 | |
 
 A command that cannot be done is answered `ok: false` with `error`, e.g. `No lyrics to move`, `Nothing playing`,

@@ -11,6 +11,7 @@ import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
 import { CTL_ACTIONS, ctlCommand, type CtlOptions } from './ctl.ts';
 import { lineCommand, type LineOptions } from './line.ts';
 import { shellCommand } from './shell.ts';
+import { DEFAULT_INTERVAL_S, demoCommand, type DemoCommandOptions } from './demo.ts';
 import { daemonCommand, type DaemonCommandOptions } from './daemon.ts';
 import { bashCompletion, manPage, zshCompletion } from './docs.ts';
 import { errStyle, FORMATS, lyricsCommand, outStyle, type Io, type LyricsOptions } from './lyrics.ts';
@@ -140,6 +141,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--hide', 'with display: hide the lyrics and the panel; the background stays')
     .option('--show', 'with display: show it again')
     .option('--reset', 'with display: forget the changes made, for this instance or for every page')
+    .option('--replace', 'with display: this change instead of the page\'s start options, not over them: what it leaves out goes back to the defaults; it drops the earlier change, and --reset brings the start options back')
     .action(async (action: string, args: string[], options: CtlOptions) => {
       setExit(await ctlCommand(action, args, options, io));
     });
@@ -151,6 +153,18 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .helpOption(false)
     .action(async (_options: unknown, command: Command) => {
       setExit(await shellCommand(command.args, io));
+    });
+
+  program.command('demo')
+    .description('Show what the page can look like: a tour of presets over a song of its own with a time for every word, in a window of its own, each preset named with the settings that make it. Left and Right (in the window or the terminal) step through them, Space pauses. Leaves sleeved alone')
+    .option('--interval <seconds>', `how long each preset shows before the next (default: ${DEFAULT_INTERVAL_S})`)
+    .option('--start <preset>', 'the preset to start with, by name or number (see --list)')
+    .option('--list', 'print the presets and the options that make each, and exit')
+    .option('--browser', 'print the page\'s address instead of opening the shell\'s window, and run until Ctrl-C')
+    .option('--port <port>', 'port for the demo\'s own server (default: a free one)')
+    .option('--user-css', 'load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve\'s defaults')
+    .action(async (options: DemoCommandOptions) => {
+      setExit(await demoCommand(options, io));
     });
 
   program.command('line')

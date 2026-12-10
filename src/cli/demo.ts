@@ -1,0 +1,174 @@
+import type { Readable } from 'node:stream';
+import { CoverArt } from '../daemon/art.ts';
+import { DEFAULT_HOST } from '../daemon/paths.ts';
+import { SleeveDaemon } from '../daemon/server.ts';
+import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
+import { demoCoverPng } from '../demo/cover.ts';
+import { DemoPlayer } from '../demo/player.ts';
+import { DEMO_PRESETS, findPreset, presetOptions, stylesheetDefaults } from '../demo/presets.ts';
+import { DEMO_TRACK, demoResult } from '../demo/song.ts';
+import { DemoTour, type DemoState } from '../demo/tour.ts';
+import { NowPlaying } from '../now/session.ts';
+import type { Picture } from '../core/tags/reader.ts';
+import type { PlayingTrack } from '../players/types.ts';
+import type { Io } from './lyrics.ts';
+import { shellCommand } from './shell.ts';
+import { UsageError } from './usage.ts';
+
+// `sleeve demo`: a tour of the looks the page can take, over a song of its own with a time for every word. It runs a
+// server of its own (never sleeved, whose players and lyrics it leaves alone) on a free port, with no control socket,
+// and opens the shell's window on it, or prints the page's address with --browser. The page shows each preset's name and
+// the settings that make it, and its arrow keys (and the terminal's) step through them.
+
+export const DEFAULT_INTERVAL_S = 8;
+export const MIN_INTERVAL_S = 1;
+
+export interface DemoCommandOptions {
+  interval?: string;
+  start?: string;
+  list?: boolean;
+  browser?: boolean;
+  port?: string;
+  userCss?: boolean;
+}
+
+// What a terminal's keys can be: raw bytes, read one key at a time
+export interface KeyInput extends Readable {
+  isTTY?: boolean;
+  setRawMode?(raw: boolean): unknown;
+}
+
+export interface DemoDeps {
+  env?: NodeJS.ProcessEnv;
+  // The shell's window on the page; resolves with its exit status when it closes
+  openShell?: (args: string[], io: Io) => Promise<number>;
+  // Resolves when the demo should stop without a window (--browser); signals by default
+  stop?: Promise<void>;
+  input?: KeyInput;
+  listening?: (url: string, tour: DemoTour) => void;
+}
+
+// The cover the demo draws, for its song alone
+class DemoCover extends CoverArt {
+  private picture: Picture = { format: 'image/png', data: demoCoverPng() };
+
+  override cover(_track: PlayingTrack): Promise<Picture | null> {
+    return Promise.resolve(this.picture);
+  }
+}
+
+export function parseInterval(text: string | undefined): number {
+  if (text === undefined) return DEFAULT_INTERVAL_S * 1000;
+  const seconds = Number(text);
+  if (!/^\d+(\.\d+)?$/.test(text.trim()) || seconds < MIN_INTERVAL_S) throw new UsageError(`--interval needs seconds, ${MIN_INTERVAL_S} or more, not ${text}`);
+  return Math.round(seconds * 1000);
+}
+
+function parsePort(text: string | undefined): number {
+  if (text === undefined) return 0;
+  const port = Number(text);
+  if (!/^\d+$/.test(text) || port > 65_535) throw new UsageError(`Invalid port: ${text}`);
+  return port;
+}
+
+// The catalogue, for --list: each preset numbered, then the options that make it
+export function listPresets(): string {
+  const defaults = stylesheetDefaults();
+  return DEMO_PRESETS.map((preset, index) => {
+    const options = presetOptions(preset, defaults);
+    return [`${index + 1}. ${preset.name}: ${preset.description}`, ...(options.length ? options : ['(the defaults)']).map(option => `     ${option}`)].join('\n');
+  }).join('\n');
+}
+
+// A step of the tour, as the terminal shows it
+export function describeStep(state: DemoState): string {
+  const options = state.options.length ? state.options.join(' ') : '(the defaults)';
+  return `${state.index + 1}/${state.count} ${state.name}${state.paused ? ' (paused)' : ''}: ${state.description}\n     ${options}`;
+}
+
+// What a key pressed in the terminal does: arrows and n/p step, space pauses, q, Escape and Ctrl-C quit
+export function terminalKey(data: string): { step: number } | { pause: true } | { quit: true } | null {
+  if (data === '\x1b[C' || data === 'n' || data === 'l') return { step: 1 };
+  if (data === '\x1b[D' || data === 'p' || data === 'h') return { step: -1 };
+  if (data === ' ') return { pause: true };
+  if (data === 'q' || data === '\x1b' || data === '\x03') return { quit: true };
+  return null;
+}
+
+function signalled(): Promise<void> {
+  return new Promise(resolve => {
+    const stop = () => {
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+      resolve();
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+}
+
+export async function demoCommand(options: DemoCommandOptions, io: Io, deps: DemoDeps = {}): Promise<number> {
+  if (options.list) {
+    io.out(listPresets());
+    return 0;
+  }
+  const intervalMs = parseInterval(options.interval);
+  const port = parsePort(options.port);
+  const start = options.start === undefined ? 0 : findPreset(options.start);
+  if (start === null) throw new UsageError(`No demo preset ${options.start}: give a name or a number from 1 to ${DEMO_PRESETS.length} (sleeve demo --list)`);
+
+  const player = new DemoPlayer(DEMO_TRACK);
+  const session = new NowPlaying(player, { lookup: async () => demoResult(), prefetch: false, retryDelaysMs: [] });
+  let daemon: SleeveDaemon | null = null;
+  const tour = new DemoTour(DEMO_PRESETS, { intervalMs, start, apply: request => daemon?.display(request) });
+  // Without the user's stylesheet unless asked: the defaults each preset is set against are sleeve's own
+  const renderer = new StaticFiles(SOURCE_ROOT, options.userCss ? userStylesheet(deps.env) : null);
+  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), demo: tour });
+
+  let quit: () => void = () => {};
+  const quitting = new Promise<void>(resolve => { quit = resolve; });
+  const input = deps.input ?? process.stdin;
+  const keys = input.isTTY && input.setRawMode;
+  const onKey = (chunk: Buffer | string) => {
+    const action = terminalKey(String(chunk));
+    if (!action) return;
+    if ('step' in action) tour.step(action.step);
+    else if ('pause' in action) tour.pause(!tour.current().paused);
+    else quit();
+  };
+  const unsubscribe = tour.onChange(state => io.out(describeStep(state)));
+  try {
+    session.start();
+    player.start();
+    await daemon.listen();
+    tour.start();
+    const url = `http://${DEFAULT_HOST}:${daemon.port}/`;
+    deps.listening?.(url, tour);
+    if (keys) {
+      input.setRawMode!(true);
+      input.on('data', onKey);
+      input.resume();
+    }
+    io.err(`sleeve demo at ${url}: Left and Right step through the presets, Space pauses, q quits`);
+    if (options.browser) {
+      io.out(url);
+      await Promise.race([deps.stop ?? signalled(), quitting]);
+      return 0;
+    }
+    const shell = (deps.openShell ?? shellCommand)(['--window', '--url', url, '--title', 'sleeve demo'], io);
+    // q in the terminal closes the window as Ctrl-C would: the shell passes the signal on to Electron
+    void quitting.then(() => process.kill(process.pid, 'SIGINT'));
+    return await shell;
+  } finally {
+    unsubscribe();
+    if (keys) {
+      input.off('data', onKey);
+      input.setRawMode!(false);
+      input.pause();
+    }
+    tour.close();
+    player.close();
+    session.close();
+    await daemon.close();
+  }
+}
