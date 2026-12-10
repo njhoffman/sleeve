@@ -102,7 +102,7 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 | `line`     | `key`, `trackKey`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)   | to subscribers, as the line changes    |
 | `display`  | `displays`: every display change in force, by instance                                    | when one is made                       |
 | `cover`    | `key` (`playback.track.key`), `colors`: `{ background, main, darkVibrant }` (since 0.58.0) | once a page has sampled the cover of the track playing |
-| `demo`     | `index`, `count`, `name`, `description`, `options`, `intervalMs`, `paused` (since 0.94.0) | only from `sleeve demo`'s server: after `display` on connecting, and at each step of its tour |
+| `demo`     | `index`, `count`, `name`, `description`, `options`, `intervalMs`, `paused` (since 0.94.0), `song` (since 0.96.0) | only from `sleeve demo`'s server: after `display` on connecting, and at each step of its tour |
 | `reply`    | `id` (the command's), `ok`, `error` or `data`                                             | once per command                       |
 
 `key` names the track as `player:track key` (`null` when nothing plays), and `trackKey` (since 0.59.1) is the track
@@ -135,7 +135,8 @@ the colors are not known yet.
 `demo` comes only from the server `sleeve demo` runs, never from sleeved: the look of its tour showing now (`index` of
 `count`, from 0), its `name` and `description`, `options` (the look's settings that differ from a window's defaults,
 as `sleeve shell` options, e.g. `--lyrics-words pop` or `--style --lyrics-sung-glow=8px`), how long each look shows
-(`intervalMs`) and whether the tour is `paused`. The look itself comes as a `display` change for every page, sent
+(`intervalMs`), whether the tour is `paused`, and the `song` the looks show over: `demo`, its own, or `playing`, what
+the system's players play. The look itself comes as a `display` change for every page, sent
 before it.
 
 ## Client to daemon
@@ -164,7 +165,7 @@ back. Replies may come after the broadcasts the command caused.
 | `state`      |                     | sends `playback`, `lyrics`, `display` and `cover` (when there are any) and `players` again, and `line` to a subscriber, as on connecting |                        |
 | `subscribe`  | `lines` (boolean), `lyrics` (`all` or `best`), at least one | `lines` starts or stops `line` messages for this client; `lyrics: "best"` (since 0.91.0) sends it `lyrics` messages with `result.candidates` and `result.rejected` empty, for a client that needs only what shows, and `"all"` whole again. What is not given is left as it was. The greeting's `lyrics` comes before any `subscribe`, so it is whole: send `state` after subscribing to have it again light. A sleeved before 0.91.0 refuses a `subscribe` without `lines` and ignores `lyrics`, so a client that may meet one sends both (`lines: false` when it wants no lines) | |
 | `ping`       |                     | nothing: answered at once, so a client can tell a connection that still works from one half gone (a browser does not show its page the WebSocket's own pings). The page pings every 10 s and, when a ping has had no message at all after it for 25 s, gives the connection up and opens another; any message counts as the answer, an older sleeved's `Unknown command: ping` too. Timed from the ping, so a background tab whose timers run once a minute keeps a quiet connection. Since 0.85.0 | |
-| `demo`       | `step`? (integer, at most 1000 either way), `paused`? | moves `sleeve demo`'s tour by `step` looks (negative: back, wrapping around) and stops or restarts its timer; sleeved, which runs no tour, refuses it. Since 0.94.0 | the `demo` message now in force, without `type` |
+| `demo`       | `step`? (integer, at most 1000 either way), `paused`?, `song`? (`demo` or `playing`), `quit`? | moves `sleeve demo`'s tour by `step` looks (negative: back, wrapping around) and stops or restarts its timer; `song` shows the looks over the demo's song or what the system plays (refused when no player can be reached), and `quit` ends the demo after the reply; sleeved, which runs no tour, refuses it. Since 0.94.0; `song` and `quit` since 0.96.0 | the `demo` message now in force, without `type` |
 | `coverColors`| `key`, `colors`     | a page's sample of the cover of the track playing (`key` its `playback.track.key`); the first for the track is kept and sent as `cover`, later ones change nothing. Since 0.58.0 | |
 
 A command that cannot be done is answered `ok: false` with `error`, e.g. `No lyrics to move`, `Nothing playing`,

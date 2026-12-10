@@ -1,10 +1,11 @@
-import type { DemoMessage } from '../protocol/messages.ts';
+import type { DemoMessage, DemoSong } from '../protocol/messages.ts';
 import type { DemoControl, DisplayRequest } from '../daemon/server.ts';
 import { Listeners } from '../players/types.ts';
 import { presetOptions, stylesheetDefaults, type DemoPreset } from './presets.ts';
 
 // sleeve demo's tour: one preset after another, each for intervalMs, moved on or back by hand (the page's arrow keys,
 // the terminal's) and paused. Each preset is applied whole, over nothing left from the one before (display's reset).
+// The song it is shown over, the demo's own or what the system plays, is switched by useSong; quit ends the demo.
 
 export type DemoState = Omit<DemoMessage, 'type'>;
 
@@ -13,6 +14,9 @@ export interface TourOptions {
   start?: number;
   // Applies a preset's look: the daemon's display()
   apply: (request: DisplayRequest) => void;
+  // Switches the song the looks are shown over; rejects when it cannot (the demo's song by default, always there)
+  useSong?: (song: DemoSong) => Promise<void>;
+  onQuit?: () => void;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (timer: unknown) => void;
 }
@@ -22,14 +26,19 @@ export class DemoTour implements DemoControl {
   private options: string[][];
   private index: number;
   private paused = false;
+  private shownSong: DemoSong = 'demo';
+  // The last switch asked for, so two quick ones end on the second
+  private switching: Promise<void> = Promise.resolve();
   private timer: unknown = null;
   private listeners = new Listeners<DemoState>();
   private intervalMs: number;
   private apply: TourOptions['apply'];
+  private useSong: NonNullable<TourOptions['useSong']>;
+  private onQuit: () => void;
   private setTimer: NonNullable<TourOptions['setTimer']>;
   private clearTimer: NonNullable<TourOptions['clearTimer']>;
 
-  constructor(presets: readonly DemoPreset[], { intervalMs, start = 0, apply, setTimer, clearTimer }: TourOptions) {
+  constructor(presets: readonly DemoPreset[], { intervalMs, start = 0, apply, useSong, onQuit, setTimer, clearTimer }: TourOptions) {
     if (!presets.length) throw new Error('A tour needs a preset');
     this.presets = presets;
     const defaults = stylesheetDefaults();
@@ -37,6 +46,8 @@ export class DemoTour implements DemoControl {
     this.index = ((start % presets.length) + presets.length) % presets.length;
     this.intervalMs = intervalMs;
     this.apply = apply;
+    this.useSong = useSong ?? (() => Promise.resolve());
+    this.onQuit = onQuit ?? (() => {});
     this.setTimer = setTimer ?? ((run, ms) => setTimeout(run, ms));
     this.clearTimer = clearTimer ?? (timer => clearTimeout(timer as ReturnType<typeof setTimeout>));
   }
@@ -48,7 +59,7 @@ export class DemoTour implements DemoControl {
 
   current(): DemoState {
     const preset = this.presets[this.index];
-    return { index: this.index, count: this.presets.length, name: preset.name, description: preset.description, options: this.options[this.index], intervalMs: this.intervalMs, paused: this.paused };
+    return { index: this.index, count: this.presets.length, name: preset.name, description: preset.description, options: this.options[this.index], intervalMs: this.intervalMs, paused: this.paused, song: this.shownSong };
   }
 
   onChange(listener: (state: DemoState) => void): () => void {
@@ -67,6 +78,22 @@ export class DemoTour implements DemoControl {
     this.paused = paused;
     this.schedule();
     this.listeners.emit(this.current());
+  }
+
+  // Shows the looks over song from now on; the tour goes on where it was
+  song(song: DemoSong): Promise<void> {
+    const switched = this.switching.catch(() => {}).then(async () => {
+      if (song === this.shownSong) return;
+      await this.useSong(song);
+      this.shownSong = song;
+      this.listeners.emit(this.current());
+    });
+    this.switching = switched;
+    return switched;
+  }
+
+  quit(): void {
+    this.onQuit();
   }
 
   close(): void {

@@ -1,6 +1,6 @@
 import type { LyricLine, Lyrics, LyricsResult, ScoredCandidate } from '../core/types.ts';
 import type { WordTiming } from '../now/lines.ts';
-import type { WordEffect } from '../protocol/messages.ts';
+import type { DemoSong, WordEffect } from '../protocol/messages.ts';
 import { lyricsTiming, wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';
 import type { PageBackground } from '../protocol/messages.ts';
@@ -921,18 +921,21 @@ export function hopAnimation(from: { x: number; y: number }, to: { x: number; y:
   };
 }
 
-// What a key does while sleeve demo's tour runs: the arrows step through its presets, Space pauses or goes on, i hides
-// or shows its card; null for a key it leaves to the page
-export type DemoKey = { step: number } | { paused: boolean } | { card: true };
-export function demoKey(key: string, paused: boolean): DemoKey | null {
+// What a key does while sleeve demo's tour runs: the arrows step through its presets, Space pauses or goes on, s switches
+// between the demo's song and what the system plays, i hides or shows its card, q ends the demo; null for a key it leaves
+// to the page
+export type DemoKey = { step: number } | { paused: boolean } | { song: DemoSong } | { quit: true } | { card: true };
+export function demoKey(key: string, demo: { paused: boolean; song: DemoSong }): DemoKey | null {
   if (key === 'ArrowRight') return { step: 1 };
   if (key === 'ArrowLeft') return { step: -1 };
-  if (key === ' ') return { paused: !paused };
+  if (key === ' ') return { paused: !demo.paused };
+  if (key === 's') return { song: demo.song === 'demo' ? 'playing' : 'demo' };
+  if (key === 'q') return { quit: true };
   if (key === 'i') return { card: true };
   return null;
 }
 
-// The card's count line: which preset of how many, and paused while the tour waits
-export function demoCount(index: number, count: number, paused: boolean): string {
-  return `sleeve demo · ${index + 1} of ${count}${paused ? ' · paused' : ''}`;
+// The card's count line: which preset of how many, over what the system plays when it is, and paused while the tour waits
+export function demoCount(index: number, count: number, paused: boolean, song: DemoSong = 'demo'): string {
+  return `sleeve demo · ${index + 1} of ${count}${song === 'playing' ? ' · playing now' : ''}${paused ? ' · paused' : ''}`;
 }

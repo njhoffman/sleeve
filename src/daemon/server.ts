@@ -11,7 +11,7 @@ import { monotonic, positionAt } from '../players/clock.ts';
 import type { LatencyControl } from '../players/hub.ts';
 import type { Playback } from '../players/types.ts';
 import {
-  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DemoMessage, type DisplayChange, type DisplayCommand, type Displays, type LyricsMessage,
+  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DemoMessage, type DemoSong, type DisplayChange, type DisplayCommand, type Displays, type LyricsMessage,
   type LatencyReply, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type TapReply, type WireLine, type WirePlayback
 } from '../protocol/messages.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from './paths.ts';
@@ -63,6 +63,9 @@ export interface DemoControl {
   onChange(listener: (demo: Omit<DemoMessage, 'type'>) => void): () => void;
   step(delta: number): void;
   pause(paused: boolean): void;
+  // Shows the looks over the demo's song or what the system plays; rejects when that cannot be had (no players)
+  song(song: DemoSong): Promise<void>;
+  quit(): void;
 }
 
 // A display change as display() takes it: a display command without its type and id
@@ -171,6 +174,17 @@ export class SleeveDaemon {
     this.last = session.current();
     this.wall = options.wall ?? Date.now;
     this.monotonic = options.monotonic ?? monotonic;
+  }
+
+  // Serves another session from now on (sleeve demo: its own song or what the system plays); every client gets its state
+  // as a change, a new track's playback and lyrics
+  useSession(session: DaemonSession): void {
+    if (session === this.session) return;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.session = session;
+    if (this.http || this.unix) this.unsubscribe = session.onChange(state => this.changed(state));
+    this.changed(session.current());
   }
 
   private log(text: string): void {
@@ -412,7 +426,10 @@ export class SleeveDaemon {
         if (!demo) throw new Error('No demo runs here: start one with sleeve demo');
         if (command.paused !== undefined) demo.pause(command.paused);
         if (command.step) demo.step(command.step);
-        return { data: demo.current() };
+        if (command.song) await demo.song(command.song);
+        const data = demo.current();
+        if (command.quit) demo.quit();
+        return { data };
       }
       case 'refresh':
         await this.session.refresh();

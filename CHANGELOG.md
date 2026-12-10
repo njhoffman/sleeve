@@ -6,6 +6,25 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-10
+
+### Added
+
+- `sleeve demo`: `s` (in the window or the terminal) shows the presets over what your players play instead of the
+  demo's song, and back. It follows the players as sleeved does, with the same stored lyrics, picks and offsets.
+- `sleeve demo`: `q` in the window quits too, not only in the terminal.
+
+### Changed
+
+- `sleeve demo` shows each preset for 20 seconds by default (was 8).
+
+### Fixed
+
+- The bounce ball hopped from where the words stood before a change of alignment: turning on bounce and centered (or
+  right-aligned) lyrics together, as `sleeve demo`'s bounce preset and backdrop's looks do, left it off its words. The
+  words are measured again after every change of look and when a font finishes loading, which also keeps gradient
+  sweeps in place.
+
 ## [0.95.0] - 2026-12-09
 
 ### Changed

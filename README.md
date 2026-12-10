@@ -418,12 +418,13 @@ back to the defaults rather than to the start options (it drops the change befor
 
 `sleeve demo` shows what the page can look like without sleeved or a song playing: it runs a server of its own on a
 free port, with a song written for it (a time for every word, held notes, gaps for the count-in, backing vocals) and a
-cover it draws, and opens the shell's window on it. Every few seconds (`--interval`, 8 by default) the next preset
+cover it draws, and opens the shell's window on it. Every 20 seconds (`--interval`) the next preset
 shows: the panels and where they stand, every word style, ease and effect, the window's backgrounds and the cover's
 animations, the lyrics' own background, and the stylesheet variables that change the most. A card in the corner names
 the preset and gives the settings that make it, those that differ from a window's defaults, as `sleeve shell` options
-to copy. Left and Right step through the presets, in the window or in the terminal it runs in, Space pauses, `i` hides
-the card and `q` (in the terminal) quits. `--list` prints the presets, `--start` picks the first by name or number,
+to copy. Left and Right step through the presets, in the window or in the terminal it runs in, Space pauses, `s`
+shows them over what your players play instead and back (the players, stored answers, picks and offsets sleeved
+uses, opened the first time; the demo's song stays when none can be reached), `i` hides the card and `q` quits. `--list` prints the presets, `--start` picks the first by name or number,
 `--browser` prints the page's address instead of opening the window, and `--user-css` loads your own stylesheet too.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one

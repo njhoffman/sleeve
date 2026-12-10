@@ -1127,11 +1127,39 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       await page.keyboard.press('i');
       expect(await page.locator('#demo').isHidden()).to.equal(true);
       expect(problems).to.deep.equal([]);
+      // q ends the demo from the page, as from the terminal
+      await page.keyboard.press('q');
+      expect(await running).to.equal(0);
       await page.close();
       pages = pages.filter(each => each !== page);
     } finally {
       stop();
     }
     expect(await running).to.equal(0);
+  });
+
+  it('starts the ball\'s hops on the words as the alignment lays them out, when bounce and the alignment change together', async () => {
+    type Ball = {
+      document: { querySelector(selector: string): { parentElement: { querySelectorAll(selector: string): ArrayLike<{ offsetLeft: number; offsetWidth: number }> }; getAnimations(): Array<{ playState: string; effect: { getKeyframes(): Array<{ transform?: string }> } }> } | null };
+    };
+    const { page, problems } = await open('?words=estimate&instance=ball');
+    await wordsShown(page);
+    for (const align of ['center', 'right', 'left']) {
+      await display({ instance: 'ball', align, wordEffects: 'bounce' });
+      await page.waitForSelector(`html[data-lyrics-align="${align}"] #lines .line.current .bounce-ball`);
+      // Where the next hop leaves from, against the middles of the words as they sit now
+      const off = await page.waitForFunction(() => {
+        const ball = (globalThis as unknown as Ball).document.querySelector('#lines .line.current .bounce-ball');
+        const hop = ball?.getAnimations().find(animation => animation.playState === 'running');
+        const from = /(-?[\d.]+)px/.exec(String(hop?.effect.getKeyframes()[0].transform ?? ''));
+        if (!ball || !from) return null;
+        const middles = Array.from(ball.parentElement.querySelectorAll('.word')).map(word => word.offsetLeft + word.offsetWidth / 2);
+        // An object, so a distance of 0 ends the wait
+        return { off: Math.min(...middles.map(middle => Math.abs(middle - Number(from[1])))) };
+      });
+      expect((await off.jsonValue())!.off, align).to.be.below(1);
+      await display({ instance: 'ball', reset: true });
+    }
+    expect(problems).to.deep.equal([]);
   });
 });

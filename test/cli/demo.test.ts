@@ -5,6 +5,7 @@ import { demoCommand, describeStep, listPresets, parseInterval, terminalKey, typ
 import { UsageError } from '../../src/cli/usage.ts';
 import { SleeveDaemon } from '../../src/daemon/server.ts';
 import { DEMO_PRESETS } from '../../src/demo/presets.ts';
+import { demoResult } from '../../src/demo/song.ts';
 import type { DemoTour } from '../../src/demo/tour.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { SessionMirror } from '../../src/protocol/mirror.ts';
@@ -47,7 +48,7 @@ describe('sleeve demo', () => {
       const error = await demoCommand({ browser: true, ...options }, io).catch(caught => caught);
       expect(error, JSON.stringify(options)).to.be.instanceOf(UsageError);
     }
-    expect(parseInterval(undefined)).to.equal(8000);
+    expect(parseInterval(undefined)).to.equal(20_000);
     expect(parseInterval('2.5')).to.equal(2500);
   });
 
@@ -136,19 +137,65 @@ describe('sleeve demo', () => {
     expect(raw).to.deep.equal([true, false]);
   });
 
+  it('switches to what the system plays and back on the page\'s s, and quits on its q', async () => {
+    let opened = 0;
+    let closed = 0;
+    let fail = true;
+    const now = performance.now();
+    const playback = { player: 'mpd', state: 'playing' as const, track: { key: 'real-track', artist: 'Real', title: 'Song', durationMs: 200_000 }, positionMs: 0, at: now, rate: 1, changedAt: now };
+    const openPlaying = async () => {
+      opened++;
+      if (fail) throw new Error('No players: leave MPD or MPRIS on');
+      const session = new NowPlaying({ active: () => playback, onChange: () => () => {} }, { lookup: async () => demoResult(), prefetch: false, retryDelaysMs: [] });
+      session.start();
+      return { session, hub: null as never, close: async () => { closed++; session.close(); } };
+    };
+    let url = '';
+    const running = demoCommand({ browser: true }, io, { stop: new Promise(() => {}), openPlaying, listening: at => { url = at; } });
+    await until(() => !!url);
+    const client = await wsClient(`${url.replace('http', 'ws')}ws`);
+    await client.next(message => message.type === 'players');
+    // No players: refused, still over the demo's song, and tried again next time
+    client.send({ type: 'demo', song: 'playing', id: 1 });
+    const refused = await client.next(message => message.type === 'reply') as Extract<ServerMessage, { type: 'reply' }>;
+    expect(refused).to.include({ ok: false });
+    expect(refused.error).to.include('No players');
+    fail = false;
+    client.send({ type: 'demo', song: 'playing', id: 2 });
+    const moved = await client.next(message => message.type === 'playback') as Extract<ServerMessage, { type: 'playback' }>;
+    expect(moved.playback?.track?.key).to.equal('real-track');
+    expect((await client.next(message => message.type === 'demo') as DemoMessage).song).to.equal('playing');
+    expect(((await client.next(message => message.type === 'reply')) as Extract<ServerMessage, { type: 'reply' }>).data).to.include({ song: 'playing' });
+    expect(out.some(line => line.includes('(over what plays)'))).to.equal(true);
+    client.send({ type: 'demo', song: 'demo', id: 3 });
+    const back = await client.next(message => message.type === 'playback') as Extract<ServerMessage, { type: 'playback' }>;
+    expect(back.playback?.track?.key).to.equal('sleeve-demo');
+    await client.next(message => message.type === 'reply');
+    // Opened once, kept for the next switch
+    client.send({ type: 'demo', song: 'playing', id: 4 });
+    await client.next(message => message.type === 'reply');
+    expect(opened).to.equal(2);
+    client.send({ type: 'demo', quit: true, id: 5 });
+    expect(await running).to.equal(0);
+    expect(closed).to.equal(1);
+    client.close();
+  });
+
   it('reads the terminal\'s keys', () => {
     expect(terminalKey('\x1b[C')).to.deep.equal({ step: 1 });
     expect(terminalKey('n')).to.deep.equal({ step: 1 });
     expect(terminalKey('\x1b[D')).to.deep.equal({ step: -1 });
     expect(terminalKey(' ')).to.deep.equal({ pause: true });
+    expect(terminalKey('s')).to.deep.equal({ song: true });
     for (const key of ['q', '\x1b', '\x03']) expect(terminalKey(key)).to.deep.equal({ quit: true });
     expect(terminalKey('z')).to.equal(null);
   });
 
   it('describes a step for the terminal', () => {
-    const state = { index: 0, count: 3, name: 'a', description: 'A look', options: [], intervalMs: 1000, paused: false };
+    const state = { index: 0, count: 3, name: 'a', description: 'A look', options: [], intervalMs: 1000, paused: false, song: 'demo' as const };
     expect(describeStep(state)).to.equal('1/3 a: A look\n     (the defaults)');
     expect(describeStep({ ...state, options: ['--now card', '--lyrics-align center'], paused: true })).to.equal('1/3 a (paused): A look\n     --now card --lyrics-align center');
+    expect(describeStep({ ...state, paused: true, song: 'playing' })).to.equal('1/3 a (over what plays, paused): A look\n     (the defaults)');
   });
 });
 
@@ -156,7 +203,8 @@ describe('the demo protocol', () => {
   it('takes a demo command with a whole step and paused as a boolean', () => {
     expect(parseCommand('{"type":"demo","step":-3,"paused":false}')).to.have.property('command');
     expect(parseCommand('{"type":"demo"}')).to.have.property('command');
-    for (const text of ['{"type":"demo","step":1.5}', '{"type":"demo","step":5000}', '{"type":"demo","paused":"yes"}']) {
+    expect(parseCommand('{"type":"demo","song":"playing","quit":true}')).to.have.property('command');
+    for (const text of ['{"type":"demo","step":1.5}', '{"type":"demo","step":5000}', '{"type":"demo","paused":"yes"}', '{"type":"demo","song":"radio"}', '{"type":"demo","quit":1}']) {
       expect(parseCommand(text), text).to.have.property('error');
     }
   });
@@ -185,7 +233,7 @@ describe('the demo protocol', () => {
 
   it('is kept by the mirror until a daemon greets it again', () => {
     const mirror = new SessionMirror();
-    const demo: DemoMessage = { type: 'demo', index: 2, count: 5, name: 'x', description: 'X', options: [], intervalMs: 1000, paused: false };
+    const demo: DemoMessage = { type: 'demo', index: 2, count: 5, name: 'x', description: 'X', options: [], intervalMs: 1000, paused: false, song: 'demo' };
     mirror.apply(demo);
     expect(mirror.demo).to.equal(demo);
     mirror.apply({ type: 'hello', protocol: 1, version: '1', now: Date.now() });
@@ -193,13 +241,18 @@ describe('the demo protocol', () => {
   });
 
   it('gives the page\'s keys their part in the tour', () => {
-    expect(demoKey('ArrowRight', false)).to.deep.equal({ step: 1 });
-    expect(demoKey('ArrowLeft', false)).to.deep.equal({ step: -1 });
-    expect(demoKey(' ', false)).to.deep.equal({ paused: true });
-    expect(demoKey(' ', true)).to.deep.equal({ paused: false });
-    expect(demoKey('i', false)).to.deep.equal({ card: true });
-    expect(demoKey('p', false)).to.equal(null);
+    const running = { paused: false, song: 'demo' as const };
+    expect(demoKey('ArrowRight', running)).to.deep.equal({ step: 1 });
+    expect(demoKey('ArrowLeft', running)).to.deep.equal({ step: -1 });
+    expect(demoKey(' ', running)).to.deep.equal({ paused: true });
+    expect(demoKey(' ', { ...running, paused: true })).to.deep.equal({ paused: false });
+    expect(demoKey('s', running)).to.deep.equal({ song: 'playing' });
+    expect(demoKey('s', { ...running, song: 'playing' })).to.deep.equal({ song: 'demo' });
+    expect(demoKey('q', running)).to.deep.equal({ quit: true });
+    expect(demoKey('i', running)).to.deep.equal({ card: true });
+    expect(demoKey('p', running)).to.equal(null);
     expect(demoCount(0, 23, false)).to.equal('sleeve demo · 1 of 23');
     expect(demoCount(4, 23, true)).to.equal('sleeve demo · 5 of 23 · paused');
+    expect(demoCount(4, 23, true, 'playing')).to.equal('sleeve demo · 5 of 23 · playing now · paused');
   });
 });

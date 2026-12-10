@@ -312,7 +312,10 @@ export interface ReplyMessage {
 
 // sleeve demo's tour of looks (since 0.94.0), sent only by the server sleeve demo runs: on connecting, and at each step.
 // options are the look's settings that differ from a window's defaults, as sleeve shell's options; intervalMs is how
-// long each look shows before the next, paused true while the tour waits
+// long each look shows before the next, paused true while the tour waits; song (since 0.96.0) what the looks are shown
+// over: the demo's own song, or what the system's players play
+export type DemoSong = 'demo' | 'playing';
+export const DEMO_SONGS: readonly DemoSong[] = ['demo', 'playing'];
 export interface DemoMessage {
   type: 'demo';
   index: number;
@@ -322,6 +325,7 @@ export interface DemoMessage {
   options: string[];
   intervalMs: number;
   paused: boolean;
+  song: DemoSong;
 }
 
 export type ServerMessage = HelloMessage | PlaybackMessage | LyricsMessage | OffsetMessage | PlayersMessage | LineMessage | DisplayMessage | CoverMessage | DemoMessage | ReplyMessage;
@@ -395,9 +399,10 @@ export function describeSync({ player, errorMs, roundTripMs, latencyMs }: SyncRe
   return `${player}: off by ${errorMs > 0 ? '+' : ''}${errorMs} ms, round trip ${roundTripMs} ms${latency}`;
 }
 
-// Moves sleeve demo's tour (since 0.94.0): step looks on (negative: back), and paused stops or restarts the timer.
-// Replies with the DemoMessage now in force; sleeved itself, which runs no tour, refuses it.
-export interface DemoCommand extends Command { type: 'demo'; step?: number; paused?: boolean }
+// Moves sleeve demo's tour (since 0.94.0): step looks on (negative: back), and paused stops or restarts the timer; song
+// (since 0.96.0) shows the looks over the demo's song or what the system plays, and quit ends the demo. Replies with the
+// DemoMessage now in force; sleeved itself, which runs no tour, refuses it.
+export interface DemoCommand extends Command { type: 'demo'; step?: number; paused?: boolean; song?: DemoSong; quit?: boolean }
 export const DEMO_MAX_STEP = 1000;
 
 export type ClientCommand = NudgeCommand | OffsetCommand | UnoffsetCommand | OffsetsCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
@@ -486,6 +491,8 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
   if (type === 'demo') {
     if (record.step !== undefined && (!Number.isInteger(record.step) || Math.abs(record.step as number) > DEMO_MAX_STEP)) return failed(`demo's step must be a whole number of looks, at most ${DEMO_MAX_STEP} either way`);
     if (record.paused !== undefined && typeof record.paused !== 'boolean') return failed('demo\'s paused must be true or false');
+    if (record.song !== undefined && !DEMO_SONGS.includes(record.song as DemoSong)) return failed(`demo's song must be one of ${DEMO_SONGS.join(', ')}`);
+    if (record.quit !== undefined && typeof record.quit !== 'boolean') return failed('demo\'s quit must be true or false');
   }
   return { command: record as unknown as ClientCommand };
 }

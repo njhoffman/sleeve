@@ -642,6 +642,9 @@ function readDisplay(): void {
   statusText = '';
   if (recover) thumbnailKey = undefined;
   placeAreas();
+  // The words' places as the new alignment and style lay them out: the ball's hops and the gradients' rows go by them,
+  // and a change of alignment or style moves the words without resizing anything the ResizeObserver watches
+  measure();
 }
 
 function placeAreas(): void {
@@ -1174,7 +1177,7 @@ function updateDemo(): void {
   shownDemo = demo;
   demoCard.hidden = !demo || demoCardHidden;
   if (!demo) return;
-  element<HTMLElement>('demo-count').textContent = demoCount(demo.index, demo.count, demo.paused);
+  element<HTMLElement>('demo-count').textContent = demoCount(demo.index, demo.count, demo.paused, demo.song);
   element<HTMLElement>('demo-name').textContent = demo.name;
   element<HTMLElement>('demo-description').textContent = demo.description;
   const list = element<HTMLUListElement>('demo-options');
@@ -1376,7 +1379,7 @@ document.addEventListener('keydown', event => {
   const key = event.key;
   if (ignoredRepeat(key, event.repeat)) return;
   const demo = connection.mirror.demo;
-  const demoAction = demo && picker.hidden ? demoKey(key, demo.paused) : null;
+  const demoAction = demo && picker.hidden ? demoKey(key, demo) : null;
   if (demoAction) {
     event.preventDefault();
     if ('card' in demoAction) {
@@ -1462,6 +1465,8 @@ const resized = new ResizeObserver(() => {
   measure();
 });
 for (const box of [linesBox, viewport, statusPanel]) resized.observe(box);
+// A font that loads late (the user's stylesheet's) widens or narrows the words without resizing their boxes
+document.fonts.addEventListener('loadingdone', () => measure());
 connection.onConnected(connected => {
   if (!connected) picker.hidden = true;
 });

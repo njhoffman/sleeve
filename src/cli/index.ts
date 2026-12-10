@@ -156,7 +156,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   program.command('demo')
-    .description('Show what the page can look like: a tour of presets over a song of its own with a time for every word, in a window of its own, each preset named with the settings that make it. Left and Right (in the window or the terminal) step through them, Space pauses. Leaves sleeved alone')
+    .description('Show what the page can look like: a tour of presets over a song of its own with a time for every word, in a window of its own, each preset named with the settings that make it. Left and Right (in the window or the terminal) step through them, Space pauses, s shows them over what your players play and back, q quits. Leaves sleeved alone')
     .option('--interval <seconds>', `how long each preset shows before the next (default: ${DEFAULT_INTERVAL_S})`)
     .option('--start <preset>', 'the preset to start with, by name or number (see --list)')
     .option('--list', 'print the presets and the options that make each, and exit')

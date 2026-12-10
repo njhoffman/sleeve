@@ -188,7 +188,7 @@ describe('the demo tour', () => {
     const { made, applied, timers, states } = tour();
     made.start();
     expect(applied).to.deep.equal([{ reset: true }]);
-    expect(states.at(-1)).to.deep.equal({ index: 0, count: 3, name: 'a', description: 'A', options: [], intervalMs: 5000, paused: false });
+    expect(states.at(-1)).to.deep.equal({ index: 0, count: 3, name: 'a', description: 'A', options: [], intervalMs: 5000, paused: false, song: 'demo' });
     expect(timers.size).to.equal(1);
     [...timers.values()][0].run();
     expect(applied.at(-1)).to.deep.equal({ reset: true, words: 'pop' });
@@ -227,6 +227,36 @@ describe('the demo tour', () => {
     expect(timers.size).to.equal(1);
     made.close();
     expect(timers.size).to.equal(0);
+  });
+
+  it('switches the song in the order asked, stays on a refused one, and quits through its owner', async () => {
+    const asked: string[] = [];
+    let refuse = false;
+    let quits = 0;
+    const made = new DemoTour(presets, {
+      intervalMs: 5000, apply: () => {}, onQuit: () => quits++,
+      useSong: async song => {
+        await new Promise(resolve => setTimeout(resolve, song === 'playing' ? 20 : 0));
+        if (refuse) throw new Error('no players');
+        asked.push(song);
+      }
+    });
+    const states: DemoState[] = [];
+    made.onChange(state => states.push(state));
+    // A quick switch there and back ends on the second, each made in turn
+    await Promise.all([made.song('playing'), made.song('demo')]);
+    expect(asked).to.deep.equal(['playing', 'demo']);
+    expect(made.current().song).to.equal('demo');
+    expect(states.map(state => state.song)).to.deep.equal(['playing', 'demo']);
+    // Already there: nothing asked
+    await made.song('demo');
+    expect(asked).to.have.length(2);
+    refuse = true;
+    const error = await made.song('playing').catch(caught => caught);
+    expect(error).to.be.instanceOf(Error);
+    expect(made.current().song).to.equal('demo');
+    made.quit();
+    expect(quits).to.equal(1);
   });
 
   it('starts where it is told, and needs a preset', () => {
