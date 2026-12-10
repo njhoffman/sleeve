@@ -160,10 +160,21 @@ export function richsyncLines(items: unknown[]): LyricLine[] | null {
 
 type Message = { header: { status_code: number; hint?: string }; body?: unknown };
 
+// The methods counted against the plan's lyrics calls. track.lyrics.analysis.get is counted with them until Musixmatch
+// says otherwise (its terms do not say; sleeve musixmatch asks it).
+export const LYRICS_METHODS: ReadonlySet<string> = new Set(['track.lyrics.get', 'track.subtitle.get', 'track.richsync.get', 'track.lyrics.translation.get',
+  'track.subtitle.translation.get', 'matcher.lyrics.get', 'matcher.subtitle.get', 'track.lyrics.analysis.get']);
+
+// How a call is counted in sleeve.db: lyrics (against both limits), matcher, or catalogue (track, artist, album and charts;
+// against the calls in all)
+export function callKind(method: string): 'lyrics' | 'matcher' | 'catalogue' {
+  return LYRICS_METHODS.has(method) ? 'lyrics' : method === 'matcher.track.get' ? 'matcher' : 'catalogue';
+}
+
 // The body of a call, or null for 404; throws on any other status, with what it means, and QuotaExhausted at a daily limit
-async function call(method: string, params: Record<string, string>, key: string, context: ProviderContext, limits: MusixmatchLimits): Promise<Record<string, unknown> | null> {
-  const lyricsCall = method !== 'matcher.track.get';
-  context.quota?.take('musixmatch', lyricsCall ? 'lyrics' : 'matcher', { total: limits.dailyCalls, ...(lyricsCall ? { kind: limits.dailyLyricsCalls } : {}) });
+export async function musixmatchCall(method: string, params: Record<string, string>, key: string, context: Pick<ProviderContext, 'fetch' | 'signal' | 'userAgent' | 'quota'>, limits: MusixmatchLimits): Promise<Record<string, unknown> | null> {
+  const kind = callKind(method);
+  context.quota?.take('musixmatch', kind, { total: limits.dailyCalls, ...(kind === 'lyrics' ? { kind: limits.dailyLyricsCalls } : {}) });
   const response = await context.fetch(`${BASE}/${method}?${new URLSearchParams({ ...params, apikey: key })}`, {
     headers: { 'User-Agent': context.userAgent, Accept: 'application/json' }, signal: context.signal
   });
@@ -211,7 +222,7 @@ async function lyricsFor(track: MusixmatchTrack, key: string, context: ProviderC
       return null;
     }
     try {
-      return await call(method, params, key, context, limits);
+      return await musixmatchCall(method, params, key, context, limits);
     } catch (error) {
       if (!refusedByPlan(error)) throw error;
       refused.add(method);
@@ -273,7 +284,7 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
       if (query.isrc) {
         // Its matcher answers some well-formed ISRCs with a 400 and no hint (seen 2026-12-08 on GBBKS0700113, 57 of the
         // first 500 files of a library): as for a 404, the track is looked for by name
-        const byIsrc = await call('matcher.track.get', { track_isrc: query.isrc }, secret, context, daily).catch(error => {
+        const byIsrc = await musixmatchCall('matcher.track.get', { track_isrc: query.isrc }, secret, context, daily).catch(error => {
           if (error instanceof ProviderHttpError && error.status === 400) return null;
           throw error;
         });
@@ -282,7 +293,7 @@ export function createMusixmatch({ key, limits = configuredLimits }: { key?: () 
         if (track && lyrics) return [{ provider: 'musixmatch', id: String(track.track_id), track: trackOf(track), lyrics, exact: true }];
         if (track) asked = track.track_id;
       }
-      const track = (await call('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context, daily))?.track as MusixmatchTrack | undefined;
+      const track = (await musixmatchCall('matcher.track.get', { q_artist: query.artist, q_track: query.title }, secret, context, daily))?.track as MusixmatchTrack | undefined;
       // The name finding the track the ISRC did, whose lyrics were just asked for: no more calls against the daily limit
       if (!track || track.track_id === asked) return [];
       const lyrics = await lyricsFor(track, secret, context, refused, daily);

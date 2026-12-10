@@ -1,4 +1,5 @@
-import { DURATION_WINDOW_MS, defaultDatabasePath, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
+import { DURATION_WINDOW_MS, defaultDatabasePath, normalizeIsrc, normalizeSpotifyId, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
+import { normalizeArtist, normalizeTitle } from './match.ts';
 import type { Candidate, TrackQuery } from './types.ts';
 
 // What online providers answered, so the same track is not fetched again: the candidates a provider returned
@@ -66,6 +67,35 @@ export class LyricsCache {
     const { where, params } = trackMatch(key, { sameLength: true });
     const sql = `SELECT id, duration_ms, isrc, spotify_id, candidates, fetched_at, found FROM answers WHERE provider = ? AND ${where} ORDER BY fetched_at DESC`;
     return rankRows(this.db.prepare(sql).all(provider, ...params) as unknown as Row[], key);
+  }
+
+  // The provider's own id for the track's lyrics found last (its best candidate's), by Spotify id, ISRC or names at any
+  // length, however old: an id stays the track's. null when nothing found for it is stored.
+  knownId(provider: string, track: { spotifyId?: string; isrc?: string; artist?: string; title?: string }): string | null {
+    const clauses: string[] = [];
+    const params: string[] = [];
+    const spotifyId = normalizeSpotifyId(track.spotifyId);
+    const isrc = normalizeIsrc(track.isrc);
+    if (spotifyId) {
+      clauses.push('spotify_id = ?');
+      params.push(spotifyId);
+    }
+    if (isrc) {
+      clauses.push('isrc = ?');
+      params.push(isrc);
+    }
+    if (track.artist && track.title) {
+      clauses.push('(artist_key = ? AND title_key = ?)');
+      params.push(normalizeArtist(track.artist), normalizeTitle(track.title));
+    }
+    if (!clauses.length) return null;
+    const rows = this.db.prepare(`SELECT candidates FROM answers WHERE provider = ? AND found = 1 AND (${clauses.join(' OR ')}) ORDER BY fetched_at DESC`)
+      .all(provider, ...params) as Array<{ candidates: string }>;
+    for (const row of rows) {
+      const id = (JSON.parse(row.candidates) as Candidate[])[0]?.id;
+      if (id) return id;
+    }
+    return null;
   }
 
   // The provider's stored answer for the track, or null when there is none or it is too old

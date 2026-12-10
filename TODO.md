@@ -55,6 +55,13 @@ build items that depend on it, listed in the later projects.
 
 ## 3. Lyrics fetching
 
+- [x] **Musixmatch metadata for musicman.** (p2) [feature] (added 2026-12-10) (done 2026-12-10 11:43) musicman wants Musixmatch's
+      track, artist, album and chart metadata and track.lyrics.analysis.get, through sleeve, which holds the key and the
+      daily counts. Agreed with musicman's session 2026-12-10: sleeve asks and counts, musicman matches, stores and tags.
+      Done in 0.98.0: `sleeve musixmatch METHOD name=value... [--for spotify:ID|isrc:CODE | --artist --title]`, the
+      body as JSON, exits 4 (no key), 5 (403), 6 (daily limit), failures as JSON on stderr; ids from stored answers
+      (`LyricsCache.knownId`). The analysis is in Grow, counted as a lyrics call.
+
 - [x] **Provider interface and lyrics model.** (p1) [feature] (done 2026-11-02 15:41) One model for lines, optional word timings
       (enhanced LRC), translations, provider, and a match score; providers return candidates, not one result.
       Done in 0.1.0: `src/core/types.ts`, `Provider` in `src/core/providers/provider.ts`.

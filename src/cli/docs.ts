@@ -8,6 +8,7 @@ import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASE
 import { describeShellOption, SHELL_HELP } from '../shell/layout.ts';
 import { DEMO_PRESETS } from '../demo/presets.ts';
 import { CTL_ACTIONS } from './ctl.ts';
+import { MUSIXMATCH_METHODS } from './musixmatch.ts';
 import { FORMATS } from './lyrics.ts';
 
 // What a value completes to: a fixed list (one value, or several with commas between), files, directories, or nothing
@@ -43,6 +44,7 @@ const OPTION_VALUES: Record<string, Completion> = {
 // What a command's arguments complete to, by command and argument name; any other argument completes to nothing
 const ARGUMENT_VALUES: Record<string, Completion> = {
   'ctl action': { words: CTL_ACTIONS },
+  'musixmatch method': { words: MUSIXMATCH_METHODS },
   'ctl args': { after: { mark: ['none', 'instrumental'], offset: ['reset'] } },
   'lyrics file': 'files',
   'reports file': 'files',
@@ -167,7 +169,10 @@ const EXIT_STATUS = [
   ['0', 'done: lyrics found, the command carried out, something playing'],
   ['1', 'not found or not done: no lyrics that fit (sleeve lyrics), nothing playing (sleeve now --once), sleeved refusing a command (sleeve ctl), or anything else that failed (a file or directory that cannot be opened, a port in use, a sleeved that does not answer; 2 before 0.90.0)'],
   ['2', 'a usage error: an unknown command or option, a missing or bad argument; or the shell not installed or blocked (sleeve shell)'],
-  ['3', 'sleeved not running, for a command that needs it (sleeve ctl, sleeve now --daemon); 2 before 0.87.0']
+  ['3', 'sleeved not running, for a command that needs it (sleeve ctl, sleeve now --daemon); 2 before 0.87.0'],
+  ['4', 'sleeve musixmatch: no Musixmatch API key'],
+  ['5', 'sleeve musixmatch: a method the plan does not include (Musixmatch\'s 403)'],
+  ['6', 'sleeve musixmatch: a daily limit reached, sleeve\'s count or Musixmatch\'s (402, 429); asked again the next UTC day']
 ];
 
 export function manPage(program: Command): string {

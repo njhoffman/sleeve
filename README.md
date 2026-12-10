@@ -121,6 +121,30 @@ or 429, Musixmatch is left out until 00:00 UTC: lookups go on with the other sou
 { "musixmatch": { "dailyCalls": 5000, "dailyLyricsCalls": 500 } }
 ```
 
+`sleeve musixmatch METHOD name=value...` asks Musixmatch one of its catalogue methods for another program (musicman
+keeps the metadata): `track.get`, `matcher.track.get`, `track.search`, `artist.get`, `artist.search`,
+`artist.albums.get`, `artist.related.get`, `album.get`, `album.tracks.get`, `chart.artists.get`, `chart.tracks.get`,
+`music.genres.get`, and `track.lyrics.analysis.get` (themes, meaning, moods, an audience rating, explicit expressions
+with their place in the lyrics, moderation and religious references; Grow includes it). It prints the response's body
+as JSON on one line, `null` when Musixmatch has nothing, with your key, paced and counted with the lookups' calls:
+`matcher.track.get` as a match, the analysis as a lyrics call (until Musixmatch says it is not one), the rest as
+calls in all. Lyrics and translations are not asked here.
+
+```
+sleeve musixmatch chart.tracks.get chart_name=top country=us page_size=10
+sleeve musixmatch track.get --for spotify:7ujL8Is7FyIE8uoe4O3807
+sleeve musixmatch track.lyrics.analysis.get --for isrc:USIR19100900
+sleeve musixmatch track.lyrics.analysis.get --artist 2Pac --title "Brenda's Got a Baby"
+```
+
+`--for spotify:ID` or `isrc:CODE` (or `--artist` and `--title`) names the track for `track.get` and
+`track.lyrics.analysis.get`: the Musixmatch track sleeve stored when it found the lyrics, else the one
+`matcher.track.get` finds (by ISRC or names; it takes no Spotify id, so an unknown one fails). It exits 0 with a body
+or `null`, 1 when the call failed, 2 for a usage error, 4 without a key, 5 for a method the plan does not include
+(403) and 6 at a daily limit (sleeve's count, or Musixmatch's 402 or 429; the next try is after 00:00 UTC). A failure
+also goes to stderr as JSON: `{"method": ..., "status": ..., "error": ..., "until": ...}`, `status` Musixmatch's (or
+the HTTP one), `until` at a daily limit.
+
 ## Stored answers
 
 What online providers answer, found or not, is stored in `$XDG_DATA_HOME/sleeve/sleeve.db` (SQLite) and

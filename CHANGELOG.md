@@ -6,6 +6,21 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-10
+
+### Added
+
+- `sleeve musixmatch METHOD name=value...`: Musixmatch's catalogue methods (tracks, artists, albums, charts, genres)
+  and `track.lyrics.analysis.get` with your key, the body printed as JSON (`null` for nothing), for musicman. Calls are
+  paced and counted against the plan's daily limits with the lookups'. `--for spotify:ID`, `--for isrc:CODE` or
+  `--artist` and `--title` name the track, its Musixmatch id taken from what sleeve stored when it can be. It exits 4
+  without a key, 5 for a method the plan does not include and 6 at a daily limit, and puts a failure on stderr as JSON.
+
+### Changed
+
+- Musixmatch calls are counted in three kinds in `sleeve cache`: `lyrics`, `matcher` and `catalogue` (track, artist,
+  album and chart calls, which count only against the calls in all).
+
 ## [0.97.0] - 2026-12-10
 
 ### Added

@@ -12,6 +12,7 @@ import { CTL_ACTIONS, ctlCommand, type CtlOptions } from './ctl.ts';
 import { lineCommand, type LineOptions } from './line.ts';
 import { shellCommand } from './shell.ts';
 import { DEFAULT_INTERVAL_S, demoCommand, type DemoCommandOptions } from './demo.ts';
+import { MUSIXMATCH_METHODS, musixmatchCommand, type MusixmatchOptions } from './musixmatch.ts';
 import { daemonCommand, type DaemonCommandOptions } from './daemon.ts';
 import { bashCompletion, manPage, zshCompletion } from './docs.ts';
 import { errStyle, FORMATS, lyricsCommand, outStyle, type Io, type LyricsOptions } from './lyrics.ts';
@@ -166,6 +167,18 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--user-css', 'load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve\'s defaults')
     .action(async (options: DemoCommandOptions) => {
       setExit(await demoCommand(options, io));
+    });
+
+  program.command('musixmatch')
+    .description('Ask Musixmatch one of its catalogue methods (tracks, artists, albums, charts, genres) or track.lyrics.analysis.get with your key, and print its body as JSON (null for nothing), for musicman. Paced and counted against the plan\'s daily limits with sleeve\'s lookups. Exits 4 without a key, 5 for a method the plan does not include, 6 at a daily limit; a failure is also JSON on stderr')
+    .argument('<method>', `one of ${MUSIXMATCH_METHODS.join(', ')}`)
+    .argument('[params...]', 'Musixmatch\'s parameters as name=value, e.g. artist_id=118 or chart_name=top country=us')
+    .option('--for <track>', 'for track.get and track.lyrics.analysis.get: the track by spotify:ID or isrc:CODE, its id the one sleeve stored when it found the lyrics, else matched')
+    .option('--artist <name>', 'with --title: the track by its names instead')
+    .option('--title <name>', 'with --artist')
+    .option('--timeout <seconds>', 'give up after this long (default: 20)')
+    .action(async (method: string, params: string[], options: MusixmatchOptions) => {
+      setExit(await musixmatchCommand(method, params, options, io));
     });
 
   program.command('line')
