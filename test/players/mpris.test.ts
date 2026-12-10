@@ -439,19 +439,42 @@ describe('MprisPlayer', () => {
     fake.change({ Metadata: song('Second', 'https://example.com/2') });
     await until(() => seen.at(-1)?.track?.title === 'Second');
     expect(seen.at(-1)).to.deep.include({ changedAt: 200 });
-    expect(seen.at(-1)!.track!.key).to.equal('https://example.com/2');
+    expect(seen.at(-1)!.track!.key).to.equal('https://example.com/2 A - Second');
     // From then on by the song: a third without a url, by artist and title
     time = 300;
     fake.change({ Metadata: song('Third') });
     await until(() => seen.at(-1)?.track?.title === 'Third');
     expect(seen.at(-1)).to.deep.include({ changedAt: 300 });
-    expect(seen.at(-1)!.track!.key).to.equal('A-Third');
+    expect(seen.at(-1)!.track!.key).to.equal('A - Third');
+    // Internet radio: one id and one url, the song in the title
+    time = 400;
+    fake.change({ Metadata: song('Fourth', 'https://radio/stream') });
+    await until(() => seen.at(-1)?.track?.title === 'Fourth');
+    fake.change({ Metadata: song('Fifth', 'https://radio/stream') });
+    await until(() => seen.at(-1)?.track?.title === 'Fifth');
+    expect(seen.at(-1)!.track!.key).to.equal('https://radio/stream A - Fifth');
+  });
+
+  it('waits for a song told apart by its fields to settle, so one that comes in pieces is one track', async () => {
+    const piece = (fields: Record<string, unknown>) => ({ 'mpris:trackid': NO_TRACK, 'xesam:url': 'https://radio/stream', ...fields });
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: piece({ 'xesam:title': 'One', 'xesam:artist': ['A'] }), Position: 0 });
+    player = new MprisPlayer(fake.bus, 'radio', { now: () => time, resyncMs: 0, settleMs: 30 });
+    player.start();
+    await player.ready();
+    await until(() => player.current() !== null);
+    const keys: Array<string | undefined> = [];
+    player.onChange(playback => keys.push(playback?.track?.key));
+    fake.change({ Metadata: piece({ 'xesam:title': 'Two' }) });
+    fake.change({ Metadata: piece({ 'xesam:title': 'Two', 'xesam:artist': ['B'] }) });
+    await until(() => player.current()?.track?.title === 'Two');
+    expect(keys.filter(key => key !== 'https://radio/stream A - One')).to.deep.equal(['https://radio/stream B - Two']);
   });
 
   it('reads NoTrack as no id, and one id for one song as its key', () => {
-    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:url': 'https://example.com/t' })!.key).to.equal('https://example.com/t');
-    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:artist': 'A' })!.key).to.equal('A-T');
-    expect(trackFromMetadata(metadata(ID1), false)!.key).to.equal(`https://open.spotify.com/track/${ID1}`);
+    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:url': 'https://example.com/t' })!.key).to.equal('https://example.com/t T');
+    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:artist': 'A' })!.key).to.equal('A - T');
+    expect(trackFromMetadata({ 'mpris:trackid': NO_TRACK, 'xesam:title': 'T', 'xesam:url': 'file:///music/t.mp3' })!.key).to.equal('file:///music/t.mp3');
+    expect(trackFromMetadata(metadata(ID1), false)!.key).to.match(new RegExp(`^https://open.spotify.com/track/${ID1} `));
     expect(sameIdOtherSong(metadata(ID1), metadata(ID1, 'Renamed'))).to.equal(true);
     expect(sameIdOtherSong(metadata(ID1), metadata(ID2))).to.equal(false);
     expect(sameIdOtherSong(metadata(ID1), { ...metadata(ID1), 'mpris:artUrl': 'https://i.scdn.co/image/x' })).to.equal(false);

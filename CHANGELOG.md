@@ -22,6 +22,10 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- Internet radio and one-page web players: an MPRIS player that keeps one track id and one url for every song is
+  followed by url, artist and title, so each song is looked up; metadata that comes in pieces (the title, then the
+  artist) waits for the player's settle time, so it is one track. An MPD stream's songs are told apart by their title,
+  split into artist and title at " - " when the station sends them as one, each timed from where it started.
 - `sleeve musixmatch --for` no longer uses the Musixmatch id of a song sleeve rejected: a stored id counts only when
   its candidate scores as a match for the track and was not reported wrong or mistimed, and the matcher's answer by
   names only when it scores as a match. Metadata or analysis fetched by `--for spotify:` with 0.98.0 is worth checking.

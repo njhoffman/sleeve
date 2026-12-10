@@ -1010,13 +1010,13 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       manpage's EXIT STATUS and the README say one thing.
       Done in 0.87.0: every usage error exits 2, and sleeved not running moved from 2 to 3 (`ctl`, `now --daemon`),
       since backdrop read ctl's 2 as that; its spec and SleevePages first (backdrop 3.61.1, by sleeve's version).
-- [~] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10)
+- [x] **Web radio: the song changes, the lyrics do not.** (p2) [bug] (added 2026-12-10) (done 2026-12-10 15:03)
       For MPRIS with a constant trackid the key falls back to the `url` (0.83.6); when that is constant too
       (internet radio, a one-page web player) it never changes, so no lookup or cover follows. An MPD stream is
       keyed by its URL whatever its ICY title, with an empty artist, so it is never looked up. Key on url, artist
       and title when an id repeats, and on file and title for a stream, splitting "Artist - Title"; debounce over
       `settleMs` for metadata arriving in pieces. Seen with fake players only.
-- [ ] **A cover that arrives after the title is never shown.** (p3) [bug] (added 2026-12-10)
+- [~] **A cover that arrives after the title is never shown.** (p3) [bug] (added 2026-12-10)
       `cover()` (`src/daemon/art.ts`) caches by `track.key` alone and keeps "no cover", so a page asking before the
       player sends `mpris:artUrl` gets 404 on every retry, and a changed artUrl is ignored. Key on the artUrl and
       file too.

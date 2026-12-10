@@ -195,18 +195,24 @@ function seconds(value: string | undefined): number | undefined {
   return value !== undefined && Number.isFinite(number) && number > 0 ? Math.round(number * 1000) : undefined;
 }
 
-// The song as a track: MPD's tags, the file under the music directory (not for streams)
+export const isStream = (file: string): boolean => /^[a-z][a-z0-9+.-]*:\/\//i.test(file);
+
+// The song as a track: MPD's tags, the file under the music directory (not for streams). A stream (internet radio) is
+// one file for every song it plays, so its key is the file and the song's title (from its ICY metadata), and a title
+// without an artist, as stations send them, is split at " - " into artist and title.
 export function trackOf(song: Fields, musicDirectory: string | undefined): PlayingTrack | null {
   const file = song.get('file');
   if (!file) return null;
-  const stream = /^[a-z][a-z0-9+.-]*:\/\//i.test(file);
+  const stream = isStream(file);
   const local = stream ? undefined : path.isAbsolute(file) ? file : musicDirectory ? path.join(musicDirectory, file) : undefined;
   const album = song.get('Album');
   const durationMs = seconds(song.get('duration') ?? song.get('Time'));
+  const given = song.get('Title');
+  const split = stream && given && !song.get('Artist') ? /^(.+?)\s+[-–—]\s+(.+)$/.exec(given) : null;
   return {
-    key: file,
-    artist: song.get('Artist') ?? song.get('AlbumArtist') ?? '',
-    title: song.get('Title') ?? (stream ? file : path.basename(file, path.extname(file))),
+    key: stream && given ? `${file} ${given}` : file,
+    artist: split?.[1].trim() ?? song.get('Artist') ?? song.get('AlbumArtist') ?? '',
+    title: split?.[2].trim() ?? given ?? (stream ? file : path.basename(file, path.extname(file))),
     ...(album ? { album } : {}),
     ...(durationMs ? { durationMs } : {}),
     ...(local ? { file: local } : {})
@@ -223,6 +229,8 @@ export class MpdPlayer implements Player {
   private connection: MpdConnection | null = null;
   private stopped = false;
   private running: Promise<void> | null = null;
+  // A stream's song and MPD's elapsed when it started: elapsed runs from the stream's start, the song's position from its own
+  private streamSong: { key: string; elapsedMs: number } | null = null;
   private pause: { timer: NodeJS.Timeout; resolve: () => void } | null = null;
   private lastProblem: string | null = null;
 
@@ -306,16 +314,27 @@ export class MpdPlayer implements Player {
       : null;
     const previous = this.playback;
     const changed = !previous || previous.state !== state || previous.track?.key !== track?.key;
+    const elapsedMs = Math.round(Number(status.get('elapsed') ?? 0) * 1000);
     this.update({
       player: this.name,
       state,
       track: track && durationMs ? { ...track, durationMs } : track,
-      positionMs: Math.round(Number(status.get('elapsed') ?? 0) * 1000),
+      positionMs: elapsedMs - this.streamOffset(song, track, elapsedMs),
       at: now,
       rate: 1,
       changedAt: changed ? now : previous.changedAt,
       next
     });
+  }
+
+  // Where the song playing started in MPD's elapsed time: 0 but for a stream's songs after its first
+  private streamOffset(song: Fields, track: PlayingTrack | null, elapsedMs: number): number {
+    if (!track || !isStream(song.get('file') ?? '')) {
+      this.streamSong = null;
+      return 0;
+    }
+    if (this.streamSong?.key !== track.key) this.streamSong = { key: track.key, elapsedMs: this.streamSong && elapsedMs >= this.streamSong.elapsedMs ? elapsedMs : 0 };
+    return this.streamSong.elapsedMs;
   }
 
   // On a connection of its own, since the other sits in idle, where any command but noidle ends it. MPD's idle
@@ -343,7 +362,9 @@ export class MpdPlayer implements Player {
       if (status.get('state') !== 'play' || playback?.state !== 'playing') return null;
       if (trackOf(await connection.fields('currentsong'), this.options.musicDirectory)?.key !== playback.track?.key) return null;
       const at = (asked + answered) / 2;
-      return { errorMs: Math.round(Number(status.get('elapsed') ?? 0) * 1000 - positionAt(playback, at)), roundTripMs: Math.round(answered - asked) };
+      const streamSong = this.streamSong;
+      const offset = streamSong && streamSong.key === playback.track?.key ? streamSong.elapsedMs : 0;
+      return { errorMs: Math.round(Number(status.get('elapsed') ?? 0) * 1000 - offset - positionAt(playback, at)), roundTripMs: Math.round(answered - asked) };
     } finally {
       connection.close();
     }

@@ -41,6 +41,22 @@ describe('MpdPlayer', () => {
     expect(player.current()).to.include({ positionMs: 12_345, at: 1000 });
   });
 
+  it('tells a stream\'s songs apart by their title, each timed from where it started', async () => {
+    await server.close();
+    server = await fakeMpd({ status: { state: 'play', elapsed: '300' }, song: { file: 'https://radio/stream', Title: 'A - One', Id: '1' } });
+    await open();
+    // The first song started before sleeve saw it: from the stream's start
+    expect(player.current()).to.deep.include({ positionMs: 300_000, track: { key: 'https://radio/stream A - One', artist: 'A', title: 'One' } });
+    server.state.status.elapsed = '420.5';
+    server.state.song = { file: 'https://radio/stream', Title: 'B - Two', Id: '1' };
+    server.change();
+    await until(() => player.current()?.track?.title === 'Two');
+    expect(player.current()).to.deep.include({ positionMs: 0 });
+    server.state.status.elapsed = '430.5';
+    server.change();
+    await until(() => player.current()?.positionMs === 10_000);
+  });
+
   it('reads the song queued next, and goes on when it is gone', async () => {
     server.state.status.nextsongid = '8';
     server.state.queue = { 8: { file: 'Rock/B - U.mp3', Artist: 'B', Title: 'U', duration: '180.2', Id: '8' } };
@@ -203,7 +219,12 @@ describe('MpdPlayer', () => {
     const song = (fields: Record<string, string>) => new Map(Object.entries(fields));
     expect(trackOf(song({ file: '/abs/x.flac', Time: '61' }), undefined)).to.deep.equal({ key: '/abs/x.flac', artist: '', title: 'x', durationMs: 61_000, file: '/abs/x.flac' });
     expect(trackOf(song({ file: 'rel/x.mp3' }), undefined)).to.deep.equal({ key: 'rel/x.mp3', artist: '', title: 'x' });
-    expect(trackOf(song({ file: 'https://radio/stream', Title: 'Live' }), '/music')).to.deep.equal({ key: 'https://radio/stream', artist: '', title: 'Live' });
+    expect(trackOf(song({ file: 'https://radio/stream', Title: 'Live' }), '/music')).to.deep.equal({ key: 'https://radio/stream Live', artist: '', title: 'Live' });
+    // A station's title, artist and song in one
+    expect(trackOf(song({ file: 'https://radio/stream', Title: 'Radiohead - Airbag', Name: 'Station' }), '/music')).to.deep.equal({ key: 'https://radio/stream Radiohead - Airbag', artist: 'Radiohead', title: 'Airbag' });
+    expect(trackOf(song({ file: 'https://radio/stream' }), '/music')).to.deep.equal({ key: 'https://radio/stream', artist: '', title: 'https://radio/stream' });
+    // A file's own title is not split
+    expect(trackOf(song({ file: 'x.mp3', Title: 'A - B' }), undefined)).to.include({ artist: '', title: 'A - B' });
     expect(trackOf(song({}), '/music')).to.equal(null);
     expect(quoteArgument('a\\b"c')).to.equal('"a\\\\b\\"c"');
   });

@@ -94,8 +94,8 @@ function text(value: unknown): string | undefined {
 export const NO_TRACK = '/org/mpris/MediaPlayer2/TrackList/NoTrack';
 
 // The track in a player's metadata. Its key is mpris:trackid, which names a track for Spotify and most players; for
-// none (NoTrack, or no id), or when the player has sent one id for different songs (trustId false), the url, else
-// artist and title.
+// none (NoTrack, or no id), or when the player has sent one id for different songs (trustId false), the url with the
+// artist and title (keyedByFields): internet radio and one-page web players keep one url for every song.
 export function trackFromMetadata(metadata: unknown, trustId = true): PlayingTrack | null {
   if (!metadata || typeof metadata !== 'object') return null;
   const fields = metadata as Record<string, unknown>;
@@ -114,7 +114,7 @@ export function trackFromMetadata(metadata: unknown, trustId = true): PlayingTra
     try { file = fileURLToPath(url); } catch { file = undefined; }
   }
   return {
-    key: (trustId && id !== NO_TRACK ? id : undefined) ?? url ?? `${artist}-${title}`,
+    key: keyedByFields(metadata, trustId) ? fieldsKey(url, artist, title) : id!,
     artist,
     title: title ?? url!,
     ...(album ? { album } : {}),
@@ -123,6 +123,18 @@ export function trackFromMetadata(metadata: unknown, trustId = true): PlayingTra
     ...(artUrl && /^(https|file):\/\//.test(artUrl) ? { artUrl } : {}),
     ...(spotifyId ? { spotifyId } : {})
   };
+}
+
+// A local file's url names its song; any other url (a stream, a web page) is kept with the artist and title
+function fieldsKey(url: string | undefined, artist: string, title: string | undefined): string {
+  if (url?.startsWith('file://')) return url;
+  return [url, [artist, title].filter(Boolean).join(' - ')].filter(Boolean).join(' ');
+}
+
+// Whether the track's key comes from its url, artist and title rather than its mpris:trackid
+export function keyedByFields(metadata: unknown, trustId = true): boolean {
+  const id = metadata && typeof metadata === 'object' ? text((metadata as Record<string, unknown>)['mpris:trackid']) : undefined;
+  return !trustId || !id || id === NO_TRACK;
 }
 
 // Whether two metadata name different songs by one mpris:trackid (NoTrack aside): another url, title or artist
@@ -158,6 +170,9 @@ export class MprisPlayer implements Player {
   private props: Properties = {};
   private position = { ms: 0, at: 0 };
   private playback: Playback | null = null;
+  // A song told apart by its fields (keyedByFields) may come in pieces (the title, then the artist): the track shown
+  // before it is held until the metadata has not changed for settleMs, so one song is one track
+  private holding: { track: PlayingTrack | null; timer: ReturnType<typeof setTimeout> } | null = null;
   private listeners = new Listeners<Playback | null>();
   private first = settle();
   private timers = new Set<NodeJS.Timeout>();
@@ -328,6 +343,11 @@ export class MprisPlayer implements Player {
     this.proxy = null;
     this.attachedTo = null;
     this.props = {};
+    if (this.holding) {
+      clearTimeout(this.holding.timer);
+      this.timers.delete(this.holding.timer);
+      this.holding = null;
+    }
     if (this.resyncTimer) clearInterval(this.resyncTimer);
     this.resyncTimer = null;
     this.lastProblem = problem;
@@ -347,6 +367,7 @@ export class MprisPlayer implements Player {
   private changed(changed: Properties): void {
     if ('Metadata' in changed && sameIdOtherSong(this.props.Metadata, changed.Metadata)) this.idRepeats = true;
     const newTrack = 'Metadata' in changed && this.trackOf(changed.Metadata)?.key !== this.trackOf(this.props.Metadata)?.key;
+    if (newTrack && this.settleMs > 0 && this.playback?.track && keyedByFields(changed.Metadata, !this.idRepeats)) this.hold();
     Object.assign(this.props, changed);
     if (!('PlaybackStatus' in changed || 'Metadata' in changed || 'Rate' in changed)) {
       this.emit();
@@ -367,6 +388,24 @@ export class MprisPlayer implements Player {
       const timer = setTimeout(() => { this.timers.delete(timer); void this.resync(); }, this.settleMs);
       this.timers.add(timer);
     }
+  }
+
+  // Holds the track shown, or holds it longer, until the metadata settles; then the new song starts at 0
+  private hold(): void {
+    const track = this.holding ? this.holding.track : this.playback?.track ?? null;
+    if (this.holding) {
+      clearTimeout(this.holding.timer);
+      this.timers.delete(this.holding.timer);
+    }
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      this.holding = null;
+      this.position = { ms: 0, at: this.now() };
+      this.emit();
+      void this.resync();
+    }, this.settleMs);
+    this.timers.add(timer);
+    this.holding = { track, timer };
   }
 
   private moved(positionUs: number, at: number = this.now()): void {
@@ -395,7 +434,7 @@ export class MprisPlayer implements Player {
   private emit(): void {
     if (!this.proxy) return;
     const state = STATES[String(this.props.PlaybackStatus)] ?? 'stopped';
-    const track = state === 'stopped' ? null : this.trackOf(this.props.Metadata);
+    const track = state === 'stopped' ? null : this.holding ? this.holding.track : this.trackOf(this.props.Metadata);
     const rate = Number(this.props.Rate ?? 1);
     const previous = this.playback;
     const changed = !previous || previous.state !== state || previous.track?.key !== track?.key;
