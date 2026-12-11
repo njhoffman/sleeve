@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { flickerAnimation, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -29,6 +29,7 @@ const albumLine = element<HTMLDivElement>('album');
 const nowArt = element<HTMLImageElement>('now-art');
 const statusPanel = element<HTMLElement>('status');
 const lyricsArea = element<HTMLDivElement>('lyrics-area');
+const lyricsBehind = element<HTMLDivElement>('lyrics-behind');
 const nowArea = element<HTMLDivElement>('now-area');
 const seekBar = element<HTMLDivElement>('seek');
 const seekFill = element<HTMLDivElement>('seek-fill');
@@ -686,7 +687,7 @@ function placeAreas(): void {
   if (!display) return;
   const size = { width: innerWidth, height: innerHeight };
   document.documentElement.classList.toggle('no-lyrics', !lyricsShown(display));
-  for (const [box, area] of [[lyricsArea, display.lyricsArea], [nowArea, display.nowArea]] as const) {
+  for (const [box, area] of [[lyricsArea, display.lyricsArea], [lyricsBehind, display.lyricsArea], [nowArea, display.nowArea]] as const) {
     const rect = resolveArea(area, size);
     box.style.left = `${rect.left}px`;
     box.style.top = `${rect.top}px`;
@@ -1090,13 +1091,13 @@ function keepInStep(animation: Animation, at: number, running: boolean, rate: nu
   }
 }
 
-// The word effects that move (view.ts: pulse, ripple, swell, trail, wave and bounce; spotlight and rise are classes) as
+// The word effects that move (view.ts: pulse, ripple, swell, trail, wave, bounce, flicker and jitter; the others are classes) as
 // Web Animations over the current line, made when the line, its word times, the effects or the page's look or layout
 // change (effectsVersion), and kept in step with the playback each frame as the sweeps are. All of a line's are anchored
 // at one moment well before it (EFFECTS_LEAD_MS), each word's start a delay from there: before it an animation waits,
 // after it it is done. (An animation can not wait at a time before its start: play() takes it back to its start.)
 const EFFECTS_LEAD_MS = 60_000;
-const MOVING_EFFECTS = ['pulse', 'ripple', 'swell', 'trail', 'wave', 'bounce'];
+const MOVING_EFFECTS = ['flicker', 'jitter', 'pulse', 'ripple', 'swell', 'trail', 'wave', 'bounce'];
 // A word's animations are made this long before it starts, and dropped once its last is over (trail's afterglow the
 // longest), so only the few words about the one being sung have any: a line's worth waiting cost more than they ran
 const EFFECTS_AHEAD_MS = 1000;
@@ -1175,6 +1176,8 @@ function wordEffects(index: number, at: number, effects: string[], timings: Word
   if (!word) return made;
   if (effects.includes('pulse')) add(word.querySelector(':scope > .flash'), pulseAnimation(timing), timing.start);
   if (effects.includes('ripple')) add(word, rippleAnimation(timing), timing.start, '::before');
+  if (effects.includes('flicker')) add(word, flickerAnimation(timing), timing.start);
+  if (effects.includes('jitter')) add(word, jitterAnimation(timing), timing.start);
   if (effects.includes('swell')) add(word, swellAnimation(timing, number('--lyrics-swell-size', 0.2)), timing.start);
   if (effects.includes('trail')) add(word.querySelector(':scope > .afterglow'), trailAnimation(timing), timing.start);
   if (effects.includes('wave')) {
@@ -1245,6 +1248,8 @@ function mark(index: number): void {
   lineElements.forEach((line, at) => {
     line.classList.toggle('current', at === index);
     line.classList.toggle('past', at < index);
+    // How far from the line sung, for the focus effect
+    line.style.setProperty('--away', String(linesAway(at, index)));
   });
   wordFills = [];
   currentIndex = index;

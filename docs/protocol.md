@@ -32,7 +32,7 @@ echo '{"type":"subscribe","lines":true}' | socat -t 86400 - UNIX-CONNECT:$XDG_RU
 For a status bar, `sleeve line` prints the current line's text each time it changes, and survives sleeved restarting.
 
 After a `display` command, every client gets `{ "type": "display", "displays": { "*": { ... }, "<instance>": { ... } } }`, each
-entry holding `preset`, `position`, `align`, `direction` (since 0.97.0), `words` (since 0.67.0), `wordEase` (since 0.69.0), `wordEffects` (since 0.77.0), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style` and `visible` as changed; a client that connects later gets it too, before
+entry holding `preset`, `position`, `align`, `direction` (since 0.97.0), `words` (since 0.67.0), `wordEase` (since 0.69.0), `wordEffects` (since 0.77.0; `flicker`, `jitter`, `type` and `focus` since 0.101.0, refused before), `lyricsArea`, `nowArea`, `background`, `lyricsBackground`, `style` and `visible` as changed; a client that connects later gets it too, before
 `players`, when there are any. An instance's entry wins over `*`. They last until sleeved restarts.
 
 `preset` is `lyrics`, `minimal`, `full`, and since 0.53.0 `card` and `strip`; `position` is `top-left`, `top-center`,
@@ -59,7 +59,7 @@ text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-wei
 opacities `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`, `--lyrics-glow-opacity` and
 `--lyrics-background-opacity`, since 0.79.0 the soft backings `--lyrics-background-shape`, `--lyrics-background-blur`, `--lyrics-halo` and
 `--lyrics-halo-size`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`, since 0.97.0 the
-horizontal row's `--lyrics-row-gap` and `--lyrics-fade-side`, since 0.100.0 the containers, lettering and further opacities `src/renderer/style.css` lists;
+horizontal row's `--lyrics-row-gap` and `--lyrics-fade-side`, since 0.100.0 the containers, lettering and further opacities `src/renderer/style.css` lists, since 0.101.0 `--lyrics-background-blend`;
 but since 0.57.2 not `--lyrics-area`, `--lyrics-align`, `--lyrics-background`, `--lyrics-words`, `--lyrics-word-ease`, (since 0.77.0) `--lyrics-word-effects` or (since 0.97.0) `--lyrics-direction`, the page's own options, given as `lyricsArea`,
 `align`, `lyricsBackground`, `words`, `wordEase`, `wordEffects` and `direction`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges

@@ -29,8 +29,10 @@ export type WordEase = typeof WORD_EASES[number];
 // Effects over any word style, as many as wanted, each timed from the word's own start and length (since 0.77.0):
 // pulse flashes the word being sung to the word color and lets it settle, ripple sends an echo of it outward, wave runs
 // its letters up and down, swell grows a held word, spotlight dims all but it, bounce hops a ball from word to word,
-// rise lifts each word into place as it starts, trail leaves a fading glow on the words just sung
-export const WORD_EFFECTS = ['pulse', 'ripple', 'wave', 'swell', 'spotlight', 'bounce', 'rise', 'trail'] as const;
+// rise lifts each word into place as it starts, trail leaves a fading glow on the words just sung; since 0.101.0
+// flicker catches like a neon tube, jitter shakes, type brings the words in only as they are sung, focus blurs the other
+// lines by how far they are
+export const WORD_EFFECTS = ['pulse', 'ripple', 'wave', 'swell', 'spotlight', 'bounce', 'rise', 'trail', 'flicker', 'jitter', 'type', 'focus'] as const;
 export type WordEffect = typeof WORD_EFFECTS[number];
 
 // A list of effects, spaces or commas between, each once, in WORD_EFFECTS's order; none or '' for none. null: a name

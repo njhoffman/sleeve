@@ -611,6 +611,25 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('blends the lyrics background with the window, and takes the flicker, jitter, type and focus effects', async () => {
+    const { page, problems } = await open(`?words=estimate&instance=fx&lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#80808080')}&lyrics-word-effects=flicker,jitter,type,focus&style=${encodeURIComponent('--lyrics-background-blend:multiply')}`);
+    await page.waitForSelector('#lines .line.current .word.singing');
+    expect((await computed(page, '#lyrics-behind', ['mixBlendMode'])).mixBlendMode).to.equal('multiply');
+    expect(await page.locator('#lyrics-behind').boundingBox()).to.deep.equal(await page.locator('#lyrics-area').boundingBox());
+    // The line after the one sung a step away, the one after two
+    const away = await page.evaluate(() => Array.from((globalThis as unknown as { document: { querySelectorAll(selector: string): ArrayLike<{ style: { getPropertyValue(name: string): string } }> } }).document.querySelectorAll('#lines .line.current ~ .line')).slice(0, 2).map(line => line.style.getPropertyValue('--away')));
+    expect(away).to.deep.equal(['1', '2']);
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as { document: { querySelector(selector: string): { getAnimations(): Array<{ effect: { getKeyframes(): Array<Record<string, unknown>> } }> } | null }; getComputedStyle(element: unknown): Record<string, string> };
+      const word = root.document.querySelector('#lines .line.current .word.singing');
+      const ahead = root.document.querySelector('#lines .line.current .word.ahead');
+      const frames = word?.getAnimations().flatMap(animation => animation.effect.getKeyframes()) ?? [];
+      return word && ahead && root.getComputedStyle(word)['webkitTextFillColor'] === 'rgba(0, 0, 0, 0)' && root.getComputedStyle(ahead)['opacity'] === '0'
+        && frames.some(frame => 'translate' in frame) && frames.some(frame => 'opacity' in frame);
+    });
+    expect(problems).to.deep.equal([]);
+  });
+
   it('takes the lettering, the other lines\' look, and an opacity for every part of the panel', async () => {
     const style = '--lyrics-font:Georgia, serif;--lyrics-font-style:italic;--lyrics-case:uppercase;--lyrics-letter-spacing:2px;--lyrics-outline:2px #000000;--lyrics-rest-blur:3px;--lyrics-tilt:20deg;'
       + '--lyrics-current-background:#ff000080;--now-title-opacity:0.9;--now-artist-opacity:0.7;--now-album-opacity:0.6;--now-source-opacity:0.5;--now-seek-opacity:0.4;--now-times-opacity:0.3;--now-badge-opacity:0.2;'

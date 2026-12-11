@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.101.0] - 2026-12-11
+
+### Added
+
+- Word effects: `flicker` (a neon tube catching), `jitter` (a shake), `type` (words come in as they are sung) and
+  `focus` (lines blur the further they are from the one sung).
+- `--lyrics-background-blend` mixes the lyrics background with the window behind it: `multiply`, `screen`, `soft-light`
+  and the like.
+- `sleeve demo` presets for them: `neon`, `jitter`, `typed`, `focus` and `blend-screen`.
+
 ## [0.100.0] - 2026-12-11
 
 ### Added

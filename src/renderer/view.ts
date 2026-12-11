@@ -965,6 +965,32 @@ export function trailAnimation(word: { start: number; end: number }): EffectAnim
   };
 }
 
+// flicker: the word catching like a neon tube as it starts, over FLICKER_MS (or a shorter word's length), ending as the
+// stylesheet has it (no last keyframe)
+export const FLICKER_MS = 460;
+export function flickerAnimation(word: { start: number; end: number }): EffectAnimation {
+  const steps: Array<[number, number]> = [[0, 0.15], [0.12, 0.9], [0.2, 0.25], [0.34, 1], [0.46, 0.4], [0.6, 1], [0.7, 0.65]];
+  return { duration: Math.min(FLICKER_MS, lengthOf(word)), delay: 0, keyframes: steps.map(([offset, opacity]) => ({ offset, opacity })) };
+}
+
+// jitter: the word shaking as it starts, less and less over JITTER_MS (or a shorter word's length), by the translate
+// property, so over a transform of the word's own; the same shake every time
+export const JITTER_MS = 520;
+const JITTER_EM = 0.07;
+export function jitterAnimation(word: { start: number; end: number }): EffectAnimation {
+  const duration = Math.min(JITTER_MS, lengthOf(word));
+  const steps = Math.max(2, Math.round(duration / 35));
+  const at = (step: number) => {
+    const size = JITTER_EM * (1 - step / steps);
+    return `${third(Math.sin(step * 12.9) * size)}em ${third(Math.sin(step * 7.3) * size)}em`;
+  };
+  return { duration, delay: 0, keyframes: Array.from({ length: steps + 1 }, (_, step) => ({ offset: third(step / steps), translate: step && step < steps ? at(step) : '0em 0em' })) };
+}
+
+// focus: how many steps of blur a line gets for how far it is from the one sung (before the first: from the first)
+export const FOCUS_STEPS = 5;
+export const linesAway = (line: number, current: number) => Math.min(FOCUS_STEPS, Math.abs(line - Math.max(0, current)));
+
 // wave: letter `place` of `letters` rising and falling in its turn, the rise at its share of the word; by top with
 // gradients (a transform takes a letter out of its word's clipped gradient)
 export function waveAnimation(word: { start: number; end: number }, place: number, letters: number, byTop = false): EffectAnimation {

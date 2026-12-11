@@ -33,7 +33,7 @@ describe('parseCommand', () => {
     expect(parseCommand('{"type":"display","wordEase":"bounce"}')).to.deep.equal({ error: 'display needs wordEase to be linear, ease-out, ease-in-out, steps' });
     expect(parseCommand('{"type":"display","wordEffects":"pulse wave"}')).to.deep.equal({ command: { type: 'display', wordEffects: 'pulse wave' } });
     expect(parseCommand('{"type":"display","wordEffects":"none"}')).to.deep.equal({ command: { type: 'display', wordEffects: 'none' } });
-    const effects = 'display needs wordEffects to be none or some of pulse, ripple, wave, swell, spotlight, bounce, rise, trail';
+    const effects = 'display needs wordEffects to be none or some of pulse, ripple, wave, swell, spotlight, bounce, rise, trail, flicker, jitter, type, focus';
     expect(parseCommand('{"type":"display","wordEffects":"pulse sparkle"}')).to.deep.equal({ error: effects });
     expect(parseCommand('{"type":"display","wordEffects":["pulse"]}')).to.deep.equal({ error: effects });
     expect(parseCommand('{"type":"latency","nudge":-50}')).to.deep.equal({ command: { type: 'latency', nudge: -50 } });

@@ -340,6 +340,7 @@ Since 0.100.0 the lyrics background blends into what is around it, and the panel
 | `--lyrics-background-shadow` | a drop shadow, `0 16px 48px #000000c0`, or a glow in a light color |
 | `--lyrics-background-inner-shadow` | a shadow inside its edges, `0 0 80px 10px #000000a0` |
 | `--lyrics-background-border` | `1px solid #ffffff30` |
+| `--lyrics-background-blend` | the lyrics background alone, since 0.101.0: a CSS blend mode with the window behind it (`multiply`, `screen`, `soft-light`); no blur with it |
 | `--lyrics-background-saturate`, `-brightness` | with `--lyrics-background-blur`, for what shows through: frosted glass |
 
 The lyrics fade out with their background: behind an ellipse (or a mask by hand) they are gone by its edge, starting
@@ -371,6 +372,10 @@ quick run snaps, and each follows pausing and seeking:
 
 - `pulse`: the word flashes to the word color with a glow as it starts, then settles to the sung color, as fast as the word goes.
 - `ripple`: an echo of the word in the word color spreads out from it and fades.
+- `flicker` (since 0.101.0, as the next three): the word flickers on like a neon tube.
+- `jitter`: the word shakes as it starts.
+- `type`: the words come in only as they are sung; with `--lyrics-word-ease: steps`, as if typed.
+- `focus`: the other lines blur more the further they are from the one sung.
 - `wave`: the word's letters rise and settle one after another while it is sung.
 - `swell`: a word held long grows while it is held (a quick one does not).
 - `spotlight`: the other lines dim and blur, and the current line's other words dim while one is being sung.

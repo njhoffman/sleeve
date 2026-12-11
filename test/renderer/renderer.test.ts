@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
+import { flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -664,6 +664,26 @@ describe('renderer view', () => {
       { ref: 'lrclib:1', label: 'lrclib: A - T (Al) 3:05, synced, 1 lines, score 0.90', shown: true, rejected: false },
       { ref: 'netease:9', label: 'netease: A - T (Al) 3:05, synced, 1 lines, score 0.30', shown: false, rejected: true }
     ]);
+  });
+
+  it('flickers and shakes a word within its own length, ending as it rests', () => {
+    expect(flickerAnimation({ start: 0, end: 5000 }).duration).to.equal(FLICKER_MS);
+    expect(flickerAnimation({ start: 100, end: 200 }).duration).to.equal(100);
+    // No last keyframe: the stylesheet's own opacity
+    expect(flickerAnimation({ start: 0, end: 5000 }).keyframes.at(-1)!.offset).to.be.below(1);
+    const shake = jitterAnimation({ start: 0, end: 5000 });
+    expect(shake.duration).to.equal(JITTER_MS);
+    expect(shake.keyframes[0]).to.deep.equal({ offset: 0, translate: '0em 0em' });
+    expect(shake.keyframes.at(-1)).to.deep.equal({ offset: 1, translate: '0em 0em' });
+    expect(shake.keyframes).to.deep.equal(jitterAnimation({ start: 9000, end: 14000 }).keyframes);
+    // A word of no length still has one
+    expect(jitterAnimation({ start: 5, end: 5 })).to.include({ duration: 1 });
+  });
+
+  it('counts how far each line is from the one sung, up to the last step', () => {
+    expect([0, 1, 2, 3].map(line => linesAway(line, 1))).to.deep.equal([1, 0, 1, 2]);
+    expect(linesAway(2, -1)).to.equal(2);
+    expect(linesAway(40, 1)).to.equal(FOCUS_STEPS);
   });
 
   it('averages a gradient\'s stops, each by its alpha, into the color it lays over a background', () => {
