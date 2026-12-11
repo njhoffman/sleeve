@@ -667,35 +667,6 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.72.0 as a probe on demand, not the last resync (MPD never resyncs while playing): `Player.probe`,
       `PlayerHub.probe`, protocol `sync`, `sleeve ctl sync`, `now --once`, the page's `s`.
 
-## 13. Looks: containers, opacity and the demo
-
-- [x] **Lyrics fade out with their container.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:19) With an ellipse behind the lyrics
-      (`cover-ellipse` in the demo) the text shows past its edge: the container is masked, the text is not. Mask the
-      lyrics by the container's own shape (`--lyrics-mask`, `--lyrics-mask-edge`), reaching 0 at its edge; a side margin
-      (`--lyrics-margin`) and the current line's height (`--lyrics-anchor`) so the text fits inside.
-- [x] **Containers that blend in.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) For the lyrics background and the now panel's alike: a
-      gradient with stops, a mask of one's own, a smooth falloff, a drop shadow, an inner shadow, a border, and
-      for what shows behind it blur, saturation and brightness (the panel has no blur yet).
-- [x] **An opacity for the parts without one.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) After 0.78.0's ten: the panel's title,
-      artist, album, source, seek bar, track, times, badge, backing and shadow; the words sung, being sung and to come,
-      the word effects, translations, count-in, messages and text shadow; the whole cover (`--art-fit`).
-- [x] **backdrop's looks in the demo.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) None of its Sunamu swirl family is there (sunamu,
-      tinted, soft, soft-tinted, offset, vivid, slow; sharp, sharp-tinted, bright, bright-tinted, duotone), nor the sharp still
-      cover, the veil, the blend, the sharp pool over a blurred window, and the cover with no lyrics.
-- [x] **More looks to set.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) Fonts, letter spacing, case, outline and line gap; the other
-      lines' size and blur; a plate behind the current line; a tilt (a crawl into the distance); a vignette on the cover;
-      the panel's cover round, shadowed and turning like a record.
-- [x] **The new style names in backdrop.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:57) backdrop refuses style names it does not know: its
-      `SLEEVE_STYLE` list (`src/visualizer/settings.js`), `docs/specs/sleeve.md` and the menus need the ones above, sent only
-      to the sleeve that takes them. For backdrop's session.
-      Done in backdrop 3.103.0 (its session on minerva): the names gated on 0.100.0 and 0.101.0, nine lyrics-* presets, the
-      menus and web page; sleeve 0.102.0 took up its notes (`sleeve styles`, `--lyrics-mask-edge: auto`, a gradient alone).
-- [x] **Container blend modes.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 12:30) multiply, screen or soft-light of the lyrics background with
-      the window's cover. The lyrics area is a stacking context, so a mix-blend-mode inside it blends with nothing:
-      the background would have to move out beside `#art`.
-- [x] **More word effects.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 12:30) Ideas: a neon flicker, a jitter on loud words, letters typed
-      in, and other lines blurring more the further they are from the one sung.
-
 ## Completed
 
 ### 1. Planning (completed 2026-11-04)
@@ -1456,3 +1427,32 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       file too.
 - [x] **Dependency updates of 2026-12-10.** (p3) [chore] (added 2026-12-10) (done 2026-12-10 15:08)
       electron 45.7.0 in `shell/`, music-metadata 13.2.2, playwright-core 1.66.0.
+
+### 13. Looks: containers, opacity and the demo (completed 2026-12-11)
+
+- [x] **Lyrics fade out with their container.** (p1) [bug] (added 2026-12-11) (done 2026-12-11 12:19) With an ellipse behind the lyrics
+      (`cover-ellipse` in the demo) the text shows past its edge: the container is masked, the text is not. Mask the
+      lyrics by the container's own shape (`--lyrics-mask`, `--lyrics-mask-edge`), reaching 0 at its edge; a side margin
+      (`--lyrics-margin`) and the current line's height (`--lyrics-anchor`) so the text fits inside.
+- [x] **Containers that blend in.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) For the lyrics background and the now panel's alike: a
+      gradient with stops, a mask of one's own, a smooth falloff, a drop shadow, an inner shadow, a border, and
+      for what shows behind it blur, saturation and brightness (the panel has no blur yet).
+- [x] **An opacity for the parts without one.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) After 0.78.0's ten: the panel's title,
+      artist, album, source, seek bar, track, times, badge, backing and shadow; the words sung, being sung and to come,
+      the word effects, translations, count-in, messages and text shadow; the whole cover (`--art-fit`).
+- [x] **backdrop's looks in the demo.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) None of its Sunamu swirl family is there (sunamu,
+      tinted, soft, soft-tinted, offset, vivid, slow; sharp, sharp-tinted, bright, bright-tinted, duotone), nor the sharp still
+      cover, the veil, the blend, the sharp pool over a blurred window, and the cover with no lyrics.
+- [x] **More looks to set.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) Fonts, letter spacing, case, outline and line gap; the other
+      lines' size and blur; a plate behind the current line; a tilt (a crawl into the distance); a vignette on the cover;
+      the panel's cover round, shadowed and turning like a record.
+- [x] **The new style names in backdrop.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:57) backdrop refuses style names it does not know: its
+      `SLEEVE_STYLE` list (`src/visualizer/settings.js`), `docs/specs/sleeve.md` and the menus need the ones above, sent only
+      to the sleeve that takes them. For backdrop's session.
+      Done in backdrop 3.103.0 (its session on minerva): the names gated on 0.100.0 and 0.101.0, nine lyrics-* presets, the
+      menus and web page; sleeve 0.102.0 took up its notes (`sleeve styles`, `--lyrics-mask-edge: auto`, a gradient alone).
+- [x] **Container blend modes.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 12:30) multiply, screen or soft-light of the lyrics background with
+      the window's cover. The lyrics area is a stacking context, so a mix-blend-mode inside it blends with nothing:
+      the background would have to move out beside `#art`.
+- [x] **More word effects.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 12:30) Ideas: a neon flicker, a jitter on loud words, letters typed
+      in, and other lines blurring more the further they are from the one sung.
