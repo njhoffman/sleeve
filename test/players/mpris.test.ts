@@ -218,6 +218,14 @@ describe('MprisPlayer', () => {
     await player.ready();
     expect(player.current()).to.equal(null);
     expect(player.problem()).to.equal('spotify is not running');
+    // A player followed unasked
+    const other = fakeBus({});
+    other.owner(false);
+    const extra = new MprisPlayer(other.bus, 'soloist', { optional: true });
+    extra.start();
+    await extra.ready();
+    expect(extra.problem()).to.equal(null);
+    await extra.close();
     fake.owner(true);
     await until(() => player.current() !== null);
     expect(player.problem()).to.equal(null);

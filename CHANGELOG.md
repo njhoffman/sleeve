@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.99.1] - 2026-12-10
+
+### Fixed
+
+- Lyrics show for what Spotify's Soloist plays: sleeve follows the MPRIS player `soloist` as well as `spotify`, and
+  takes it first when both say they play (the app mirrors it). `--mpris` still names the players to follow.
+
 ## [0.99.0] - 2026-12-10
 
 ### Added

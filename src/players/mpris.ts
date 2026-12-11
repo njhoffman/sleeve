@@ -70,6 +70,8 @@ export interface MprisPlayerOptions {
   // After an attach that failed (the player not answering yet as it starts), how long before trying again while it
   // is still there
   attachRetryMs?: number;
+  // Not running is no problem (problem())
+  optional?: boolean;
 }
 
 // Attaches tried in a row before waiting for the player to come again
@@ -161,6 +163,7 @@ export class MprisPlayer implements Player {
   // A plain name: whether it has an owner now (the player is running)
   private owned = false;
   private attachRetryMs: number;
+  private optional: boolean;
   // Attaches failed in a row; the retries stop at ATTACH_TRIES, and start again with the next change of owner
   private attachFailures = 0;
   // A wildcard's matches that failed to attach, passed over for the others until they come again
@@ -195,6 +198,7 @@ export class MprisPlayer implements Player {
     this.resyncMs = options.resyncMs ?? 5000;
     this.settleMs = options.settleMs ?? 400;
     this.attachRetryMs = options.attachRetryMs ?? 2000;
+    this.optional = options.optional ?? false;
   }
 
   start(): void {
@@ -210,7 +214,7 @@ export class MprisPlayer implements Player {
   }
 
   problem(): string | null {
-    return this.lastProblem;
+    return this.optional && this.lastProblem === this.notRunning() ? null : this.lastProblem;
   }
 
   onChange(listener: (playback: Playback | null) => void): () => void {

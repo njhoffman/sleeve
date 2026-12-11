@@ -47,7 +47,14 @@ export interface OpenSession {
   close(): Promise<void>;
 }
 
-export const DEFAULT_MPRIS = 'spotify';
+// Spotify's desktop app, and Soloist, its own Connect receiver (~/.shell's soloist-mpris puts it on the bus while it is
+// the device playing)
+export const DEFAULT_MPRIS = 'spotify,soloist';
+// Spotify's players, whose queue comes from musicman, and what their mpris:trackid is for a Spotify id
+const SPOTIFY_KEYS: Record<string, (id: string) => string> = {
+  spotify: id => `/com/spotify/track/${id}`,
+  soloist: id => `/org/mpris/MediaPlayer2/soloist/track/spotify_track_${id}`
+};
 
 const realBus = async (): Promise<MprisBus> => (await import('../players/mprisDbus.ts')).dbusMprisBus();
 
@@ -107,9 +114,17 @@ export async function openSession(options: SessionCliOptions, io: Io, deps: Sess
         throw error;
       }
       // Spotify's queue comes from musicman, which holds the Spotify token; without it nothing is prefetched
-      const next = (track: PlayingTrack) => track.spotifyId ? spotifyNext(track.spotifyId) : Promise.resolve(null);
+      const nextFor = (keyOf: (id: string) => string) => async (track: PlayingTrack) => {
+        const next = track.spotifyId ? await spotifyNext(track.spotifyId) : null;
+        return next?.spotifyId ? { ...next, key: keyOf(next.spotifyId) } : next;
+      };
       for (const name of names) {
-        players.push(new MprisPlayer(bus, name, name === 'spotify' && options.prefetch !== false ? { next } : {}));
+        const keyOf = options.prefetch !== false ? SPOTIFY_KEYS[name] : undefined;
+        players.push(new MprisPlayer(bus, name, {
+          ...(keyOf ? { next: nextFor(keyOf) } : {}),
+          // Of the players followed unasked, only the app's absence is worth a word
+          ...(typeof options.mpris !== 'string' && name !== 'spotify' ? { optional: true } : {})
+        }));
       }
     }
   }

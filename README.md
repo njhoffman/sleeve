@@ -201,7 +201,8 @@ does that for every line, timing the words by their length. Piped output and `NO
   when it starts; `--no-prefetch` turns that off. MPRIS has no queue, so for Spotify sleeve asks musicman
   (`musicman spotify queue --format json`, which holds the Spotify login) once per track; without musicman, or
   without its Spotify login, Spotify's tracks are simply not prefetched.
-- **Spotify** (or any MPRIS player, `--mpris spotify,vlc`) is read over D-Bus: its track, play state and
+- **Spotify**, its app or Soloist (Spotify's Connect receiver, as the MPRIS player `soloist`), or any MPRIS player
+  (`--mpris spotify,vlc`), is read over D-Bus: its track, play state and
   position, read again on every change and seek and every 5 seconds while playing. `--no-mpd` and
   `--no-mpris` leave one side out. A name with `*` or `?` (`--mpris 'spotify,firefox*'`) is for players whose bus
   name changes every run (`org.mpris.MediaPlayer2.firefox.instance_1_88`): it follows the newest one running, then
