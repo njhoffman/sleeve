@@ -631,6 +631,36 @@ export function fadedBackground(background: PageBackground | null, opacity: numb
   return { kind: 'cover', alpha: alpha(background.alpha ?? 1) };
 }
 
+// What a gradient over a background (--lyrics-background-gradient, --now-background-gradient) does to the colors under
+// the text, as one color over them: its #rrggbb and #rrggbbaa stops averaged, each by its alpha, at the background's own
+// opacity; null without one, or with no such stop
+export function gradientWash(setting: string, opacity = 1): { kind: 'color'; color: string; alpha: number } | null {
+  const stops = [...setting.matchAll(/#([0-9a-f]{6})([0-9a-f]{2})?(?![0-9a-f])/gi)]
+    .map(([, color, alpha]) => ({ rgb: [0, 2, 4].map(at => Number.parseInt(color.slice(at, at + 2), 16)), alpha: alpha === undefined ? 1 : Number.parseInt(alpha, 16) / 255 }));
+  const total = stops.reduce((sum, stop) => sum + stop.alpha, 0);
+  if (!/gradient\(/i.test(setting) || !total) return null;
+  const color = `#${[0, 1, 2].map(at => Math.round(stops.reduce((sum, stop) => sum + stop.rgb[at] * stop.alpha, 0) / total).toString(16).padStart(2, '0')).join('')}`;
+  return { kind: 'color', color, alpha: Math.round(total / stops.length * opacity * 1000) / 1000 };
+}
+
+// Whether a background's mask is drawn by hand (--lyrics-background-mask, --now-background-mask): a gradient, rather
+// than its shape and edge
+export const customMask = (setting: string) => /gradient\(/i.test(setting);
+
+// Whether the lyrics fade out with their background's shape (--lyrics-mask): with auto, behind an ellipse or a mask by
+// hand, whose edges are not the area's; never without a background
+export function lyricsMasked(setting: string, backdrop: boolean, ellipse: boolean, custom: boolean): boolean {
+  const value = setting.trim();
+  return backdrop && value !== 'off' && (value === 'on' || ellipse || custom);
+}
+
+// How far down the lyrics area the line sung stands, as a share of its height: --lyrics-anchor as a percentage (0 to
+// 100%), else the mode's own
+export function anchorShare(setting: string, overlay: boolean): number {
+  const match = /^(\d+(?:\.\d+)?)%$/.exec(setting.trim());
+  return match ? Math.min(1, Number(match[1]) / 100) : overlay ? 0.5 : 0.42;
+}
+
 // The scrim's opacity behind the lyrics (--lyrics-scrim): auto follows the cover's detail, up to SCRIM_MAX; a number
 // from 0 to 1 is taken as it is; anything else is auto
 export const SCRIM_MAX = 0.6;

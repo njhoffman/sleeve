@@ -288,11 +288,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect((await computed(page, '#now-text', ['textShadow'])).textShadow).to.match(/0px 0px 6px$/);
     const backing = await computed(page, '#status', ['--now-veil']);
     expect(backing['--now-veil']).to.match(/^rgba\(240, 240, 240, 0\.90\d*\)$/);
-    expect(await page.evaluate(() => {
-      const root = globalThis as unknown as Styled;
-      const before = root.getComputedStyle(root.document.querySelector('#status'), '::before');
-      return [before.display, before.borderTopLeftRadius];
-    })).to.deep.equal(['block', '12px']);
+    expect(await computed(page, '#now-backdrop', ['display', 'filter'])).to.deep.equal({ display: 'block', filter: 'none' });
+    expect(await computed(page, '#now-fill', ['borderTopLeftRadius', 'backgroundColor'])).to.deep.equal({ borderTopLeftRadius: '12px', backgroundColor: 'rgba(240, 240, 240, 0.9)' });
     // A halo on each line of text and the times, the line's text in a span of its own
     for (const selector of ['#title > .halo', '#source > .halo', '#elapsed']) {
       const halo = await computed(page, selector, ['backgroundColor', 'boxDecorationBreak']);
@@ -515,6 +512,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   });
 
   it('fades each part by its own opacity, and the backgrounds by their alpha', async () => {
+    // Held where it is: on a slow machine the line would be sung out, or changing, before the page is read
+    player.set({ ...player.current()!, state: 'paused', positionMs: 5000, at: monotonic(), rate: 0, changedAt: monotonic() });
     const style = '--lyrics-opacity:0.9;--lyrics-current-opacity:0.8;--lyrics-coming-opacity:0.7;--lyrics-past-opacity:60%;--lyrics-background-opacity:0.5;'
       + '--background-opacity:0.5;--now-opacity:0.6;--now-cover-opacity:0.5;--now-text-opacity:0.4;--lyrics-current-glow:8px;--lyrics-glow-opacity:0.5';
     const { page, problems } = await open(`?now=card&lyrics-area=${HALF}&background=${encodeURIComponent('#102030')}&lyrics-background=${encodeURIComponent('#f0f0f0e6')}&style=${encodeURIComponent(style)}`);
@@ -549,12 +548,89 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const { page, problems } = await open(`?lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#000000b0')}&style=${encodeURIComponent(style)}`);
     await page.waitForSelector('#lyrics-backdrop', { state: 'visible' });
     await page.waitForSelector('#lines .line.current > .halo > .text');
-    const backdrop = await computed(page, '#lyrics-backdrop', ['maskImage', 'backdropFilter']);
+    const backdrop = await computed(page, '#lyrics-backdrop', ['maskImage']);
     expect(backdrop.maskImage).to.match(/^radial-gradient\(closest-side, rgb\(0, 0, 0\) calc\(60%\)|^radial-gradient\(closest-side, rgb\(0, 0, 0\) 60%/);
-    expect(backdrop.backdropFilter).to.equal('blur(8px)');
+    expect((await computed(page, '#lyrics-frost', ['backdropFilter'])).backdropFilter).to.match(/^blur\(8px\)/);
     const halo = await computed(page, '#lines .line.current > .halo', ['backgroundColor', 'boxShadow', 'boxDecorationBreak']);
     expect(halo.backgroundColor).to.match(/^rgba\(\d+, \d+, \d+, 0\.5\)$/);
     expect(halo.boxShadow).to.match(/0\.5\) 0px 0px \d+(\.\d+)?px \d+(\.\d+)?px$/);
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('fades the lyrics out with an ellipse behind them, or any shape when asked, and not with --lyrics-mask off', async () => {
+    type Mask = { getComputedStyle(element: unknown): { maskImage: string }; document: { getElementById(id: string): unknown } };
+    const mask = (page: Page, wanted: string) => page.waitForFunction(expected => {
+      const root = globalThis as unknown as Mask;
+      const image = root.getComputedStyle(root.document.getElementById('lyrics-fade')).maskImage;
+      return image.startsWith(expected) ? image : null;
+    }, wanted).then(async handle => (await handle.jsonValue())!);
+    const { page, problems } = await open(`?instance=mask&lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#000000b0')}&style=${encodeURIComponent('--lyrics-background-shape:ellipse;--lyrics-mask-edge:30%;--lyrics-anchor:60%;--lyrics-margin:100px')}`);
+    await page.waitForSelector('#lines .line.current');
+    expect(await mask(page, 'radial-gradient(closest-side')).to.match(/rgb\(0, 0, 0\) (calc\()?70%.*rgba\(0, 0, 0, 0\) 100%\)$/);
+    expect((await page.locator('#lines').boundingBox())!.x).to.equal(100);
+    // The line sung with its middle 60% down
+    await page.waitForFunction(() => {
+      const line = (globalThis as unknown as { document: { querySelector(selector: string): { getBoundingClientRect(): { top: number; bottom: number } } | null } }).document.querySelector('#lines .line.current')?.getBoundingClientRect();
+      return line && Math.abs((line.top + line.bottom) / 2 - 432) < 5;
+    });
+    await display({ instance: 'mask', style: { '--lyrics-mask': 'off' } });
+    await mask(page, 'none');
+    await display({ instance: 'mask', style: { '--lyrics-mask': 'on', '--lyrics-background-shape': 'rect' } });
+    await mask(page, 'linear-gradient(to right');
+    await display({ instance: 'mask', style: { '--lyrics-mask': 'auto', '--lyrics-background-mask': 'linear-gradient(to left, #000 45%, transparent)' } });
+    await mask(page, 'linear-gradient(to left');
+    // With nothing behind them there is nothing to fade with
+    await display({ instance: 'mask', lyricsBackground: 'none' });
+    await mask(page, 'none');
+    await display({ instance: 'mask', reset: true });
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('blends the lyrics background and the panel\'s in: a gradient, a border, shadows out and in, frosted glass', async () => {
+    const look = (part: string) => `--${part}-background-gradient:linear-gradient(160deg, #f0f0f0, #e0e0e0);--${part}-background-border:1px solid #ffffff40;--${part}-background-shadow:0 10px 30px #000000c0;`
+      + `--${part}-background-inner-shadow:0 0 20px #000000;--${part}-background-blur:6px;--${part}-background-saturate:1.5;--${part}-background-opacity:0.8;--${part}-background-falloff:smooth`;
+    const { page, problems } = await open(`?now=full&now-position=bottom-right&lyrics-area=${HALF}&lyrics-background=${encodeURIComponent('#00000000')}&style=${encodeURIComponent(`${look('lyrics')};${look('now')}`)}`);
+    await classes(page, ['lyrics-backdrop', 'now-backed', 'lyrics-smooth', 'now-smooth'], problems);
+    for (const [wrap, fill, frost] of [['#lyrics-pool', '#lyrics-backdrop', '#lyrics-frost'], ['#now-backdrop', '#now-fill', '#now-frost']]) {
+      expect((await computed(page, wrap, ['filter'])).filter, wrap).to.match(/^drop-shadow\(rgba\(0, 0, 0, 0\.75\d*\) 0px 10px 30px\)$/);
+      expect(await computed(page, frost, ['display', 'backdropFilter']), frost).to.deep.equal({ display: 'block', backdropFilter: 'blur(6px) saturate(1.5) brightness(1)' });
+      const after = await page.evaluate(selector => {
+        const root = globalThis as unknown as Styled;
+        const style = root.getComputedStyle(root.document.querySelector(selector), '::after');
+        return [style.backgroundImage, style.borderTopWidth, style.boxShadow, style.opacity];
+      }, fill);
+      expect(after, fill).to.deep.equal(['linear-gradient(160deg, rgb(240, 240, 240), rgb(224, 224, 224))', '1px', 'rgb(0, 0, 0) 0px 0px 20px 0px inset', '0.8']);
+    }
+    // The light gradients are counted under the text: dark letters on both
+    for (const selector of ['#lyrics-area', '#status']) {
+      await page.waitForFunction(wanted => {
+        const root = globalThis as unknown as Styled;
+        return (root.getComputedStyle(root.document.querySelector(wanted)) as unknown as { getPropertyValue(name: string): string }).getPropertyValue('--overlay-text').trim() === '18, 21, 28';
+      }, selector);
+    }
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('takes the lettering, the other lines\' look, and an opacity for every part of the panel', async () => {
+    const style = '--lyrics-font:Georgia, serif;--lyrics-font-style:italic;--lyrics-case:uppercase;--lyrics-letter-spacing:2px;--lyrics-outline:2px #000000;--lyrics-rest-blur:3px;--lyrics-tilt:20deg;'
+      + '--lyrics-current-background:#ff000080;--now-title-opacity:0.9;--now-artist-opacity:0.7;--now-album-opacity:0.6;--now-source-opacity:0.5;--now-seek-opacity:0.4;--now-times-opacity:0.3;--now-badge-opacity:0.2;'
+      + '--now-cover-radius:50%;--now-cover-spin:8s;--art-vignette:0.5';
+    const { page, problems } = await open(`?now=full&style=${encodeURIComponent(style)}`);
+    await page.waitForSelector('#lines .line.current');
+    await classes(page, ['rest-blur', 'lyrics-tilted', 'playing', 'art'], problems);
+    expect(await computed(page, '#lines .line.current', ['fontFamily', 'fontStyle', 'textTransform', 'letterSpacing', 'webkitTextStrokeWidth', 'filter']))
+      .to.deep.equal({ fontFamily: 'Georgia, serif', fontStyle: 'italic', textTransform: 'uppercase', letterSpacing: '2px', webkitTextStrokeWidth: '2px', filter: 'none' });
+    expect((await computed(page, '#lines .line.current', ['backgroundColor'])).backgroundColor).to.equal('rgba(255, 0, 0, 0.5)');
+    expect((await computed(page, '#lines .line:not(.current)', ['filter'])).filter).to.equal('blur(3px)');
+    expect((await computed(page, '#viewport', ['transform'])).transform).to.match(/^matrix3d/);
+    for (const [selector, opacity] of [['#title', '0.9'], ['#artist', '0.7'], ['#album', '0.6'], ['#source', '0.5'], ['#seek', '0.4'], ['#times', '0.3'], ['#sync-badge', '0.2']]) {
+      expect((await computed(page, selector, ['opacity'])).opacity, selector).to.equal(opacity);
+    }
+    expect(await computed(page, '#now-art', ['borderTopLeftRadius', 'animationName', 'animationPlayState'])).to.deep.equal({ borderTopLeftRadius: '50%', animationName: 'sleeve-now-spin', animationPlayState: 'running' });
+    // The record stops with the music
+    player.set({ ...player.current()!, state: 'paused', at: monotonic(), changedAt: monotonic() });
+    await page.waitForSelector('html:not(.playing)');
+    expect((await computed(page, '#now-art', ['animationPlayState'])).animationPlayState).to.equal('paused');
     expect(problems).to.deep.equal([]);
   });
 
@@ -689,6 +765,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   });
 
   it('fills the words of the current line in each --lyrics-words style, and none of them for none', async () => {
+    // Held where it is: on a slow machine the line would be sung out, or changing, before the page is read
+    player.set({ ...player.current()!, state: 'paused', positionMs: 5000, at: monotonic(), rate: 0, changedAt: monotonic() });
     // Estimated words, at 5 s: the third line (4-6 s) half sung
     const fill = await open('?words=estimate');
     await wordsShown(fill.page);

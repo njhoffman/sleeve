@@ -313,7 +313,13 @@ come and those sung), `--lyrics-glow-opacity` (the current line's, the sung word
 `--lyrics-background-opacity` and `--background-opacity` (the lyrics' and the window's background: a color's alpha or
 the cover's, times this; a `cover` becomes `cover@` this, over what is behind the window), and `--now-opacity`,
 `--now-cover-opacity` and `--now-text-opacity` (the panel whole, its cover, its text with the seek bar and times).
-`--lyrics-backing-opacity` is the backing vocals', above.
+`--lyrics-backing-opacity` is the backing vocals', above. Since 0.100.0 also `--lyrics-sung-opacity`, `--lyrics-word-opacity`
+and `--lyrics-ahead-opacity` (the current line's words sung, the one being sung and those to come),
+`--lyrics-effects-opacity` (the word effects), `--lyrics-translation-opacity`, `--lyrics-count-in-opacity`,
+`--lyrics-message-opacity`, `--lyrics-shadow-opacity` (the text's shadow), `--art-fit-opacity` (the whole cover), and the
+panel's parts one by one: `--now-title-opacity`, `--now-artist-opacity`, `--now-album-opacity`, `--now-source-opacity`,
+`--now-seek-opacity`, `--now-track-opacity` (the bar behind what has played), `--now-times-opacity`, `--now-badge-opacity`,
+`--now-shadow-opacity` and `--now-background-opacity`.
 
 Softer backings, since 0.79.0: `--lyrics-background-shape: ellipse` makes the lyrics background (and the scrim) the
 largest ellipse in the lyrics area, fading out over `--lyrics-background-edge` (`40%` is soft);
@@ -322,6 +328,30 @@ the pool's own cover is blurred by `--lyrics-art-blur`, for nothing); and `--lyr
 line with a soft pill in the shadow's color, that strong, reaching `--lyrics-halo-size` (`0.35em`) past the text and
 fading over twice that: a backing that hugs the words, cheap, and the only one that works on the overlay over any
 wallpaper.
+
+Since 0.100.0 the lyrics background blends into what is around it, and the panel's backing takes the same names as
+`--now-background-*`:
+
+| Name | What it does |
+| --- | --- |
+| `--lyrics-background-gradient` | a CSS gradient over its fill, with any stops; the text's colors count its `#rrggbb(aa)` ones |
+| `--lyrics-background-mask` | its fade drawn by hand: `linear-gradient(to right, #000 45%, transparent)` |
+| `--lyrics-background-falloff` | how the edge fades, `linear` or `smooth` (no visible line where the fade starts) |
+| `--lyrics-background-shadow` | a drop shadow, `0 16px 48px #000000c0`, or a glow in a light color |
+| `--lyrics-background-inner-shadow` | a shadow inside its edges, `0 0 80px 10px #000000a0` |
+| `--lyrics-background-border` | `1px solid #ffffff30` |
+| `--lyrics-background-saturate`, `-brightness` | with `--lyrics-background-blur`, for what shows through: frosted glass |
+
+The lyrics fade out with their background: behind an ellipse (or a mask by hand) they are gone by its edge, starting
+`--lyrics-mask-edge` in from it (`25%`, or the background's own edge when that is more). `--lyrics-mask: on` does the same in a rectangle,
+`off` in none. `--lyrics-margin` (`8cqw`, the space at either side) keeps lines inside an ellipse, and `--lyrics-anchor` (`42%`) sets how far down the line sung stands.
+
+The lettering, since 0.100.0: `--lyrics-font` and `--now-font` (names without quotes: `Georgia, serif`), `--lyrics-font-style`,
+`--lyrics-case` (`uppercase`), `--lyrics-letter-spacing` and `--now-letter-spacing`, `--lyrics-line-gap`, `--lyrics-outline`
+(`3px #000000a0`), `--lyrics-rest-scale` and `--lyrics-rest-blur` (every line but the one sung), `--lyrics-current-background` (a
+plate behind the line sung: a color or a gradient), and `--lyrics-tilt` (`25deg`: the lyrics leaning back into the distance).
+Also `--art-vignette` (0 to 1, the cover darker toward its corners), and for the panel's cover `--now-cover-radius`,
+`--now-cover-shadow` and `--now-cover-spin` (`8s` a turn while it plays; with a radius of `50%`, a record).
 
 The panel has a look of its own, since 0.80.0: `--now-text-scale` and `--now-cover-scale` (over `--now-scale`),
 `--now-color` (title and artist) and `--now-color-dim` (album, source, seek bar and times), `#rrggbb` or `auto`,

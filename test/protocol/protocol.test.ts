@@ -110,6 +110,13 @@ describe('parseCommand', () => {
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-opacity': '0.5', '--now-cover-opacity': '0', '--now-text-opacity': '80%', '--background-opacity': '0.3', '--lyrics-past-opacity': '0.2', '--lyrics-background-opacity': '0.5' } }))).to.have.property('command');
     // The panel's look, since 0.80.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--now-text-scale': '1.4', '--now-color': '#ffd000', '--now-background': '#000000a0', '--now-background-shape': 'ellipse', '--now-title-weight': '800', '--now-halo': '0.5', '--now-halo-size': '0.4em' } }))).to.have.property('command');
+    // The containers, more opacities and lettering, since 0.100.0
+    expect(parseCommand(JSON.stringify({ type: 'display', style: {
+      '--now-background-gradient': 'linear-gradient(120deg, #ff6a8850, #2a3a8a30 70%)', '--now-background-mask': 'linear-gradient(to right, #000, transparent)', '--now-background-falloff': 'smooth',
+      '--now-background-shadow': '0 12px 30px #000000a0', '--now-background-inner-shadow': '0 0 20px #000000', '--now-background-border': '1px solid #ffffff38', '--now-background-blur': '14px', '--now-background-opacity': '0.5',
+      '--now-title-opacity': '0.9', '--now-seek-opacity': '50%', '--now-badge-opacity': '0', '--now-shadow-opacity': '0', '--now-font': 'Georgia, serif', '--now-letter-spacing': '0.04em', '--now-cover-radius': '50%', '--now-cover-spin': '8s',
+      '--lyrics-mask': 'on', '--lyrics-background-gradient': 'radial-gradient(closest-side, #4a2a6ac0, #0a0e1c00)', '--lyrics-tilt': '25deg'
+    } }))).to.have.property('command');
     // The song fade, since 0.81.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--song-fade': '1.2s' } }))).to.have.property('command');
     // The lyric text, since 0.56.0
@@ -117,6 +124,8 @@ describe('parseCommand', () => {
     for (const [style, wrong] of [
       [{ '--now-preset': 'full' }, '--now-preset'],
       [{ '--now-scale-x': '2' }, '--now-scale-x'],
+      [{ '--now-foo-opacity': '1' }, '--now-foo-opacity'],
+      [{ '--now-background-mask': 'url(x)' }, '--now-background-mask'],
       [{ '--background': 'cover' }, '--background'],
       [{ '--now-veil': '#000000' }, '--now-veil'],
       [{ '--now-area': '33%x100%+0+0' }, '--now-area'],

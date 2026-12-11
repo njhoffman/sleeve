@@ -50,14 +50,16 @@ names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--a
 page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, since 0.78.0 `--now-opacity`, `--now-cover-opacity`,
 `--now-text-opacity` and `--background-opacity`, since 0.80.0 the panel's look `--now-text-scale`, `--now-cover-scale`, `--now-color`,
 `--now-color-dim`, `--now-glow`, `--now-weight`, `--now-title-weight`, `--now-background`, `--now-background-padding`,
-`--now-background-radius`, `--now-background-edge` and `--now-background-shape`, since 0.81.0 `--song-fade`, since 0.82.0 `--now-halo` and `--now-halo-size`, and since 0.56.0 any name starting `--lyrics-` (the lyric
+`--now-background-radius`, `--now-background-edge` and `--now-background-shape`, since 0.81.0 `--song-fade`, since 0.82.0 `--now-halo` and `--now-halo-size`, since 0.100.0 `--now-background-` with `opacity`, `mask`, `falloff`, `gradient`, `shadow`,
+`inner-shadow`, `border`, `blur`, `saturate` and `brightness`, `--now-` with `title`, `artist`, `album`, `source`, `seek`, `track`, `times`, `badge` and
+`shadow` before `-opacity`, `--now-font`, `--now-letter-spacing`, `--now-cover-radius`, `--now-cover-shadow` and `--now-cover-spin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
 `--lyrics-current-glow`, since 0.68.0 `--lyrics-sung-color` and `--lyrics-sung-glow`, since 0.77.0 `--lyrics-current-color`,
 `--lyrics-word-color`, `--lyrics-word-glow`, `--lyrics-word-scale`, `--lyrics-word-lift`, `--lyrics-pulse-glow` and `--lyrics-swell-size`, since 0.78.0 the
 opacities `--lyrics-opacity`, `--lyrics-current-opacity`, `--lyrics-coming-opacity`, `--lyrics-past-opacity`, `--lyrics-glow-opacity` and
 `--lyrics-background-opacity`, since 0.79.0 the soft backings `--lyrics-background-shape`, `--lyrics-background-blur`, `--lyrics-halo` and
 `--lyrics-halo-size`, and the edge fades `--lyrics-fade-top`, `--lyrics-fade-bottom`, `--lyrics-clear-top`, `--lyrics-clear-bottom`, since 0.97.0 the
-horizontal row's `--lyrics-row-gap` and `--lyrics-fade-side`;
+horizontal row's `--lyrics-row-gap` and `--lyrics-fade-side`, since 0.100.0 the containers, lettering and further opacities `src/renderer/style.css` lists;
 but since 0.57.2 not `--lyrics-area`, `--lyrics-align`, `--lyrics-background`, `--lyrics-words`, `--lyrics-word-ease`, (since 0.77.0) `--lyrics-word-effects` or (since 0.97.0) `--lyrics-direction`, the page's own options, given as `lyricsArea`,
 `align`, `lyricsBackground`, `words`, `wordEase`, `wordEffects` and `direction`); values of letters, digits, spaces and `. , % ( ) # + -` only, with no `url(`, up to 100 characters. A
 `display` with `style` merges it into the entry's name by name, and an empty value removes a name; an instance's style merges

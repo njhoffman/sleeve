@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
+import { anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -664,6 +664,37 @@ describe('renderer view', () => {
       { ref: 'lrclib:1', label: 'lrclib: A - T (Al) 3:05, synced, 1 lines, score 0.90', shown: true, rejected: false },
       { ref: 'netease:9', label: 'netease: A - T (Al) 3:05, synced, 1 lines, score 0.30', shown: false, rejected: true }
     ]);
+  });
+
+  it('averages a gradient\'s stops, each by its alpha, into the color it lays over a background', () => {
+    expect(gradientWash('none')).to.equal(null);
+    expect(gradientWash('#ff0000')).to.equal(null);
+    expect(gradientWash('linear-gradient(red, transparent)')).to.equal(null);
+    expect(gradientWash('linear-gradient(#ff000000, #00ff0000)')).to.equal(null);
+    expect(gradientWash('linear-gradient(90deg, #ff0000, #0000ff)')).to.deep.equal({ kind: 'color', color: '#800080', alpha: 1 });
+    // A clear stop thins it without coloring it
+    expect(gradientWash('linear-gradient(160deg, #20406080, #ffffff00 80%)')).to.deep.equal({ kind: 'color', color: '#204060', alpha: 0.251 });
+    expect(gradientWash('radial-gradient(#102030, #102030)', 0.5)).to.deep.equal({ kind: 'color', color: '#102030', alpha: 0.5 });
+    expect(customMask('linear-gradient(to right, #000, transparent)')).to.equal(true);
+    for (const setting of ['auto', 'none', '']) expect(customMask(setting), setting).to.equal(false);
+  });
+
+  it('masks the lyrics by their background: by itself behind an ellipse or a mask by hand, never without a background', () => {
+    expect(lyricsMasked('auto', true, true, false)).to.equal(true);
+    expect(lyricsMasked('auto', true, false, true)).to.equal(true);
+    expect(lyricsMasked('auto', true, false, false)).to.equal(false);
+    expect(lyricsMasked(' on ', true, false, false)).to.equal(true);
+    expect(lyricsMasked('off', true, true, true)).to.equal(false);
+    expect(lyricsMasked('on', false, true, true)).to.equal(false);
+  });
+
+  it('stands the line sung where --lyrics-anchor says, else where the mode does', () => {
+    expect(anchorShare('auto', false)).to.equal(0.42);
+    expect(anchorShare('', true)).to.equal(0.5);
+    expect(anchorShare('60%', true)).to.equal(0.6);
+    expect(anchorShare('0%', false)).to.equal(0);
+    expect(anchorShare('150%', false)).to.equal(1);
+    for (const wrong of ['0.6', '-5%', 'x%']) expect(anchorShare(wrong, false), wrong).to.equal(0.42);
   });
 
   it('eases a word\'s fill: steady, quick then slow, slow at both ends, or in steps of two letters', () => {

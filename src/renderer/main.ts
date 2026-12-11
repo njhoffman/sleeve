@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -319,7 +319,7 @@ const lyricsArt = new CoverLayer(lyricsArtBox, () => lyricsBackground?.kind === 
 // over a blurred one in the window)
 const LAYER_SETTINGS = [
   '--art-animation', '--art-duration', '--art-timing', '--art-delay', '--art-iteration', '--art-direction', '--art-scale', '--art-opacity',
-  '--art-dim', '--art-saturation', '--art-size', '--art-blur', '--art-fade',
+  '--art-dim', '--art-vignette', '--art-saturation', '--art-size', '--art-blur', '--art-fade',
   '--flow-speed', '--flow-amount', '--flow-detail', '--flow-zoom', '--flow-resolution', '--flow-fps',
   '--swirl-period', '--swirl-delay', '--swirl-size', '--swirl-brightness', '--swirl-timing', '--swirl-blur', '--swirl-tint'
 ];
@@ -353,6 +353,8 @@ const fixedColor = (name: string) => {
   const value = setting(name);
   return parseLyricColor(value) ? value : null;
 };
+// How far down the area the line sung stands (--lyrics-anchor)
+let lyricsAnchor = anchorShare('', overlay);
 // Whether a fixed color is a gradient: the lines are then painted with gradients (style.css, html.gradients)
 let gradients = false;
 let effectsLookShown = '';
@@ -394,18 +396,43 @@ function applyTheme(): void {
     const behindLyrics = lyricsBackground!;
     // A veil lets through as much of the window's detail as it is see-through
     const detail = behindLyrics.kind === 'cover' ? lyricsArt.detail : (windowArt.colors ? windowArt.detail : 0) * (behindLyrics.kind === 'color' ? 1 - behindLyrics.alpha : 1);
-    const lyricsColors = pageTheme(behindLyrics, behindLyrics.kind === 'cover' ? lyricsArt.colors : null, under, plain.background) ?? under;
+    const filled = pageTheme(behindLyrics, behindLyrics.kind === 'cover' ? lyricsArt.colors : null, under, plain.background) ?? under;
+    const wash = gradientWash(setting('--lyrics-background-gradient'), partOpacity(setting('--lyrics-background-opacity')));
+    const lyricsColors = wash ? pageTheme(wash, null, filled, plain.background) ?? filled : filled;
     lyricsVariables = themeVariables(textTheme(lyricsColors, detail, fixed));
   }
   setTheme(lyricsArea, lyricsVariables);
   // The now panel: its own backing, the text's colors worked out for it as for the lyrics', and its fixed colors
   const root = document.documentElement;
-  const backing = nowBacking(setting('--now-background'));
+  const nowOpacity = partOpacity(setting('--now-background-opacity'));
+  const nowWash = gradientWash(setting('--now-background-gradient'), nowOpacity);
+  // A gradient shows without a color under it
+  const backing = fadedBackground(nowBacking(setting('--now-background')) ?? (nowWash ? { kind: 'color', color: '#000000', alpha: 0 } : null), nowOpacity);
   root.classList.toggle('now-backed', !!backing);
-  if (backing) nowArea.style.setProperty('--now-veil', pageColor(backing.color, backing.alpha));
+  if (backing?.kind === 'color') nowArea.style.setProperty('--now-veil', pageColor(backing.color, backing.alpha));
   else nowArea.style.removeProperty('--now-veil');
   const under = windowColors ?? plain;
-  setTheme(nowArea, backing ? themeVariables(textTheme(pageTheme(backing, null, under, plain.background) ?? under, (windowArt.colors ? windowArt.detail : 0) * (1 - backing.alpha))) : null);
+  let nowTheme: Record<string, string> | null = null;
+  if (backing?.kind === 'color') {
+    const filled = pageTheme(backing, null, under, plain.background) ?? under;
+    const seen = (1 - backing.alpha) * (1 - (nowWash?.alpha ?? 0));
+    nowTheme = themeVariables(textTheme(nowWash ? pageTheme(nowWash, null, filled, plain.background) ?? filled : filled, (windowArt.colors ? windowArt.detail : 0) * seen));
+  }
+  setTheme(nowArea, nowTheme);
+  root.classList.toggle('now-custom-mask', customMask(setting('--now-background-mask')));
+  root.classList.toggle('now-smooth', setting('--now-background-falloff') === 'smooth');
+  root.classList.toggle('now-backdrop-blur', parseFloat(setting('--now-background-blur')) > 0);
+  // The lyrics background's, and the lyrics that fade out with it
+  const ellipse = setting('--lyrics-background-shape') === 'ellipse';
+  const byHand = customMask(setting('--lyrics-background-mask'));
+  root.classList.toggle('lyrics-custom-mask', byHand);
+  root.classList.toggle('lyrics-smooth', setting('--lyrics-background-falloff') === 'smooth');
+  root.classList.toggle('lyrics-masked', lyricsMasked(setting('--lyrics-mask'), backdrop, ellipse, byHand));
+  // Only when set, since a blur of nothing and a turn of nothing still cost a layer
+  root.classList.toggle('rest-blur', parseFloat(setting('--lyrics-rest-blur')) > 0);
+  root.classList.toggle('lyrics-tilted', !!parseFloat(setting('--lyrics-tilt')));
+  lyricsAnchor = anchorShare(setting('--lyrics-anchor'), overlay);
+  root.style.setProperty('--anchor', String(lyricsAnchor));
   root.classList.toggle('now-color', !!parseHex(setting('--now-color')));
   root.classList.toggle('now-color-dim', !!parseHex(setting('--now-color-dim')));
   root.classList.toggle('now-glow', parseFloat(setting('--now-glow')) > 0);
@@ -590,6 +617,8 @@ let songKey: string | null | undefined = undefined;
 let songFadeMs = SONG_FADE_MS;
 let panelHeldUntil = 0;
 let panelDip: Animation | null = null;
+// Whether the page's root says it plays (html.playing, for --now-cover-spin)
+let playingShown = false;
 let shownTimes = '';
 
 // The display's stylesheet variables, in a rule of their own after the stylesheets
@@ -1297,6 +1326,11 @@ function frame(now: number): void {
     }
     songKey = key;
   }
+  const playing = state.playback?.state === 'playing';
+  if (playing !== playingShown) {
+    playingShown = playing;
+    document.documentElement.classList.toggle('playing', playing);
+  }
   const held = now < panelHeldUntil;
   const shown = nowText(state, display!.preset, view.title);
   const text = `${shown.title}\n${shown.artist}\n${shown.album}\n${view.source}`;
@@ -1325,7 +1359,7 @@ function frame(now: number): void {
   if (best && best === seenOffset.best && (offsetMs !== seenOffset.offsetMs || offsetScope !== seenOffset.offsetScope)) showToast(offsetToast(state));
   seenOffset = { best, offsetMs, offsetScope };
 
-  const anchor = viewport.clientHeight * (overlay ? 0.5 : 0.42);
+  const anchor = viewport.clientHeight * lyricsAnchor;
   // The row: the word sung held at the fixed point across the lyrics' width (rowAnchor), the row's middle at the anchor
   const horizontal = display!.direction === 'horizontal';
   anchorX = viewport.clientWidth * rowAnchor(display!.align);

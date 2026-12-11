@@ -24,6 +24,7 @@
   --art-opacity: 0.6;
   --art-dim: 0.45;               /* share of black laid over the cover, 0 to 1 */
   --art-saturation: 1.3;
+  --art-vignette: 0;             /* the cover darker toward its corners, 0 to 1 (since 0.100.0) */
   --art-size: 64;                /* the side the cover is drawn at, in pixels (16 to 1024): higher shows more of it; applies from the next track */
   --art-blur: 6;                 /* blur of that cover before it is stretched, in its own pixels (drawn once, free); 0 with a high --art-size for a sharp cover */
   --art-fade: 900ms;             /* cross-fade to the next track's cover */
@@ -76,6 +77,35 @@
   --lyrics-halo: 0;              /* a soft backing hugging each row of every line, in the shadow's color, this strong (0 to 1; 0 none) */
   --lyrics-halo-size: 0.35em;    /* how far past the text it reaches, fading over twice that */
   --lyrics-background-radius: 0px;
+  /* How the lyrics background blends into what is around it (since 0.100.0); the now panel's backing takes the same
+     names, --now-background-* */
+  --lyrics-background-falloff: linear; /* how the edge fades: linear, or smooth, easing in and out with no visible line where it starts */
+  --lyrics-background-mask: auto; /* the fade drawn by hand, over the shape and edge: any CSS gradient, solid where the background shows
+                                    and clear where it does not, e.g. linear-gradient(to right, #000 55%, transparent) */
+  --lyrics-background-gradient: none; /* a CSS gradient over the background's fill, e.g. linear-gradient(160deg, #1b2a4ae0, #0b0f1800 80%);
+                                    the text's colors are worked out with its #rrggbb(aa) stops; alone over a #00000000 background */
+  --lyrics-background-shadow: none; /* a drop shadow of the background as it shows, faded edge and all: x y blur color, e.g. 0 16px 48px #000000c0;
+                                    it needs room between the lyrics area and the window's edge */
+  --lyrics-background-inner-shadow: none; /* a shadow inside its edges: x y blur spread color, e.g. 0 0 80px 10px #000000a0 */
+  --lyrics-background-border: none; /* a line around it, e.g. 1px solid #ffffff30; an ellipse's follows the ellipse */
+  --lyrics-background-saturate: 1; /* with --lyrics-background-blur, the saturation and brightness of what shows through it */
+  --lyrics-background-brightness: 1;
+  --lyrics-mask: auto;           /* the lyrics fade out with their background's shape, gone at its edge: auto (behind an ellipse or a mask by hand),
+                                    on or off */
+  --lyrics-mask-edge: max(var(--lyrics-background-edge), 25%); /* how far in from the edge they start to */
+  --lyrics-margin: 8cqw;         /* the space at either side of the lyrics in their area; 18cqw keeps them inside an ellipse */
+  --lyrics-anchor: auto;         /* how far down the area the line sung stands: auto (42%, the overlay 50%) or a percentage */
+  /* The lettering (since 0.100.0) */
+  --lyrics-font: inherit;        /* font names, without quotes: Georgia, serif */
+  --lyrics-font-style: normal;   /* or italic */
+  --lyrics-case: none;           /* uppercase, lowercase or capitalize */
+  --lyrics-letter-spacing: normal; /* e.g. 0.08em */
+  --lyrics-line-gap: 0.28em;     /* the space above and below each line */
+  --lyrics-outline: 0px;         /* an outline around the letters, behind their fill: 3px #000000a0 */
+  --lyrics-rest-scale: 0.94;     /* every line but the one sung: its size against that line's */
+  --lyrics-rest-blur: 0px;       /* and its blur */
+  --lyrics-current-background: none; /* a plate behind the line sung: a color or a CSS gradient */
+  --lyrics-tilt: 0deg;           /* the lyrics leaning back into the distance, like a film's opening crawl: 25deg */
   --lyrics-scale: 1;             /* size of the lyric text, over what the area's width gives it */
   --lyrics-color: auto;          /* the current line and the words sung (past lines too, fainter): auto (light or dark by what is
                                     behind), #rrggbb, or a gradient: 2 to 4 #rrggbb stops, left to right across each row of a
@@ -111,6 +141,26 @@
   --lyrics-glow-opacity: 1;       /* the glows: the current line's, the words sung's and the word being sung's */
   --lyrics-background-opacity: 1; /* --lyrics-background: a veil's alpha or the cover's, times this (cover becomes cover@this) */
   --background-opacity: 1;        /* --background the same way: the window's color or cover, not the lyrics or the panel */
+  /* More of them, since 0.100.0 */
+  --lyrics-sung-opacity: 1;       /* the current line's words already sung and being sung: their sung color over the line's */
+  --lyrics-word-opacity: 1;       /* the word being sung */
+  --lyrics-ahead-opacity: 1;      /* the current line's words still to come */
+  --lyrics-effects-opacity: 1;    /* the word effects' flashes, ripples, trails and ball */
+  --lyrics-translation-opacity: 0.75;
+  --lyrics-count-in-opacity: 1;
+  --lyrics-message-opacity: 1;    /* messages in the lyrics' place (No lyrics found) */
+  --lyrics-shadow-opacity: 1;     /* the text's shadow, over the strength worked out for it */
+  --art-fit-opacity: 1;           /* the whole cover of --art-fit: contain */
+  --now-title-opacity: 1;
+  --now-artist-opacity: 1;
+  --now-album-opacity: 0.8;
+  --now-source-opacity: 1;
+  --now-seek-opacity: 1;          /* the seek bar, its track included */
+  --now-track-opacity: 0.25;      /* that track, behind the part played */
+  --now-times-opacity: 0.8;
+  --now-badge-opacity: 0.75;      /* how the lyrics are timed, by the times */
+  --now-shadow-opacity: 1;        /* the panel's text's shadow */
+  --now-background-opacity: 1;    /* its backing */
   --now-opacity: 1;               /* the now panel as a whole */
   --now-cover-opacity: 1;         /* its cover */
   --now-text-opacity: 1;          /* its text, seek bar and times */
@@ -128,6 +178,21 @@
   --now-background-radius: 8px;
   --now-background-edge: 0px;    /* how far in from each side it fades in (a length or a percentage): 0 a hard edge */
   --now-background-shape: rect;  /* rect, or ellipse: the largest in its box, fading over the edge */
+  /* As the lyrics background's, above (since 0.100.0) */
+  --now-background-falloff: linear;
+  --now-background-mask: auto;
+  --now-background-gradient: none; /* shown without a --now-background too */
+  --now-background-shadow: none;
+  --now-background-inner-shadow: none;
+  --now-background-border: none;
+  --now-background-blur: 0px;    /* blur of what shows behind it; costs GPU every frame under a moving cover */
+  --now-background-saturate: 1;
+  --now-background-brightness: 1;
+  --now-font: inherit;
+  --now-letter-spacing: normal;
+  --now-cover-radius: 6px;       /* its cover's corners; 50% for a round one */
+  --now-cover-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  --now-cover-spin: 0s;          /* its cover turning, a turn every so long, like a record (while it plays): 8s; 0s still */
   --now-halo: 0;                 /* a soft backing hugging each line of the panel's text and the times, in the shadow's color,
                                     this strong (0 to 1; 0 none; since 0.82.0) */
   --now-halo-size: 0.35em;       /* how far past the text it reaches, fading over twice that */
@@ -183,7 +248,7 @@ html, body {
   container-type: size;
   pointer-events: none;
 }
-#lyrics-area { z-index: 1; }
+#lyrics-area { z-index: 1; font-family: var(--lyrics-font); font-style: var(--lyrics-font-style); text-transform: var(--lyrics-case); letter-spacing: var(--lyrics-letter-spacing); }
 /* The scrim: --lyrics-scrim-alpha is set by main.ts from --lyrics-scrim and the cover's detail, 0 without a cover */
 #lyrics-area::before {
   content: '';
@@ -199,29 +264,74 @@ html, body {
 }
 html:not(.scrim) #lyrics-area::before { display: none; }
 html.scrim-blur #lyrics-area::before { backdrop-filter: blur(var(--lyrics-scrim-blur)); }
-/* --lyrics-background: a veil (--lyrics-veil, set by main.ts) or the lyrics' own cover layer, edged and rounded */
-#lyrics-backdrop {
-  position: absolute;
-  inset: 0;
-  display: none;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: var(--lyrics-background-radius);
-  background: var(--lyrics-veil, transparent);
-  mask-image:
-    linear-gradient(to right, transparent, #000 var(--lyrics-background-edge), #000 calc(100% - var(--lyrics-background-edge)), transparent),
-    linear-gradient(to bottom, transparent, #000 var(--lyrics-background-edge), #000 calc(100% - var(--lyrics-background-edge)), transparent);
-  mask-composite: intersect;
-  transition: background var(--art-fade) ease;
+/* The shape of a container (the lyrics background, the now panel's backing), and of the lyrics that fade out with it: a
+   rectangle or an ellipse, its edge fading over --edge, evenly or (smooth) along a smoothstep. --r1 to --r3 are that
+   fade's alpha at a quarter, half and three quarters of the way in. */
+#lyrics-backdrop, #lyrics-frost, #lyrics-fade, #now-fill, #now-frost {
+  --r1: #00000040;
+  --r2: #00000080;
+  --r3: #000000bf;
+  --ramp: transparent, var(--r1) calc(var(--edge) * 0.25), var(--r2) calc(var(--edge) * 0.5), var(--r3) calc(var(--edge) * 0.75), #000 var(--edge),
+    #000 calc(100% - var(--edge)), var(--r3) calc(100% - var(--edge) * 0.75), var(--r2) calc(100% - var(--edge) * 0.5), var(--r1) calc(100% - var(--edge) * 0.25), transparent;
+  --oval: radial-gradient(closest-side, #000 calc(100% - var(--edge)), var(--r3) calc(100% - var(--edge) * 0.75), var(--r2) calc(100% - var(--edge) * 0.5), var(--r1) calc(100% - var(--edge) * 0.25), transparent 100%);
 }
-html.lyrics-backdrop #lyrics-backdrop { display: block; }
-html.lyrics-backdrop-blur #lyrics-backdrop { backdrop-filter: blur(var(--lyrics-background-blur)); }
-/* --lyrics-background-shape: ellipse, for the background and the scrim */
-html[data-lyrics-background-shape="ellipse"] #lyrics-backdrop {
-  border-radius: 0;
-  mask-image: radial-gradient(closest-side, #000 calc(100% - var(--lyrics-background-edge)), transparent 100%);
+html.lyrics-smooth :is(#lyrics-backdrop, #lyrics-frost, #lyrics-fade), html.now-smooth :is(#now-fill, #now-frost) {
+  --r1: #00000028;
+  --r3: #000000d7;
+}
+#lyrics-backdrop, #lyrics-frost { --edge: var(--lyrics-background-edge); }
+#lyrics-fade { --edge: var(--lyrics-mask-edge); }
+#now-fill, #now-frost { --edge: var(--now-background-edge); }
+#lyrics-backdrop, #lyrics-frost, html.lyrics-masked #lyrics-fade, #now-fill, #now-frost {
+  mask-image: linear-gradient(to right, var(--ramp)), linear-gradient(to bottom, var(--ramp));
+  mask-composite: intersect;
+}
+#lyrics-backdrop, #lyrics-frost, html.lyrics-masked #lyrics-fade { border-radius: var(--lyrics-background-radius); overflow: hidden; }
+#now-fill, #now-frost { border-radius: var(--now-background-radius); }
+html[data-lyrics-background-shape="ellipse"] :is(#lyrics-backdrop, #lyrics-frost), html.lyrics-masked[data-lyrics-background-shape="ellipse"] #lyrics-fade,
+html.now-ellipse :is(#now-fill, #now-frost) {
+  border-radius: 50%;
+  mask-image: var(--oval);
   mask-composite: add;
 }
+html.lyrics-custom-mask :is(#lyrics-backdrop, #lyrics-frost), html.lyrics-custom-mask.lyrics-masked #lyrics-fade {
+  mask-image: var(--lyrics-background-mask);
+  mask-composite: add;
+}
+html.now-custom-mask :is(#now-fill, #now-frost) {
+  mask-image: var(--now-background-mask);
+  mask-composite: add;
+}
+
+/* --lyrics-background: a veil (--lyrics-veil, set by main.ts) or the lyrics' own cover layer. Its drop shadow is on the
+   box around it, since its own mask would cut it; what it blurs is blurred by a box beside it, since a filter around a
+   backdrop-filter leaves it nothing to blur. */
+#lyrics-pool, #lyrics-backdrop, #lyrics-frost, #lyrics-fade { position: absolute; inset: 0; pointer-events: none; }
+#lyrics-pool, #lyrics-frost { display: none; }
+#lyrics-pool { filter: drop-shadow(var(--lyrics-background-shadow)); }
+#lyrics-backdrop {
+  background: var(--lyrics-veil, transparent);
+  transition: background var(--art-fade) ease;
+}
+#lyrics-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--lyrics-background-border);
+  border-radius: inherit;
+  background-image: var(--lyrics-background-gradient);
+  background-origin: border-box;
+  box-shadow: inset var(--lyrics-background-inner-shadow);
+  opacity: var(--lyrics-background-opacity);
+}
+html.lyrics-backdrop #lyrics-pool { display: block; }
+/* The shadow may leave the area; the text is still cut at its edge, by #viewport */
+html.lyrics-backdrop #lyrics-area { overflow: visible; }
+html.lyrics-backdrop-blur.lyrics-backdrop #lyrics-frost {
+  display: block;
+  backdrop-filter: blur(var(--lyrics-background-blur)) saturate(var(--lyrics-background-saturate)) brightness(var(--lyrics-background-brightness));
+}
+/* --lyrics-background-shape: ellipse, for the scrim too */
 html[data-lyrics-background-shape="ellipse"] #lyrics-area::before {
   mask-image: radial-gradient(closest-side, #000 calc(100% - var(--lyrics-scrim-edge)), transparent 100%);
   mask-composite: add;
@@ -245,7 +355,9 @@ html.overlay #lyrics-area #viewport { pointer-events: none; }
   --now-text: calc(var(--now-scale) * var(--now-text-scale));
   --now-cover: calc(var(--now-scale) * var(--now-cover-scale));
   font-size: calc(14px * var(--now-text));
+  font-family: var(--now-font);
   font-weight: var(--now-weight);
+  letter-spacing: var(--now-letter-spacing);
   isolation: isolate;
   line-height: 1.4;
   pointer-events: none;
@@ -262,26 +374,38 @@ html[data-now-position="center"] #status { left: 50%; translate: -50% -50%; text
 #status { opacity: var(--now-opacity); }
 #now-text, #now-progress { opacity: var(--now-text-opacity); }
 #status, #source { transition: color var(--song-fade) ease; }
-#title { font-weight: var(--now-title-weight); }
-#source { color: var(--dim); font-size: calc(12px * var(--now-text)); }
+#title { font-weight: var(--now-title-weight); opacity: var(--now-title-opacity); }
+#artist { opacity: var(--now-artist-opacity); }
+#source { color: var(--dim); opacity: var(--now-source-opacity); font-size: calc(12px * var(--now-text)); }
 #artist:empty, #album:empty, #source:empty { display: none; }
-#album { font-size: calc(12px * var(--now-text)); opacity: 0.8; }
-/* --now-background: a veil (--now-veil, set by main.ts) behind the panel, padded, rounded, edged */
-#status::before {
-  content: '';
+#album { font-size: calc(12px * var(--now-text)); opacity: var(--now-album-opacity); }
+/* --now-background: a veil (--now-veil, set by main.ts) behind the panel, as the lyrics background above */
+#now-backdrop, #now-frost {
   position: absolute;
   inset: calc(-1 * var(--now-background-padding));
   z-index: -1;
   display: none;
   pointer-events: none;
-  background: var(--now-veil, transparent);
-  border-radius: var(--now-background-radius);
-  mask-image:
-    linear-gradient(to right, transparent, #000 var(--now-background-edge), #000 calc(100% - var(--now-background-edge)), transparent),
-    linear-gradient(to bottom, transparent, #000 var(--now-background-edge), #000 calc(100% - var(--now-background-edge)), transparent);
-  mask-composite: intersect;
 }
-html.now-backed #status::before { display: block; }
+#now-backdrop { filter: drop-shadow(var(--now-background-shadow)); }
+#now-fill { position: absolute; inset: 0; background: var(--now-veil, transparent); }
+#now-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: var(--now-background-border);
+  border-radius: inherit;
+  background-image: var(--now-background-gradient);
+  background-origin: border-box;
+  box-shadow: inset var(--now-background-inner-shadow);
+  opacity: var(--now-background-opacity);
+}
+html.now-backed #now-backdrop { display: block; }
+html.now-backed #now-area { overflow: visible; }
+html.now-backed.now-backdrop-blur #now-frost {
+  display: block;
+  backdrop-filter: blur(var(--now-background-blur)) saturate(var(--now-background-saturate)) brightness(var(--now-background-brightness));
+}
 /* --now-halo: as the lyrics' (.line > .halo), on each line of text (main.ts panelLine) and the times */
 /* Where each line clips its text to an ellipsis (full, card, strip), the halo's span clips it instead, so the line no
    longer cuts the halo's edges (an element's own shadow is never clipped by its overflow) */
@@ -301,12 +425,6 @@ html.now-halo #now-text .halo, html.now-halo #elapsed, html.now-halo #total {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-html.now-ellipse #status::before {
-  border-radius: 0;
-  mask-image: radial-gradient(closest-side, #000 calc(100% - var(--now-background-edge)), transparent 100%);
-  mask-composite: add;
-}
-
 /* The cover's thumbnail with full and card, the seek bar and times with full, card and strip */
 html:not([data-now="full"]):not([data-now="card"]) #now-art,
 html:not([data-now="full"]):not([data-now="card"]):not([data-now="strip"]) #now-progress { display: none; }
@@ -326,10 +444,13 @@ html[data-now="full"] #now-text > * { overflow: hidden; white-space: nowrap; tex
   width: calc(84px * var(--now-cover));
   height: calc(84px * var(--now-cover));
   object-fit: cover;
-  border-radius: 6px;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+  border-radius: var(--now-cover-radius);
+  box-shadow: var(--now-cover-shadow);
   opacity: var(--now-cover-opacity);
+  animation: sleeve-now-spin var(--now-cover-spin) linear infinite;
 }
+html:not(.playing) #now-art { animation-play-state: paused; }
+@keyframes sleeve-now-spin { to { rotate: 360deg; } }
 /* card: the cover large, the text centered beneath it, no wider than the cover and never taller than the area allows */
 html[data-now="card"] #status {
   display: flex;
@@ -342,8 +463,6 @@ html[data-now="card"] #now-art {
   width: 100%;
   height: auto;
   aspect-ratio: 1;
-  border-radius: 8px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
 }
 html[data-now="card"] #title { font-size: calc(18px * var(--now-text)); }
 html[data-now="card"] #now-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -367,17 +486,17 @@ html[data-now="strip"] #now-progress { display: flex; align-items: center; gap: 
 html[data-now="strip"] #times { display: contents; }
 html[data-now="strip"] #seek { flex: 1; order: 1; }
 html[data-now="strip"] #total { order: 2; }
-html[data-now="strip"] #elapsed, html[data-now="strip"] #total { opacity: 0.8; }
+html[data-now="strip"] #elapsed, html[data-now="strip"] #total { opacity: var(--now-times-opacity); }
 
 #now-progress { grid-column: 1 / -1; font-size: calc(11px * var(--now-text)); font-variant-numeric: tabular-nums; }
 /* A taller target than it looks, growing with the panel as the track does; the overlay takes no mouse */
-#seek { position: relative; padding: calc(5px * var(--now-scale)) 0; cursor: pointer; pointer-events: auto; }
-#seek::before { content: ''; position: absolute; left: 0; right: 0; top: calc(5px * var(--now-scale)); height: calc(3px * var(--now-scale)); background: currentColor; opacity: 0.25; }
+#seek { position: relative; padding: calc(5px * var(--now-scale)) 0; cursor: pointer; pointer-events: auto; opacity: var(--now-seek-opacity); }
+#seek::before { content: ''; position: absolute; left: 0; right: 0; top: calc(5px * var(--now-scale)); height: calc(3px * var(--now-scale)); background: currentColor; opacity: var(--now-track-opacity); }
 html.overlay #seek { pointer-events: none; cursor: default; }
 #seek-fill { height: calc(3px * var(--now-scale)); background: currentColor; transform-origin: left center; transform: scaleX(0); }
-#times { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1px; opacity: 0.8; }
+#times { display: flex; justify-content: space-between; align-items: baseline; margin-top: 1px; opacity: var(--now-times-opacity); }
 /* How the lyrics are timed (view.ts syncBadge): words, words est., lines or unsynced */
-#sync-badge { font-size: 0.85em; line-height: 1.2; padding: 0 0.45em; border: 1px solid currentColor; border-radius: 0.6em; opacity: 0.75; white-space: nowrap; }
+#sync-badge { font-size: 0.85em; line-height: 1.2; padding: 0 0.45em; border: 1px solid currentColor; border-radius: 0.6em; opacity: var(--now-badge-opacity); white-space: nowrap; }
 #sync-badge:empty { display: none; }
 html[data-now="strip"] #sync-badge { order: 3; }
 
@@ -401,7 +520,7 @@ html[data-now="strip"] #sync-badge { order: 3; }
   content: '';
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, var(--art-dim));
+  background: radial-gradient(farthest-corner, transparent 35%, rgba(0, 0, 0, var(--art-vignette))) rgba(0, 0, 0, var(--art-dim));
   transition: background var(--art-fade) ease;
 }
 .art-layer canvas {
@@ -447,7 +566,7 @@ html.whole-cover.art #art-whole { display: block; }
   opacity: 0;
   transition: opacity var(--art-fade) ease;
 }
-#art-whole img.shown { opacity: 1; }
+#art-whole img.shown { opacity: var(--art-fit-opacity); }
 
 /* sleeve-art-swirl-css: Sunamu's background as Sunamu draws it, to compare with sleeve-art-swirl. Costly: two blurred
    layers twice the screen's size, filtered and blended every frame. */
@@ -511,8 +630,8 @@ html.whole-cover.art #art-whole { display: block; }
 
 #lines {
   position: absolute;
-  left: 8cqw;
-  right: 8cqw;
+  left: var(--lyrics-margin);
+  right: var(--lyrics-margin);
   top: 0;
   will-change: transform;
 }
@@ -523,11 +642,13 @@ html.whole-cover.art #art-whole { display: block; }
   overflow-wrap: anywhere;
   font-weight: var(--lyrics-weight);
   line-height: 1.25;
-  padding: 0.28em 0;
+  padding: var(--lyrics-line-gap) 0;
+  -webkit-text-stroke: var(--lyrics-outline);
+  paint-order: stroke fill;
   color: var(--dim);
   opacity: var(--lyrics-coming-opacity);
   transform-origin: left center;
-  transform: scale(0.94);
+  transform: scale(var(--lyrics-rest-scale));
   transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 220ms ease;
 }
 
@@ -535,6 +656,10 @@ html.whole-cover.art #art-whole { display: block; }
 html.overlay #viewport .line { cursor: default; }
 .line.past { color: var(--past); opacity: var(--lyrics-past-opacity); }
 .line.current { color: var(--text); opacity: var(--lyrics-current-opacity); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent); text-shadow: var(--line-shadow); }
+.line.current:not(.blank) { background: var(--lyrics-current-background); border-radius: 0.3em; }
+html.rest-blur :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(var(--lyrics-rest-blur)); }
+/* --lyrics-tilt: about the bottom of the lyrics, the top going away from the viewer */
+html.lyrics-tilted #viewport { transform: perspective(90cqh) rotateX(var(--lyrics-tilt)); transform-origin: 50% 100%; }
 .line.blank { min-height: 1em; }
 /* --lyrics-halo: each row of a line's text backed by a soft pill in the shadow's color (the box's own background, its
    shadow fading out past it; clone gives every row of a wrapped line its own) */
@@ -561,6 +686,7 @@ html.halo .line > .halo {
   text-shadow: 0 0 var(--lyrics-sung-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent);
   clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
   overflow: hidden;
+  opacity: var(--lyrics-sung-opacity);
   display: none;
 }
 /* The copy's text: fill and underline sweep by animations on transforms (main.ts sweep), --fill only opening the word as
@@ -579,6 +705,7 @@ html.halo .line > .halo {
   display: flex;
   gap: 0.45em;
   font-size: 0.42em;
+  opacity: var(--lyrics-count-in-opacity);
   pointer-events: none;
 }
 html[data-lyrics-align="center"] .count-in { left: 50%; transform: translateX(-50%); }
@@ -604,22 +731,24 @@ html[data-lyrics-words="underline"] .line.current .word::after {
   width: calc(var(--fill) * 100%);
   transform-origin: left center;
   background: currentColor;
+  opacity: var(--lyrics-sung-opacity);
   border-radius: 0.04em;
 }
 .line .backing { font-size: var(--lyrics-backing-size); opacity: var(--lyrics-backing-opacity); }
-.line .translation { display: block; font-size: 0.55em; font-weight: 500; opacity: 0.75; }
+.line .translation { display: block; font-size: 0.55em; font-weight: 500; opacity: var(--lyrics-translation-opacity); }
 
 .unsynced .line { opacity: var(--lyrics-current-opacity); color: var(--text); transform: none; font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.75); }
 
 #message {
   position: absolute;
-  left: 8cqw;
-  right: 8cqw;
+  left: var(--lyrics-margin);
+  right: var(--lyrics-margin);
   top: calc(var(--anchor) * 100%);
   transform: translateY(-50%);
   font-size: calc(var(--line-size) * var(--lyrics-scale) * 0.8);
   font-weight: 600;
   color: var(--dim);
+  opacity: var(--lyrics-message-opacity);
 }
 
 #message:empty { display: none; }
@@ -729,12 +858,12 @@ html.solid, html.solid body { background: var(--page-background); }
 html.cover-page, html.cover-page body { background: var(--bg); }
 html.see-through, html.see-through body { background: transparent; }
 html.overlay #message { display: none; }
-html.overlay #status, html.art #status, html.solid #status, html.themed #status, html.now-backed #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)); }
+html.overlay #status, html.art #status, html.solid #status, html.themed #status, html.now-backed #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--now-shadow-opacity))); }
 html.overlay #source, html.art #source, html.solid #source, html.themed #source, html.now-backed #source { color: rgba(var(--overlay-text), 0.65); }
 /* The panel's fixed colors and glow (main.ts: html.now-color, now-color-dim, now-glow) */
 html.now-color #title, html.now-color #artist { color: var(--now-color); }
 html.now-color-dim #album, html.now-color-dim #source, html.now-color-dim #now-progress { color: var(--now-color-dim); }
-html.now-glow #now-text, html.now-glow #now-progress { text-shadow: 0 1px 4px rgba(var(--overlay-shadow, 0, 0, 0), var(--overlay-shadow-alpha, 0)), 0 0 var(--now-glow) currentColor; }
+html.now-glow #now-text, html.now-glow #now-progress { text-shadow: 0 1px 4px rgba(var(--overlay-shadow, 0, 0, 0), calc(var(--overlay-shadow-alpha, 0) * var(--now-shadow-opacity))), 0 0 var(--now-glow) currentColor; }
 html[data-lyrics-align="center"] #lines, html[data-lyrics-align="center"] #message { text-align: center; }
 html[data-lyrics-align="center"] .line { transform-origin: center center; }
 html[data-lyrics-align="right"] #lines, html[data-lyrics-align="right"] #message { text-align: right; }
@@ -758,7 +887,7 @@ html[data-lyrics-direction="horizontal"] .line {
   flex: none;
   white-space: nowrap;
   overflow-wrap: normal;
-  padding: 0.28em calc(var(--lyrics-row-gap) / 2);
+  padding: var(--lyrics-line-gap) calc(var(--lyrics-row-gap) / 2);
 }
 html[data-lyrics-direction="horizontal"] .line, html[data-lyrics-direction="horizontal"] .line.current,
 html[data-lyrics-direction="horizontal"] .unsynced .line { transform: none; }
@@ -767,14 +896,14 @@ html[data-lyrics-direction="horizontal"] .line .translation { text-align: center
 html[data-lyrics-direction="horizontal"] .count-in { left: calc(var(--lyrics-row-gap) / 2); right: auto; transform: none; }
 html.overlay .line, html.art .line, html.solid .line, html.themed .line {
   color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha));
-  --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7));
+  --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)));
   text-shadow: var(--line-shadow);
   transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), text-shadow 600ms ease, opacity 220ms ease;
 }
 html.overlay .line.past, html.art .line.past, html.solid .line.past, html.themed .line.past { color: rgba(var(--overlay-text), var(--overlay-past-alpha)); }
 html.overlay .line.current, html.art .line.current, html.solid .line.current, html.themed .line.current {
   color: rgb(var(--overlay-current, var(--overlay-text)));
-  --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7)), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)));
+  --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity))), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)));
   text-shadow: var(--line-shadow);
 }
 html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded, html.themed .line.current.worded { color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha)); }
@@ -792,8 +921,9 @@ html.solid[data-lyrics-words="underline"] .line.current .word::after, html.theme
    effects) keeps its colors: a clipped background does not reach into a box with a transform of its own. text-shadow
    would paint over a clipped background, so the shadow and the current line's glow are drop-shadows of the line
    instead. */
-html.gradients .line { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))); }
-html.gradients .line.current { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)))); }
+html.gradients .line { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))); }
+html.gradients .line.current { text-shadow: none; filter: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)))); }
+html.gradients.rest-blur :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(var(--lyrics-rest-blur)) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))); }
 html.gradients .line > .halo > .text {
   --role: var(--overlay-coming-gradient);
   color: transparent;
@@ -846,8 +976,13 @@ html.gradients[data-lyrics-words="underline"] .line.current .word::after {
   --glow-alpha: calc(var(--i-word, 0) * var(--word-glow-on, 0) * var(--lyrics-glow-opacity));
   text-shadow: var(--line-shadow), 0 0 var(--glow-radius) rgba(var(--word-rgb), var(--glow-alpha));
 }
+/* Each word's own opacity, by where it is in the line; a backing vocal's is over its own */
+.line.current .word { --word-part: 1; opacity: var(--word-part); }
+.line.current .word.backing { opacity: calc(var(--lyrics-backing-opacity) * var(--word-part)); }
+.line.current .word.ahead { --word-part: var(--lyrics-ahead-opacity); }
 .line.current .word.singing {
   --i-word: 1;
+  --word-part: var(--lyrics-word-opacity);
   transform: translateY(calc(-1 * (var(--lyrics-word-lift) + var(--pop-lift, 0em)))) scale(calc(var(--lyrics-word-scale) * var(--pop-scale, 1)));
 }
 html.word-color .line.current .word.singing .fill { color: rgb(var(--word-rgb)); }
@@ -869,8 +1004,8 @@ html.gradients.word-glow .line.current .word {
 .word .flash, .word .afterglow { position: absolute; left: 0; right: 0; top: 0; white-space: pre; pointer-events: none; opacity: 0; display: none; }
 html[data-word-effects~="pulse"] .line.current .word .flash {
   display: block;
-  color: rgb(var(--word-rgb));
-  text-shadow: 0 0 var(--lyrics-pulse-glow) rgb(var(--word-rgb));
+  color: rgba(var(--word-rgb), var(--lyrics-effects-opacity));
+  text-shadow: 0 0 var(--lyrics-pulse-glow) rgba(var(--word-rgb), var(--lyrics-effects-opacity));
 }
 html.gradients[data-word-effects~="pulse"] .line.current .word .flash {
   color: transparent;
@@ -881,13 +1016,13 @@ html.gradients[data-word-effects~="pulse"] .line.current .word .flash {
   background-repeat: no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
-  filter: drop-shadow(0 0 var(--lyrics-pulse-glow) rgb(var(--overlay-word)));
+  filter: drop-shadow(0 0 var(--lyrics-pulse-glow) rgb(var(--overlay-word))) opacity(var(--lyrics-effects-opacity));
 }
 /* trail: the word's glow alone, full while it is sung and fading after it */
 html[data-word-effects~="trail"] .line.current .word .afterglow {
   display: block;
   color: transparent;
-  text-shadow: 0 0 max(var(--lyrics-word-glow), 10px) rgb(var(--word-rgb));
+  text-shadow: 0 0 max(var(--lyrics-word-glow), 10px) rgba(var(--word-rgb), var(--lyrics-effects-opacity));
 }
 /* ripple: an echo of the word in the word color spreads out from it and fades as it starts */
 html[data-word-effects~="ripple"] .line.current .word::before {
@@ -897,7 +1032,7 @@ html[data-word-effects~="ripple"] .line.current .word::before {
   top: 0;
   white-space: pre;
   pointer-events: none;
-  color: rgb(var(--word-rgb));
+  color: rgba(var(--word-rgb), var(--lyrics-effects-opacity));
   text-shadow: none;
   opacity: 0;
 }
@@ -913,7 +1048,7 @@ html[data-word-effects~="spotlight"] .line { transition: color 220ms ease, trans
 html[data-word-effects~="spotlight"] .line:not(.current) { opacity: calc(0.4 * var(--lyrics-coming-opacity)); filter: blur(1.5px); }
 html[data-word-effects~="spotlight"] .line.past { opacity: calc(0.4 * var(--lyrics-past-opacity)); }
 html.gradients[data-word-effects~="spotlight"] .line:not(.current) {
-  filter: blur(1.5px) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), var(--overlay-shadow-alpha)));
+  filter: blur(1.5px) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))));
 }
 /* The other words dim by their glyphs' color, not by opacity: a word under 1, holding its running sweep, would be drawn
    into a surface of its own every frame (about 20% CPU on the overlay). Set on each copy too, since currentColor is
@@ -926,7 +1061,7 @@ html.gradients[data-word-effects~="spotlight"] .line.current.has-singing .word:n
 html.gradients[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) :is(.fill, .flash) { -webkit-text-fill-color: unset; }
 html.gradients[data-word-effects~="spotlight"] .line.current.has-singing .word:not(.singing) { opacity: 0.5; }
 /* rise: words still to come sit lower and fainter, and rise into place as each starts */
-html[data-word-effects~="rise"] .line.current .word.ahead { transform: translateY(0.35em); opacity: 0.35; }
+html[data-word-effects~="rise"] .line.current .word.ahead { transform: translateY(0.35em); opacity: calc(0.35 * var(--lyrics-ahead-opacity)); }
 /* bounce: a ball hops over the line, landing on each word as it starts (its place and hops: main.ts, view.ts hopAnimation) */
 .bounce-ball {
   position: absolute;
@@ -936,6 +1071,6 @@ html[data-word-effects~="rise"] .line.current .word.ahead { transform: translate
   height: 0.22em;
   border-radius: 50%;
   pointer-events: none;
-  background: rgb(var(--word-rgb));
-  box-shadow: 0 0 0.3em rgba(var(--word-rgb), 0.8);
+  background: rgba(var(--word-rgb), var(--lyrics-effects-opacity));
+  box-shadow: 0 0 0.3em rgba(var(--word-rgb), calc(0.8 * var(--lyrics-effects-opacity)));
 }
