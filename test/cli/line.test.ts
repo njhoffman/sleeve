@@ -150,7 +150,9 @@ describe('sleeve line', () => {
     await until(() => out.includes('words\tthree\t'), 3000);
     // Tabs in the lyrics as spaces; a line without word times all rest, though the lyrics have some
     expect(out).to.deep.equal(['words\tone \ttwo', 'words\tone two\t', 'words\t\tplain line', 'words\tthree\t']);
+    const handlers = process.listenerCount('SIGTERM');
     await lineCommand({ split: true, word: true }, { out: () => {}, err: () => {} }).then(() => expect.fail('ran'), error => expect(error.message).to.equal('--split and --word do not go together'));
+    expect(process.listenerCount('SIGTERM')).to.equal(handlers);
   });
 
   it('gives lines-only lyrics as lines with --split, --between\'s text before the first, and nothing for unsynced ones', async function () {

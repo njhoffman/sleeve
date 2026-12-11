@@ -95,6 +95,9 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
 - The page itself (`main.ts`, `flow.ts`) is tested in headless Chrome by `test/renderer/page.browser.test.ts`
   (playwright-core, SwiftShader for the shaders; skipped without Chrome): a new look or setting the page draws gets a
   case there. Functions run in the page are typed by hand (`PageRoot`), never passed as strings, which its CSP refuses.
+- A test that blocks Node (a loop, a call that never returns) is killed after 60 s and named (`test/helpers/watchdog.ts`;
+  `SLEEVE_TEST_BLOCKED_S`). When limiting a run yourself, use `timeout -k 10 SECONDS`, so one that ignores the signal
+  ends too, over ssh above all: nothing else stops it there.
 - CI (`.github/workflows/test.yml`) runs the tests and `npm run typecheck` on every push, Node 24 and latest.
 
 ## Workflow

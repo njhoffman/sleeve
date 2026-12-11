@@ -63,8 +63,10 @@ function splitLine(result: LyricsResult | null, positionMs: number | null, betwe
   return result?.best?.lyrics.synced && between ? [timing, '', untabbed(between)].join('\t') : '';
 }
 
-export async function lineCommand(options: LineOptions, io: Io, { signal = signals(), reconnectMs = RECONNECT_MS, seen }: LineDeps = {}): Promise<number> {
+export async function lineCommand(options: LineOptions, io: Io, { signal: given, reconnectMs = RECONNECT_MS, seen }: LineDeps = {}): Promise<number> {
   if (options.split && options.word) throw new UsageError('--split and --word do not go together');
+  // Only once the command runs: a handler left behind by a usage error would swallow the first signal
+  const signal = given ?? signals();
   const socketPath = options.socket ?? defaultSocketPath();
   let last: string | null = null;
   let told = false;

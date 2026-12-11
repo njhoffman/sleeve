@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.99.2] - 2026-12-10
+
+### Fixed
+
+- `sleeve line` with options that do not go together no longer leaves signal handlers behind.
+- Tests: a run whose test blocks is killed after 60 seconds, naming the test, rather than taking a CPU core until
+  someone notices.
+
 ## [0.99.1] - 2026-12-10
 
 ### Fixed
