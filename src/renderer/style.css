@@ -84,7 +84,7 @@
   --lyrics-background-mask: auto; /* the fade drawn by hand, over the shape and edge: any CSS gradient, solid where the background shows
                                     and clear where it does not, e.g. linear-gradient(to right, #000 55%, transparent) */
   --lyrics-background-gradient: none; /* a CSS gradient over the background's fill, e.g. linear-gradient(160deg, #1b2a4ae0, #0b0f1800 80%);
-                                    the text's colors are worked out with its #rrggbb(aa) stops; alone over a #00000000 background */
+                                    the text's colors are worked out with its #rrggbb(aa) stops; shown with no --lyrics-background too */
   --lyrics-background-shadow: none; /* a drop shadow of the background as it shows, faded edge and all: x y blur color, e.g. 0 16px 48px #000000c0;
                                     it needs room between the lyrics area and the window's edge */
   --lyrics-background-inner-shadow: none; /* a shadow inside its edges: x y blur spread color, e.g. 0 0 80px 10px #000000a0 */
@@ -95,7 +95,7 @@
                                     or any CSS blend mode; the text's colors are worked out without it, and it leaves no --lyrics-background-blur */
   --lyrics-mask: auto;           /* the lyrics fade out with their background's shape, gone at its edge: auto (behind an ellipse or a mask by hand),
                                     on or off */
-  --lyrics-mask-edge: max(var(--lyrics-background-edge), 25%); /* how far in from the edge they start to */
+  --lyrics-mask-edge: auto;      /* how far in from the edge they start to: auto (25%, or the background's own edge when more) or a percentage */
   --lyrics-margin: 8cqw;         /* the space at either side of the lyrics in their area; 18cqw keeps them inside an ellipse */
   --lyrics-anchor: auto;         /* how far down the area the line sung stands: auto (42%, the overlay 50%) or a percentage */
   /* The lettering (since 0.100.0) */
@@ -286,7 +286,7 @@ html.lyrics-smooth :is(#lyrics-backdrop, #lyrics-frost, #lyrics-fade), html.now-
   --r3: #000000d7;
 }
 #lyrics-backdrop, #lyrics-frost { --edge: var(--lyrics-background-edge); }
-#lyrics-fade { --edge: var(--lyrics-mask-edge); }
+#lyrics-fade { --edge: var(--lyrics-mask-edge-used, var(--lyrics-mask-edge)); }
 #now-fill, #now-frost { --edge: var(--now-background-edge); }
 #lyrics-backdrop, #lyrics-frost, html.lyrics-masked #lyrics-fade, #now-fill, #now-frost {
   mask-image: linear-gradient(to right, var(--ramp)), linear-gradient(to bottom, var(--ramp));

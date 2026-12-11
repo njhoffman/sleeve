@@ -335,6 +335,11 @@ port for the demo's own server (default: a free one)
 .TP
 .B \-\-user\-css
 load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve's defaults
+.SS "sleeve styles [options]"
+Print every stylesheet variable a page takes (\-\-style, sleeve ctl display \-\-style) with its default, as sleeve's stylesheet gives it
+.TP
+.B \-\-json
+as one JSON object, name to default
 .SS "sleeve musixmatch [options] <method> [params...]"
 Ask Musixmatch one of its catalogue methods (tracks, artists, albums, charts, genres) or track.lyrics.analysis.get with your key, and print its body as JSON (null for nothing), for musicman. Paced and counted against the plan's daily limits with sleeve's lookups. Exits 4 without a key, 5 for a method the plan does not include, 6 at a daily limit; a failure is also JSON on stderr
 .TP

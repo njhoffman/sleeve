@@ -118,7 +118,7 @@ const NOW_BACKGROUND = ['opacity', 'mask', 'falloff', 'gradient', 'shadow', 'inn
 const NOW_PARTS = ['title', 'artist', 'album', 'source', 'seek', 'track', 'times', 'badge', 'shadow'].map(name => `${name}-opacity`);
 const NOW_LOOK = [...NOW_BACKGROUND, ...NOW_PARTS, 'font', 'letter-spacing', 'cover-radius', 'cover-shadow', 'cover-spin', 'text-scale', 'cover-scale', 'color', 'color-dim', 'glow', 'weight', 'title-weight', 'background', 'background-padding', 'background-radius', 'background-edge', 'background-shape', 'halo', 'halo-size'];
 const STYLE_NAME = new RegExp(`^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin|opacity|cover-opacity|text-opacity|${NOW_LOOK.join('|')})$|^--background-opacity$|^--song-fade$`);
-const STYLE_COMPUTED = ['--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics-veil', '--swirl-tint-color'];
+const STYLE_COMPUTED = ['--lyrics-mask-edge-used', '--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics-veil', '--swirl-tint-color'];
 const STYLE_VALUE = /^[a-z0-9 .,%()#+-]{0,100}$/i;
 export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity, --now-text-scale, --now-cover-scale, --now-color, --now-color-dim, --now-glow, --now-weight, --now-title-weight, --now-background(-padding, -radius, -edge, -shape, -opacity, -mask, -falloff, -gradient, -shadow, -inner-shadow, -border, -blur, -saturate, -brightness), --now-(title, artist, album, source, seek, track, times, badge, shadow)-opacity, --now-font, --now-letter-spacing, --now-cover-radius, --now-cover-shadow, --now-cover-spin, --now-halo(-size), --background-opacity or --song-fade names, with values of letters, digits, spaces and . , % ( ) # + -';
 

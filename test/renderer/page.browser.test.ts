@@ -582,6 +582,13 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     // With nothing behind them there is nothing to fade with
     await display({ instance: 'mask', lyricsBackground: 'none' });
     await mask(page, 'none');
+    // A gradient alone is a background to fade with, and the fade's edge is set by hand
+    await display({ instance: 'mask', style: { '--lyrics-background-gradient': 'linear-gradient(#000000c0, #00000000)', '--lyrics-mask-edge': '12%', '--lyrics-mask': 'on' } });
+    await classes(page, ['lyrics-backdrop', 'lyrics-masked'], problems);
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as Styled;
+      return (root.getComputedStyle(root.document.querySelector('#lyrics-fade')) as unknown as { getPropertyValue(name: string): string }).getPropertyValue('--edge').trim() === '12%';
+    });
     await display({ instance: 'mask', reset: true });
     expect(problems).to.deep.equal([]);
   });

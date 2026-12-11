@@ -20,6 +20,7 @@ import { nowCommand, type NowOptions } from './now.ts';
 import { offsetCommand, pickCommand, type TrackCommandOptions } from './prefs.ts';
 import { reportsCommand, type ReportsOptions } from './reports.ts';
 import { reviewCommand, type ReviewOptions } from './review.ts';
+import { stylesCommand, type StylesOptions } from './styles.ts';
 import { tagCommand, type TagCommandOptions } from './tag.ts';
 import { paint, streamStyle } from './style.ts';
 import { UsageError } from './usage.ts';
@@ -167,6 +168,13 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--user-css', 'load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve\'s defaults')
     .action(async (options: DemoCommandOptions) => {
       setExit(await demoCommand(options, io));
+    });
+
+  program.command('styles')
+    .description('Print every stylesheet variable a page takes (--style, sleeve ctl display --style) with its default, as sleeve\'s stylesheet gives it')
+    .option('--json', 'as one JSON object, name to default')
+    .action((options: StylesOptions) => {
+      setExit(stylesCommand(options, io));
     });
 
   program.command('musixmatch')

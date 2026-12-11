@@ -329,12 +329,14 @@ line with a soft pill in the shadow's color, that strong, reaching `--lyrics-hal
 fading over twice that: a backing that hugs the words, cheap, and the only one that works on the overlay over any
 wallpaper.
 
+`sleeve styles` (since 0.102.0) prints every stylesheet variable a page takes with its default, `--json` for programs.
+
 Since 0.100.0 the lyrics background blends into what is around it, and the panel's backing takes the same names as
 `--now-background-*`:
 
 | Name | What it does |
 | --- | --- |
-| `--lyrics-background-gradient` | a CSS gradient over its fill, with any stops; the text's colors count its `#rrggbb(aa)` ones |
+| `--lyrics-background-gradient` | a CSS gradient over its fill, with any stops; the text's colors count its `#rrggbb(aa)` ones; since 0.102.0 it shows with no `--lyrics-background` too |
 | `--lyrics-background-mask` | its fade drawn by hand: `linear-gradient(to right, #000 45%, transparent)` |
 | `--lyrics-background-falloff` | how the edge fades, `linear` or `smooth` (no visible line where the fade starts) |
 | `--lyrics-background-shadow` | a drop shadow, `0 16px 48px #000000c0`, or a glow in a light color |
@@ -344,7 +346,7 @@ Since 0.100.0 the lyrics background blends into what is around it, and the panel
 | `--lyrics-background-saturate`, `-brightness` | with `--lyrics-background-blur`, for what shows through: frosted glass |
 
 The lyrics fade out with their background: behind an ellipse (or a mask by hand) they are gone by its edge, starting
-`--lyrics-mask-edge` in from it (`25%`, or the background's own edge when that is more). `--lyrics-mask: on` does the same in a rectangle,
+`--lyrics-mask-edge` in from it (`auto`: `25%`, or the background's own edge when that is more). `--lyrics-mask: on` does the same in a rectangle,
 `off` in none. `--lyrics-margin` (`8cqw`, the space at either side) keeps lines inside an ellipse, and `--lyrics-anchor` (`42%`) sets how far down the line sung stands.
 
 The lettering, since 0.100.0: `--lyrics-font` and `--now-font` (names without quotes: `Georgia, serif`), `--lyrics-font-style`,

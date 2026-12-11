@@ -6,6 +6,19 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.102.0] - 2026-12-11
+
+### Added
+
+- `sleeve styles` prints every stylesheet variable a page takes with its default (`--json` for programs such as
+  backdrop), so a client need not copy the defaults from the stylesheet.
+
+### Changed
+
+- `--lyrics-mask-edge` defaults to `auto` (25%, or the background's edge when more), a keyword to send back rather
+  than a CSS expression.
+- `--lyrics-background-gradient` shows with no `--lyrics-background`, as the panel's does.
+
 ## [0.101.0] - 2026-12-11
 
 ### Added

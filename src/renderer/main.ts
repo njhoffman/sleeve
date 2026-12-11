@@ -432,6 +432,9 @@ function applyTheme(): void {
   // Only when set, since a blur of nothing and a turn of nothing still cost a layer
   root.classList.toggle('rest-blur', parseFloat(setting('--lyrics-rest-blur')) > 0);
   root.classList.toggle('lyrics-tilted', !!parseFloat(setting('--lyrics-tilt')));
+  // --lyrics-mask-edge: auto, the background's edge or 25%, whichever is more
+  if (setting('--lyrics-mask-edge') === 'auto') root.style.setProperty('--lyrics-mask-edge-used', 'max(var(--lyrics-background-edge), 25%)');
+  else root.style.removeProperty('--lyrics-mask-edge-used');
   lyricsAnchor = anchorShare(setting('--lyrics-anchor'), overlay);
   root.style.setProperty('--anchor', String(lyricsAnchor));
   root.classList.toggle('now-color', !!parseHex(setting('--now-color')));
@@ -483,7 +486,10 @@ function applyBackground(text: string | null): void {
 // The lyrics background: a veil in the backdrop's own color, or the lyrics layer's cover (opaque over --bg, or at an alpha
 // over the window), edged by --lyrics-background-edge and rounded by --lyrics-background-radius in the stylesheet
 function applyLyricsBackground(text: string | null): void {
-  lyricsBackground = fadedBackground(text ? parseLyricsBackground(text) : null, partOpacity(setting('--lyrics-background-opacity')));
+  const parsed = text ? parseLyricsBackground(text) : null;
+  // A gradient shows without a fill under it, as the panel's does
+  const bare = (!parsed || parsed.kind === 'transparent') && gradientWash(setting('--lyrics-background-gradient')) ? { kind: 'color' as const, color: '#000000', alpha: 0 } : parsed;
+  lyricsBackground = fadedBackground(bare, partOpacity(setting('--lyrics-background-opacity')));
   const shown = lyricsBackdropOn() ? lyricsBackground : null;
   document.documentElement.classList.toggle('lyrics-backdrop', !!shown);
   if (shown?.kind === 'color') lyricsBackdrop.style.setProperty('--lyrics-veil', pageColor(shown.color, shown.alpha));
@@ -658,7 +664,7 @@ function readDisplay(): void {
     backgroundShown = backgroundLook;
     applyBackground(next.background);
   }
-  const lyricsBackgroundLook = `${next.lyricsBackground} ${partOpacity(setting('--lyrics-background-opacity'))}`;
+  const lyricsBackgroundLook = `${next.lyricsBackground} ${partOpacity(setting('--lyrics-background-opacity'))} ${!!gradientWash(setting('--lyrics-background-gradient'))}`;
   if (lyricsBackgroundLook !== lyricsBackgroundShown) {
     lyricsBackgroundShown = lyricsBackgroundLook;
     applyLyricsBackground(next.lyricsBackground);

@@ -685,9 +685,11 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 - [x] **More looks to set.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:19) Fonts, letter spacing, case, outline and line gap; the other
       lines' size and blur; a plate behind the current line; a tilt (a crawl into the distance); a vignette on the cover;
       the panel's cover round, shadowed and turning like a record.
-- [~] **The new style names in backdrop.** (p2) [feature] (added 2026-12-11) backdrop refuses style names it does not know: its
+- [x] **The new style names in backdrop.** (p2) [feature] (added 2026-12-11) (done 2026-12-11 12:57) backdrop refuses style names it does not know: its
       `SLEEVE_STYLE` list (`src/visualizer/settings.js`), `docs/specs/sleeve.md` and the menus need the ones above, sent only
       to the sleeve that takes them. For backdrop's session.
+      Done in backdrop 3.103.0 (its session on minerva): the names gated on 0.100.0 and 0.101.0, nine lyrics-* presets, the
+      menus and web page; sleeve 0.102.0 took up its notes (`sleeve styles`, `--lyrics-mask-edge: auto`, a gradient alone).
 - [x] **Container blend modes.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 12:30) multiply, screen or soft-light of the lyrics background with
       the window's cover. The lyrics area is a stacking context, so a mix-blend-mode inside it blends with nothing:
       the background would have to move out beside `#art`.
