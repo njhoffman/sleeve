@@ -6,6 +6,30 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.100.0] - 2026-12-11
+
+### Added
+
+- The lyrics fade out with the background behind them, gone by its edge: `--lyrics-mask` (`auto`, `on`, `off`) and
+  `--lyrics-mask-edge`, with `--lyrics-margin` and `--lyrics-anchor` to place the lines inside it.
+- Containers that blend in: the lyrics background and the now panel's backing take a gradient, a mask of your own, a
+  smooth falloff, a drop shadow, an inner shadow, a border and frosted glass (`--lyrics-background-*`,
+  `--now-background-*`).
+- An opacity for every part that had none: the panel's title, artist, album, source, seek bar, times, badge, shadow
+  and backing, the words sung, being sung and to come, the word effects, translations, the count-in, messages, the
+  text's shadow and the whole cover.
+- The lettering: fonts, italics, case, spacing, an outline, the size and blur of the lines not being sung, a plate
+  behind the one that is, and a tilt into the distance (`--lyrics-tilt`).
+- `--art-vignette` darkens the cover toward its corners; the panel's cover can be round and turn like a record
+  (`--now-cover-radius`, `--now-cover-spin`).
+- `sleeve demo` shows the looks backdrop has (the cover sharp, Sunamu's turning copies sharp, soft, tinted and vivid, the
+  veil, the blend, the cover alone) and the new settings: 30 more presets.
+
+### Changed
+
+- Lyrics over an ellipse (`--lyrics-background-shape: ellipse`) no longer show outside it; `--lyrics-mask: off` is as before.
+- The `card` panel's cover has the corners and shadow of the `full` one.
+
 ## [0.99.2] - 2026-12-10
 
 ### Fixed

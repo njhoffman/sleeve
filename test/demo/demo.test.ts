@@ -113,7 +113,8 @@ describe('the demo presets', () => {
     for (const preset of DEMO_PRESETS) {
       const settings = Object.keys(preset.change).filter(key => key !== 'style').length + Object.keys(preset.change.style ?? {}).length;
       expect(presetOptions(preset, defaults), preset.name).to.have.length(settings);
-      for (const name of Object.keys(preset.change.style ?? {})) expect(defaults, `${preset.name} ${name}`).to.have.property(name);
+      // A --lyrics-art-*, --lyrics-flow-* or --lyrics-swirl-* name stands for the window's of the same name
+      for (const name of Object.keys(preset.change.style ?? {})) expect(defaults, `${preset.name} ${name}`).to.have.property(name.replace(/^--lyrics-(?=(?:art|flow|swirl)-)/, '--'));
     }
   });
 
@@ -126,6 +127,16 @@ describe('the demo presets', () => {
     for (const effect of WORD_EFFECTS) expect(used('wordEffects'), effect).to.include(effect);
     const animations = new Set(DEMO_PRESETS.map(preset => preset.change.style?.['--art-animation']).filter(Boolean));
     for (const animation of ['sleeve-art-swirl', 'sleeve-art-flow', 'sleeve-art-drift']) expect(animations, animation).to.include(animation);
+  });
+
+  it('have the looks of backdrop\'s covers: the sharp ones, the Sunamu ones and the tints', () => {
+    const named = (name: string) => DEMO_PRESETS.find(preset => preset.name === name)?.change.style ?? {};
+    for (const name of ['sharp-turning', 'sharp-tinted', 'sharp-bright', 'sharp-bright-tinted', 'sharp-duotone', 'sunamu', 'sunamu-tinted', 'sunamu-offset', 'sunamu-vivid', 'soft', 'soft-tinted']) {
+      expect(named(name)['--art-animation'], name).to.equal('sleeve-art-swirl-css');
+      expect(named(name)['--swirl-blur'] === '0px', name).to.equal(name.startsWith('sharp'));
+    }
+    expect(named('sharp')).to.include({ '--art-blur': '0', '--art-opacity': '1' });
+    expect(named('swirl-lively')['--art-animation']).to.equal('sleeve-art-swirl');
   });
 
   it('read the stylesheet\'s own values, comments left out', () => {
