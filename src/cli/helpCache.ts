@@ -81,10 +81,13 @@ export interface HelpContext {
   color: boolean;
 }
 
+// Kept under the words: commands, topics and actions (cache clear, card, ctl nudge), Musixmatch's methods
+// (musixmatch artist.get); not files and other arguments
 function cacheFile(args: readonly string[], { env, width, color }: HelpContext): string | null {
   const request = helpRequest(args);
-  if (!request?.simple || request.words.some(word => !/^[a-z][a-z-]*$/.test(word))) return null;
-  const name = ['sleeve', ...request.words].join('-');
+  if (!request?.simple || request.words.some(word => !/^[a-z][a-z0-9-]*$/.test(word) && !/^[a-z][a-z.]*\.(get|search)$/.test(word))) return null;
+  // help WORDS apart from WORDS --help: it takes topics, and is strict about the words (help lyrics nope fails)
+  const name = ['sleeve', ...(args[0] === 'help' ? ['help'] : []), ...request.words].join('-');
   return path.join(cacheRoot(env), codeKey(), `${name}-${width}-${color ? 'color' : 'plain'}.txt`);
 }
 

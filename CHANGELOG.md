@@ -6,6 +6,31 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.104.0] - 2026-12-12
+
+### Added
+
+- `sleeve help TOPIC` explains the values switches and arguments take: `sleeve help preset` (or `provider`,
+  `word-effect`, `place`, `demo-preset`... `sleeve help` lists them) gives a kind's values, each with a line on what it
+  does, and the switches that take them; `sleeve help card` gives one value's page: what it is, the switches that take it
+  and examples. A value named like a command has its page as `sleeve help KIND VALUE` (`sleeve help preset lyrics`).
+- Each `sleeve ctl` action and `sleeve musixmatch` method has a help page of its own: `sleeve ctl nudge --help`,
+  `sleeve help ctl nudge`, `sleeve musixmatch artist.get --help`, with its arguments, the switches it takes and examples.
+- The manpage lists every value, by kind (VALUES).
+
+### Changed
+
+- The zsh completion describes every value it offers (presets, places, word styles and effects, providers, demo
+  presets, the shell's modes...), every `sleeve ctl` action and `sleeve musixmatch` method, in the code's order, each kind
+  under a tag of its own; `sleeve help <Tab>` completes the kinds of value too, and then their values, actions or
+  subcommands (bash as well).
+- `sleeve ctl ACTION --help` prints the action's page rather than `sleeve ctl`'s.
+
+### Fixed
+
+- `sleeve help lyrics nope` no longer prints `sleeve lyrics`'s help from the help cache after `sleeve lyrics nope --help`
+  put it there: `sleeve help WORDS` is kept apart from `WORDS --help`.
+
 ## [0.103.0] - 2026-12-12
 
 ### Changed

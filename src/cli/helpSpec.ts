@@ -5,6 +5,7 @@
 import { CTL_ACTION_HELP, CTL_ACTIONS } from './ctl.ts';
 import { MUSIXMATCH_METHOD_HELP, MUSIXMATCH_METHODS } from './musixmatch.ts';
 import type { Row } from './helpFormat.ts';
+import { kindNamed, SONG } from './helpValues.ts';
 
 export interface CommandHelp {
   // Usage lines after `sleeve PATH`; by default one made from the arguments
@@ -17,8 +18,7 @@ export interface CommandHelp {
   seeAlso?: string[];
 }
 
-// A file and a directory of the library, for examples that run as they are
-const SONG = '~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"';
+// A directory of the library, for examples that run as they are (SONG, a file of it, is in helpValues.ts)
 const ALBUMS = '~/Music/Sorted/Rated/Rock';
 const SOCKET_FILE: Row = ['$XDG_RUNTIME_DIR/sleeve/sleeved.sock', 'sleeved\'s Unix socket'];
 const DB_FILE: Row = ['$XDG_DATA_HOME/sleeve/sleeve.db', 'stored answers, picks, offsets and reports'];
@@ -27,6 +27,8 @@ const MPD_ENV: Row[] = [
   ['XDG_STATE_HOME', 'where musicman\'s paths.json is read from: the library and MPD']
 ];
 const TRACK_ARGS: Row[] = [['FILE', 'an audio file whose tags give the track; or --artist and --title']];
+const MS: Row = ['MS', 'milliseconds or seconds: 250, +100, -250, 2.5s'];
+const PARAMS: Row = ['NAME=VALUE', 'Musixmatch\'s parameters, e.g. artist_id=118 or chart_name=top country=us'];
 
 // The top-level help's own parts
 export const PROGRAM_HELP = {
@@ -39,12 +41,24 @@ export const PROGRAM_HELP = {
   ] as Row[]
 };
 
-// sleeve help, which commander does not define
+// sleeve help, which commander does not define. Its arguments go on with the kinds of value (docs.ts, helpValues.ts).
 export const HELP_COMMAND = {
-  summary: 'Print the help of sleeve or of a command',
-  usage: ['[COMMAND [SUBCOMMAND]]'],
-  arguments: [['COMMAND', 'a command, as sleeve --help lists them'], ['SUBCOMMAND', 'one of its commands (sleeve cache clear)']] as Row[],
-  examples: [['sleeve help lyrics', 'The same as sleeve lyrics --help'], ['sleeve help cache fill', 'The help of sleeve cache fill']] as Row[]
+  summary: 'Print the help of sleeve, of a command, or of a value it takes',
+  usage: ['[COMMAND [SUBCOMMAND | ACTION]]', 'KIND [VALUE]', 'VALUE'],
+  arguments: [
+    ['COMMAND', 'a command, as sleeve --help lists them'],
+    ['SUBCOMMAND', 'one of its commands (sleeve cache clear)'],
+    ['ACTION', 'what sleeve ctl does, or the method sleeve musixmatch asks (sleeve ctl nudge)'],
+    ['KIND', 'a kind of value a switch or argument takes, one of those below: its values'],
+    ['VALUE', 'a value one takes (card, bounce): what it does, and where it goes']
+  ] as Row[],
+  examples: [
+    ['sleeve help lyrics', 'The same as sleeve lyrics --help'],
+    ['sleeve help cache fill', 'The help of sleeve cache fill'],
+    ['sleeve help ctl nudge', 'What sleeve ctl nudge does, the same as sleeve ctl nudge --help'],
+    ['sleeve help word-effect', 'Every word effect, and the switches that take them'],
+    ['sleeve help bounce', 'What bounce is, as a word effect and as a demo preset']
+  ] as Row[]
 };
 
 export const COMMAND_HELP: Record<string, CommandHelp> = {
@@ -83,7 +97,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     usage: ['ACTION [ARGS] [switches]', 'display [display switches]'],
     arguments: [
       ...CTL_ACTIONS.map(action => CTL_ACTION_HELP[action]),
-      ['MS', 'milliseconds or seconds: 250, +100, -250, 2.5s']
+      MS
     ],
     examples: [
       ['sleeve ctl nudge +250', 'Show the playing song\'s lyrics a quarter second later (-250: sooner)'],
@@ -126,7 +140,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     usage: ['METHOD [NAME=VALUE ...] [switches]'],
     arguments: [
       ...MUSIXMATCH_METHODS.map(method => [method, MUSIXMATCH_METHOD_HELP[method]] as const),
-      ['NAME=VALUE', 'Musixmatch\'s parameters, e.g. artist_id=118 or chart_name=top country=us']
+      PARAMS
     ],
     examples: [
       ['sleeve musixmatch artist.get artist_id=118', 'An artist by Musixmatch\'s id'],
@@ -236,3 +250,190 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     seeAlso: ['sleeve completion']
   }
 };
+
+// The page of a word a command takes first, as a subcommand of its own (sleeve ctl nudge, sleeve musixmatch artist.get):
+// what `sleeve ctl nudge --help` and `sleeve help ctl nudge` print. Its usage comes from the command's argument rows,
+// its description is its row's text.
+export interface ActionHelp {
+  // Line 1, at most 70 characters
+  summary: string;
+  arguments?: Row[];
+  // The command's switches it takes (the others are in the command's help)
+  switches?: string[];
+  examples: Row[];
+}
+
+const valueRows = (kind: string): Row[] => [...kindNamed(kind)!.values];
+
+export const CTL_ACTION_PAGES: Record<typeof CTL_ACTIONS[number], ActionHelp> = {
+  nudge: {
+    summary: 'Move the playing track\'s lyrics in time from where they are',
+    arguments: [MS],
+    switches: ['--shared', '--json'],
+    examples: [
+      ['sleeve ctl nudge +250', 'Show the playing song\'s lyrics a quarter second later'],
+      ['sleeve ctl nudge -100 --shared', 'Sooner by 100 ms, for every player without an offset of its own']
+    ]
+  },
+  offset: {
+    summary: 'Set the playing track\'s offset, or forget it',
+    arguments: [MS, ...valueRows('offset-reset')],
+    switches: ['--shared', '--json'],
+    examples: [
+      ['sleeve ctl offset 1.5s', 'The playing song\'s lyrics 1.5 seconds later, for the playing player'],
+      ['sleeve ctl offset reset', 'Forget that offset: the shared one applies again'],
+      ['sleeve ctl offset -300 --shared', '300 ms sooner for every player without its own offset']
+    ]
+  },
+  offsets: {
+    summary: 'Every offset stored for the playing track',
+    switches: ['--json'],
+    examples: [['sleeve ctl offsets', 'The offsets, by player'], ['sleeve ctl offsets --json', 'The same as JSON']]
+  },
+  tap: {
+    summary: 'Set the offset that puts the current line or word here, now',
+    examples: [['sleeve ctl tap', 'As a line starts being sung: time the lyrics to it, e.g. from a key binding']]
+  },
+  pick: {
+    summary: 'Show this candidate for the playing track from now on',
+    arguments: [['CANDIDATE', 'provider:id, or its number from sleeve ctl candidates']],
+    examples: [['sleeve ctl pick 2', 'Show candidate 2 of sleeve ctl candidates from now on']]
+  },
+  mark: {
+    summary: 'Mark the playing track: no lyrics are right, or it has no words',
+    arguments: valueRows('mark'),
+    examples: [
+      ['sleeve ctl mark instrumental', 'The playing track has no words: show none'],
+      ['sleeve ctl mark none', 'No lyrics found are right for it: show none']
+    ]
+  },
+  unpick: {
+    summary: 'Forget the pick or mark, so the ranking decides again',
+    examples: [['sleeve ctl unpick', 'Let the ranking choose the playing track\'s lyrics again']]
+  },
+  wrong: {
+    summary: 'Report the playing track\'s lyrics as wrong',
+    examples: [['sleeve ctl wrong', 'Report them, as the x key does; sleeve reports lists them']]
+  },
+  mistimed: {
+    summary: 'Report the playing track\'s lyrics as mistimed',
+    examples: [['sleeve ctl mistimed', 'Report them, as the t key does; sleeve reports lists them']]
+  },
+  words: {
+    summary: 'Report the playing track\'s word times as wrong',
+    examples: [['sleeve ctl words', 'Report them, as the w key does; sleeve reports lists them']]
+  },
+  unreport: {
+    summary: 'Forget what was reported about the playing track',
+    examples: [['sleeve ctl unreport', 'Take back a report made by mistake']]
+  },
+  refresh: {
+    summary: 'Look the playing track up again, asking online providers anew',
+    examples: [['sleeve ctl refresh', 'Ask again, e.g. after a provider was down']]
+  },
+  candidates: {
+    summary: 'List the candidates found for the playing track, numbered',
+    switches: ['--json'],
+    examples: [['sleeve ctl candidates', 'The candidates, numbered, for sleeve ctl pick'], ['sleeve ctl candidates --json', 'The same as JSON']]
+  },
+  display: {
+    summary: 'Change how the pages show the lyrics, as they play',
+    examples: [
+      ['sleeve ctl display --preset card --position bottom-left', 'Every page shows the card panel, at the bottom left'],
+      ['sleeve ctl display --words pop --word-effects bounce,spotlight', 'Words popping as they are sung, a ball on them, the rest dimmed'],
+      ['sleeve ctl display --hide', 'Hide the lyrics and the panel; --show brings them back'],
+      ['sleeve ctl display --reset', 'Forget the changes made, on every page']
+    ]
+  },
+  latency: {
+    summary: 'Show or set a player\'s output latency',
+    arguments: [
+      ['MS', 'whole milliseconds the lyrics show later; +MS or -MS moves it from where it is'],
+      ['PLAYER', 'the player: mpd, or an MPRIS player\'s name; the playing one by default']
+    ],
+    examples: [
+      ['sleeve ctl latency', 'The playing player\'s latency'],
+      ['sleeve ctl latency 120 mpd', 'MPD\'s output is 120 ms late: show lyrics that much later'],
+      ['sleeve ctl latency +20', '20 ms more for the playing player']
+    ]
+  },
+  sync: {
+    summary: 'How far the player is from the lyrics\' clock',
+    switches: ['--json'],
+    examples: [['sleeve ctl sync', 'The player\'s position against the lyrics\' clock'], ['sleeve ctl sync --json', 'The same as JSON']]
+  },
+  version: {
+    summary: 'The running sleeved\'s version',
+    switches: ['--json'],
+    examples: [['sleeve ctl version', 'Its version; exits 3 when none runs'], ['sleeve ctl version --json', 'The same as JSON']]
+  }
+};
+
+// The albums of artist 118, for the methods that need an album
+const ALBUM = '"$(sleeve musixmatch artist.albums.get artist_id=118 | jq \'.album_list[0].album.album_id\')"';
+
+const METHOD_PAGES: Record<typeof MUSIXMATCH_METHODS[number], ActionHelp> = {
+  'matcher.track.get': {
+    summary: 'The track that best matches an artist and title',
+    examples: [['sleeve musixmatch matcher.track.get q_artist=Radiohead q_track=Creep', 'Creep by Radiohead, as Musixmatch matches it']]
+  },
+  'track.get': {
+    summary: 'A track by its id, by --for, or by --artist and --title',
+    switches: ['--for', '--artist', '--title'],
+    examples: [
+      ['sleeve musixmatch track.get --artist Radiohead --title Creep', 'A track by its names'],
+      ['sleeve musixmatch track.get --for isrc:GBAYE9200070', 'A track by its ISRC']
+    ]
+  },
+  'track.search': {
+    summary: 'Tracks matching a search',
+    examples: [['sleeve musixmatch track.search q_artist=Radiohead page_size=5', 'Five tracks by Radiohead']]
+  },
+  'track.lyrics.analysis.get': {
+    summary: 'The analysis of a track\'s lyrics: moods and themes',
+    switches: ['--for', '--artist', '--title'],
+    examples: [
+      ['sleeve musixmatch track.lyrics.analysis.get --artist Radiohead --title Creep', 'What Creep\'s lyrics are about'],
+      ['sleeve musixmatch track.lyrics.analysis.get --for isrc:GBAYE9200070', 'The same, the track by its ISRC']
+    ]
+  },
+  'artist.get': {
+    summary: 'An artist by Musixmatch\'s id',
+    examples: [['sleeve musixmatch artist.get artist_id=118', 'The artist with id 118']]
+  },
+  'artist.search': {
+    summary: 'Artists matching a search',
+    examples: [['sleeve musixmatch artist.search q_artist=Radiohead', 'Artists named like Radiohead']]
+  },
+  'artist.albums.get': {
+    summary: 'An artist\'s albums',
+    examples: [['sleeve musixmatch artist.albums.get artist_id=118 page_size=10', 'Ten albums by artist 118']]
+  },
+  'artist.related.get': {
+    summary: 'Artists related to one',
+    examples: [['sleeve musixmatch artist.related.get artist_id=118', 'Artists related to artist 118']]
+  },
+  'album.get': {
+    summary: 'An album by Musixmatch\'s id',
+    examples: [[`sleeve musixmatch album.get album_id=${ALBUM}`, 'The first album of artist 118']]
+  },
+  'album.tracks.get': {
+    summary: 'An album\'s tracks',
+    examples: [[`sleeve musixmatch album.tracks.get album_id=${ALBUM}`, 'The tracks of the first album of artist 118']]
+  },
+  'chart.artists.get': {
+    summary: 'The top artists of a chart',
+    examples: [['sleeve musixmatch chart.artists.get country=us page_size=10', 'The ten top artists in the US']]
+  },
+  'chart.tracks.get': {
+    summary: 'The top tracks of a chart',
+    examples: [['sleeve musixmatch chart.tracks.get chart_name=top country=us', 'The top tracks in the US']]
+  },
+  'music.genres.get': {
+    summary: 'Every music genre Musixmatch knows',
+    examples: [['sleeve musixmatch music.genres.get', 'The genres, with their ids']]
+  }
+};
+
+// Every method takes Musixmatch's parameters
+export const MUSIXMATCH_METHOD_PAGES = Object.fromEntries(Object.entries(METHOD_PAGES).map(([method, page]) => [method, { arguments: [PARAMS], ...page }])) as Record<typeof MUSIXMATCH_METHODS[number], ActionHelp>;

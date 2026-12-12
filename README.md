@@ -30,7 +30,11 @@ All three are made from the program itself; `sleeve completion zsh` or `bash` pr
 ## Usage
 
 `sleeve --help` lists the commands and `sleeve COMMAND --help` (or `sleeve help COMMAND`) gives one's usage, switches
-and examples; `man sleeve` has them all. Every command's examples:
+and examples, as `sleeve ctl nudge --help` does for each of `sleeve ctl`'s actions and `sleeve musixmatch`'s methods.
+The values switches take have pages too: `sleeve help preset` lists the presets, `sleeve help card` says what one does
+and which switches take it (`sleeve help` lists every kind of value; `sleeve help preset lyrics` for a value named like a
+command). The zsh completion describes every command, action and value with the same words. `man sleeve` has them all.
+Every command's examples:
 
 <!-- usage: made by sleeve from its help (just readme) -->
 

@@ -5,54 +5,101 @@
 // install-docs puts in place; just readme writes the README's usage again (a test keeps it current too).
 import type { Argument, Command, Option } from 'commander';
 import type { HelpPage, Row } from './helpFormat.ts';
-import { COMMAND_HELP, HELP_COMMAND, PROGRAM_HELP, type CommandHelp } from './helpSpec.ts';
+import { COMMAND_HELP, CTL_ACTION_PAGES, HELP_COMMAND, MUSIXMATCH_METHOD_PAGES, PROGRAM_HELP, type ActionHelp, type CommandHelp } from './helpSpec.ts';
+import { kindNamed, VALUE_KINDS, VALUE_USES, type ValueKind } from './helpValues.ts';
 import { UsageError } from './usage.ts';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
-import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
 import { SHELL_HELP } from '../shell/layout.ts';
-import { DEMO_PRESETS } from '../demo/presets.ts';
-import { CTL_ACTIONS } from './ctl.ts';
-import { MUSIXMATCH_METHODS } from './musixmatch.ts';
-import { FORMATS } from './lyrics.ts';
+import { CTL_ACTION_HELP, CTL_ACTIONS } from './ctl.ts';
+import { MUSIXMATCH_METHOD_HELP, MUSIXMATCH_METHODS } from './musixmatch.ts';
 
-// What a value completes to: a fixed list (one value, or several with commas between), files, directories, or nothing
-// after: the words by the command's first argument (ctl's action), for an argument that follows it
-export type Completion = { words: readonly string[]; commas?: boolean } | { after: Record<string, readonly string[]> } | 'files' | 'directories' | null;
+// What a value completes to: the values of a kind (helpValues.ts; only some of them, or several with commas between),
+// the words a command takes first (ctl's actions, each with a page of its own), files, directories, or nothing; after:
+// a kind by the command's first argument (ctl's action), for an argument that follows it
+export type Completion =
+  | { kind: string; only?: readonly string[]; commas?: boolean }
+  | { actions: readonly Row[] }
+  | { after: Record<string, string> }
+  | 'files' | 'directories' | null;
 
-const PROVIDERS = DEFAULT_PROVIDERS.map(provider => provider.name);
 // Only these have stored answers: the file's own lyrics are read each time
 const ONLINE_PROVIDERS = DEFAULT_PROVIDERS.filter(provider => !provider.local).map(provider => provider.name);
+
+// The words a command takes first that have pages of their own (sleeve ctl nudge --help), by command
+interface Actions {
+  pages: Record<string, ActionHelp>;
+  // The action's row in the command's Arguments: its usage and what it does
+  row: (action: string) => Row;
+  // The command's switches the action takes
+  switches: (action: string, options: OptionDoc[]) => OptionDoc[];
+  // Its usage after `sleeve PATH`
+  usage: (action: string) => string;
+}
+const ACTIONS: Record<string, Actions> = {
+  ctl: {
+    pages: CTL_ACTION_PAGES,
+    row: action => CTL_ACTION_HELP[action as typeof CTL_ACTIONS[number]],
+    switches: (action, options) => action === 'display'
+      ? options.filter(option => option.description.startsWith('with display'))
+      : (CTL_ACTION_PAGES[action as typeof CTL_ACTIONS[number]].switches ?? []).map(long => options.find(option => option.long === long)!),
+    usage: action => {
+      const label = CTL_ACTION_HELP[action as typeof CTL_ACTIONS[number]][0];
+      return action === 'display' || CTL_ACTION_PAGES[action as typeof CTL_ACTIONS[number]].switches ? `${label} [switches]` : label;
+    }
+  },
+  musixmatch: {
+    pages: MUSIXMATCH_METHOD_PAGES,
+    row: action => [action, MUSIXMATCH_METHOD_HELP[action as typeof MUSIXMATCH_METHODS[number]]],
+    switches: (action, options) => options.filter(option => MUSIXMATCH_METHOD_PAGES[action as typeof MUSIXMATCH_METHODS[number]].switches?.includes(option.long)),
+    usage: action => `${action} [NAME=VALUE ...]${MUSIXMATCH_METHOD_PAGES[action as typeof MUSIXMATCH_METHODS[number]].switches ? ' [switches]' : ''}`
+  }
+};
+const actionRows = (command: string): Row[] => Object.entries(ACTIONS[command].pages).map(([action, page]) => [action, page.summary] as const);
 
 // The values a switch takes, by command: COMMAND_OPTION_VALUES for one command's switch, else OPTION_VALUES by its long
 // name. The help lists exactly these after the switch's description, and the completions offer exactly these (a test
 // checks both, command by command).
 // An option's values in one command, where they differ from OPTION_VALUES', by command and long name
 const COMMAND_OPTION_VALUES: Record<string, Completion> = {
-  'demo --start': { words: DEMO_PRESETS.map(preset => preset.name) },
-  'cache clear --provider': { words: ONLINE_PROVIDERS }
+  'demo --start': { kind: 'demo-preset' },
+  'cache clear --provider': { kind: 'provider', only: ONLINE_PROVIDERS }
 };
 
 // The values an option of the program takes, by its long name (only options that take a value)
 const OPTION_VALUES: Record<string, Completion> = {
-  '--format': { words: FORMATS },
-  '--providers': { words: PROVIDERS, commas: true },
-  '--provider': { words: PROVIDERS },
-  '--preset': { words: NOW_PRESETS },
-  '--position': { words: NOW_POSITIONS },
-  '--align': { words: LYRICS_ALIGNS },
-  '--direction': { words: LYRICS_DIRECTIONS },
-  '--words': { words: WORD_STYLES },
-  '--word-ease': { words: WORD_EASES },
-  '--word-effects': { words: ['none', ...WORD_EFFECTS], commas: true },
+  '--format': { kind: 'format' },
+  '--providers': { kind: 'provider', commas: true },
+  '--provider': { kind: 'provider' },
+  '--preset': { kind: 'preset' },
+  '--position': { kind: 'place' },
+  '--align': { kind: 'align' },
+  '--direction': { kind: 'direction' },
+  '--words': { kind: 'word-style' },
+  '--word-ease': { kind: 'word-ease' },
+  '--word-effects': { kind: 'word-effect', commas: true },
   '--music-dir': 'directories',
   '--socket': 'files'
 };
 
+// The kind of value each of the shell's options with choices takes (a test holds the choices to the kind's values)
+export const SHELL_KINDS: Record<string, Completion> = {
+  mode: { kind: 'mode' },
+  position: { kind: 'layer' },
+  stack: { kind: 'stack' },
+  now: { kind: 'preset' },
+  'now-position': { kind: 'place' },
+  'lyrics-align': { kind: 'align' },
+  'lyrics-direction': { kind: 'direction' },
+  'lyrics-words': { kind: 'word-style' },
+  'lyrics-word-ease': { kind: 'word-ease' },
+  'lyrics-word-effects': { kind: 'word-effect', commas: true }
+};
+
 // What a command's arguments complete to, by command and argument name; any other argument completes to nothing
 const ARGUMENT_VALUES: Record<string, Completion> = {
-  'ctl action': { words: CTL_ACTIONS },
-  'musixmatch method': { words: MUSIXMATCH_METHODS },
-  'ctl args': { after: { mark: ['none', 'instrumental'], offset: ['reset'] } },
+  'ctl action': { actions: actionRows('ctl') },
+  'musixmatch method': { actions: actionRows('musixmatch') },
+  'ctl args': { after: { mark: 'mark', offset: 'offset-reset' } },
   'lyrics file': 'files',
   'reports file': 'files',
   'review paths': 'files',
@@ -60,15 +107,28 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'cache fill paths': 'files',
   'pick args': 'files',
   'offset args': 'files',
-  'completion shell': { words: ['zsh', 'bash'] }
+  'completion shell': { kind: 'completion-shell' }
 };
+
+const kindOf = (name: string): ValueKind => {
+  const kind = kindNamed(name);
+  if (!kind) throw new Error(`No kind of value named ${name} (helpValues.ts)`);
+  return kind;
+};
+
+// The values a completion offers with their summaries, in the kind's order; none for files, directories or nothing
+export function completionRows(completion: Completion): Row[] {
+  if (!completion || typeof completion !== 'object' || 'after' in completion) return [];
+  if ('actions' in completion) return [...completion.actions];
+  const { values } = kindOf(completion.kind);
+  return completion.only ? values.filter(([value]) => completion.only!.includes(value)) : [...values];
+}
 
 // Commands the help does not list are left out here too
 const shown = (command: Command) => !(command as Command & { _hidden?: boolean })._hidden;
 
 // The words a completion offers, for the help to name; none for files, directories or no fixed values
-export const completionWords = (completion: Completion): readonly string[] =>
-  completion && typeof completion === 'object' && 'words' in completion ? completion.words : [];
+export const completionWords = (completion: Completion): readonly string[] => completionRows(completion).map(([value]) => value);
 
 // A description with the values it takes and its default last, in one parenthesis: (a, b; default: a)
 export function withValues(description: string, words: readonly string[]): string {
@@ -136,7 +196,7 @@ function shellOptions(): OptionDoc[] {
     ...(help.value ? { value: help.value } : {}),
     description: help.description,
     repeats: name === 'style',
-    completion: help.choices ? { words: help.choices, commas: name === 'lyrics-word-effects' } : null
+    completion: SHELL_KINDS[name] ?? null
   }));
 }
 
@@ -207,33 +267,149 @@ function argumentRows(command: CommandDoc): Row[] {
 }
 
 // The command path the words name: every word a command with help (strict), else the leading words that are, the rest
-// being its arguments; [] for sleeve itself. An unknown command is a usage error.
-function resolve(commands: CommandDoc[], words: string[], strict: boolean): CommandDoc | null {
+// being its arguments; [] for sleeve itself. A word a command takes first with a page of its own (ctl's nudge) is its
+// action. An unknown command is a usage error.
+function resolve(commands: CommandDoc[], words: string[], strict: boolean): { command: CommandDoc | null; action?: string } {
   let list = commands;
   let found: CommandDoc | null = null;
-  for (const word of words) {
+  for (const [at, word] of words.entries()) {
     const next = list.find(command => command.path.at(-1) === word);
     if (!next) {
+      const actions = found && ACTIONS[found.path.join(' ')];
+      if (actions && at === found!.path.length && Object.hasOwn(actions.pages, word)) {
+        if (strict && at < words.length - 1) throw new UsageError(`Unknown command: sleeve ${[...found!.path, word, words[at + 1]].join(' ')} (sleeve ${found!.path.join(' ')} ${word} --help says what it takes)`);
+        return { command: found, action: word };
+      }
       if (!strict && found && !found.commands.length) break;
       throw new UsageError(`Unknown command: sleeve ${[...(found?.path ?? []), word].join(' ')} (sleeve --help lists them)`);
     }
     found = next;
     list = next.commands;
   }
-  return found;
+  return { command: found };
 }
 
-// The page of help the words ask for (sleeve, sleeve lyrics, sleeve cache clear, sleeve help)
+// The kinds of value and where the program takes each (helpValues.ts): a switch's, an argument's, or an argument's
+// after the command's first one (ctl mark's)
+export interface ValueUseDoc {
+  // `PATH --switch`, `PATH argument` or `PATH argument FIRST`, VALUE_USES' key
+  key: string;
+  path: string[];
+  kind: ValueKind;
+  // The kind's values it takes
+  values: string[];
+}
+
+export function valueUses(commands: CommandDoc[]): ValueUseDoc[] {
+  const uses: ValueUseDoc[] = [];
+  const add = (path: string[], key: string, completion: Completion) => {
+    if (!completion || typeof completion !== 'object') return;
+    if ('after' in completion) {
+      for (const [first, kind] of Object.entries(completion.after)) uses.push({ key: `${key} ${first}`, path, kind: kindOf(kind), values: kindOf(kind).values.map(([value]) => value) });
+    } else if ('kind' in completion) {
+      uses.push({ key, path, kind: kindOf(completion.kind), values: [...completionWords(completion)] });
+    }
+  };
+  for (const command of allCommands(commands)) {
+    const name = command.path.join(' ');
+    for (const option of command.options) add(command.path, `${name} ${option.long}`, option.completion);
+    for (const argument of command.arguments) add(command.path, `${name} ${argument.name}`, argument.completion);
+  }
+  return uses;
+}
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// A sentence's first letter in lower case, but for a name (LRC, NetEase)
+const lowerFirst = (text: string) => /^[A-Z][a-z ]/.test(text) && !/^[A-Z][a-z]*[A-Z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+const sentence = (text: string) => `${capital(text)}${/[.!?]$/.test(text) ? '' : '.'}`;
+const unique = <T>(list: T[]) => [...new Set(list)];
+// "a, b or c"
+const either = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`;
+// Up to 5 examples, one per use, then the next use's
+const MAX_EXAMPLES = 5;
+
+// The topics sleeve help takes besides commands: the kinds of value, and every value (helpValues.ts)
+export function topicNames(): string[] {
+  return unique([...VALUE_KINDS.map(kind => kind.name), ...VALUE_KINDS.flatMap(kind => kind.values.map(([value]) => value))]);
+}
+
+function kindPage(kind: ValueKind, uses: ValueUseDoc[]): HelpPage {
+  const mine = uses.filter(use => use.kind === kind && VALUE_USES[use.key]);
+  return {
+    title: `sleeve ${kind.name}`,
+    summary: kind.summary,
+    usage: unique(mine.map(use => VALUE_USES[use.key].usage.replace(/VALUE/g, kind.placeholder))),
+    description: [kind.description],
+    arguments: [...kind.values],
+    examples: mine.slice(0, MAX_EXAMPLES).map(use => {
+      const value = use.values.includes(kind.sample) ? kind.sample : use.values[0];
+      return [VALUE_USES[use.key].example.replace(/VALUE/g, value), VALUE_USES[use.key].text.replace(/VALUE/g, value)] as const;
+    }),
+    seeAlso: unique(mine.map(use => `sleeve ${use.path.join(' ')}`))
+  };
+}
+
+// A value's page: what it is to each kind that has it, and where each takes it
+function valuePage(value: string, kinds: ValueKind[], uses: ValueUseDoc[], title: string): HelpPage {
+  const mine = uses.filter(use => kinds.includes(use.kind) && use.values.includes(value) && VALUE_USES[use.key]);
+  const summaryIn = (kind: ValueKind) => kind.values.find(([name]) => name === value)![1];
+  return {
+    title,
+    summary: kinds.length === 1 ? summaryIn(kinds[0]) : capital(either(kinds.map(kind => kind.noun))),
+    usage: unique(mine.map(use => VALUE_USES[use.key].usage.replace(/VALUE/g, value))),
+    description: kinds.map(kind => `${capital(kind.noun)} (sleeve help ${kind.name}): ${lowerFirst(sentence(kind.details?.[value] ?? summaryIn(kind)))}`),
+    examples: mine.slice(0, MAX_EXAMPLES).map(use => [VALUE_USES[use.key].example.replace(/VALUE/g, value), VALUE_USES[use.key].text.replace(/VALUE/g, value)] as const),
+    seeAlso: unique([...kinds.map(kind => `sleeve help ${kind.name}`), ...mine.map(use => `sleeve ${use.path.join(' ')}`)])
+  };
+}
+
+// sleeve help TOPIC: a kind of value (sleeve help preset), a value (sleeve help card), or a kind's value (sleeve help
+// preset lyrics, for a value that is also a command's name)
+function topicPage(words: string[], commands: CommandDoc[]): HelpPage {
+  const uses = valueUses(commands);
+  const [first, second] = words;
+  const kind = kindNamed(first);
+  if (kind && words.length === 1) return kindPage(kind, uses);
+  if (kind && words.length === 2 && kind.values.some(([value]) => value === second)) return valuePage(second, [kind], uses, `sleeve ${first} ${second}`);
+  const kinds = VALUE_KINDS.filter(each => each.values.some(([value]) => value === first));
+  if (kinds.length && words.length === 1) return valuePage(first, kinds, uses, `sleeve ${first}`);
+  throw new UsageError(`Unknown command or topic: sleeve ${words.join(' ')} (sleeve help --help lists them)`);
+}
+
+// The page of a word a command takes first (sleeve ctl nudge)
+function actionPage(command: CommandDoc, action: string): HelpPage {
+  const name = `sleeve ${command.path.join(' ')}`;
+  const actions = ACTIONS[command.path.join(' ')];
+  const page = actions.pages[action];
+  const switches = actions.switches(action, command.options);
+  return {
+    title: `${name} ${action}`,
+    summary: page.summary,
+    usage: [`${name} ${actions.usage(action)}`],
+    description: [sentence(actions.row(action)[1])],
+    ...(page.arguments ? { arguments: page.arguments } : {}),
+    ...(switches.length ? { switches: switches.map(doc => [switchLabel(doc), describeOption(doc)] as const) } : {}),
+    globalSwitches: `${name} --help`,
+    examples: page.examples,
+    seeAlso: [name]
+  };
+}
+
+// The page of help the words ask for (sleeve, sleeve lyrics, sleeve cache clear, sleeve ctl nudge, sleeve help, and
+// with strict, as sleeve help asks, the topics: sleeve help preset, sleeve help card)
 export function helpPage(program: Command, words: string[], { strict = false } = {}): HelpPage {
   const { summary, version, commands } = describeProgram(program);
   if (words[0] === 'help' && (strict || words.length === 1)) {
     return {
       title: 'sleeve help', summary: HELP_COMMAND.summary,
       usage: HELP_COMMAND.usage.map(line => `sleeve help ${line}`),
-      arguments: HELP_COMMAND.arguments, globalSwitches: 'sleeve --help', examples: HELP_COMMAND.examples
+      arguments: [...HELP_COMMAND.arguments, ...VALUE_KINDS.map(kind => [kind.name, kind.summary] as const)],
+      globalSwitches: 'sleeve --help', examples: HELP_COMMAND.examples
     };
   }
-  const command = resolve(commands, words, strict);
+  if (strict && words.length && !commands.some(command => command.path[0] === words[0])) return topicPage(words, commands);
+  const { command, action } = resolve(commands, words, strict);
+  if (command && action) return actionPage(command, action);
   if (!command) {
     return {
       title: 'sleeve', summary,
@@ -342,10 +518,17 @@ export function manPage(program: Command): string {
     '.SH COMMANDS',
     ...allCommands(commands).flatMap(section),
     `.SS "sleeve help"`,
-    ...HELP_COMMAND.usage.map(line => `.B ${roff(`sleeve help ${line}`)}`),
+    ...HELP_COMMAND.usage.flatMap((line, index) => [...(index ? ['.br'] : []), `.B ${roff(`sleeve help ${line}`)}`]),
     '.PP',
     roff(HELP_COMMAND.summary),
     ...examples(HELP_COMMAND.examples),
+    '.SH VALUES',
+    'The values switches and arguments take, by kind; sleeve help KIND and sleeve help VALUE say more of each.',
+    ...VALUE_KINDS.flatMap(kind => [
+      `.SS "${roff(kind.name)}"`,
+      roff(`${kind.summary}. ${kind.description}`),
+      ...kind.values.flatMap(([value, text]) => ['.TP', `.B ${roff(value)}`, roff(text)])
+    ]),
     '.SH EXAMPLES',
     ...examples(PROGRAM_HELP.examples).slice(2),
     '.SH EXIT STATUS',
@@ -374,19 +557,56 @@ const optionBrief = (text: string) => {
 };
 const quoted = (text: string) => `'${text.replace(/'/g, '\'\\\'\'')}'`;
 
-function zshAction(completion: Completion, label: string): string {
+// A kind's completion function: its values described (_describe), or with commas between (_values), under a tag of
+// the kind's name, so fzf-tab shows them as a group of their own with their summaries
+const kindFunction = (kind: string, commas = false) => `_sleeve_kind_${kind.replace(/-/g, '_')}${commas ? '_list' : ''}`;
+const actionsFunction = (command: string) => `_sleeve_actions_${command.replace(/-/g, '_')}`;
+// An item of _values: name[description], a bracket or a backslash in it escaped
+const valuesItem = ([value, text]: Row) => `${value}[${text.replace(/[[\]\\:]/g, match => `\\${match}`)}]`;
+
+function zshKindFunctions(): string[] {
+  return VALUE_KINDS.flatMap(kind => {
+    const label = kind.name.replace(/-/g, ' ');
+    const items = kind.values.map(([value, text]) => quoted(`${value}:${text}`));
+    return [
+      `# ${kind.name}: ${kind.summary} (sleeve help ${kind.name}); only the values given, when given`,
+      `${kindFunction(kind.name)}() {`,
+      `  local -a values=(${items.join(' ')})`,
+      '  (( $# )) && values=(${(M)values:#(${(j:|:)~@}):*})',
+      `  _describe -V -t ${kind.name} ${quoted(label)} values`,
+      '}',
+      `${kindFunction(kind.name, true)}() {`,
+      `  _values -s , ${quoted(label)} ${kind.values.map(row => quoted(valuesItem(row))).join(' ')}`,
+      '}'
+    ];
+  });
+}
+
+function zshActionFunctions(): string[] {
+  return Object.keys(ACTIONS).flatMap(command => [
+    `${actionsFunction(command)}() {`,
+    `  local -a actions=(${actionRows(command).map(([action, text]) => quoted(`${action}:${text}`)).join(' ')})`,
+    `  _describe -V -t actions ${quoted(`sleeve ${command} action`)} actions`,
+    '}'
+  ]);
+}
+
+// An _arguments action: a word list starting with a space is run as it is (no compadd options added)
+function zshAction(completion: Completion): string {
   if (completion === 'files') return '_files';
   if (completion === 'directories') return '_files -/';
   if (!completion) return '';
   if ('after' in completion) {
-    const cases = Object.entries(completion.after).map(([first, words]) => `(${first}) compadd -- ${words.join(' ')} ;;`);
+    const cases = Object.entries(completion.after).map(([first, kind]) => `(${first}) ${kindFunction(kind)} ;;`);
     return `{case $line[1] in ${cases.join(' ')} esac}`;
   }
-  return completion.commas ? `_values -s , ${label} ${completion.words.join(' ')}` : `(${completion.words.join(' ')})`;
+  if ('actions' in completion) return ` ${actionsFunction(Object.keys(ACTIONS).find(command => completion.actions.every(([action]) => Object.hasOwn(ACTIONS[command].pages, action)))!)}`;
+  if (completion.commas) return ` ${kindFunction(completion.kind, true)}`;
+  return ` ${[kindFunction(completion.kind), ...(completion.only ?? [])].join(' ')}`;
 }
 
 function zshOption(doc: OptionDoc): string[] {
-  const value = doc.value ? `${doc.optional ? '::' : ':'}${doc.value.replace(/[:]/g, '')}:${zshAction(doc.completion, doc.value.replace(/\W/g, ''))}` : '';
+  const value = doc.value ? `${doc.optional ? '::' : ':'}${doc.value.replace(/[:]/g, '')}:${zshAction(doc.completion)}` : '';
   const repeat = doc.repeats || doc.long === '--style' ? '*' : '';
   const spec = `[${optionBrief(doc.description)}]${value}`;
   if (doc.short) return [`'(${doc.short} ${doc.long})'{${doc.short},${doc.long}}${quoted(spec)}`];
@@ -396,7 +616,7 @@ function zshOption(doc: OptionDoc): string[] {
 
 function zshArguments(command: CommandDoc): string[] {
   return command.arguments.map((argument, at) => {
-    const action = zshAction(argument.completion, argument.name);
+    const action = zshAction(argument.completion);
     if (argument.variadic) return quoted(`*:${argument.name}:${action}`);
     return quoted(`${at + 1}:${argument.name}:${action}`.replace(/^(\d+):/, argument.required ? '$1:' : '$1::'));
   });
@@ -432,12 +652,21 @@ export function zshCompletion(program: Command): string {
     '# Made by src/cli/docs.ts from the program (sleeve completion zsh)',
     '',
     ...commands.flatMap(zshFunction),
+    ...zshKindFunctions(),
+    ...zshActionFunctions(),
+    '',
+    '# sleeve help: a command or a topic (a kind of value), then a subcommand, an action or a value',
     '_sleeve_help() {',
     `  local -a commands=(${names})`,
+    `  local -a topics=(${VALUE_KINDS.map(kind => quoted(`${kind.name}:${brief(kind.summary)}`)).join(' ')})`,
     "  _arguments '1: :->command' '2: :->sub' && return",
     '  case $state in',
-    '    command) _describe -t commands command commands ;;',
-    `    sub) case $words[2] in ${commands.filter(command => command.commands.length).map(command => `${command.path[0]}) local -a subs=(${command.commands.map(child => quoted(`${child.path.at(-1)}:${brief(child.summary)}`)).join(' ')}); _describe -t commands command subs ;;`).join(' ')} esac ;;`,
+    '    command) _describe -t commands command commands; _describe -t topics topic topics ;;',
+    `    sub) case $words[2] in ${[
+      ...commands.filter(command => command.commands.length).map(command => `${command.path[0]}) local -a subs=(${command.commands.map(child => quoted(`${child.path.at(-1)}:${brief(child.summary)}`)).join(' ')}); _describe -t commands command subs ;;`),
+      ...Object.keys(ACTIONS).map(command => `${command}) ${actionsFunction(command)} ;;`),
+      ...VALUE_KINDS.map(kind => `${kind.name}) ${kindFunction(kind.name)} ;;`)
+    ].join(' ')} esac ;;`,
     '  esac',
     '}',
     '',
@@ -465,10 +694,11 @@ function bashValue(completion: Completion): string {
   if (completion === 'directories') return '_sleeve_directories';
   if (!completion) return 'return 0';
   if ('after' in completion) {
-    const cases = Object.entries(completion.after).map(([first, words]) => `${first}) _sleeve_words '${bashWords(words)}' ;;`);
+    const cases = Object.entries(completion.after).map(([first, kind]) => `${first}) _sleeve_words '${bashWords(completionWords({ kind }))}' ;;`);
     return `case $first in ${cases.join(' ')} esac`;
   }
-  return completion.commas ? `_sleeve_list '${bashWords(completion.words)}'` : `_sleeve_words '${bashWords(completion.words)}'`;
+  const words = completionWords(completion);
+  return 'commas' in completion && completion.commas ? `_sleeve_list '${bashWords(words)}'` : `_sleeve_words '${bashWords(words)}'`;
 }
 
 function bashCommand(command: CommandDoc): string[] {
@@ -535,7 +765,11 @@ export function bashCompletion(program: Command): string {
     '  done',
     '  case $path in',
     `    '') if [[ $cur == -* ]]; then _sleeve_words '${bashWords([...version.flatMap(option => [option.short, option.long].filter((flag): flag is string => !!flag)), '-h', '--help'])}'; else _sleeve_words '${bashWords([...commands.map(command => command.path[0]), 'help'])}'; fi ;;`,
-    `    help) (( positional == 0 )) && _sleeve_words '${bashWords(commands.map(command => command.path[0]))}' ;;`,
+    `    help) if (( positional == 0 )); then _sleeve_words '${bashWords([...commands.map(command => command.path[0]), ...VALUE_KINDS.map(kind => kind.name)])}'; elif (( positional == 1 )); then case $first in ${[
+      ...commands.filter(command => command.commands.length).map(command => `${command.path[0]}) _sleeve_words '${bashWords(command.commands.map(child => child.path.at(-1)!))}' ;;`),
+      ...Object.keys(ACTIONS).map(command => `${command}) _sleeve_words '${bashWords(Object.keys(ACTIONS[command].pages))}' ;;`),
+      ...VALUE_KINDS.map(kind => `${kind.name}) _sleeve_words '${bashWords(completionWords({ kind: kind.name }))}' ;;`)
+    ].join(' ')} esac; fi ;;`,
     ...every.flatMap(bashCommand),
     '  esac',
     '  return 0',

@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
-import { bashCompletion, completionWords, describeProgram, helpPage, README_BEGIN, README_END, readmeUsage, switchLabel, zshCompletion, type CommandDoc } from '../../src/cli/docs.ts';
+import { bashCompletion, completionWords, describeProgram, helpPage, README_BEGIN, README_END, readmeUsage, switchLabel, topicNames, zshCompletion, type CommandDoc } from '../../src/cli/docs.ts';
 import { cachedHelp, helpColor, helpRequest, helpWidth, storeHelp } from '../../src/cli/helpCache.ts';
 import { renderHelp } from '../../src/cli/helpFormat.ts';
-import { COMMAND_HELP } from '../../src/cli/helpSpec.ts';
+import { COMMAND_HELP, CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES } from '../../src/cli/helpSpec.ts';
 import { buildProgram, main } from '../../src/cli/program.ts';
 import { PLAIN, type StreamStyle } from '../../src/cli/style.ts';
 
@@ -16,10 +16,16 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const program = () => buildProgram({ out: () => {}, err: () => {} }, () => {});
 const every = (list: CommandDoc[]): CommandDoc[] => list.flatMap(command => [command, ...every(command.commands)]);
 const commands = every(describeProgram(program()).commands);
-// Every page of help: sleeve's own, sleeve help's, and each command's
-const PAGES: string[][] = [[], ['help'], ...commands.map(command => command.path)];
+// Every page of help: sleeve's own, sleeve help's, each command's, and each action's (sleeve ctl nudge)
+const ACTION_PAGES: string[][] = [...Object.keys(CTL_ACTION_PAGES).map(action => ['ctl', action]), ...Object.keys(MUSIXMATCH_METHOD_PAGES).map(method => ['musixmatch', method])];
+const PAGES: string[][] = [[], ['help'], ...commands.map(command => command.path), ...ACTION_PAGES];
+// The topics, which only sleeve help takes: the kinds of value and the values (sleeve help card)
+const TOPICS: string[][] = topicNames().filter(topic => !commands.some(command => command.path[0] === topic)).map(topic => [topic]);
 const SECTIONS = ['Usage', 'Description', 'Commands', 'Arguments', 'Switches', 'Environment', 'Files', 'Examples', 'See also'];
 const plain = (words: string[], width = 80) => renderHelp(helpPage(program(), words), { width, color: false });
+const topic = (words: string[], width = 80) => renderHelp(helpPage(program(), words, { strict: true }), { width, color: false });
+const isTopic = (words: string[]) => TOPICS.some(each => each.join(' ') === words.join(' '));
+const page = (words: string[], width = 80) => isTopic(words) ? topic(words, width) : plain(words, width);
 
 // The lines of a section's body
 function section(text: string, name: string): string[] {
@@ -45,14 +51,16 @@ function switchEntry(text: string, flag: string): string {
 }
 
 describe('help (help-format v1)', () => {
-  for (const words of PAGES) {
+  for (const words of [...PAGES, ...TOPICS]) {
     const name = ['sleeve', ...words].join(' ');
+    // A command's page has 2 to 5 examples; an action's or a topic's may have one, for a single usage and no switches
+    const fewer = words.length > 0 && (isTopic(words) || ACTION_PAGES.some(each => each.join(' ') === words.join(' ')));
     describe(name, () => {
-      const text = plain(words);
+      const text = page(words);
       const lines = text.split('\n');
 
       it('starts with NAME - summary, no final period, at most 70 characters', () => {
-        const match = /^(sleeve(?: [a-z-]+)*) - (.+)$/.exec(lines[0]);
+        const match = /^(sleeve(?: [a-z0-9.-]+)*) - (.+)$/.exec(lines[0]);
         expect(match, lines[0]).to.not.equal(null);
         expect(match![1]).to.equal(name);
         expect(match![2].length).to.be.at.most(70);
@@ -74,13 +82,13 @@ describe('help (help-format v1)', () => {
           if (index && headings.includes(line.slice(0, -1)) && line.endsWith(':')) expect(lines[index - 1]).to.equal('');
           if (line === '') expect(lines[index + 1]).to.not.equal('');
         });
-        for (const line of section(text, 'Usage')) expect(line).to.match(new RegExp(`^ {2}${name}( |$)`));
+        for (const line of section(text, 'Usage')) expect(line).to.match(isTopic(words) ? /^ {2}sleeve / : new RegExp(`^ {2}${name.replace(/\./g, '\\.')}( |$)`));
       });
 
       // Line 1, a usage form and an example's command stay whole, to be read and copied as they are
       it('fits the width, but for line 1, its usage and the commands of its examples', () => {
         for (const width of [60, 80, 100]) {
-          const shown = plain(words, width);
+          const shown = page(words, width);
           const whole = new Set([shown.split('\n')[0], ...section(shown, 'Usage'), ...section(shown, 'Examples').filter(line => /^ {2}\S/.test(line))]);
           for (const line of shown.split('\n')) if (!whole.has(line) && /\S \S/.test(line.trim())) expect(line.length, line).to.be.at.most(width);
         }
@@ -89,13 +97,15 @@ describe('help (help-format v1)', () => {
       it('has 2 to 5 examples, each a command of its own with a line under it', () => {
         const rows = section(text, 'Examples');
         const commandsShown = rows.filter(line => /^ {2}\S/.test(line));
-        expect(commandsShown.length).to.be.within(2, 5);
-        for (const line of commandsShown) expect(line).to.match(new RegExp(`^ {2}${name}( |$)`));
+        const single = section(text, 'Usage').length === 1 && !section(text, 'Switches').some(line => /^ {2}-/.test(line));
+        expect(commandsShown.length).to.be.within(fewer && single ? 1 : 2, 5);
+        // A topic's examples are the commands that take it
+        for (const line of commandsShown) expect(line).to.match(isTopic(words) ? /^ {2}sleeve / : new RegExp(`^ {2}${name.replace(/\./g, '\\.')}( |$)`));
         for (const line of rows.filter(row => !/^ {2}\S/.test(row))) expect(line).to.match(/^ {6}\S/);
       });
 
       it('colors only, the layout unchanged', () => {
-        const colored = renderHelp(helpPage(program(), words), { width: 80, color: true });
+        const colored = renderHelp(helpPage(program(), words, { strict: isTopic(words) }), { width: 80, color: true });
         expect(colored).to.include('\u001b[');
         expect(stripVTControlCharacters(colored)).to.equal(text);
       });
@@ -141,6 +151,14 @@ describe('help (help-format v1)', () => {
       return result.stdout.split('\n').filter(Boolean);
     };
     const zsh = zshCompletion(program());
+    // The values a kind's function in the zsh completion offers, only those given when some are
+    const zshOffers = (fn: string, only: string[]) => {
+      const body = zsh.slice(zsh.indexOf(`${fn}() {`));
+      const items = fn.endsWith('_list')
+        ? [...body.slice(0, body.indexOf('\n}')).matchAll(/ '([^'[]+)\[/g)].map(match => match[1])
+        : [...body.slice(body.indexOf('values=(') + 8, body.indexOf(')\n')).matchAll(/'([^':]+):/g)].map(match => match[1]);
+      return only.length ? items.filter(item => only.includes(item)) : items;
+    };
 
     for (const command of commands) {
       const valued = command.options.filter(option => completionWords(option.completion).length);
@@ -154,9 +172,10 @@ describe('help (help-format v1)', () => {
           expect(complete('sleeve', ...command.path, option.long, ''), `${option.long} in bash`).to.deep.equal([...words]);
           const fn = zsh.slice(zsh.indexOf(`_sleeve_${command.path.join('_')}() {`));
           const spec = fn.slice(0, fn.indexOf('\n}'));
-          const list = new RegExp(`['{,]\\*?${option.long}[^']*'?\\[[^\\]]*(?:\\\\\\][^\\]]*)*\\]:[^:]*:(?:\\(([^)]*)\\)|_values -s , \\S+ ([^']*))`).exec(spec);
-          expect(list, `${option.long} in zsh`).to.not.equal(null);
-          expect((list![1] ?? list![2]).split(' '), `${option.long} in zsh`).to.deep.equal([...words]);
+          // The option's action calls its kind's function, with the values it takes when only some
+          const call = new RegExp(`['{,]\\*?${option.long}[^']*'?\\[[^\\]]*(?:\\\\\\][^\\]]*)*\\]:[^:]*: (_sleeve_kind_\\w+)([^']*)'`).exec(spec);
+          expect(call, `${option.long} in zsh`).to.not.equal(null);
+          expect(zshOffers(call![1], call![2].trim().split(' ').filter(Boolean)), `${option.long} in zsh`).to.deep.equal([...words]);
         }
       });
     }
@@ -184,7 +203,8 @@ describe('help (help-format v1)', () => {
       return { code, out: out.join('\n'), err: err.join('\n') };
     };
 
-    it('print the same help for SUB --help, SUB -h and help SUB, and exit 0', async () => {
+    it('print the same help for SUB --help, SUB -h and help SUB, and exit 0', async function () {
+      this.timeout(60_000);
       for (const words of PAGES.filter(words => words[0] !== 'help')) {
         const asked = await run([...words, '--help']);
         expect(asked.code).to.equal(0);
@@ -196,16 +216,31 @@ describe('help (help-format v1)', () => {
       expect((await run(['help', 'help'])).out).to.equal(plain(['help']));
       // With arguments or switches before it, the command's help all the same
       expect((await run(['lyrics', 'song.mp3', '-a', 'x', '--help'])).out).to.equal(plain(['lyrics']));
-      expect((await run(['ctl', 'nudge', '-h'])).out).to.equal(plain(['ctl']));
+      expect((await run(['ctl', '250', '-h'])).out).to.equal(plain(['ctl']));
+      // An action's page, with its arguments after it too
+      expect((await run(['ctl', 'nudge', '250', '-h'])).out).to.equal(plain(['ctl', 'nudge']));
+      expect((await run(['help', 'ctl', 'nudge'])).out).to.equal(plain(['ctl', 'nudge']));
     });
 
-    it('refuse an unknown command on stderr, exiting 2', async () => {
-      for (const args of [['help', 'nope'], ['nope', '--help'], ['cache', 'nope', '--help'], ['help', 'lyrics', 'nope']]) {
+    it('refuse an unknown command or topic on stderr, exiting 2', async () => {
+      for (const args of [['help', 'nope'], ['nope', '--help'], ['cache', 'nope', '--help'], ['help', 'lyrics', 'nope'], ['help', 'ctl', 'nope'], ['help', 'ctl', 'nudge', 'nope'],
+        ['help', 'preset', 'nope'], ['help', 'card', 'nope'], ['card', '--help']]) {
         const result = await run(args);
         expect(result.code, args.join(' ')).to.equal(2);
         expect(result.out).to.equal('');
-        expect(result.err).to.match(/^Error: Unknown command: sleeve .*nope/);
+        expect(result.err, args.join(' ')).to.match(/^Error: Unknown command( or topic)?: sleeve .*(nope|card)/);
       }
+    });
+
+    it('print a topic\'s page for sleeve help TOPIC, and a kind\'s value\'s for sleeve help KIND VALUE', async () => {
+      for (const words of [['card'], ['preset'], ['bounce'], ['preset', 'lyrics'], ['provider', 'musixmatch']]) {
+        const result = await run(['help', ...words]);
+        expect(result.code, words.join(' ')).to.equal(0);
+        expect(result.out.split('\n')[0]).to.match(new RegExp(`^sleeve ${words.join(' ')} - `));
+        expect((await run(['help', ...words, '--help'])).out).to.equal(result.out);
+      }
+      // A value that is a command's name too: the command's help
+      expect((await run(['help', 'lyrics'])).out).to.equal(plain(['lyrics']));
     });
 
     it('leave --version to commander', async () => {
@@ -257,6 +292,11 @@ describe('help (help-format v1)', () => {
       expect(storeHelp(['lyrics', '-a', 'x', '--help'], 'text\n', context)).to.equal(false);
       expect(storeHelp(['lyrics', 'song.mp3', '--help'], 'text\n', context)).to.equal(false);
       expect(storeHelp(['now', '--help'], 'now\n', context)).to.equal(true);
+      // help WORDS apart from WORDS --help; Musixmatch's methods kept, files not
+      expect(cachedHelp(['help', 'now'], context)).to.equal(null);
+      expect(storeHelp(['musixmatch', 'artist.get', '--help'], 'method\n', context)).to.equal(true);
+      expect(storeHelp(['help', 'card'], 'card\n', context)).to.equal(true);
+      expect(cachedHelp(['card', '--help'], context)).to.equal(null);
       expect(readdirSync(path.join(cache, 'sleeve/help'))).to.have.length(1);
     });
 
@@ -281,14 +321,16 @@ describe('help (help-format v1)', () => {
       expect(first.status).to.equal(0);
       expect(first.stdout).to.equal(`${plain(['lyrics'])}\n`);
       const context = { env, width: 80, color: false };
-      for (const words of PAGES) storeHelp([...words, '--help'], `${plain(words)}\n`, context);
+      // Every page, and a topic of each kind (sleeve help card)
+      const asked = [...PAGES.map(words => ({ words, args: [...words, '--help'] })), ...TOPICS.filter((words, index) => index % 8 === 0).map(words => ({ words, args: ['help', ...words] }))];
+      for (const { words, args } of asked) expect(storeHelp(args, `${page(words)}\n`, context), args.join(' ')).to.equal(true);
       const slow: string[] = [];
-      for (const words of PAGES) {
-        const result = sleeve([...words, '--help']);
+      for (const { words, args } of asked) {
+        const result = sleeve(args);
         expect(result.status).to.equal(0);
-        expect(result.stdout).to.equal(`${plain(words)}\n`);
-        if (result.ms > 300) slow.push(`${['sleeve', ...words].join(' ')} --help: ${Math.round(result.ms)} ms`);
-        expect(result.ms, `${words.join(' ')} --help`).to.be.below(2000);
+        expect(result.stdout).to.equal(`${page(words)}\n`);
+        if (result.ms > 300) slow.push(`sleeve ${args.join(' ')}: ${Math.round(result.ms)} ms`);
+        expect(result.ms, args.join(' ')).to.be.below(2000);
       }
       if (slow.length) console.warn(`      help over 300 ms:\n        ${slow.join('\n        ')}`);
     });

@@ -20,7 +20,8 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `reports`, `review`,
   `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
   defined in `program.ts` (`index.ts` is the entry: cached help first, then the program). The help (help-format v1, `helpFormat.ts`),
-  manpage, completions and README usage are all made from that program plus `helpSpec.ts` (usage forms, argument rows, examples) in
+  manpage, completions and README usage are all made from that program plus `helpSpec.ts` (usage forms, argument rows, examples, the
+  pages of ctl's actions) and `helpValues.ts` (the values switches take, each described) in
   `docs.ts`; `helpCache.ts` keeps rendered help in `~/.cache/sleeve/help/` for fzf-tab's previews.
 - `src/demo/`: `sleeve demo`: its song with word times, the cover it draws, its presets and the tour through them,
   served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
@@ -94,8 +95,11 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   way); everything else goes over sleeved's WebSocket, so the page works the same in a browser.
   `just check` typechecks the shell when `shell/node_modules` exists.
 - A new command or switch needs its line-1 `.summary()` (at most 70 characters, no final period), its examples in
-  `helpSpec.ts`, and `just man` and `just readme`; a switch's allowed values go in `docs.ts` (OPTION_VALUES or
-  COMMAND_OPTION_VALUES), which the help lists and the completions offer.
+  `helpSpec.ts`, and `just man` and `just readme`; a switch's allowed values are a kind of value in `helpValues.ts`
+  (each value with a one-line summary; where the kind is used in VALUE_USES), named for the switch in `docs.ts`
+  (OPTION_VALUES, COMMAND_OPTION_VALUES or SHELL_KINDS): the help lists them, the completions offer them described, and
+  `sleeve help KIND` and `sleeve help VALUE` explain them. A new `sleeve ctl` action or Musixmatch method needs its page in
+  `helpSpec.ts` (CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES). `test/cli/completionData.test.ts` holds them to it.
 - Command output goes through `Io`; how it looks in a terminal is `src/cli/style.ts`. Keep the plain form exactly as it was when a stream is not a terminal, since scripts read it, and leave `--json`, `sleeve line` and `--version` unstyled.
 - Tests stay offline: inject `fetch` (`test/helpers/fetch.ts`) and replay recorded responses from
   `test/fixtures/<provider>/`; build tagged mp3s with `test/helpers/id3.ts`.

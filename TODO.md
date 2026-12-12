@@ -667,25 +667,6 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.72.0 as a probe on demand, not the last resync (MPD never resyncs while playing): `Player.probe`,
       `PlayerHub.probe`, protocol `sync`, `sleeve ctl sync`, `now --once`, the page's `s`.
 
-## 15. Completion data (2026-12-12)
-
-- [ ] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) The
-  "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
-  session on 2026-12-12; fzf-tab's list and preview show it):
-  - Every item `sleeve`'s zsh completion offers has a description and something to preview:
-    subcommands their line-1 summary and their help, switches their Switches entry, and literal
-    values (fields, tags, modes, names from the tool's data) a one-line summary in the list and a
-    page of their own, `sleeve help TOPIC`: help-format v1 (line 1 `sleeve TOPIC - summary`, Usage,
-    Description, Examples), fast and side-effect free, an unknown topic exits non-zero.
-  - The data lives in the same spec as the help, man page and completions; a test fails when an
-    item lacks its summary or its page.
-  - Subcommands and switches in separate completion groups (zsh tags), never one mixed group.
-  - Where `sleeve` has fields: the forms exact and the same everywhere, `FIELD:VALUE` filters
-    (`~FIELD:VALUE` excludes), `FIELD=VALUE`, `FIELD=+VALUE` and `FIELD=-VALUE` assign.
-  - Every Examples entry a whole command starting with `sleeve`, copyable as typed (quoted values
-    quoted), its explanation line under it at indent 6: fzf-tab's examples group (shell 0.232.0)
-    offers them as completions filtered by the words typed, the explanation as the description.
-
 ## Completed
 
 ### 1. Planning (completed 2026-11-04)
@@ -1485,3 +1466,25 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       the same spec, with a test for each.
       Done in 0.103.0: `helpFormat.ts` lays out pages from the program and `helpSpec.ts` (`docs.ts`, `helpPage`),
       `helpCache.ts` keeps them, `just readme` writes the README's usage; `test/cli/help.test.ts`.
+
+### 15. Completion data (completed 2026-12-12)
+
+- [x] **Completion data, the help-format v1 addendum.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 06:18) The
+  "Completion data" rule now in `~/.claude/CLAUDE.md`'s --help format (settled with the fzf-tab
+  session on 2026-12-12; fzf-tab's list and preview show it):
+  - Every item `sleeve`'s zsh completion offers has a description and something to preview:
+    subcommands their line-1 summary and their help, switches their Switches entry, and literal
+    values (fields, tags, modes, names from the tool's data) a one-line summary in the list and a
+    page of their own, `sleeve help TOPIC`: help-format v1 (line 1 `sleeve TOPIC - summary`, Usage,
+    Description, Examples), fast and side-effect free, an unknown topic exits non-zero.
+  - The data lives in the same spec as the help, man page and completions; a test fails when an
+    item lacks its summary or its page.
+  - Subcommands and switches in separate completion groups (zsh tags), never one mixed group.
+  - Where `sleeve` has fields: the forms exact and the same everywhere, `FIELD:VALUE` filters
+    (`~FIELD:VALUE` excludes), `FIELD=VALUE`, `FIELD=+VALUE` and `FIELD=-VALUE` assign.
+  - Every Examples entry a whole command starting with `sleeve`, copyable as typed (quoted values
+    quoted), its explanation line under it at indent 6: fzf-tab's examples group (shell 0.232.0)
+    offers them as completions filtered by the words typed, the explanation as the description.
+  Done in 0.104.0: the values in `helpValues.ts` (kinds, summaries, where each is used), `sleeve help KIND`,
+  `sleeve help VALUE` and `sleeve ctl ACTION --help` pages, described zsh groups per kind; no FIELD:VALUE forms in
+  sleeve; `test/cli/completionData.test.ts`.

@@ -1105,9 +1105,13 @@ Install the manual page, as just install\-docs does
 Read it without installing it
 .RE
 .SS "sleeve help"
-.B sleeve help [COMMAND [SUBCOMMAND]]
+.B sleeve help [COMMAND [SUBCOMMAND | ACTION]]
+.br
+.B sleeve help KIND [VALUE]
+.br
+.B sleeve help VALUE
 .PP
-Print the help of sleeve or of a command
+Print the help of sleeve, of a command, or of a value it takes
 .PP
 Examples:
 .PP
@@ -1122,6 +1126,439 @@ The same as sleeve lyrics \-\-help
 .br
 The help of sleeve cache fill
 .RE
+.PP
+.RS 4
+.B sleeve help ctl nudge
+.br
+What sleeve ctl nudge does, the same as sleeve ctl nudge \-\-help
+.RE
+.PP
+.RS 4
+.B sleeve help word\-effect
+.br
+Every word effect, and the switches that take them
+.RE
+.PP
+.RS 4
+.B sleeve help bounce
+.br
+What bounce is, as a word effect and as a demo preset
+.RE
+.SH VALUES
+The values switches and arguments take, by kind; sleeve help KIND and sleeve help VALUE say more of each.
+.SS "format"
+How sleeve lyrics prints the lyrics it finds. sleeve lyrics prints the best lyrics found as LRC by default, the format players and sleeve read; plain leaves the timestamps out.
+.TP
+.B lrc
+LRC: each line with its time, [mm:ss.xx], word times kept
+.TP
+.B plain
+The words alone, line by line, without timestamps
+.SS "provider"
+Where sleeve looks for lyrics. sleeve asks each provider in turn and keeps the lyrics that fit the track best. sidecar and embedded read the file itself and are exact; the others are asked online, and their answers are stored in sleeve.db.
+.TP
+.B sidecar
+An .lrc file beside the audio file, with the same name
+.TP
+.B embedded
+The lyrics in the audio file's own tags
+.TP
+.B lrclib
+LRCLIB, a free database of synced lyrics; no account needed
+.TP
+.B musixmatch
+Musixmatch's API, with your own key; word times on some plans
+.TP
+.B netease
+NetEase Cloud Music: synced lines, word times for many songs
+.SS "preset"
+What the page shows besides the lyrics. The now\-playing panel beside the lyrics, at one of nine places (sleeve help place). The overlay starts with lyrics and a window with minimal; full, card and strip show how the lyrics are timed, and all grow with \-\-now\-scale.
+.TP
+.B lyrics
+Nothing but the lyrics
+.TP
+.B minimal
+A line with the artist and title
+.TP
+.B full
+The cover, title, artist and album, a seek bar and the times
+.TP
+.B card
+The same as full, with a large cover and the text beneath it
+.TP
+.B strip
+Title, artist, seek bar and times on one line along an edge
+.SS "place"
+Where the now\-playing panel stands on the page. One of nine places for the now\-playing panel (sleeve help preset); the lyrics keep clear of it, but in the center, where \-\-now\-area and \-\-lyrics\-area keep the two apart. strip goes along the top edge for a top place, else along the bottom.
+.TP
+.B top\-left
+The top left corner
+.TP
+.B top\-center
+The middle of the top edge
+.TP
+.B top\-right
+The top right corner
+.TP
+.B center\-left
+The middle of the left edge
+.TP
+.B center
+The middle of the page; set the areas to keep it from the lyrics
+.TP
+.B center\-right
+The middle of the right edge
+.TP
+.B bottom\-left
+The bottom left corner
+.TP
+.B bottom\-center
+The middle of the bottom edge
+.TP
+.B bottom\-right
+The bottom right corner
+.SS "align"
+How the lyrics line up, or where a row holds the word sung. Lines under each other line up on the left, in the middle or on the right; in one row (sleeve help direction) the word sung is held a third in, in the middle, or two thirds in.
+.TP
+.B left
+Lines on the left; in a row, the word sung held a third in
+.TP
+.B center
+Lines centered; in a row, the word sung held in the middle
+.TP
+.B right
+Lines on the right; in a row, the word sung held two thirds in
+.SS "direction"
+How the lyrics run: line under line, or in one row. vertical shows the lines under each other, the current one at the anchor; horizontal runs the whole song in one row, right to left, the word sung held where the alignment says (sleeve help align).
+.TP
+.B vertical
+Line under line, the current one at the anchor
+.TP
+.B horizontal
+The whole song in one row, running right to left
+.SS "word\-style"
+How the current line shows its words being sung. For lines with word times, their own or estimated (\-\-estimate\-words). Effects go over any style (sleeve help word\-effect), and fill and underline move as the ease says (sleeve help word\-ease).
+.TP
+.B fill
+A color sweeps through each word as it is sung
+.TP
+.B word
+Each word lights up whole as it starts
+.TP
+.B pop
+Each word lights up whole, the one sung lifted
+.TP
+.B underline
+A bar sweeps under the line, word by word
+.TP
+.B none
+Whole lines, without following the words
+.SS "word\-ease"
+How fill and underline move through a word. The pace of the sweeping word styles, fill and underline (sleeve help word\-style), through each word; the other styles light words whole.
+.TP
+.B linear
+At a steady rate
+.TP
+.B ease\-out
+Quick at first, then slowing
+.TP
+.B ease\-in\-out
+Slow at both ends
+.TP
+.B steps
+In jumps, one for every two letters
+.SS "word\-effect"
+Effects over the word style, as many as wanted. Effects over any word style (sleeve help word\-style), each timed from the word's own start and length. Give several with commas between (pulse,ripple); none for none.
+.TP
+.B none
+No effects
+.TP
+.B pulse
+The word sung flashes to the word color and settles
+.TP
+.B ripple
+An echo of the word sung goes out from it
+.TP
+.B wave
+The letters of the word sung rise and fall in a wave
+.TP
+.B swell
+A held word grows as it is sung
+.TP
+.B spotlight
+Everything but the word sung dims
+.TP
+.B bounce
+A ball hops from word to word, karaoke style
+.TP
+.B rise
+Each word rises into place as it starts
+.TP
+.B trail
+The words just sung keep a fading glow
+.TP
+.B flicker
+The word sung catches like a neon tube
+.TP
+.B jitter
+The word sung shakes
+.TP
+.B type
+Words come in only as they are sung
+.TP
+.B focus
+The other lines blur by how far they are
+.SS "demo\-preset"
+A look of sleeve demo's tour, to start it from. sleeve demo shows its presets in turn over its own song: the panels and their places, every word style, ease and effect, the backgrounds and the cover's animations. sleeve demo \-\-list gives the options that make each, to copy to sleeve shell.
+.TP
+.B defaults
+A window as it starts
+.TP
+.B word
+Each word lights up whole as it starts
+.TP
+.B pop
+The word sung grows a little and drops back
+.TP
+.B underline\-steps
+A line runs under the words
+.TP
+.B gradient\-glow
+The fill eases in and out
+.TP
+.B no\-word\-times
+Whole lines
+.TP
+.B pulse\-ripple
+A flash as each word starts
+.TP
+.B wave
+The letters of the word sung rise and fall in a wave
+.TP
+.B swell\-spotlight
+The word sung swells
+.TP
+.B bounce
+A ball bounces from word to word
+.TP
+.B rise\-trail
+Words to come wait low and rise as they are sung
+.TP
+.B ticker
+The whole song in one row running right to left
+.TP
+.B ticker\-bounce
+The row along the bottom
+.TP
+.B ticker\-band
+The row on a dark band across the middle
+.TP
+.B karaoke
+Large centered lyrics in gold
+.TP
+.B word\-look
+The word sung in a color
+.TP
+.B card\-left
+A card with the cover and the seek bar on the left
+.TP
+.B full\-bottom\-right
+The cover
+.TP
+.B strip
+The song and its seek bar on a strip along the bottom
+.TP
+.B lyrics\-only
+Nothing but the lyrics
+.TP
+.B swirl
+The cover turning slowly behind everything
+.TP
+.B flow
+The cover's colors flowing like ink in water
+.TP
+.B drift
+The cover drifting and zooming slowly
+.TP
+.B whole\-cover
+The whole cover
+.TP
+.B lyrics\-panel
+The lyrics on a rounded panel of their own in the middle of the window
+.TP
+.B big\-and\-bold
+Larger lyrics
+.TP
+.B faded\-edges
+Lines fade out well before the edges
+.TP
+.B minimal\-right
+The song on one line at the bottom right
+.TP
+.B panel\-backed
+The full panel on a dark rounded backing at the bottom left
+.TP
+.B cover\-ellipse
+The lyrics on a soft oval of their own cover
+.TP
+.B spotlit\-oval
+A dark oval under the lyrics
+.TP
+.B side\-fade
+A dark panel from the left edge, thinning out along a gradient
+.TP
+.B frosted\-card
+Frosted glass
+.TP
+.B sunken\-panel
+A panel running from blue to nothing
+.TP
+.B panel\-glass
+The panel on frosted glass with a gradient
+.TP
+.B panel\-melt
+The card on a soft oval melting into the window
+.TP
+.B sharp
+The cover itself
+.TP
+.B sharp\-stage
+The sharp cover darkened into its corners
+.TP
+.B sharp\-lyrics
+The sharp cover behind the lyrics alone
+.TP
+.B sharp\-turning
+Sharp copies of the cover turning evenly through each other
+.TP
+.B sharp\-tinted
+The same sharp copies
+.TP
+.B sharp\-bright
+The sharp copies brightened into a collage
+.TP
+.B sharp\-bright\-tinted
+That collage calmed by the cover's dark accent
+.TP
+.B sharp\-duotone
+The sharp copies in one fixed blue
+.TP
+.B sunamu
+Sunamu's background as Sunamu draws it
+.TP
+.B sunamu\-tinted
+The same in one rich tone of the cover's dark accent
+.TP
+.B sunamu\-offset
+The second copy half a turn behind
+.TP
+.B sunamu\-vivid
+Its colors pushed much richer
+.TP
+.B soft
+The turning copies less blurred and brighter
+.TP
+.B soft\-tinted
+Those soft shapes in the cover's dark accent
+.TP
+.B swirl\-lively
+The shader's swirl of smaller
+.TP
+.B veil
+Backdrop's veil
+.TP
+.B blend
+The cover at part strength
+.TP
+.B cover\-only
+No lyrics
+.TP
+.B depth
+Every line but the one sung small
+.TP
+.B crawl
+The lyrics leaning back into the distance in gold capitals
+.TP
+.B book
+An italic serif
+.TP
+.B outlined
+Letters outlined in black with no shadow
+.TP
+.B neon
+Each word flickers on like a neon tube and glows
+.TP
+.B jitter
+Each word shakes as it lands
+.TP
+.B typed
+The words come in letter by letter as they are sung
+.TP
+.B focus
+Lines blur the further they are from the one sung
+.TP
+.B blend\-screen
+The lyrics' own sharp cover screened over the window's in a soft oval
+.TP
+.B current\-plate
+A plate fading out at both sides behind the line sung
+.TP
+.B ghost
+Everything faint
+.TP
+.B breathe\-strip\-top
+The cover breathing slowly
+.TP
+.B halo
+A soft dark halo behind each line
+.SS "mode"
+How sleeve shell shows the page: an overlay or a window. The overlay is the default; \-\-window is the same as \-\-mode window.
+.TP
+.B overlay
+Transparent and click\-through, on the desktop
+.TP
+.B window
+A window the window manager places
+.SS "layer"
+Where the overlay is stacked: under or over the windows. backdrop stacks the overlay where this says when it runs, else sleeve does (sleeve help stack). The default is below.
+.TP
+.B below
+Just above the wallpaper, under every window
+.TP
+.B above
+Over every window
+.SS "stack"
+Who stacks the overlay: backdrop or sleeve itself. backdrop finds sleeve's overlay and stacks it with its own visualizer when it runs; without it sleeve stacks the overlay itself. The default is auto.
+.TP
+.B auto
+backdrop when it runs, else sleeve
+.TP
+.B backdrop
+backdrop only: refuse to start without it
+.TP
+.B self
+sleeve itself, always
+.SS "mark"
+What sleeve ctl mark says of the playing track. A mark stays with the track, as a pick does, until sleeve ctl unpick forgets it.
+.TP
+.B none
+No lyrics found are right for the track
+.TP
+.B instrumental
+The track has no words
+.SS "offset\-reset"
+The word sleeve ctl offset takes to forget an offset. In place of milliseconds, sleeve ctl offset takes reset: the playing player's offset for the track is forgotten, and the shared one applies again.
+.TP
+.B reset
+Forget the offset, falling back to the shared one
+.SS "completion\-shell"
+The shells sleeve completion writes a completion for. Both completions offer the same commands, switches and values; zsh's describes each.
+.TP
+.B zsh
+The zsh completion, _sleeve, describing every item
+.TP
+.B bash
+The bash completion
 .SH EXAMPLES
 .PP
 .RS 4

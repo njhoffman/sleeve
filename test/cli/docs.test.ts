@@ -38,9 +38,14 @@ describe('the manpage and the completions', () => {
   it('write a zsh script zsh reads, offering the code\'s own values', function () {
     const script = zshCompletion(program());
     expect(script).to.match(/^#compdef sleeve/);
-    expect(script).to.include(`(${CTL_ACTIONS.join(' ')})`);
-    expect(script).to.include(`(${NOW_PRESETS.join(' ')})`);
-    expect(script).to.include(`_values -s , effects none ${WORD_EFFECTS.join(' ')}`);
+    // Actions and values described, each kind in a function of its own, under a tag of its own
+    expect(script).to.include(`'1:action: _sleeve_actions_ctl'`);
+    for (const action of CTL_ACTIONS) expect(script).to.match(new RegExp(`'${action}:[A-Z][^']+'`));
+    expect(script).to.include(`_describe -V -t preset 'preset' values`);
+    for (const preset of NOW_PRESETS) expect(script).to.match(new RegExp(`'${preset}:[A-Z][^']+'`));
+    expect(script).to.include(`_values -s , 'word effect' 'none[No effects]' '${WORD_EFFECTS[0]}[`);
+    expect(script).to.include(`'--word-effects[with display: effects over the word style, commas between]:effects: _sleeve_kind_word_effect_list'`);
+    expect(script).to.include(`_sleeve_kind_provider lrclib musixmatch netease'`);
     expect(script).to.include('_sleeve_cache_clear()');
     // Options described whole, in one quoted word (two side by side are a quote under rc_quotes): colons and
     // parentheses kept, brackets escaped, the values and default left to the menu and the help
@@ -79,6 +84,13 @@ describe('the manpage and the completions', () => {
       expect(complete('sleeve', 'cache', '')).to.deep.equal(['clear', 'history', 'fill']);
       expect(complete('sleeve', 'cache', 'clear', '--n')).to.deep.equal(['--not-found']);
       expect(complete('sleeve', 'completion', '')).to.deep.equal(['zsh', 'bash']);
+    });
+
+    it('completes sleeve help\'s commands and topics, then subcommands, actions and values', () => {
+      expect(complete('sleeve', 'help', 'pr')).to.deep.equal(['provider', 'preset']);
+      expect(complete('sleeve', 'help', 'preset', '')).to.deep.equal([...NOW_PRESETS]);
+      expect(complete('sleeve', 'help', 'ctl', 'n')).to.deep.equal(['nudge']);
+      expect(complete('sleeve', 'help', 'cache', '')).to.deep.equal(['clear', 'history', 'fill']);
     });
 
     it('completes values, past the values of the options before them', () => {
