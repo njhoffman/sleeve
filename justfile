@@ -106,6 +106,10 @@ install-service:
 man:
     node src/cli/index.ts manpage > docs/sleeve.1
 
+# Write the README's usage (the examples of every command's help) again from the program (a test fails while it differs)
+readme:
+    @node --input-type=module -e "import { readFileSync, writeFileSync } from 'node:fs'; import { buildProgram } from './src/cli/program.ts'; import { readmeUsage, README_BEGIN, README_END } from './src/cli/docs.ts'; const text = readFileSync('README.md', 'utf8'); const start = text.indexOf(README_BEGIN), end = text.indexOf(README_END) + README_END.length; if (start < 0 || end < start) throw new Error('README.md lacks the usage markers'); writeFileSync('README.md', text.slice(0, start) + readmeUsage(buildProgram({ out() {}, err() {} }, () => {})) + text.slice(end));"
+
 # The manpage and the zsh and bash completions, made from this checkout's program, where each looks for them
 install-docs:
     #!/usr/bin/env bash

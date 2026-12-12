@@ -5,7 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { daemonCommand } from '../../src/cli/daemon.ts';
-import { main } from '../../src/cli/index.ts';
+import { main } from '../../src/cli/program.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { ctlCommand, parseLatencyArgs } from '../../src/cli/ctl.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';

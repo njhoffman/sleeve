@@ -1,11 +1,15 @@
-// The manpage and the shell completions, made from the program itself (buildProgram's commands, options and
-// arguments) and the shell's options (SHELL_HELP), so neither can fall behind the help. docs/sleeve.1 is this
-// manpage, checked in (a test keeps it current: just man writes it again); `sleeve completion zsh|bash` prints the
-// completions, which just install-docs puts in place.
+// The help, the manpage, the shell completions and the README's usage, all made from one spec: the program itself
+// (buildProgram's commands, summaries, options and arguments), the shell's options (SHELL_HELP), the values each switch
+// takes (below) and helpSpec.ts (usage forms, argument rows, examples). docs/sleeve.1 is this manpage, checked in (a
+// test keeps it current: just man writes it again); `sleeve completion zsh|bash` prints the completions, which just
+// install-docs puts in place; just readme writes the README's usage again (a test keeps it current too).
 import type { Argument, Command, Option } from 'commander';
+import type { HelpPage, Row } from './helpFormat.ts';
+import { COMMAND_HELP, HELP_COMMAND, PROGRAM_HELP, type CommandHelp } from './helpSpec.ts';
+import { UsageError } from './usage.ts';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
-import { describeShellOption, SHELL_HELP } from '../shell/layout.ts';
+import { SHELL_HELP } from '../shell/layout.ts';
 import { DEMO_PRESETS } from '../demo/presets.ts';
 import { CTL_ACTIONS } from './ctl.ts';
 import { MUSIXMATCH_METHODS } from './musixmatch.ts';
@@ -19,6 +23,9 @@ const PROVIDERS = DEFAULT_PROVIDERS.map(provider => provider.name);
 // Only these have stored answers: the file's own lyrics are read each time
 const ONLINE_PROVIDERS = DEFAULT_PROVIDERS.filter(provider => !provider.local).map(provider => provider.name);
 
+// The values a switch takes, by command: COMMAND_OPTION_VALUES for one command's switch, else OPTION_VALUES by its long
+// name. The help lists exactly these after the switch's description, and the completions offer exactly these (a test
+// checks both, command by command).
 // An option's values in one command, where they differ from OPTION_VALUES', by command and long name
 const COMMAND_OPTION_VALUES: Record<string, Completion> = {
   'demo --start': { words: DEMO_PRESETS.map(preset => preset.name) },
@@ -56,8 +63,20 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'completion shell': { words: ['zsh', 'bash'] }
 };
 
-// Commands the help does not list (manpage) are left out here too
+// Commands the help does not list are left out here too
 const shown = (command: Command) => !(command as Command & { _hidden?: boolean })._hidden;
+
+// The words a completion offers, for the help to name; none for files, directories or no fixed values
+export const completionWords = (completion: Completion): readonly string[] =>
+  completion && typeof completion === 'object' && 'words' in completion ? completion.words : [];
+
+// A description with the values it takes and its default last, in one parenthesis: (a, b; default: a)
+export function withValues(description: string, words: readonly string[]): string {
+  if (!words.length) return description;
+  const fallback = / \(default: ([^)]*)\)$/.exec(description);
+  const list = words.join(', ');
+  return fallback ? `${description.slice(0, fallback.index)} (${list}; default: ${fallback[1]})` : `${description} (${list})`;
+}
 
 // One option as the docs and completions see it
 export interface OptionDoc {
@@ -71,6 +90,9 @@ export interface OptionDoc {
   optional?: boolean;
 }
 
+// What the help, the manpage and the zsh completion say of an option: its description, then its values and default
+export const describeOption = (doc: OptionDoc) => withValues(doc.description, completionWords(doc.completion));
+
 export interface ArgumentDoc {
   name: string;
   description: string;
@@ -83,6 +105,8 @@ export interface CommandDoc {
   // The words after sleeve: ['cache', 'clear']
   path: string[];
   usage: string;
+  // Line 1 of its help, and its entry in the lists of commands
+  summary: string;
   description: string;
   options: OptionDoc[];
   arguments: ArgumentDoc[];
@@ -110,7 +134,7 @@ function shellOptions(): OptionDoc[] {
   return Object.entries(SHELL_HELP).map(([name, help]) => ({
     long: `--${name}`,
     ...(help.value ? { value: help.value } : {}),
-    description: describeShellOption(help),
+    description: help.description,
     repeats: name === 'style',
     completion: help.choices ? { words: help.choices, commas: name === 'lyrics-word-effects' } : null
   }));
@@ -123,6 +147,7 @@ function commandDoc(command: Command, path: string[]): CommandDoc {
   return {
     path,
     usage: passesOn ? '[options] [chromium options]' : command.usage(),
+    summary: command.summary() || command.description(),
     description: command.description(),
     options: passesOn ? shellOptions() : command.options.filter(option => !option.hidden).map(option => optionDoc(option, name)),
     arguments: args.map(argument => ({
@@ -135,16 +160,119 @@ function commandDoc(command: Command, path: string[]): CommandDoc {
 }
 
 // The program as a tree of commands, each with --help (every command takes it)
-export function describeProgram(program: Command): { version: OptionDoc[]; commands: CommandDoc[]; description: string } {
+export function describeProgram(program: Command): { version: OptionDoc[]; commands: CommandDoc[]; description: string; summary: string } {
   return {
     description: program.description(),
+    summary: program.summary(),
     version: program.options.map(option => optionDoc(option)),
     commands: program.commands.filter(shown).map(command => commandDoc(command, [command.name()]))
   };
 }
 
-const HELP: OptionDoc = { long: '--help', short: '-h', description: 'display help for the command', repeats: false, completion: null };
+const HELP: OptionDoc = { long: '--help', short: '-h', description: 'print the help of sleeve or of a command and exit', repeats: false, completion: null };
 const allCommands = (commands: CommandDoc[]): CommandDoc[] => commands.flatMap(command => [command, ...allCommands(command.commands)]);
+
+// The help (help-format v1, laid out by helpFormat.ts)
+
+// A value as the help writes it: --format=FORMAT, --style=NAME=VALUE
+const placeholder = (value: string) => value.toUpperCase().replace(/[^A-Z0-9=+]+/g, '_');
+
+// A switch's label: the short form first, a value as =VALUE (=[VALUE] when it may be left out, so --changes=[RUN]
+// is still --changes to a reader that cuts the value at the =), a repeated one with ... after it
+export function switchLabel(doc: OptionDoc): string {
+  const value = doc.value ? doc.optional ? `=[${placeholder(doc.value)}]` : `=${placeholder(doc.value)}` : '';
+  return `${doc.short ? `${doc.short}, ` : ''}${doc.long}${value}${doc.repeats ? ' ...' : ''}`;
+}
+
+// An argument as the usage writes it: FILE, [FILE], PATH ..., [ARG ...]
+function argumentWord(argument: ArgumentDoc): string {
+  const name = placeholder(argument.variadic ? argument.name.replace(/s$/, '') : argument.name);
+  const word = argument.variadic ? `${name} ...` : name;
+  return argument.required ? word : `[${word}]`;
+}
+
+const extras = (path: string[]): CommandHelp => COMMAND_HELP[path.join(' ')] ?? { examples: [] };
+
+// The usage lines of a command, after `sleeve`
+export function commandUsage(command: CommandDoc): string[] {
+  const name = `sleeve ${command.path.join(' ')}`;
+  const spec = extras(command.path).usage;
+  if (spec) return spec.map(line => `${name} ${line}`);
+  const args = command.arguments.map(argumentWord);
+  return [[name, ...args, '[switches]'].join(' '), ...(command.commands.length ? [`${name} COMMAND [switches]`] : [])];
+}
+
+function argumentRows(command: CommandDoc): Row[] {
+  return extras(command.path).arguments ?? command.arguments.map(argument => [argumentWord(argument).replace(/^\[|\]$/g, ''), argument.description] as const);
+}
+
+// The command path the words name: every word a command with help (strict), else the leading words that are, the rest
+// being its arguments; [] for sleeve itself. An unknown command is a usage error.
+function resolve(commands: CommandDoc[], words: string[], strict: boolean): CommandDoc | null {
+  let list = commands;
+  let found: CommandDoc | null = null;
+  for (const word of words) {
+    const next = list.find(command => command.path.at(-1) === word);
+    if (!next) {
+      if (!strict && found && !found.commands.length) break;
+      throw new UsageError(`Unknown command: sleeve ${[...(found?.path ?? []), word].join(' ')} (sleeve --help lists them)`);
+    }
+    found = next;
+    list = next.commands;
+  }
+  return found;
+}
+
+// The page of help the words ask for (sleeve, sleeve lyrics, sleeve cache clear, sleeve help)
+export function helpPage(program: Command, words: string[], { strict = false } = {}): HelpPage {
+  const { summary, version, commands } = describeProgram(program);
+  if (words[0] === 'help' && (strict || words.length === 1)) {
+    return {
+      title: 'sleeve help', summary: HELP_COMMAND.summary,
+      usage: HELP_COMMAND.usage.map(line => `sleeve help ${line}`),
+      arguments: HELP_COMMAND.arguments, globalSwitches: 'sleeve --help', examples: HELP_COMMAND.examples
+    };
+  }
+  const command = resolve(commands, words, strict);
+  if (!command) {
+    return {
+      title: 'sleeve', summary,
+      usage: PROGRAM_HELP.usage.map(line => `sleeve ${line}`),
+      commands: [...commands.map(child => [child.path[0], child.summary] as const), ['help', HELP_COMMAND.summary]],
+      switches: [...version, HELP].map(doc => [switchLabel(doc), describeOption(doc)] as const),
+      examples: PROGRAM_HELP.examples,
+      footer: 'Run sleeve COMMAND --help for details.'
+    };
+  }
+  const spec = extras(command.path);
+  const description = command.description && command.description !== command.summary ? [command.description] : [];
+  return {
+    title: `sleeve ${command.path.join(' ')}`,
+    summary: command.summary,
+    usage: commandUsage(command),
+    description,
+    commands: command.commands.map(child => [child.path.at(-1)!, child.summary] as const),
+    arguments: argumentRows(command),
+    switches: command.options.map(doc => [switchLabel(doc), describeOption(doc)] as const),
+    globalSwitches: 'sleeve --help',
+    ...(spec.environment ? { environment: spec.environment } : {}),
+    ...(spec.files ? { files: spec.files } : {}),
+    examples: spec.examples,
+    ...(spec.seeAlso ? { seeAlso: spec.seeAlso } : {})
+  };
+}
+
+// The README's usage: every command's examples, a comment over each, between the markers README.md holds
+export const README_BEGIN = '<!-- usage: made by sleeve from its help (just readme) -->';
+export const README_END = '<!-- usage end -->';
+export function readmeUsage(program: Command): string {
+  const { commands } = describeProgram(program);
+  const lines = [PROGRAM_HELP.examples, ...allCommands(commands).map(command => extras(command.path).examples)]
+    .flat()
+    .filter(([line], index, every) => every.findIndex(([other]) => other === line) === index)
+    .flatMap(([line, text]) => [`# ${text}`, line]);
+  return [README_BEGIN, '', '```bash', ...lines, '```', '', README_END].join('\n');
+}
 
 // The manpage, in roff
 
@@ -176,24 +304,27 @@ const EXIT_STATUS = [
 ];
 
 export function manPage(program: Command): string {
-  const { description, version, commands } = describeProgram(program);
+  const { summary, version, commands } = describeProgram(program);
   const option = (doc: OptionDoc) => [
     '.TP',
     `.B ${roff([doc.short, doc.long].filter(Boolean).join(', '))}${doc.value ? doc.optional ? ` [\\fI${roff(doc.value)}\\fR]` : ` \\fI${roff(doc.value)}\\fR` : ''}${doc.repeats ? ' ...' : ''}`,
-    roff(doc.description)
+    roff(describeOption(doc))
   ];
+  const examples = (rows: readonly Row[]) => rows.length ? ['.PP', 'Examples:', ...rows.flatMap(([line, text]) => ['.PP', '.RS 4', `.B ${roff(line)}`, '.br', roff(text), '.RE'])] : [];
   const section = (command: CommandDoc) => [
-    `.SS "sleeve ${roff(command.path.join(' '))} ${roff(command.usage)}"`,
-    roff(command.description),
-    ...command.arguments.filter(argument => argument.description).flatMap(argument => ['.TP', `.I ${roff(argument.name)}`, roff(argument.description)]),
+    `.SS "sleeve ${roff(command.path.join(' '))}"`,
+    ...commandUsage(command).flatMap((line, index) => [...(index ? ['.br'] : []), `.B ${roff(line)}`]),
+    '.PP',
+    roff(command.summary === command.description || !command.description ? command.summary : command.description),
+    ...argumentRows(command).filter(([, text]) => text).flatMap(([name, text]) => ['.TP', `.I ${roff(name)}`, roff(text)]),
     ...command.options.flatMap(option),
-    ...(command.passesOn ? ['.PP', 'Any other option goes to Chromium, as \\-\\-no\\-sandbox does.'] : [])
+    ...examples(extras(command.path).examples)
   ];
   return [
     '.\\" Made by src/cli/docs.ts from the program; write it again with: just man',
     '.TH SLEEVE 1 "" "sleeve" "User Commands"',
     '.SH NAME',
-    `sleeve \\- ${roff(description.charAt(0).toLowerCase() + description.slice(1))}`,
+    `sleeve \\- ${roff(summary.charAt(0).toLowerCase() + summary.slice(1))}`,
     '.SH SYNOPSIS',
     '.B sleeve',
     '.I command',
@@ -210,6 +341,13 @@ export function manPage(program: Command): string {
     ...option(HELP),
     '.SH COMMANDS',
     ...allCommands(commands).flatMap(section),
+    `.SS "sleeve help"`,
+    ...HELP_COMMAND.usage.map(line => `.B ${roff(`sleeve help ${line}`)}`),
+    '.PP',
+    roff(HELP_COMMAND.summary),
+    ...examples(HELP_COMMAND.examples),
+    '.SH EXAMPLES',
+    ...examples(PROGRAM_HELP.examples).slice(2),
     '.SH EXIT STATUS',
     ...EXIT_STATUS.flatMap(([code, text]) => ['.TP', `.B ${code}`, roff(text)]),
     '.SH FILES',
@@ -224,15 +362,13 @@ export function manPage(program: Command): string {
 
 // zsh
 
-// A command's description for _describe's menu: the first clause, short, with no colon (its separator) or brackets
-const brief = (text: string) => {
-  const first = text.split(/; | \(|: /)[0].replace(/[[\]:\\]/g, '');
-  return first.length > 70 ? `${first.slice(0, 67)}...` : first;
-};
+// A command's summary for _describe's menu, its colon (the separator) escaped
+const brief = (text: string) => text.replace(/\\/g, '\\\\').replace(/:/g, '\\:');
 // An option's description inside _arguments' [...]: colons and parentheses are fine there, only a bracket or a
-// backslash needs escaping. The first clause, its default left out (the menu is for picking, the manpage says it).
+// backslash needs escaping. The first clause, its values and default left out (the menu offers the values, the help
+// says them).
 const optionBrief = (text: string) => {
-  const first = text.replace(/ \(default: [^)]*\)/g, '').split('; ')[0];
+  const first = text.replace(/ \([^()]*\)$/, '').split('; ')[0];
   const short = first.length > 70 ? `${first.slice(0, 67)}...` : first;
   return short.replace(/[[\]\\]/g, match => `\\${match}`);
 };
@@ -252,9 +388,10 @@ function zshAction(completion: Completion, label: string): string {
 function zshOption(doc: OptionDoc): string[] {
   const value = doc.value ? `${doc.optional ? '::' : ':'}${doc.value.replace(/[:]/g, '')}:${zshAction(doc.completion, doc.value.replace(/\W/g, ''))}` : '';
   const repeat = doc.repeats || doc.long === '--style' ? '*' : '';
-  const spec = quoted(`[${optionBrief(doc.description)}]${value}`);
-  if (doc.short) return [`'(${doc.short} ${doc.long})'{${doc.short},${doc.long}}${spec}`];
-  return [`${quoted(`${repeat}${doc.long}`)}${spec}`];
+  const spec = `[${optionBrief(doc.description)}]${value}`;
+  if (doc.short) return [`'(${doc.short} ${doc.long})'{${doc.short},${doc.long}}${quoted(spec)}`];
+  // One quoted word: two side by side ('--all''[...]') are a quote in them under the rc_quotes option
+  return [quoted(`${repeat}${doc.long}${spec}`)];
 }
 
 function zshArguments(command: CommandDoc): string[] {
@@ -269,14 +406,14 @@ function zshFunction(command: CommandDoc): string[] {
   const name = `_sleeve_${command.path.join('_').replace(/-/g, '_')}`;
   const specs = [...command.options.flatMap(zshOption), ...zshOption(HELP)];
   if (command.commands.length) {
-    const subcommands = command.commands.map(child => quoted(`${child.path.at(-1)}:${brief(child.description)}`));
+    const subcommands = command.commands.map(child => quoted(`${child.path.at(-1)}:${brief(child.summary)}`));
     return [
       `${name}() {`,
       '  local curcontext=$curcontext state line',
       `  _arguments -C ${specs.join(' ')} '1: :->command' '*:: :->args'`,
       '  case $state in',
-      `    command) local -a commands=(${subcommands.join(' ')}); _describe -t commands 'sleeve ${command.path.join(' ')} command' commands ;;`,
-      `    args) case $line[1] in ${command.commands.map(child => `${child.path.at(-1)}) _sleeve_${child.path.join('_').replace(/-/g, '_')} ;;`).join(' ')} esac ;;`,
+      `    command) local -a commands=(${subcommands.join(' ')}); _describe -t commands command commands ;;`,
+      `    args) curcontext="\${curcontext%:*:*}:sleeve-${command.path.join('-')}-$line[1]:"; case $line[1] in ${command.commands.map(child => `${child.path.at(-1)}) _sleeve_${child.path.join('_').replace(/-/g, '_')} ;;`).join(' ')} esac ;;`,
       '  esac',
       '}',
       ...command.commands.flatMap(zshFunction)
@@ -288,19 +425,29 @@ function zshFunction(command: CommandDoc): string[] {
 
 export function zshCompletion(program: Command): string {
   const { version, commands } = describeProgram(program);
-  const listed = commands.map(command => quoted(`${command.path[0]}:${brief(command.description)}`));
+  const listed = commands.map(command => quoted(`${command.path[0]}:${brief(command.summary)}`));
+  const names = commands.map(command => quoted(`${command.path[0]}:${brief(command.summary)}`)).join(' ');
   return [
     '#compdef sleeve',
     '# Made by src/cli/docs.ts from the program (sleeve completion zsh)',
     '',
     ...commands.flatMap(zshFunction),
+    '_sleeve_help() {',
+    `  local -a commands=(${names})`,
+    "  _arguments '1: :->command' '2: :->sub' && return",
+    '  case $state in',
+    '    command) _describe -t commands command commands ;;',
+    `    sub) case $words[2] in ${commands.filter(command => command.commands.length).map(command => `${command.path[0]}) local -a subs=(${command.commands.map(child => quoted(`${child.path.at(-1)}:${brief(child.summary)}`)).join(' ')}); _describe -t commands command subs ;;`).join(' ')} esac ;;`,
+    '  esac',
+    '}',
     '',
     '_sleeve() {',
     '  local curcontext=$curcontext state line',
     `  _arguments -C ${[...version.flatMap(zshOption), ...zshOption(HELP)].join(' ')} '1: :->command' '*:: :->args'`,
     '  case $state in',
-    `    command) local -a commands=(${listed.join(' ')} 'help:display help for a command'); _describe -t commands 'sleeve command' commands ;;`,
-    `    args) case $line[1] in ${commands.map(command => `${command.path[0]}) _sleeve_${command.path[0].replace(/-/g, '_')} ;;`).join(' ')} esac ;;`,
+    `    command) local -a commands=(${listed.join(' ')} ${quoted(`help:${brief(HELP_COMMAND.summary)}`)}); _describe -t commands command commands ;;`,
+    '    # the context names the command (sleeve-lyrics), as fzf-tab\'s help previews read it',
+    `    args) curcontext="\${curcontext%:*:*}:sleeve-$line[1]:"; case $line[1] in ${commands.map(command => `${command.path[0]}) _sleeve_${command.path[0].replace(/-/g, '_')} ;;`).join(' ')} help) _sleeve_help ;; esac ;;`,
     '  esac',
     '}',
     '',

@@ -6,6 +6,28 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.103.0] - 2026-12-12
+
+### Changed
+
+- `sleeve --help`, `sleeve COMMAND --help`, `-h` and `sleeve help COMMAND` print help in one layout (help-format v1): a
+  one-line summary, then Usage, Description, Commands, Arguments, Switches, Environment, Files, Examples and See also.
+  Switches read `-f, --format=FORMAT`, with the values each takes and its default last; every command has examples;
+  `sleeve ctl --help` lists each action with its arguments, and `sleeve musixmatch --help` each method. The help wraps
+  to `FZF_PREVIEW_COLUMNS`, `COLUMNS` or the terminal (at most 100), is colored on a terminal or with
+  `CLICOLOR_FORCE=1`, never with `NO_COLOR`, and an unknown command exits 2 with the error on stderr.
+- Help is kept in `~/.cache/sleeve/help/` once printed, so asking again (as fzf-tab's previews do on every move) takes a
+  fraction of the time.
+- `sleeve manpage` is listed with the other commands; the manpage shows every command's usage and examples.
+- The zsh completion describes commands by their summaries under the `command` tag and names the command in its
+  context (`sleeve-lyrics`), for fzf-tab's help previews; `sleeve help <Tab>` completes commands.
+- The README's usage is every command's examples, made from the program (`just readme`).
+
+### Fixed
+
+- The zsh completion's descriptions of switches without a short form no longer end in a stray quote when the shell sets
+  `rc_quotes`.
+
 ## [0.102.0] - 2026-12-11
 
 ### Added

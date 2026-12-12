@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { stripVTControlCharacters } from 'node:util';
 import { fileLine, progressLine, summaryLines } from '../../src/cli/tag.ts';
 import { TAG_STATUSES, type TagStatus } from '../../src/core/tagger.ts';
-import { main } from '../../src/cli/index.ts';
+import { main } from '../../src/cli/program.ts';
 import { elapsed, gradientBar, LiveLine, paint, percent, PLAIN, shortenPath, streamStyle, table, truncate, visibleWidth, type StreamStyle } from '../../src/cli/style.ts';
 
 const plain = stripVTControlCharacters;
@@ -172,7 +172,7 @@ describe('how the commands look', () => {
       const colored = (await run(['--help'], styles)).out;
       expect(colored).to.include('\u001b[1mUsage:');
       expect(colored).to.include('\u001b[36mlyrics');
-      expect((await run(['tag', '--help'], styles)).out).to.include('\u001b[32m');
+      expect((await run(['tag', '--help'], styles)).out).to.include('\u001b[36m--write');
     });
 
     it('put a red prefix on errors in a terminal, and leave them as they were elsewhere', async () => {

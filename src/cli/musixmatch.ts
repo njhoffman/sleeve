@@ -27,6 +27,22 @@ export const MUSIXMATCH_METHODS = [
   'album.get', 'album.tracks.get',
   'chart.artists.get', 'chart.tracks.get', 'music.genres.get'
 ] as const;
+// Each method as sleeve musixmatch --help lists it
+export const MUSIXMATCH_METHOD_HELP: Record<typeof MUSIXMATCH_METHODS[number], string> = {
+  'matcher.track.get': 'the track that best matches q_track and q_artist',
+  'track.get': 'a track by track_id, or by --for, or --artist and --title',
+  'track.search': 'tracks matching a search',
+  'track.lyrics.analysis.get': 'the analysis of a track\'s lyrics, by track_id, --for, or --artist and --title',
+  'artist.get': 'an artist by artist_id',
+  'artist.search': 'artists matching a search',
+  'artist.albums.get': 'an artist\'s albums',
+  'artist.related.get': 'artists related to one',
+  'album.get': 'an album by album_id',
+  'album.tracks.get': 'an album\'s tracks',
+  'chart.artists.get': 'the top artists of a chart',
+  'chart.tracks.get': 'the top tracks of a chart',
+  'music.genres.get': 'every music genre'
+};
 // The methods that take a track_id, which --for supplies
 export const TRACK_METHODS: readonly string[] = ['track.get', 'track.lyrics.analysis.get'];
 

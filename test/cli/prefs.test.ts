@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { main, negativeOffsets } from '../../src/cli/index.ts';
+import { main, negativeOffsets } from '../../src/cli/program.ts';
 import { offsetCommand, parseOffset, pickCommand } from '../../src/cli/prefs.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';

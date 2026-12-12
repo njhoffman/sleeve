@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bashCompletion, describeProgram, manPage, zshCompletion } from '../../src/cli/docs.ts';
-import { buildProgram } from '../../src/cli/index.ts';
+import { buildProgram } from '../../src/cli/program.ts';
 import { CTL_ACTIONS } from '../../src/cli/ctl.ts';
 import { NOW_PRESETS, WORD_EFFECTS } from '../../src/protocol/messages.ts';
 import { SHELL_HELP } from '../../src/shell/layout.ts';
@@ -30,8 +30,8 @@ describe('the manpage and the completions', () => {
       for (const option of command.options) expect(page, `${command.path.join(' ')} ${option.long}`).to.include(option.long.replace(/-/g, '\\-'));
     }
     for (const name of Object.keys(SHELL_HELP)) expect(page).to.include(`\\-\\-${name.replace(/-/g, '\\-')}`);
-    // The hidden manpage command is not a command to list
-    expect(commands.map(command => command.path[0])).to.not.include('manpage');
+    // sleeve manpage is a command like the others
+    expect(commands.map(command => command.path[0])).to.include('manpage');
     expect(page).to.include('MUSIXMATCH_API_KEY');
   });
 
@@ -42,8 +42,14 @@ describe('the manpage and the completions', () => {
     expect(script).to.include(`(${NOW_PRESETS.join(' ')})`);
     expect(script).to.include(`_values -s , effects none ${WORD_EFFECTS.join(' ')}`);
     expect(script).to.include('_sleeve_cache_clear()');
-    // Options described whole: colons and parentheses kept, brackets escaped, the default left to the manpage
-    expect(script).to.include("'--no-mpris''[leave MPRIS players (Spotify) out]'");
+    // Options described whole, in one quoted word (two side by side are a quote under rc_quotes): colons and
+    // parentheses kept, brackets escaped, the values and default left to the menu and the help
+    expect(script).to.include("'--no-mpris[leave MPRIS players (Spotify) out]'");
+    expect(script).to.not.match(/[^\\]''\[/);
+    // Commands under the tag command, with their line-1 summaries, and the context naming the command for fzf-tab
+    expect(script).to.include("_describe -t commands command commands");
+    expect(script).to.include("'lyrics:Find lyrics for a file or an artist and title, as LRC'");
+    expect(script).to.include('curcontext="${curcontext%:*:*}:sleeve-$line[1]:"');
     expect(script).to.include('[MPD as host, host:port, password@host:port, \\[IPv6 address\\]:port or ...]');
     expect(script).to.include('[with nudge or offset: the offset shared by every player without its...]');
     if (!has('zsh')) this.skip();

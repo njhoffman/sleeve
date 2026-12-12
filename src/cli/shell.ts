@@ -2,11 +2,12 @@ import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { shellHelp, WRAPPER_PID_ENV } from '../shell/layout.ts';
+import { WRAPPER_PID_ENV } from '../shell/layout.ts';
 import { problem, type Io } from './lyrics.ts';
 
 // `sleeve shell`: the Electron window, a stable command for what starts it (a key binding, backdrop's sleeve engine).
-// Everything after it goes to the shell as it is (src/shell/layout.ts reads it); the exit status is the shell's.
+// Everything after it goes to the shell as it is (src/shell/layout.ts reads it); the exit status is the shell's. Its
+// --help is sleeve's (program.ts answers it before this runs, so Electron never starts for it).
 
 export const SHELL_ROOT = fileURLToPath(new URL('../../shell/', import.meta.url));
 
@@ -34,11 +35,6 @@ export function sandboxBlocked(root: string): boolean {
 }
 
 export async function shellCommand(args: string[], io: Io, { root = SHELL_ROOT, spawn = nodeSpawn, sandboxBlocked: blocked = sandboxBlocked }: ShellDeps = {}): Promise<number> {
-  // Its own help, without starting Electron (which would open the window)
-  if (args.includes('--help') || args.includes('-h')) {
-    io.out(shellHelp());
-    return 0;
-  }
   const electron = path.join(root, 'node_modules/.bin/electron');
   if (!existsSync(electron)) {
     problem(io, 'The shell is not installed: run just shell-install in sleeve\'s checkout');

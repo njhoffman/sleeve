@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../../src/cli/index.ts';
+import { main } from '../../src/cli/program.ts';
 import { defaultDatabasePath } from '../../src/core/db.ts';
 import { ProviderQuota } from '../../src/core/quota.ts';
 import { describeCandidate, lyricsCommand, parseDuration, type Io } from '../../src/cli/lyrics.ts';

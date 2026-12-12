@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { cacheFillCommand } from '../../src/cli/cache.ts';
-import { main } from '../../src/cli/index.ts';
+import { main } from '../../src/cli/program.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';

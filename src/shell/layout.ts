@@ -194,23 +194,24 @@ const SHELL_OPTIONS = {
 } as const;
 
 // What each of the shell's options takes and does, for `sleeve shell --help`, the manpage and the completions
-// (src/cli/docs.ts); choices are the values a completion offers. Keyed by SHELL_OPTIONS, so none is left out.
+// (src/cli/docs.ts); choices are the values a completion offers, and the help lists them after
+// the description. Keyed by SHELL_OPTIONS, so none is left out.
 export interface ShellOptionHelp {
   value?: string;
   description: string;
   choices?: readonly string[];
 }
 export const SHELL_HELP: Record<keyof typeof SHELL_OPTIONS, ShellOptionHelp> = {
-  mode: { value: 'mode', description: 'overlay (default): transparent and click-through, on the desktop; window: a window the window manager places', choices: ['overlay', 'window'] },
+  mode: { value: 'mode', description: 'overlay: transparent and click-through, on the desktop; window: a window the window manager places (default: overlay)', choices: ['overlay', 'window'] },
   window: { description: 'the same as --mode window' },
   url: { value: 'url', description: `the page to show (default: ${DEFAULT_URL})` },
   geometry: { value: 'WxH+X+Y', description: 'where the overlay goes, in pixels (default: from 15% of the monitor down to backdrop\'s visualizer, or to 85%)' },
   monitor: { value: 'name', description: 'the monitor to cover, as xrandr --listactivemonitors names it (default: the primary)' },
-  position: { value: 'place', description: 'below (default): just above the wallpaper, under every window; above: over every window', choices: ['below', 'above'] },
-  stack: { value: 'how', description: 'auto (default): backdrop stacks the overlay when it runs, else sleeve; backdrop: refuse to start without it; self: sleeve stacks it always', choices: ['auto', 'backdrop', 'self'] },
+  position: { value: 'place', description: 'below: just above the wallpaper, under every window; above: over every window (default: below)', choices: ['below', 'above'] },
+  stack: { value: 'how', description: 'auto: backdrop stacks the overlay when it runs, else sleeve; backdrop: refuse to start without it; self: sleeve stacks it always (default: auto)', choices: ['auto', 'backdrop', 'self'] },
   'wait-backdrop': { value: 'seconds', description: 'wait this long for backdrop to start before stacking the overlay without it (default: 0)' },
-  'estimate-words': { description: 'time words by estimate on lyrics that have only line times (the page\'s ?words=estimate)' },
-  managed: { description: 'an overlay for a program that places and stacks it (backdrop); needs --geometry; stops when a piped stdin ends' },
+  'estimate-words': { description: 'time words by estimate on lyrics that have only line times, as the page\'s ?words=estimate' },
+  managed: { description: 'an overlay for a program that places and stacks it, as backdrop does; needs --geometry; stops when a piped stdin ends' },
   'map-below': { description: 'with --managed: lowered before it maps, so it never shows over the program\'s windows' },
   title: { value: 'title', description: 'the window\'s title' },
   instance: { value: 'name', description: 'the page\'s name, for sleeve ctl display --instance' },
@@ -227,38 +228,6 @@ export const SHELL_HELP: Record<keyof typeof SHELL_OPTIONS, ShellOptionHelp> = {
   'lyrics-background': { value: 'fill', description: 'behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6' },
   style: { value: 'name=value', description: 'a stylesheet variable over the page\'s stylesheet, e.g. --art-animation=sleeve-art-swirl; once for each' }
 };
-
-// An option's description with its choices after it, unless it names every one of them already
-export function describeShellOption(help: ShellOptionHelp): string {
-  const named = help.choices?.every(choice => help.description.includes(choice)) ?? true;
-  return named ? help.description : `${help.description}: ${help.choices!.join(', ')}`;
-}
-
-// The help `sleeve shell --help` prints: the shell's options, then a word on Chromium's
-export function shellHelp(): string {
-  const flags = Object.entries(SHELL_HELP).map(([name, help]) => [`--${name}${help.value ? ` <${help.value}>` : ''}`, help] as const);
-  const width = Math.max(...flags.map(([flag]) => flag.length));
-  // Wrapped at 100 columns, under the description's start
-  const wrap = (text: string) => {
-    const rows: string[] = [];
-    for (const word of text.split(' ')) {
-      if (rows.length && `${rows[rows.length - 1]} ${word}`.length <= 100 - width - 4) rows[rows.length - 1] += ` ${word}`;
-      else rows.push(word);
-    }
-    return rows.join(`\n${' '.repeat(width + 4)}`);
-  };
-  return [
-    'Usage: sleeve shell [options] [chromium options]',
-    '',
-    'Open the Electron window: an overlay on the desktop, --window, or --managed for a program that',
-    'places it (backdrop)',
-    '',
-    'Options:',
-    ...flags.map(([flag, help]) => `  ${flag.padEnd(width)}  ${wrap(describeShellOption(help))}`),
-    '',
-    'Any other option goes to Chromium, as --no-sandbox does.'
-  ].join('\n');
-}
 
 // The shell's own arguments; Chromium's (--no-sandbox and the like) pass through untouched. Unknown options are let
 // through for Chromium, so parseArgs takes a known one given no value as true, or the next option as its value: both are

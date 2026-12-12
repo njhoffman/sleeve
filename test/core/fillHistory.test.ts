@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { cacheHistoryCommand } from '../../src/cli/cache.ts';
-import { main } from '../../src/cli/index.ts';
+import { main } from '../../src/cli/program.ts';
 import type { Io } from '../../src/cli/lyrics.ts';
 import { SleeveDatabase } from '../../src/core/db.ts';
 import type { FillReport } from '../../src/core/fill.ts';

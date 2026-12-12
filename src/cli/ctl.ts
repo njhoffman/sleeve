@@ -99,6 +99,27 @@ export function parseLatencyArgs(args: string[]): { player?: string; ms?: number
 // Every action sleeve ctl takes, for its help, its errors and the completions (docs.ts)
 export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark', 'unpick', 'wrong', 'mistimed', 'words', 'unreport', 'refresh', 'candidates', 'display', 'latency', 'sync', 'version'] as const;
 
+// Each action as sleeve ctl --help lists it: the action with its arguments, and what it does
+export const CTL_ACTION_HELP: Record<typeof CTL_ACTIONS[number], readonly [string, string]> = {
+  nudge: ['nudge MS', 'move the lyrics by MS from where they are, for the playing player; --shared: for every player without its own'],
+  offset: ['offset MS | reset', 'set the offset to MS, for the playing player, or with --shared for every player without its own; reset forgets it, falling back to the shared one'],
+  offsets: ['offsets', 'every offset stored for the track'],
+  tap: ['tap', 'as the current line or word starts: the offset that puts it here'],
+  pick: ['pick CANDIDATE', 'show this candidate for the track: provider:id, or its number from sleeve ctl candidates'],
+  mark: ['mark none | instrumental', 'no lyrics are right for the track, or it has no words'],
+  unpick: ['unpick', 'forget the pick or mark, so the ranking decides again'],
+  wrong: ['wrong', 'report the lyrics as wrong, as the x key does'],
+  mistimed: ['mistimed', 'report the lyrics as mistimed, as the t key does'],
+  words: ['words', 'report the word times as wrong, as the w key does'],
+  unreport: ['unreport', 'forget what was reported about the track'],
+  refresh: ['refresh', 'look the track up again, asking online providers anew'],
+  candidates: ['candidates', 'list the candidates found for the track, numbered'],
+  display: ['display', 'change how the pages show the lyrics, with the display switches below'],
+  latency: ['latency [MS | +MS | -MS] [PLAYER]', 'show or set a player\'s output latency, so lyrics show that much later: the playing player\'s by default'],
+  sync: ['sync', 'how far the player is from the lyrics\' clock'],
+  version: ['version', 'the running sleeved\'s version; exits 3 when none runs']
+};
+
 export async function ctlCommand(action: string, args: string[], options: CtlOptions, io: Io): Promise<number> {
   const needs = (count: number, usage: string) => {
     if (args.length !== count) throw new UsageError(`Usage: sleeve ctl ${action}${usage ? ` ${usage}` : ''}`);

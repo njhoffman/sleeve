@@ -29,39 +29,133 @@ All three are made from the program itself; `sleeve completion zsh` or `bash` pr
 
 ## Usage
 
+`sleeve --help` lists the commands and `sleeve COMMAND --help` (or `sleeve help COMMAND`) gives one's usage, switches
+and examples; `man sleeve` has them all. Every command's examples:
+
+<!-- usage: made by sleeve from its help (just readme) -->
+
 ```bash
-sleeve lyrics song.mp3                         # the best lyrics for a file, as LRC, from its tags
-sleeve lyrics -a "Radiohead" -t "Everything In Its Right Place" -d 4:11
-sleeve lyrics song.mp3 --format plain          # text without timestamps
-sleeve lyrics song.mp3 --all                   # every candidate, numbered, with its ref and score, rejected ones too
-sleeve lyrics song.mp3 --json                  # the query and every candidate, for scripts
-sleeve lyrics song.mp3 --words                 # one row per word: start, end (ms), line, source or estimate, word (TSV; JSON with --json)
-sleeve lyrics song.mp3 -p sidecar,embedded     # only the providers named
-sleeve lyrics song.mp3 --refresh               # ask online providers again instead of using stored answers
-sleeve pick song.mp3 2                         # show candidate 2 of --all for this track from now on
-sleeve pick song.mp3 lrclib:321980             # the same by provider:id
-sleeve pick --reset song.mp3                   # let the ranking decide again
-sleeve offset song.mp3 -250                    # show this track's lyrics 250 ms sooner (+250: later)
-sleeve offset song.mp3 2.5s --player spotify   # 2.5 s later, only when Spotify plays it
-sleeve offset song.mp3                         # show the offsets; 0 or --reset removes one
-sleeve now                                     # lyrics for what MPD or Spotify plays, line by line
-sleeve now --once                              # the track, where it is, and the current line
-sleeve now --once --json                       # the same with the lyrics, for scripts and status bars
-sleeve line                                    # the line playing, printed each time it changes, for status bars
-sleeve line --between ' '                      # the same, with this instead of an empty line during a synced track's gaps
-sleeve line --word                             # the word being sung, for lyrics with word times (the line for the rest)
-sleeve line --split                            # KIND<TAB>SUNG<TAB>REST for a bar that colors the words sung: KIND words or lines
-sleeved                                        # the daemon: serve what plays to displays (sleeve daemon)
-sleeve demo                                    # a tour of the page's looks over a song of its own (see below)
-sleeve demo --interval 4 --start pop           # 4 s a look, from the pop preset; --list prints them all
-sleeve cache                                   # how many answers are stored, by provider (also --json)
-sleeve cache clear --not-found                 # forget "no lyrics" answers so those tracks are asked again
-sleeve cache fill ~/Music/Sorted               # look up the whole library now, word times included, so songs show at once
-sleeve cache history                           # the last fills side by side: by status, by source, what each provider had
-sleeve cache history --changes                 # the files whose result changed since the fill before
-sleeve tag ~/Music/Sorted/Some/Album           # what synced lyrics would go into these mp3s (nothing written)
-sleeve tag --write ~/Music/Sorted              # write them into the library's tags
+# Lyrics for what MPD or Spotify plays, line by line
+sleeve now
+# The best synced lyrics for a song, as LRC
+sleeve lyrics -a Radiohead -t "Everything In Its Right Place"
+# Show the playing song's lyrics a quarter second later
+sleeve ctl nudge +250
+# The help of sleeve ctl
+sleeve help ctl
+# The best synced lyrics for a song by its names, as LRC
+sleeve lyrics -a Radiohead -t "Everything In Its Right Place" -d 4:11
+# The best lyrics for a file, from its tags
+sleeve lyrics ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# Every candidate, numbered, with its ref and score, rejected ones too
+sleeve lyrics ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" --all
+# Only the file's own lyrics, as text without timestamps
+sleeve lyrics ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" -p sidecar,embedded -f plain
+# One record per word: start, end, line and where its time comes from
+sleeve lyrics ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" --words --json
+# The track, where it is, and the current line
+sleeve now --once
+# The same with the lyrics, for scripts and status bars
+sleeve now --once --json
+# MPD only, opened here, every line filled word by word
+sleeve now --no-mpris --estimate-words
+# Run sleeved in the foreground, as its systemd unit does
+sleeve daemon
+# On another port, without the desktop notification
+sleeve daemon --port 6621 --no-notify
+# Only the Unix socket, for sleeve ctl, now and line
+sleeve daemon --no-websocket
+# The candidates found for the playing song, numbered
+sleeve ctl candidates
+# Show candidate 2 for the playing song from now on
+sleeve ctl pick 2
+# Every page shows the card panel, at the bottom left
+sleeve ctl display --preset card --position bottom-left
+# The running sleeved's version; exits 3 when none runs
+sleeve ctl version
+# The overlay on the desktop, under every window
+sleeve shell
+# A window the window manager places, with the card panel
+sleeve shell --window --now card
+# The overlay over every window, each word popping as it is sung
+sleeve shell --position above --lyrics-words pop
+# A tour of the page's looks, in a window of its own
+sleeve demo
+# 4 seconds a look, from the pop preset
+sleeve demo --interval 4 --start pop
+# The presets and the options that make each
+sleeve demo --list
+# Every stylesheet variable with its default
+sleeve styles
+# The same as one JSON object, for programs such as backdrop
+sleeve styles --json
+# An artist by Musixmatch's id
+sleeve musixmatch artist.get artist_id=118
+# The top tracks in the US
+sleeve musixmatch chart.tracks.get chart_name=top country=us
+# A track by its names
+sleeve musixmatch track.get --artist Radiohead --title Creep
+# The line playing, printed each time it changes
+sleeve line
+# The same, with a space during a synced track's gaps
+sleeve line --between " "
+# KIND<TAB>SUNG<TAB>REST for a bar that colors the words sung
+sleeve line --split
+# Show candidate 2 of sleeve lyrics --all for this track from now on
+sleeve pick ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" 2
+# Candidate 1 for a track named by its artist and title
+sleeve pick -a Radiohead -t Creep 1
+# Let the ranking decide again
+sleeve pick --reset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# Show this track's lyrics 250 ms sooner
+sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" -250
+# 2.5 seconds later, only when Spotify plays it
+sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" 2.5s --player spotify
+# Show the offsets
+sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# The lyrics reported as wrong, mistimed or with wrong word times
+sleeve reports
+# Forget what was reported about this track
+sleeve reports --reset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# The reports as JSON
+sleeve reports --json
+# Go through the doubtful lyrics in these files, closest match first
+sleeve review ~/Music/Sorted/Rated/Rock
+# Only list them
+sleeve review --list ~/Music/Sorted/Rated/Rock
+# What synced lyrics would go into these mp3s; nothing is written
+sleeve tag ~/Music/Sorted/Rated/Rock
+# Write them into the files' tags
+sleeve tag --write ~/Music/Sorted/Rated/Rock
+# Replace lyrics you reported, when others fit
+sleeve tag --write --fix-reported ~/Music/Sorted/Rated/Rock
+# How many answers are stored, by provider
+sleeve cache
+# The counts as JSON
+sleeve cache --json
+# Forget "no lyrics" answers, so those tracks are asked again
+sleeve cache clear --not-found
+# Forget every NetEase answer
+sleeve cache clear -p netease
+# The last fills side by side: by status, by source, what each provider had
+sleeve cache history
+# The files whose result changed since the fill before
+sleeve cache history --changes
+# Look up the whole library now, word times included
+sleeve cache fill ~/Music/Sorted
+# The first 50 files, a line for each
+sleeve cache fill --limit 50 -v ~/Music/Sorted/Rated
+# Install the zsh completion, as just install-docs does
+sleeve completion zsh > ~/.local/share/zsh/site-functions/_sleeve
+# Install the bash completion
+sleeve completion bash > ~/.local/share/bash-completion/completions/sleeve
+# Install the manual page, as just install-docs does
+sleeve manpage > ~/.local/share/man/man1/sleeve.1
+# Read it without installing it
+sleeve manpage | man -l -
 ```
+
+<!-- usage end -->
 
 The lyrics go to stdout and a line naming their source to stderr, so `sleeve lyrics song.mp3 > song.lrc`
 writes a clean LRC file. The exit status is 0 with lyrics and 1 without; usage errors exit 2.

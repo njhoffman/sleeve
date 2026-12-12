@@ -1456,3 +1456,13 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
       the background would have to move out beside `#art`.
 - [x] **More word effects.** (p3) [feature] (added 2026-12-11) (done 2026-12-11 12:30) Ideas: a neon flicker, a jitter on loud words, letters typed
       in, and other lines blurring more the further they are from the one sung.
+
+### 14. Help format (completed 2026-12-12)
+
+- [x] **Help in help-format v1.** (p2) [feature] (added 2026-12-12) (done 2026-12-12 00:22) `sleeve --help` and every `sleeve SUB --help` in
+      the user's help-format v1 (line 1 `NAME SUB - summary`, Usage, Description, Commands, Arguments, Switches,
+      Examples, See also), so fzf-tab's previews can show a subcommand's help and cut out one switch's entry; fast
+      (cached), colored on a terminal or with CLICOLOR_FORCE, and the manpage, completions and README usage from
+      the same spec, with a test for each.
+      Done in 0.103.0: `helpFormat.ts` lays out pages from the program and `helpSpec.ts` (`docs.ts`, `helpPage`),
+      `helpCache.ts` keeps them, `just readme` writes the README's usage; `test/cli/help.test.ts`.
