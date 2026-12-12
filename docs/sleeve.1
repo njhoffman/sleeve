@@ -232,6 +232,9 @@ leave the Unix socket out
 .B \-\-allow\-origin \fIorigin\fR ...
 web origins that may connect besides localhost pages, file:// and sleeved's own page; * for any
 .TP
+.B \-\-no\-token
+let WebSocket clients in without the token, so every user of this machine can send commands
+.TP
 .B \-\-no\-notify
 send no desktop notification when it starts or restarts
 .PP
@@ -312,6 +315,9 @@ how far the player is from the lyrics' clock
 .I version
 the running sleeved's version; exits 3 when none runs
 .TP
+.I page
+the page's address with the token its WebSocket wants, to open in a browser
+.TP
 .I MS
 milliseconds or seconds: 250, +100, \-250, 2.5s
 .TP
@@ -319,7 +325,7 @@ milliseconds or seconds: 250, +100, \-250, 2.5s
 sleeved's Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
 .TP
 .B \-\-json
-with candidates, sync, nudge, offset, offsets or version, print the answer as JSON
+with candidates, sync, nudge, offset, offsets, version or page, print the answer as JSON
 .TP
 .B \-\-shared
 with nudge or offset: the offset shared by every player without its own, not the playing player's
@@ -422,6 +428,9 @@ the same as \-\-mode window
 .TP
 .B \-\-url \fIurl\fR
 the page to show (default: http://127.0.0.1:6620/)
+.TP
+.B \-\-socket \fIpath\fR
+the Unix socket of the sleeved serving the page, which gives the token its WebSocket wants (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
 .TP
 .B \-\-geometry \fIWxH+X+Y\fR
 where the overlay goes, in pixels (default: from 15% of the monitor down to backdrop's visualizer, or to 85%)

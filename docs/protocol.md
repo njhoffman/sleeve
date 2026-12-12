@@ -17,7 +17,11 @@ The same JSON messages go over two transports:
 The WebSocket accepts browser pages only from `localhost`, `127.0.0.1`, `[::1]` and `file://`, the origin of the
 request's own `Host` (a page sleeved served, reached by an address on the LAN; since 0.86.0), plus the origins given to
 `--allow-origin` (`*` for any); clients that send no `Origin` (non-browsers) are let in. Other pages
-get `403`. The Unix socket's directory is created `0700`; a line over 1 MiB on it is answered with a `reply` of
+get `403`. Since 0.105.0 every WebSocket client also gives sleeved's token as `?token=` (`ws://127.0.0.1:6620/ws?token=...`),
+or gets `401`: the token is kept in `token` beside the Unix socket (mode 0600, made at the first start and kept until the
+file goes), and `hello` over the Unix socket says it. The page takes it from its address's fragment (`#token=`, never
+sent to sleeved), as `sleeve ctl page` and the shell give it, and keeps it for its origin. `sleeved --no-token` wants
+none. The Unix socket's directory is created `0700`; a line over 1 MiB on it is answered with a `reply` of
 `ok: false` and `Line too long`, and the connection closed.
 
 From the shell:
@@ -97,7 +101,7 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 
 | type       | Fields                                                                                    | Sent                                   |
 | ---------- | ----------------------------------------------------------------------------------------- | -------------------------------------- |
-| `hello`    | `protocol` (1), `version` (sleeve's), `now` (its wall clock, epoch ms; since 0.64.0)     | first                                  |
+| `hello`    | `protocol` (1), `version` (sleeve's), `now` (its wall clock, epoch ms; since 0.64.0); over the Unix socket only, `token` and `page` (the page's address with it; since 0.105.0) | first                                  |
 | `playback` | `playback`: `{ player, state, track, positionMs, at, rate }` or `null`                    | on every playback change               |
 | `lyrics`   | `key`, `trackKey`, `query`, `loading`, `error`, `result`                                  | track change, lookup start and end, pick, refresh, a provider answering late |
 | `offset`   | `offsetMs`, `offsetScope`? (`player` or `shared`, since 0.75.0)                          | after a nudge or offset: the rest of the last `lyrics` stands |

@@ -320,7 +320,11 @@ provider and store options, and serves what plays to any number of displays: ove
 lyrics once per change and the playback clock as it changes, and each display works out the current line;
 nudges, picks and refreshes go the other way. [docs/protocol.md](docs/protocol.md) has the messages.
 
-While sleeved runs, `http://127.0.0.1:6620/` shows the lyrics in a browser, scrolling as each line comes due.
+While sleeved runs, the address `sleeve ctl page` prints (`http://127.0.0.1:6620/#token=...`) shows the lyrics in a
+browser, scrolling as each line comes due. The WebSocket takes commands, so it wants a token that sleeved keeps in
+`$XDG_RUNTIME_DIR/sleeve/token` (readable by you alone, the same until a reboot) and says only over its Unix socket:
+the shell and `sleeve demo` find it there, and a page given it once keeps it. `--no-token` lets any client in, every
+user of the machine with it.
 `+` and `-` move them 100 ms (saved for the track), `0` removes the offset, `p` lists every provider's
 candidates to pick from (by number or a click), `r` looks the track up again online, and `?` lists the keys.
 The wheel scrolls back through the lyrics; a few seconds after the last turn they return to the current line.
@@ -648,7 +652,8 @@ Each start shows a desktop notification with the version, "sleeved 0.92.0 starte
 within the minute before (saying the version it came from after an upgrade), or "restarted after a crash" when the
 last one never stopped; each sleeved (by socket and port) keeps its own record, so a second one on another port does not
 count. notifyd sends it when installed and working, else notify-send. `--no-notify` leaves it out.
-The WebSocket refuses pages from other sites (`403`), since they could otherwise nudge and pick for you;
+Without the token the WebSocket refuses a client (`401`), a user of the machine or one reaching its port through an
+SSH forward. It refuses pages from other sites (`403`), since they could otherwise nudge and pick for you;
 `--allow-origin` lets one in. sleeved's own page is always let in, also from another machine on the LAN
 (`--host 0.0.0.0`, the page opened at `http://ADDRESS:6620/`, ADDRESS being an IP address: sleeved answers no host name,
 such as `box.lan` or `box.local`, with `421`, so a DNS rebinding cannot reach it, and `--allow-origin` does not change that).

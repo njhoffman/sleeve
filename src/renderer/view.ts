@@ -780,6 +780,27 @@ export function tintPixels(pixels: ArrayLike<number>, tint: string): number[] {
   return out;
 }
 
+// The token sleeved wants on the WebSocket: the one in the page's address (#token=, as sleeve shell and sleeve ctl page give
+// it), else the one the page kept from an earlier visit; null for a sleeved that wants none
+export function pageToken(hash: string, kept: string | null): string | null {
+  const given = new URLSearchParams(hash.replace(/^#/, '')).get('token');
+  return given || kept || null;
+}
+
+// The address hash takes, without the token: the rest of it stays
+export function hashWithoutToken(hash: string): string {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  params.delete('token');
+  const rest = params.toString();
+  return rest ? `#${rest}` : '';
+}
+
+// The WebSocket's address for a page at location, with the token
+export function socketAddress(location: { protocol: string; host: string }, token: string | null): string {
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${scheme}://${location.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+}
+
 // How long to wait before reconnecting, after `attempt` failures in a row
 export function reconnectDelay(attempt: number): number {
   return Math.min(5000, 250 * 2 ** Math.max(0, attempt));

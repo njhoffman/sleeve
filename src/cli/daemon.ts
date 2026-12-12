@@ -4,6 +4,7 @@ import { saveLatency } from '../core/config.ts';
 import { desktopNotify, lastStopFile, readLastStop, startNotice, writeLastStop, type Notify } from '../daemon/notice.ts';
 import { SleeveDaemon } from '../daemon/server.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath } from '../daemon/paths.ts';
+import { readOrCreateToken } from '../daemon/token.ts';
 import { warn, type Io } from './lyrics.ts';
 import { openSession, type SessionCliOptions, type SessionDeps } from './session.ts';
 import { UsageError } from './usage.ts';
@@ -18,6 +19,8 @@ export interface DaemonCommandOptions extends SessionCliOptions {
   websocket?: boolean;
   socket?: string | boolean;
   allowOrigin?: string[];
+  // commander's --no-token sets this false
+  token?: boolean;
   // commander's --no-notify sets this false
   notify?: boolean;
 }
@@ -56,6 +59,10 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
   const port = options.websocket === false ? null : options.port ? parsePort(options.port) : DEFAULT_PORT;
   const socketPath = options.socket === false ? null : typeof options.socket === 'string' ? options.socket : defaultSocketPath(deps.env);
   if (port === null && socketPath === null) throw new UsageError('Nothing to listen on: leave the WebSocket or the socket on');
+  // Beside the socket, in the runtime directory, as the record of the last stop below
+  const runtimeDir = path.dirname(socketPath ?? defaultSocketPath(deps.env));
+  const token = port !== null && options.token !== false ? readOrCreateToken(runtimeDir) : null;
+  if (port !== null && token === null) warn(io, 'the WebSocket takes commands from every user of this machine (--no-token)');
   const stop = deps.stop ?? signalled();
   const { session, hub, cache, close } = await openSession(options, io, deps);
   for (const { player, problem } of hub.problems()) warn(io, `${player}: ${problem}`);
@@ -67,14 +74,14 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
     port,
     socketPath,
     allowOrigins: options.allowOrigin ?? [],
+    token,
     problems: () => hub.problems(),
     latency: hub,
     saveLatency: deps.saveLatency ?? ((player, ms) => saveLatency(player, ms)),
     log: text => io.err(text)
   });
   const now = deps.now ?? Date.now;
-  // Beside the socket, in the runtime directory
-  const stopped = lastStopFile(path.dirname(socketPath ?? defaultSocketPath(deps.env)), socketPath, port);
+  const stopped = lastStopFile(runtimeDir, socketPath, port);
   let listening = false;
   try {
     await daemon.listen();

@@ -115,6 +115,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--socket <path>', 'the Unix socket, one JSON message per line (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .option('--no-socket', 'leave the Unix socket out')
     .option('--allow-origin <origin...>', 'web origins that may connect besides localhost pages, file:// and sleeved\'s own page; * for any')
+    .option('--no-token', 'let WebSocket clients in without the token, so every user of this machine can send commands')
     .option('--no-notify', 'send no desktop notification when it starts or restarts')
     .action(async (options: DaemonCommandOptions) => {
       setExit(await daemonCommand(options, io));
@@ -126,7 +127,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .argument('<action>', 'what to do')
     .argument('[args...]', 'the action\'s arguments')
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
-    .option('--json', 'with candidates, sync, nudge, offset, offsets or version, print the answer as JSON')
+    .option('--json', 'with candidates, sync, nudge, offset, offsets, version or page, print the answer as JSON')
     .option('--shared', 'with nudge or offset: the offset shared by every player without its own, not the playing player\'s')
     .option('--instance <name>', 'with display: only the page of this instance (the shell\'s --instance); otherwise every page')
     .option('--preset <name>', 'with display: what shows besides the lyrics')

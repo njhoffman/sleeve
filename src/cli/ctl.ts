@@ -97,7 +97,7 @@ export function parseLatencyArgs(args: string[]): { player?: string; ms?: number
 }
 
 // Every action sleeve ctl takes, for its help, its errors and the completions (docs.ts)
-export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark', 'unpick', 'wrong', 'mistimed', 'words', 'unreport', 'refresh', 'candidates', 'display', 'latency', 'sync', 'version'] as const;
+export const CTL_ACTIONS = ['nudge', 'offset', 'offsets', 'tap', 'pick', 'mark', 'unpick', 'wrong', 'mistimed', 'words', 'unreport', 'refresh', 'candidates', 'display', 'latency', 'sync', 'version', 'page'] as const;
 
 // Each action as sleeve ctl --help lists it: the action with its arguments, and what it does
 export const CTL_ACTION_HELP: Record<typeof CTL_ACTIONS[number], readonly [string, string]> = {
@@ -117,7 +117,8 @@ export const CTL_ACTION_HELP: Record<typeof CTL_ACTIONS[number], readonly [strin
   display: ['display', 'change how the pages show the lyrics, with the display switches below'],
   latency: ['latency [MS | +MS | -MS] [PLAYER]', 'show or set a player\'s output latency, so lyrics show that much later: the playing player\'s by default'],
   sync: ['sync', 'how far the player is from the lyrics\' clock'],
-  version: ['version', 'the running sleeved\'s version; exits 3 when none runs']
+  version: ['version', 'the running sleeved\'s version; exits 3 when none runs'],
+  page: ['page', 'the page\'s address with the token its WebSocket wants, to open in a browser']
 };
 
 export async function ctlCommand(action: string, args: string[], options: CtlOptions, io: Io): Promise<number> {
@@ -130,7 +131,7 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
     case 'offsets': needs(0, ''); break;
     case 'pick': needs(1, '<provider:id | number>'); break;
     case 'mark': needs(1, '<none | instrumental>'); break;
-    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': case 'version': needs(0, ''); break;
+    case 'unpick': case 'wrong': case 'mistimed': case 'words': case 'unreport': case 'refresh': case 'candidates': case 'display': case 'tap': case 'sync': case 'version': case 'page': needs(0, ''); break;
     case 'latency': if (args.length > 2) throw new UsageError('Usage: sleeve ctl latency [ms | +ms | -ms] [player]'); break;
     default: throw new UsageError(`Unknown action: ${action} (${CTL_ACTIONS.join(', ')})`);
   }
@@ -166,6 +167,17 @@ export async function ctlCommand(action: string, args: string[], options: CtlOpt
         const version = client.mirror.version;
         if (options.json) io.out(JSON.stringify({ sleeved: version, sleeve: pkg.version }, null, 2));
         else io.out(version ?? 'unknown');
+        return 0;
+      }
+      case 'page': {
+        // From hello, which says it over the Unix socket only
+        const page = client.mirror.page;
+        if (!page) {
+          io.err('sleeved gives no page address: its WebSocket is off, wants no token (--no-token), or it is older than 0.105.0');
+          return 1;
+        }
+        if (options.json) io.out(JSON.stringify({ page, token: client.mirror.token }, null, 2));
+        else io.out(page);
         return 0;
       }
       case 'sync': {

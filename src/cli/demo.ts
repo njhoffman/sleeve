@@ -1,7 +1,9 @@
+import path from 'node:path';
 import type { Readable } from 'node:stream';
 import { CoverArt } from '../daemon/art.ts';
-import { DEFAULT_HOST } from '../daemon/paths.ts';
-import { SleeveDaemon } from '../daemon/server.ts';
+import { DEFAULT_HOST, defaultSocketPath } from '../daemon/paths.ts';
+import { pageAddress, SleeveDaemon } from '../daemon/server.ts';
+import { readOrCreateToken } from '../daemon/token.ts';
 import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
 import { demoCoverPng } from '../demo/cover.ts';
 import { DemoPlayer } from '../demo/player.ts';
@@ -151,7 +153,10 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   const tour = new DemoTour(DEMO_PRESETS, { intervalMs, start, apply: request => daemon?.display(request), useSong, onQuit: () => quit() });
   // Without the user's stylesheet unless asked: the defaults each preset is set against are sleeve's own
   const renderer = new StaticFiles(SOURCE_ROOT, options.userCss ? userStylesheet(deps.env) : null);
-  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), demo: tour });
+  // sleeved's own token (the file beside its socket): the shell, which asks sleeved's socket or that file, opens the
+  // demo's page with it
+  const token = readOrCreateToken(path.dirname(defaultSocketPath(deps.env)));
+  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), demo: tour, token });
   const input = deps.input ?? process.stdin;
   const keys = input.isTTY && input.setRawMode;
   const onKey = (chunk: Buffer | string) => {
@@ -169,7 +174,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
     await daemon.listen();
     tour.start();
     const url = `http://${DEFAULT_HOST}:${daemon.port}/`;
-    deps.listening?.(url, tour);
+    deps.listening?.(pageAddress(DEFAULT_HOST, daemon.port!, token), tour);
     if (keys) {
       input.setRawMode!(true);
       input.on('data', onKey);
@@ -177,7 +182,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
     }
     io.err(`sleeve demo at ${url}: Left and Right step through the presets, Space pauses, s switches to what plays and back, q quits`);
     if (options.browser) {
-      io.out(url);
+      io.out(pageAddress(DEFAULT_HOST, daemon.port!, token));
       await Promise.race([deps.stop ?? signalled(), quitting]);
       return 0;
     }

@@ -33,6 +33,9 @@ export class SessionMirror {
   // sleeve demo's tour, from its server's demo messages; null from sleeved, which runs none
   demo: DemoMessage | null = null;
   version: string | null = null;
+  // From hello over the Unix socket: the WebSocket's token and the page's address with it (null: none wanted)
+  token: string | null = null;
+  page: string | null = null;
   protocol: number | null = null;
   // The daemon's wall clock less this one's, from hello (its own latency aside, a few ms on a network)
   skew = 0;
@@ -55,6 +58,8 @@ export class SessionMirror {
     switch (message.type) {
       case 'hello':
         this.version = message.version;
+        this.token = message.token ?? null;
+        this.page = message.page ?? null;
         // A daemon starting over has forgotten them
         if (Object.keys(this.displays).length) {
           this.displays = {};

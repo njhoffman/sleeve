@@ -366,6 +366,11 @@ export const CTL_ACTION_PAGES: Record<typeof CTL_ACTIONS[number], ActionHelp> = 
     summary: 'The running sleeved\'s version',
     switches: ['--json'],
     examples: [['sleeve ctl version', 'Its version; exits 3 when none runs'], ['sleeve ctl version --json', 'The same as JSON']]
+  },
+  page: {
+    summary: 'The page\'s address with the token its WebSocket wants',
+    switches: ['--json'],
+    examples: [['sleeve ctl page', 'The lyrics page\'s address, to open in a browser'], ['sleeve ctl page --json', 'The address and the token as JSON']]
   }
 };
 

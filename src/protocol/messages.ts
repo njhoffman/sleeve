@@ -229,6 +229,10 @@ export interface HelloMessage {
   // The daemon's wall clock as it sends hello (epoch ms; since 0.64.0): a client on another machine measures its own
   // clock against it, so playback times stamped by the daemon mean the same there
   now?: number;
+  // Over the Unix socket only, while the WebSocket wants a token (since 0.105.0): the token a WebSocket client gives
+  // as ?token=, and the page's address with it (#token=)
+  token?: string;
+  page?: string;
 }
 
 export interface PlaybackMessage {

@@ -20,6 +20,7 @@ import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from '.
 const COVER_COLORS_PATH = '/art/colors';
 import { CoverArt } from './art.ts';
 import { requestUrl, StaticFiles } from './static.ts';
+import { tokenMatches } from './token.ts';
 import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions } from './websocket.ts';
 
 // sleeved: one NowPlaying session served to any number of clients, over a WebSocket on localhost (browsers,
@@ -40,6 +41,9 @@ export interface DaemonOptions {
   socketPath?: string | null;
   // Origins allowed besides localhost pages and file://; '*' allows any
   allowOrigins?: string[];
+  // What a WebSocket client gives as ?token= to connect (src/daemon/token.ts), said in hello over the Unix socket only;
+  // left out, any client that passes the Origin check connects
+  token?: string | null;
   websocket?: WebSocketOptions;
   // The renderer's files, served at /; null leaves them out
   renderer?: StaticFiles | null;
@@ -500,7 +504,7 @@ export class SleeveDaemon {
     }
   }
 
-  private add(label: string, send: (text: string) => void, close: () => void): Client {
+  private add(label: string, send: (text: string) => void, close: () => void, { trusted = false }: { trusted?: boolean } = {}): Client {
     const client: Client = {
       id: this.nextId++, label, lines: false, bestOnly: false, lastLine: null,
       send: message => send(JSON.stringify(message)),
@@ -508,7 +512,9 @@ export class SleeveDaemon {
     };
     this.clients.add(client);
     this.log(`client ${client.id} connected: ${label}`);
-    client.send({ type: 'hello', protocol: PROTOCOL_VERSION, version: this.options.version ?? pkg.version, now: this.wall() });
+    // Only a client of the Unix socket, which only the user can reach, is told the WebSocket's token and the page
+    const page = trusted ? this.pageAccess() : {};
+    client.send({ type: 'hello', protocol: PROTOCOL_VERSION, version: this.options.version ?? pkg.version, now: this.wall(), ...page });
     this.snapshot(client);
     return client;
   }
@@ -517,6 +523,13 @@ export class SleeveDaemon {
     if (!this.clients.delete(client)) return;
     this.log(`client ${client.id} left`);
     if (client.lines) this.scheduleLines();
+  }
+
+  // The token and the page's address with it, while the WebSocket listens and wants one
+  private pageAccess(): { token?: string; page?: string } {
+    const token = this.options.token;
+    if (!token || this.port === null || !this.http) return {};
+    return { token, page: pageAddress(this.options.host ?? DEFAULT_HOST, this.port, token) };
   }
 
   // GET /art/colors?key=<playback.track.key>: the cover colors a page sampled for the track playing, as JSON; 404 for
@@ -579,6 +592,11 @@ export class SleeveDaemon {
         this.log(`refused a WebSocket from ${origin}`);
         return refuseUpgrade(socket, 403, 'Forbidden');
       }
+      const token = this.options.token;
+      if (token && !tokenMatches(url.searchParams.get('token'), token)) {
+        this.log(`refused a WebSocket${origin ? ` from ${origin}` : ''} without the token`);
+        return refuseUpgrade(socket, 401, 'Unauthorized');
+      }
       this.sockets.add(socket);
       socket.on('close', () => this.sockets.delete(socket));
       const connection = upgrade(request, socket, head, this.options.websocket);
@@ -592,7 +610,7 @@ export class SleeveDaemon {
       try {
         accept(request, socket, head);
       } catch (error) {
-        this.log(`failed to upgrade ${request.url}: ${error instanceof Error ? error.message : String(error)}`);
+        this.log(`failed to upgrade ${requestUrl(request)?.pathname ?? 'a request'}: ${error instanceof Error ? error.message : String(error)}`);
         socket.destroy();
       }
     });
@@ -641,7 +659,7 @@ export class SleeveDaemon {
       if (socket.writableLength > MAX_BUFFERED_BYTES) socket.destroy();
       else socket.write(`${text}\n`);
     };
-    const client = this.add('Unix socket', send, () => socket.end());
+    const client = this.add('Unix socket', send, () => socket.end(), { trusted: true });
     socket.setEncoding('utf8');
     socket.on('data', (chunk: string) => {
       pending += chunk;
@@ -682,6 +700,14 @@ export class SleeveDaemon {
     this.http = this.unix = null;
     if (this.socketPath) rmSync(this.socketPath, { force: true });
   }
+}
+
+// The page's address on a sleeved listening on host and port, with the token in its fragment, which a browser never
+// sends: a wildcard address is reached at localhost
+export function pageAddress(host: string, port: number, token: string): string {
+  const bare = host.replace(/^\[|\]$/g, '');
+  const name = bare === '0.0.0.0' || bare === '' ? '127.0.0.1' : bare === '::' ? '[::1]' : isIP(bare) === 6 ? `[${bare}]` : bare;
+  return `http://${name}:${port}/#token=${token}`;
 }
 
 // Whether something answers on the Unix socket at socketPath

@@ -1,7 +1,7 @@
 import { LyricsCache } from '../../src/core/cache.ts';
 import { expect } from 'chai';
 import { PassThrough } from 'node:stream';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { daemonCommand } from '../../src/cli/daemon.ts';
@@ -16,7 +16,8 @@ import type { Playback } from '../../src/players/types.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { fakePlayer } from '../helpers/players.ts';
-import { wsClient } from '../helpers/ws.ts';
+import { pageSocket, wsClient } from '../helpers/ws.ts';
+import { readToken } from '../../src/daemon/token.ts';
 import pkg from '../../package.json' with { type: 'json' };
 import { lastStopFile, notifyArgs, RESTART_WINDOW_MS, startNotice, type Notice } from '../../src/daemon/notice.ts';
 
@@ -61,7 +62,8 @@ describe('sleeve daemon', () => {
     await startDaemon();
     expect(err).to.include(`listening on ${socket}`);
     expect(err.some(line => /^listening on ws:\/\/127\.0\.0\.1:(\d+)\/ws, renderer at http:\/\/127\.0\.0\.1:\1\/$/.test(line))).to.equal(true);
-    const client = await wsClient(`ws://127.0.0.1:${daemon!.port}/ws`);
+    const token = readToken(path.join(dir, 'token'));
+    const client = await wsClient(`ws://127.0.0.1:${daemon!.port}/ws?token=${token}`);
     const lyrics = await client.next(message => message.type === 'lyrics' && !message.loading);
     expect(lyrics).to.deep.include({ key: 'spotify:dc' });
     client.close();
@@ -177,6 +179,51 @@ describe('sleeve daemon', () => {
         expect(shapesSession(options), JSON.stringify(options)).to.equal(true);
       }
     });
+  });
+
+  it('wants a token on its WebSocket, kept 0600 beside the socket and said over the socket only', async () => {
+    await startDaemon();
+    const file = path.join(dir, 'token');
+    expect((await stat(file)).mode & 0o777).to.equal(0o600);
+    const token = readToken(file)!;
+    expect(token).to.match(/^[\w-]{32}$/);
+    const port = daemon!.port;
+    expect(await wsClient(`ws://127.0.0.1:${port}/ws`).catch(error => error.message)).to.equal('WebSocket failed to open');
+    expect(await wsClient(`ws://127.0.0.1:${port}/ws?token=${token.slice(1)}x`).catch(error => error.message)).to.equal('WebSocket failed to open');
+    expect(err).to.include('refused a WebSocket without the token');
+    expect(err.join('\n')).not.to.include(token);
+    // The page's address, for a browser
+    expect(await ctlCommand('page', [], { socket }, io)).to.equal(0);
+    expect(out.at(-1)).to.equal(`http://127.0.0.1:${port}/#token=${token}`);
+    const page = await wsClient(pageSocket(out.at(-1)!));
+    const hello = await page.next(message => message.type === 'hello');
+    expect(hello).not.to.have.property('token');
+    expect(hello).not.to.have.property('page');
+    page.close();
+    const client = await DaemonClient.connect(socket);
+    expect(client!.mirror.token).to.equal(token);
+    client!.close();
+  });
+
+  it('keeps its token through a restart, and with --no-token lets any client in, warning', async () => {
+    await startDaemon();
+    const token = readToken(path.join(dir, 'token'));
+    stop();
+    await running;
+    daemon = null;
+    await startDaemon();
+    expect(readToken(path.join(dir, 'token'))).to.equal(token);
+    stop();
+    await running;
+    daemon = null;
+    err.length = 0;
+    await startDaemon({ token: false });
+    expect(err).to.include('the WebSocket takes commands from every user of this machine (--no-token)');
+    const client = await wsClient(`ws://127.0.0.1:${daemon!.port}/ws`);
+    await client.next(message => message.type === 'hello');
+    client.close();
+    expect(await ctlCommand('page', [], { socket }, io)).to.equal(1);
+    expect(err.at(-1)).to.match(/^sleeved gives no page address/);
   });
 
   describe('sleeve ctl', () => {
@@ -325,7 +372,7 @@ describe('sleeve daemon', () => {
     it('says when there is nothing to move, and refuses bad usage and a missing daemon', async () => {
       const failure = async (action: string, args: string[]) => (await ctlCommand(action, args, { socket }, io).catch(error => error)).message;
       expect(await failure('nudge', ['+100'])).to.equal(`sleeved is not running (nothing answers at ${socket})`);
-      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync, version)');
+      expect(await failure('jump', [])).to.equal('Unknown action: jump (nudge, offset, offsets, tap, pick, mark, unpick, wrong, mistimed, words, unreport, refresh, candidates, display, latency, sync, version, page)');
       expect(await failure('wrong', ['x'])).to.equal('Usage: sleeve ctl wrong');
       expect(await failure('nudge', [])).to.equal('Usage: sleeve ctl nudge <ms | 2.5s>');
       expect(await failure('refresh', ['x'])).to.equal('Usage: sleeve ctl refresh');

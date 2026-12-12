@@ -16,6 +16,14 @@ export interface TestClient {
   close(): void;
 }
 
+// The WebSocket of the page at url (http://host:port/#token=TOKEN, as sleeve ctl page and sleeve demo --browser give it),
+// with the token as the page sends it
+export function pageSocket(url: string): string {
+  const page = new URL(url);
+  const token = new URLSearchParams(page.hash.slice(1)).get('token');
+  return `ws://${page.host}/ws${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+}
+
 export async function wsClient(url: string, options: { origin?: string } = {}): Promise<TestClient> {
   const headers = options.origin ? { headers: { origin: options.origin } } : undefined;
   const socket = new (WebSocket as unknown as new (url: string, options?: unknown) => WebSocket)(url, headers);

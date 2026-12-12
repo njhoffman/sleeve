@@ -1216,8 +1216,11 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const running = demoCommand({ browser: true, interval: '600', start: 'pop' }, io, { stop: stopped, listening: at => { url = at; } });
     try {
       await until(() => !!url);
-      base = url.replace(/\/$/, '');
-      const { page, problems } = await open();
+      // The page takes the token from its address, as sleeve demo --browser prints it
+      const address = new URL(url);
+      expect(address.hash).to.match(/^#token=[\w-]+$/);
+      base = address.origin;
+      const { page, problems } = await open(address.hash);
       await page.waitForSelector('#demo:not([hidden])');
       expect(await page.locator('#demo-name').textContent()).to.equal('pop');
       expect(await page.locator('#demo-options li').allTextContents()).to.deep.equal(['--lyrics-words pop']);

@@ -1488,3 +1488,7 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
   Done in 0.104.0: the values in `helpValues.ts` (kinds, summaries, where each is used), `sleeve help KIND`,
   `sleeve help VALUE` and `sleeve ctl ACTION --help` pages, described zsh groups per kind; no FIELD:VALUE forms in
   sleeve; `test/cli/completionData.test.ts`.
+
+### 16. sleeved access (completed 2026-12-12)
+
+- [x] **Anyone on the machine can command sleeved over its port.** (p2) [security] (added 2026-12-12) (done 2026-12-12 12:25) The WebSocket on 127.0.0.1:6620 takes commands (seek, display, offsets, picks, demo) from any local user, and from every user of a machine that forwards the port (backdrop's audio relay, its TODO "The forwarded sleeved port is open to every local user"). Origin checks stop other sites, not other users. Require a token on the WebSocket, kept in a 0600 file beside the socket and given in hello over the socket, so the page and shell get it from there.

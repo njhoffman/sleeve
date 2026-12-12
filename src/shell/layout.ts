@@ -1,7 +1,7 @@
 import { fstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
+import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath } from '../daemon/paths.ts';
 import { isLyricsArea, LYRICS_ALIGNS, LYRICS_DIRECTIONS, parseWordEffects, WORD_EASES, WORD_EFFECTS, WORD_STYLES, NOW_POSITIONS, NOW_PRESETS, parseArea, parseBackground, parseLyricsBackground, parseStylePairs, styleParam, type StyleVariables } from '../protocol/messages.ts';
 import { validColors, type OverlayColors } from '../renderer/contrast.ts';
 
@@ -54,6 +54,8 @@ export interface ShellOptions {
   // The page's ?style=: stylesheet variables over its stylesheet (--style NAME=VALUE, once for each)
   style: StyleVariables | null;
   url: string;
+  // sleeved's Unix socket, asked for the token the page gives its WebSocket (src/shell/pageToken.ts)
+  socket: string;
   // An explicit overlay geometry; otherwise the band above the visualizer
   geometry: Geometry | null;
   // The monitor the overlay goes on, by name (backdrop's, as xrandr names it); otherwise the primary one
@@ -169,6 +171,7 @@ const SHELL_OPTIONS = {
   mode: { type: 'string' },
   window: { type: 'boolean' },
   url: { type: 'string' },
+  socket: { type: 'string' },
   geometry: { type: 'string' },
   monitor: { type: 'string' },
   position: { type: 'string' },
@@ -205,6 +208,7 @@ export const SHELL_HELP: Record<keyof typeof SHELL_OPTIONS, ShellOptionHelp> = {
   mode: { value: 'mode', description: 'overlay: transparent and click-through, on the desktop; window: a window the window manager places (default: overlay)', choices: ['overlay', 'window'] },
   window: { description: 'the same as --mode window' },
   url: { value: 'url', description: `the page to show (default: ${DEFAULT_URL})` },
+  socket: { value: 'path', description: 'the Unix socket of the sleeved serving the page, which gives the token its WebSocket wants (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)' },
   geometry: { value: 'WxH+X+Y', description: 'where the overlay goes, in pixels (default: from 15% of the monitor down to backdrop\'s visualizer, or to 85%)' },
   monitor: { value: 'name', description: 'the monitor to cover, as xrandr --listactivemonitors names it (default: the primary)' },
   position: { value: 'place', description: 'below: just above the wallpaper, under every window; above: over every window (default: below)', choices: ['below', 'above'] },
@@ -289,7 +293,8 @@ export function parseShellArgs(argv: string[]): ShellOptions {
   if ('error' in parsedStyle) throw new Error(`Invalid --style: ${parsedStyle.error}`);
   const style = Object.keys(parsedStyle.style).length ? parsedStyle.style : null;
   const page = { background: fill, lyricsBackground: lyricsFill, style, lyricsArea: area('lyrics-area', true), nowArea: area('now-area'), title: text('title') ?? null, instance: text('instance') ?? null, now: known('now', NOW_PRESETS), nowPosition: known('now-position', NOW_POSITIONS), lyricsAlign: known('lyrics-align', LYRICS_ALIGNS), lyricsDirection: known('lyrics-direction', LYRICS_DIRECTIONS), lyricsWords: known('lyrics-words', WORD_STYLES), lyricsWordEase: known('lyrics-word-ease', WORD_EASES), lyricsWordEffects: effects() };
-  return { managed, mapBelow, ...page, mode, url, geometry, monitor: text('monitor') ?? null, position, stack, waitBackdropS, estimateWords: values['estimate-words'] === true };
+  const socket = text('socket') ?? defaultSocketPath();
+  return { managed, mapBelow, ...page, mode, url, socket, geometry, monitor: text('monitor') ?? null, position, stack, waitBackdropS, estimateWords: values['estimate-words'] === true };
 }
 
 // backdrop's state, or null when it has none or it cannot be read
@@ -365,6 +370,17 @@ export function overlayGeometry(monitor: BackdropMonitor, gap = 12): Geometry {
   const onMonitor = visualizer && visualizer.y > top && visualizer.y <= monitor.y + monitor.height;
   const bottom = onMonitor ? visualizer.y - gap : monitor.y + Math.round(monitor.height * 0.85);
   return { x: monitor.x, y: top, width: monitor.width, height: Math.max(100, bottom - top) };
+}
+
+// The page's address with the token its WebSocket gives sleeved, in the fragment, which is never sent: the page reads
+// it there (src/renderer/view.ts pageToken)
+export function withToken(url: string, token: string | null): string {
+  if (!token) return url;
+  const address = new URL(url);
+  const params = new URLSearchParams(address.hash.replace(/^#/, ''));
+  params.set('token', token);
+  address.hash = params.toString();
+  return address.toString();
 }
 
 // The renderer's URL for a mode (the overlay draws on a transparent page) and the options the page takes

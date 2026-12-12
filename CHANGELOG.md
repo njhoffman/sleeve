@@ -6,6 +6,24 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.105.0] - 2026-12-12
+
+### Added
+
+- `sleeve ctl page` prints the lyrics page's address with the token sleeved's WebSocket now wants, to open in a browser
+  (`--json` gives the token too).
+- `sleeve shell --socket PATH`: the socket of the sleeved serving the page, which gives the shell the token (backdrop
+  passes its forwarded one when the lyrics come from another machine).
+
+### Changed
+
+- sleeved's WebSocket wants a token: before, any user of the machine could seek, change the display, pick and set
+  offsets through its port on 127.0.0.1, and so could any user of a machine forwarding it. The token is kept in
+  `$XDG_RUNTIME_DIR/sleeve/token` (0600) and said in `hello` over the Unix socket only; the shell and `sleeve demo` pass
+  it to their pages, and a page opened from `sleeve ctl page` keeps it for later visits. A page opened at the bare
+  address is refused until given it once. `sleeved --no-token` lets any client in, as before. A shell older than
+  0.105.0 cannot load from a sleeved this new: update both together.
+
 ## [0.104.0] - 2026-12-12
 
 ### Added

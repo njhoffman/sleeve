@@ -122,6 +122,8 @@ describe('shell layout', () => {
 
   it('takes its own options and lets Chromium\'s through', () => {
     expect(parseShellArgs([])).to.deep.include({ mode: 'overlay', url: DEFAULT_URL, geometry: null, monitor: null, position: 'below', stack: 'auto', waitBackdropS: 0, estimateWords: false });
+    expect(parseShellArgs([]).socket).to.equal(path.join(process.env.XDG_RUNTIME_DIR!, 'sleeve', 'sleeved.sock'));
+    expect(parseShellArgs(['--socket', '/run/x/peer.sock']).socket).to.equal('/run/x/peer.sock');
     expect(parseShellArgs(['--no-sandbox', '--window', '--url', 'http://127.0.0.1:7000/'])).to.deep.include({ mode: 'window', url: 'http://127.0.0.1:7000/' });
     expect(parseShellArgs(['--estimate-words']).estimateWords).to.equal(true);
     expect(parseShellArgs(['--mode=overlay', '--geometry', '800x400+10+20', '--monitor', 'HDMI-1', '--position', 'above']))

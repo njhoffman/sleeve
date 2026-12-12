@@ -12,7 +12,7 @@ import { SessionMirror } from '../../src/protocol/mirror.ts';
 import { parseCommand, type DemoMessage, type ServerMessage } from '../../src/protocol/messages.ts';
 import { demoCount, demoKey } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
-import { wsClient } from '../helpers/ws.ts';
+import { pageSocket, wsClient } from '../helpers/ws.ts';
 
 function get(url: string): Promise<{ status: number; type: string | undefined; body: Buffer }> {
   return new Promise((resolve, reject) => {
@@ -62,7 +62,7 @@ describe('sleeve demo', () => {
     try {
       expect(out).to.include(url);
       expect(err.join('\n')).to.include('Left and Right step through the presets');
-      const client = await wsClient(`${url.replace('http', 'ws')}ws`);
+      const client = await wsClient(pageSocket(url));
       const greeting: ServerMessage[] = [];
       await client.next(message => {
         greeting.push(message);
@@ -93,10 +93,10 @@ describe('sleeve demo', () => {
       expect(out.some(line => line.startsWith(`2/${DEMO_PRESETS.length} word (paused): `))).to.equal(true);
       client.close();
 
-      const cover = await get(`${url}art/current?key=sleeve-demo`);
+      const cover = await get(`${new URL(url).origin}/art/current?key=sleeve-demo`);
       expect(cover.status).to.equal(200);
       expect(cover.type).to.equal('image/png');
-      const css = await get(`${url}user.css`);
+      const css = await get(`${new URL(url).origin}/user.css`);
       expect(css.status).to.equal(200);
       expect(css.body.length).to.equal(0);
       expect((await get(url)).body.toString()).to.include('id="demo"');
@@ -153,7 +153,7 @@ describe('sleeve demo', () => {
     let url = '';
     const running = demoCommand({ browser: true }, io, { stop: new Promise(() => {}), openPlaying, listening: at => { url = at; } });
     await until(() => !!url);
-    const client = await wsClient(`${url.replace('http', 'ws')}ws`);
+    const client = await wsClient(pageSocket(url));
     await client.next(message => message.type === 'players');
     // No players: refused, still over the demo's song, and tried again next time
     client.send({ type: 'demo', song: 'playing', id: 1 });

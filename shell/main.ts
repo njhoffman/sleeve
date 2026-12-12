@@ -6,10 +6,11 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   backdropFindsOverlays, backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
-  parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
+  parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, withToken, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
 import { validColors } from '../src/renderer/contrast.ts';
+import { askToken } from '../src/shell/pageToken.ts';
 
 // sleeve's window: the renderer sleeved serves, either as an overlay on the desktop (transparent, click-through,
 // unmanaged; stacked by backdrop just above the wallpaper, or by sleeve itself when backdrop does not run) or as a
@@ -32,15 +33,41 @@ const webPreferences: BrowserWindowConstructorOptions['webPreferences'] = {
   backgroundThrottling: false
 };
 
-// Loads the renderer, again every two seconds while sleeved is not up yet; keeps the page on sleeved's origin
-function load(window: BrowserWindow, url: string): void {
-  const origin = new URL(url).origin;
+// Loads the renderer, again every two seconds while sleeved is not up yet; keeps the page on sleeved's origin. Each load
+// asks sleeved's socket for the token the page's WebSocket gives it; while sleeved cannot say (not up yet), it asks again
+// every two seconds and loads the page again once it can.
+function load(window: BrowserWindow, page: string, socket: string): void {
+  const origin = new URL(page).origin;
+  let asking: ReturnType<typeof setTimeout> | null = null;
+  let loaded: string | null = null;
+  const open = async (): Promise<void> => {
+    if (asking) clearTimeout(asking);
+    asking = null;
+    const { known, token } = await askToken(socket);
+    if (window.isDestroyed()) return;
+    if (!known) asking = setTimeout(() => void check(), RETRY_MS);
+    loaded = withToken(page, token);
+    void window.loadURL(loaded);
+  };
+  const check = async (): Promise<void> => {
+    asking = null;
+    const { known, token } = await askToken(socket);
+    if (window.isDestroyed()) return;
+    if (!known) {
+      asking = setTimeout(() => void check(), RETRY_MS);
+      return;
+    }
+    if (withToken(page, token) !== loaded) {
+      log('sleeved is up: loading the page with its token');
+      void open();
+    }
+  };
   let reported = false;
-  window.webContents.on('did-fail-load', (_event, code, description, failed, mainFrame) => {
+  window.webContents.on('did-fail-load', (_event, code, description, _failed, mainFrame) => {
     if (!mainFrame || code === -3) return;
-    if (!reported) log(`cannot load ${failed} (${description}); retrying until sleeved answers`);
+    if (!reported) log(`cannot load ${page} (${description}); retrying until sleeved answers`);
     reported = true;
-    setTimeout(() => { if (!window.isDestroyed()) void window.loadURL(url); }, RETRY_MS);
+    setTimeout(() => { if (!window.isDestroyed()) void open(); }, RETRY_MS);
   });
   window.webContents.on('did-finish-load', () => {
     if (reported) log('renderer loaded');
@@ -57,7 +84,7 @@ function load(window: BrowserWindow, url: string): void {
     if (steady) clearTimeout(steady);
     setTimeout(() => {
       if (window.isDestroyed()) return;
-      void window.loadURL(url);
+      void open();
       steady = setTimeout(() => { crashes = 0; }, CRASH_RESET_MS);
     }, wait);
   });
@@ -78,7 +105,7 @@ function load(window: BrowserWindow, url: string): void {
   window.webContents.on('will-navigate', (event, target) => {
     if (new URL(target).origin !== origin) event.preventDefault();
   });
-  void window.loadURL(url);
+  void open();
 }
 
 // The X window id behind a BrowserWindow (an XID, little-endian, in the first bytes of the handle)
@@ -193,7 +220,7 @@ async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
   const window = await overlayWindow(bounds, options.position);
   const id = windowId(window);
   const onState = forwardColors(window, id, state!);
-  load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options));
+  load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options), options.socket);
   // backdrop 3.33.0 and later find the marked window as it maps; an older one is asked
   if (!backdropFindsOverlays(state)) {
     window.once('show', () => {
@@ -213,7 +240,7 @@ async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
 // keeps its shadowed text
 async function openSelfOverlay(options: ShellOptions, bounds: Geometry, where: string): Promise<BrowserWindow> {
   const window = await overlayWindow(bounds, null);
-  load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options));
+  load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options), options.socket);
   window.once('show', () => {
     stackSelf(windowId(window), options.position, log).then(stacking => {
       setTimeout(() => stacking.restack(), 1000);
@@ -256,7 +283,7 @@ async function openManaged(options: ShellOptions): Promise<BrowserWindow> {
       log(`colors on stdin: ${error instanceof Error ? error.message : String(error)}`);
     }
   });
-  load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options));
+  load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options), options.socket);
   if (options.mapBelow) {
     // Before it maps, and again as it does, since Chromium may raise it then; after that it is the other program's to stack
     await lowerWindow(windowId(window));
@@ -303,7 +330,7 @@ function openWindow(options: ShellOptions): BrowserWindow {
   };
   window.on('moved', save);
   window.on('resized', save);
-  load(window, rendererUrl(options.url, 'window', options.estimateWords, options));
+  load(window, rendererUrl(options.url, 'window', options.estimateWords, options), options.socket);
   return window;
 }
 
