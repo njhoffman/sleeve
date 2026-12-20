@@ -209,6 +209,37 @@ describe('sleeve cache fill', () => {
     expect(run.counts).to.deep.equal({ status: { none: 2 }, source: {}, wordsFrom: {}, answers: { lrclib: { none: 2 } } });
   });
 
+  it('looks up with --missing only the files the newest runs found without word times, and new ones', async function () {
+    // LRCLIB's own gap (700 ms) between its calls
+    this.timeout(10_000);
+    for (const title of ['a', 'b', 'c', 'd']) await writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'Artist', title });
+    const cache = new LyricsCache(':memory:');
+    const history = new FillHistory(cache.database);
+    const at = (name: string) => path.join(dir, `${name}.mp3`);
+    // a had lines, then words; b words, then lines (the newest run wins); c is instrumental; d no run looked up
+    const older = history.start({ version: '0.92.0', providers: ['lrclib'], paths: [dir], planned: 2 });
+    history.record(older, { file: at('a'), status: 'lines' });
+    history.record(older, { file: at('b'), status: 'words' });
+    history.finish(older, 'done');
+    const newer = history.start({ version: '0.92.0', providers: ['lrclib'], paths: [dir], planned: 3 });
+    history.record(newer, { file: at('a'), status: 'words' });
+    history.record(newer, { file: at('b'), status: 'lines' });
+    history.record(newer, { file: at('c'), status: 'instrumental' });
+    history.finish(newer, 'stopped');
+    const out: string[] = [];
+    const err: string[] = [];
+    const io: Io = { out: text => out.push(text), err: text => err.push(text) };
+    const quiet = (async () => new Response('', { status: 404 })) as unknown as typeof globalThis.fetch;
+    expect(await cacheFillCommand([dir], { prefs: false, delay: '0', providers: 'lrclib', verbose: true, missing: true }, io, { fetch: quiet, cache })).to.equal(0);
+    expect(out).to.deep.equal(['none         b.mp3', 'none         d.mp3']);
+    expect(err[0]).to.equal('Looking up 2 files (2 left out, found with word times or instrumental); answers stored before are read, not asked for again');
+    // Kept as a run that left files out, so cache history --changes does not take a and c as gone
+    const run = history.runs().at(-1)!;
+    expect(run).to.deep.include({ planned: 2, limited: true, files: 2, ended: 'done' });
+    expect(history.latestStatus().get(at('b'))).to.equal('none');
+    cache.close();
+  });
+
   it('sorts what a provider had: its richest fitting answer, rejected, none, failed, offline or limited', () => {
     const candidate = (lyrics: Lyrics, score = 1) => ({ provider: 'p', id: '1', track: { artist: 'A', title: 'T' }, lyrics, score }) as ScoredCandidate;
     const plain: Lyrics = { synced: false, instrumental: false, lines: [{ time: null, text: 'la' }] };

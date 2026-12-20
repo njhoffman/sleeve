@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.106.0] - 2026-12-19
+
+### Added
+
+- `sleeve cache fill --missing` (`-m`) looks up only the songs the newest fill runs found without word times (an
+  instrumental needs none) and songs no run has looked up yet, so a follow-up run, one a day while Musixmatch's daily
+  limit lasts, skips the rest of the library.
+
 ## [0.105.0] - 2026-12-12
 
 ### Added

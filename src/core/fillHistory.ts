@@ -108,6 +108,14 @@ export class FillHistory {
     }));
   }
 
+  // Each file's status in the newest run that looked it up, by whole path, over every run kept (one still under way
+  // included): what sleeve cache fill --missing goes by
+  latestStatus(): Map<string, FillStatus> {
+    // SQLite takes the bare status from the row that gives max(run_id)
+    const rows = this.db.prepare('SELECT path, status, max(run_id) AS run FROM fill_results GROUP BY path').all() as Array<{ path: string; status: string }>;
+    return new Map(rows.map(row => [row.path, row.status as FillStatus]));
+  }
+
   // What a run found, counted in SQL rather than read file by file
   counts(run: number): { files: number; counts: FillCounts } {
     const by = (column: string) => Object.fromEntries((this.db.prepare(`SELECT ${column} AS key, count(*) AS n FROM fill_results WHERE run_id = ? AND ${column} IS NOT NULL GROUP BY ${column} ORDER BY ${column}`)

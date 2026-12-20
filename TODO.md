@@ -689,12 +689,13 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       user of the machine, or of one forwarding the port, who guesses or sees a track key gets the cover and its
       colors, which tells what is playing. Read-only and the key must match the playing track, so low risk. Fix:
       take `?token=` (or a cookie set with the page) on those routes too, and have the page add it to the cover URL.
-- [ ] **Fill only the songs a run left short.** (p3) [feature] (added 2026-12-19) `sleeve cache fill ~/Music/Sorted`
+- [x] **Fill only the songs a run left short.** (p3) [feature] (added 2026-12-19) (done 2026-12-19 21:36) `sleeve cache fill ~/Music/Sorted`
       goes through every file again, about 40 a minute while Musixmatch is asked (its matcher calls are paced), so
       the 8363 files take hours, though most answers are stored. Musixmatch's 2000 lyrics calls a day also mean a
       run gets word times from it for only part of the library. A `--missing` (or `--status=lines,unsynced,none`)
       switch that picks the files whose last fill result fell short (`fill_results`) would make the follow-up runs
       short, one a day until Musixmatch has been asked about every song.
+      Done in 0.106.0: `sleeve cache fill --missing` (`-m`), by each file's newest result in `fill_results`.
 
 ## Completed
 

@@ -1046,6 +1046,9 @@ files looked up at once (default: 2)
 .B \-\-limit \fIcount\fR
 stop after this many files
 .TP
+.B \-m, \-\-missing
+only files the last runs found without word times, and new ones
+.TP
 .B \-p, \-\-providers \fInames\fR
 comma\-separated providers to ask, as for sleeve lyrics (sidecar, embedded, lrclib, musixmatch, netease)
 .TP
@@ -1064,6 +1067,12 @@ Examples:
 .B sleeve cache fill ~/Music/Sorted
 .br
 Look up the whole library now, word times included
+.RE
+.PP
+.RS 4
+.B sleeve cache fill \-\-missing ~/Music/Sorted
+.br
+Again, only the songs still without word times, and new ones
 .RE
 .PP
 .RS 4

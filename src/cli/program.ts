@@ -312,6 +312,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--delay <ms>', `least time between two requests to one service, in milliseconds; LRCLIB never under 700, one at a time (default: ${DEFAULT_FILL_DELAY_MS})`)
     .option('-j, --jobs <count>', `files looked up at once (default: ${DEFAULT_FILL_JOBS})`)
     .option('--limit <count>', 'stop after this many files')
+    .option('-m, --missing', 'only files the last runs found without word times, and new ones')
     .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics')
     .option('--timeout <seconds>', 'per-provider timeout in seconds (default: 10)')
     .option('--no-prefs', 'ignore your picks, marks and offsets')

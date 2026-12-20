@@ -147,6 +147,8 @@ sleeve cache history
 sleeve cache history --changes
 # Look up the whole library now, word times included
 sleeve cache fill ~/Music/Sorted
+# Again, only the songs still without word times, and new ones
+sleeve cache fill --missing ~/Music/Sorted
 # The first 50 files, a line for each
 sleeve cache fill --limit 50 -v ~/Music/Sorted/Rated
 # Install the zsh completion, as just install-docs does

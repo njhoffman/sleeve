@@ -230,6 +230,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   'cache fill': {
     examples: [
       ['sleeve cache fill ~/Music/Sorted', 'Look up the whole library now, word times included'],
+      ['sleeve cache fill --missing ~/Music/Sorted', 'Again, only the songs still without word times, and new ones'],
       ['sleeve cache fill --limit 50 -v ~/Music/Sorted/Rated', 'The first 50 files, a line for each']
     ],
     seeAlso: ['sleeve cache history', 'sleeve tag']

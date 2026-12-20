@@ -116,6 +116,8 @@ export interface FillCommandOptions {
   providers?: string;
   timeout?: string;
   verbose?: boolean;
+  // Only files whose newest run found neither word times nor an instrumental, and files no run has looked up
+  missing?: boolean;
   // commander's --no-prefs sets this false
   prefs?: boolean;
 }
@@ -149,6 +151,16 @@ function fillProgress(finished: number, total: number, counts: Record<FillStatus
   return `${gradientBar(fraction, Math.min(32, room), style.depth)} ${tail}`;
 }
 
+// The files --missing looks up: those whose newest result has no word times (an instrumental needs none), and those
+// no run kept has looked up
+const SETTLED: FillStatus[] = ['words', 'instrumental'];
+export function withoutWords(files: string[], latest: Map<string, FillStatus>): string[] {
+  return files.filter(file => {
+    const status = latest.get(path.resolve(file));
+    return !status || !SETTLED.includes(status);
+  });
+}
+
 // `sleeve cache fill <paths...>`: each mp3 looked up as playback would, its answers stored (src/core/fill.ts). One
 // line per file that failed or that a provider failed for (every file with --verbose), then the counts, and how many
 // files are short of a provider's answer. Resolves to 1 when a file failed, else 0.
@@ -158,7 +170,7 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   const limit = options.limit === undefined ? undefined : whole(options.limit, '--limit', 0);
   const timeoutMs = options.timeout ? parseDuration(options.timeout) : DEFAULT_TIMEOUT_MS;
   const providers = forBatch(pickProviders(options.providers)!);
-  const files = await listMp3s(paths);
+  const found = await listMp3s(paths);
   const base = paths.length === 1 ? path.resolve(paths[0]) : process.cwd();
   const shown = (file: string) => {
     const relative = path.relative(base, path.resolve(file));
@@ -169,6 +181,7 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   // Each run and what it found per file, for sleeve cache history; a history that cannot be written is said once and
   // left, the run goes on
   const history = new FillHistory(stores.cache!.database);
+  const files = options.missing ? withoutWords(found, history.latestStatus()) : found;
   let run: number | null = null;
   const unkept = (error: unknown) => warn(io, `Not kept in sleeve cache history: ${error instanceof Error ? error.message : String(error)}`);
   const recording = (work: (id: number) => void) => {
@@ -193,6 +206,7 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   process.once('SIGINT', interrupted);
   const { cache: _cache, prefs: _prefs, signal: _signal, ...rest } = given;
   const total = Math.min(files.length, limit ?? files.length);
+  const leftOut = found.length - files.length;
   let counts: Record<FillStatus, number>;
   let networkGone = false;
   // Files a provider failed for: found what the others had, short of its answer
@@ -201,14 +215,15 @@ export async function cacheFillCommand(paths: string[], options: FillCommandOpti
   let ended: FillEnd = 'failed';
   try {
     try {
-      run = history.start({ version: pkg.version, providers: providers.map(provider => provider.name), paths: paths.map(given => path.resolve(given)), planned: total, limited: total < files.length });
+      run = history.start({ version: pkg.version, providers: providers.map(provider => provider.name), paths: paths.map(given => path.resolve(given)), planned: total, limited: total < found.length });
     } catch (error) {
       unkept(error);
     }
     const seen = Object.fromEntries(FILL_STATUSES.map(status => [status, 0])) as Record<FillStatus, number>;
     let finished = 0;
     const style = outStyle(io);
-    io.err(`Looking up ${total} file${total === 1 ? '' : 's'}; answers stored before are read, not asked for again`);
+    const settled = options.missing ? ` (${leftOut} left out, found with word times or instrumental)` : '';
+    io.err(`Looking up ${total} file${total === 1 ? '' : 's'}${settled}; answers stored before are read, not asked for again`);
     counts = await fillFiles(files, {
       ...rest, providers, timeoutMs, delayMs, jobs, signal,
       ...(limit !== undefined ? { limit } : {}),
