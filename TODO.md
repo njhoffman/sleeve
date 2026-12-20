@@ -3,7 +3,7 @@
 Roadmap and open issues for sleeve, a synced-lyrics fetcher and viewer that starts over from Sunamu
 (`~/git/Sunamu`, the working fork) and lyricist. Items that depend on the stack wait until it is decided.
 
-Reviewed: 2026-12-08
+Reviewed: 2026-12-19
 
 Categories: robustness cleanup security
 
@@ -681,6 +681,20 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 - [ ] **Page looks with the artist's pictures.** (p2) [feature] (added 2026-12-12) A portrait in the cover's place,
       and a background behind the lyrics (blurred and dimmed like the cover, with the scrim), as `style` names
       backdrop's presets can pick. Needs the item above; contract in backdrop's `docs/specs/sleeve.md`.
+
+## 18. Review of 2026-12-19
+
+- [ ] **The cover is served without the token.** (p3) [security] (added 2026-12-19) Since 0.105.0 the WebSocket
+      wants the token, but `GET /art/current?key=` and `GET /art/colors?key=` (src/daemon/server.ts) do not: any
+      user of the machine, or of one forwarding the port, who guesses or sees a track key gets the cover and its
+      colors, which tells what is playing. Read-only and the key must match the playing track, so low risk. Fix:
+      take `?token=` (or a cookie set with the page) on those routes too, and have the page add it to the cover URL.
+- [ ] **Fill only the songs a run left short.** (p3) [feature] (added 2026-12-19) `sleeve cache fill ~/Music/Sorted`
+      goes through every file again, about 40 a minute while Musixmatch is asked (its matcher calls are paced), so
+      the 8363 files take hours, though most answers are stored. Musixmatch's 2000 lyrics calls a day also mean a
+      run gets word times from it for only part of the library. A `--missing` (or `--status=lines,unsynced,none`)
+      switch that picks the files whose last fill result fell short (`fill_results`) would make the follow-up runs
+      short, one a day until Musixmatch has been asked about every song.
 
 ## Completed
 
