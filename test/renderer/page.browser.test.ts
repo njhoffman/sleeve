@@ -1027,6 +1027,11 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       document: { documentElement: { dataset: Record<string, string | undefined> }; querySelector(selector: string): Node | null; querySelectorAll(selector: string): ArrayLike<Node> };
       getComputedStyle(element: unknown, pseudo?: string): { opacity: string; content: string; transform: string; filter: string; color: string; webkitTextFillColor: string };
     };
+    // A song of 28 lines over the track's minute, not 12: the steps below wait on what is sung (a word with all its
+    // effects, the next line becoming current), and on a slow machine the 12 lines' 17 s from 5 s on can run out first
+    const lines = Array.from({ length: 28 }, (_, at) => ({ time: at * 2000, text: `line ${at + 1} of the song` }));
+    const best: ScoredCandidate = { ...answer.best!, lyrics: { ...answer.best!.lyrics, lines } };
+    answer = { ...answer, best, candidates: [best] };
     const { page, problems } = await open('?words=estimate&instance=fx&lyrics-word-effects=trail,pulse,ripple,wave,swell,spotlight,bounce,rise');
     await wordsShown(page);
     await page.waitForSelector('#lines .line.current .bounce-ball');
@@ -1068,8 +1073,17 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     // The letters in the sung copy, pulse's and trail's alike
     expect(seen.copies).to.deep.equal(seen.letters.map(count => [count, count, count]));
     // The word being sung: its sweep (2), pulse, ripple, trail and a wave per letter in each of its four copies, swell
-    // when held (made as a word nears, gone once done with)
-    if (seen.singingAt >= 0) expect(seen.animated[seen.singingAt], JSON.stringify(seen)).to.be.at.least(2 + 3 + 4 * seen.letters[seen.singingAt]);
+    // when held (made as a word nears, gone once done with). All at once only early in the word: pulse, ripple and the
+    // first letters' waves end before it does, and getAnimations leaves out the finished, so the count waits for a
+    // frame with a word that has them all rather than being taken at whatever moment the page was read.
+    const full = await page.waitForFunction(() => {
+      const root = globalThis as unknown as Effects;
+      const singing = root.document.querySelector('#lines .line.current .word.singing');
+      if (!singing) return false;
+      const letters = singing.querySelectorAll(':scope > .letter').length;
+      return singing.getAnimations({ subtree: true }).length >= 2 + 3 + 4 * letters;
+    }, undefined, { polling: 'raf' }).then(() => true, () => false);
+    expect(full, JSON.stringify(seen)).to.equal(true);
     // A hop between each two words, those still to come
     expect(seen.hops).to.be.within(1, seen.letters.length - 1);
     expect(seen.waiting.length, JSON.stringify(seen)).to.be.above(0);

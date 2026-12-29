@@ -719,10 +719,14 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       only when it is a UUID (`src/core/tags/musicMetadata.ts`, `fromMetadata`).
       Done in 0.108.0: `musicbrainzRecording` takes a UUID only (309 files left out: the 306 and 3 others);
       musicman has the item for the writer and the repair (its TODO, section 8).
-- [ ] **The word effects browser test is timing-bound.** (p3) [test] (added 2026-12-28) "runs every word effect at
+- [x] **The word effects browser test is timing-bound.** (p3) [test] (added 2026-12-28) (done 2026-12-28 21:27) "runs every word effect at
       once as animations" (test/renderer/page.browser.test.ts, near line 1072) counts the animations running at a
       moment and failed once with 12 for at least 13 while another project's suite ran beside it; alone it passes.
       Count at a fixed point of the page's clock (or wait for the count) rather than at a wall-clock moment.
+      Done in 0.108.1. Two races, reproduced under full load (2 failures in 16 runs): getAnimations leaves out finished
+      effects, so the count fell as the read slid later into the word (now it waits for a frame with the full set);
+      and the 12-line song from 5 s could end before the next line became current (the test sings 28 lines now).
+      15 runs out of 15 pass with all 8 cores busy.
 - [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
       run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:

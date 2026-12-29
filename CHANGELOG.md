@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.108.1] - 2026-12-28
+
+### Fixed
+
+- The browser test of the word effects no longer fails now and then on a busy machine (it read the animations at an
+  arbitrary moment, and its song could run out).
+
 ## [0.108.0] - 2026-12-28
 
 ### Changed
