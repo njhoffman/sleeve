@@ -1,7 +1,7 @@
 import path from 'node:path';
 import pkg from '../../package.json' with { type: 'json' };
 import { LyricsCache } from '../core/cache.ts';
-import { FillHistory, type FillChange, type FillEnd, type FillResult, type FillRun } from '../core/fillHistory.ts';
+import { FillHistory, type FillChange, type FillCounts, type FillEnd, type FillResult, type FillRun } from '../core/fillHistory.ts';
 import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
 import { ANSWER_KINDS, DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
 import { listMp3s } from '../core/tagger.ts';
@@ -282,37 +282,64 @@ function countCell(count: number, before: number | null, paints: Paint): Cell[] 
   return [String(count), change ? { text: change, style: paints.dim } : ''];
 }
 
+// One column of the history: a run, or the library now; base is what its changes are counted from
+interface HistoryColumn {
+  head: [string, string, string, string];
+  found: { files: number; counts: FillCounts };
+  base: { files: number; counts: FillCounts } | null;
+}
+
+// The columns for runs, oldest first: each against the one before, a run that left files out (--missing, --limit)
+// against the one before over its own files; then, when the last left files out, the library as the runs over its
+// paths leave it (each file's newest result), against the last run that went through them all
+function historyColumns(history: FillHistory, runs: FillRun[]): { columns: HistoryColumn[]; now: HistoryColumn['found'] | null } {
+  const found = (run: FillRun) => ({ files: run.files, counts: run.counts });
+  const columns: HistoryColumn[] = runs.map((run, at) => ({
+    head: [String(run.id), stamp(run.startedAt), run.version, run.ended ?? (run.finishedAt === null ? 'unfinished' : '')],
+    found: found(run),
+    base: !at ? null : run.limited ? history.counts(runs[at - 1].id, { over: run.id }) : found(runs[at - 1])
+  }));
+  const last = runs.at(-1);
+  let whole = last?.limited ? history.previous(last.id) : null;
+  while (whole && (whole.limited || whole.ended !== 'done')) whole = history.previous(whole.id);
+  if (!last || !whole) return { columns, now: null };
+  const now = history.latestCounts(last.id, whole.id);
+  columns.push({ head: ['now', '', '', ''], found: now, base: found(whole) });
+  return { columns, now };
+}
+
 // The runs side by side: what each found by status, by the source shown, by whose words were laid over it, and what
-// each provider had; each count with its change from the run before
-function historyTable(runs: FillRun[], paints: Paint): string[] {
+// each provider had; each count with its change from its base
+function historyTable(columns: HistoryColumn[], paints: Paint): string[] {
   const label = (text: string, depth = 0): Cell => depth ? `${'  '.repeat(depth)}${text}` : { text, style: paints.bold };
   const rows: Cell[][] = [];
-  const plain = (name: string, values: string[]) => rows.push([label(name), ...values.flatMap(value => [value, ''])]);
-  plain('run', runs.map(run => String(run.id)));
-  plain('started', runs.map(run => stamp(run.startedAt)));
-  plain('sleeve', runs.map(run => run.version));
-  plain('ended', runs.map(run => run.ended ?? (run.finishedAt === null ? 'unfinished' : '')));
-  const counted = (name: string, depth: number, value: (run: FillRun) => number) => rows.push([
-    label(name, depth), ...runs.flatMap((run, at) => countCell(value(run), at ? value(runs[at - 1]) : null, paints))
+  const plain = (name: string, at: number) => rows.push([label(name), ...columns.flatMap(column => [column.head[at], ''])]);
+  plain('run', 0);
+  plain('started', 1);
+  plain('sleeve', 2);
+  plain('ended', 3);
+  type Found = HistoryColumn['found'];
+  const counted = (name: string, depth: number, value: (found: Found) => number) => rows.push([
+    label(name, depth), ...columns.flatMap(column => countCell(value(column.found), column.base ? value(column.base) : null, paints))
   ]);
-  counted('files', 0, run => run.files);
-  const keys = (pick: (run: FillRun) => Record<string, unknown>, order: string[] = []) => {
-    const seen = new Set(runs.flatMap(run => Object.keys(pick(run))));
+  counted('files', 0, found => found.files);
+  const keys = (pick: (found: Found) => Record<string, unknown>, order: string[] = []) => {
+    const seen = new Set(columns.flatMap(column => Object.keys(pick(column.found))));
     return [...order.filter(key => seen.has(key)), ...[...seen].filter(key => !order.includes(key)).sort()];
   };
-  const section = (title: string, pick: (run: FillRun) => Record<string, number | undefined>, order?: string[]) => {
+  const section = (title: string, pick: (found: Found) => Record<string, number | undefined>, order?: string[]) => {
     const names = keys(pick, order);
     if (!names.length) return;
     rows.push([label(title)]);
-    for (const name of names) counted(name, 1, run => pick(run)[name] ?? 0);
+    for (const name of names) counted(name, 1, found => pick(found)[name] ?? 0);
   };
-  section('status', run => run.counts.status, FILL_STATUSES);
-  section('shown from', run => run.counts.source);
-  section('words laid over from', run => run.counts.wordsFrom);
-  for (const provider of keys(run => run.counts.answers)) {
-    section(`${provider} had`, run => run.counts.answers[provider] ?? {}, ANSWER_KINDS);
+  section('status', found => found.counts.status, FILL_STATUSES);
+  section('shown from', found => found.counts.source);
+  section('words laid over from', found => found.counts.wordsFrom);
+  for (const provider of keys(found => found.counts.answers)) {
+    section(`${provider} had`, found => found.counts.answers[provider] ?? {}, ANSWER_KINDS);
   }
-  return table(rows, { right: runs.flatMap((_, at) => [1 + at * 2]) }).map(line => line.trimEnd());
+  return table(rows, { right: columns.flatMap((_, at) => [1 + at * 2]) }).map(line => line.trimEnd());
 }
 
 // A file's result in a few words: lines from lrclib, words from netease (laid over lrclib's), none
@@ -368,11 +395,12 @@ export function cacheHistoryCommand(options: HistoryCommandOptions, io: Io, open
     }
     const runs = history.runs(count);
     if (!runs.length) return noRuns(io, options);
+    const { columns, now } = historyColumns(history, runs);
     if (options.json) {
-      io.out(JSON.stringify({ runs }, null, 2));
+      io.out(JSON.stringify(now ? { runs, now } : { runs }, null, 2));
       return 0;
     }
-    for (const line of historyTable(runs, paints)) io.out(line);
+    for (const line of historyTable(columns, paints)) io.out(line);
     return 0;
   } finally {
     history.close();

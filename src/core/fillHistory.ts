@@ -116,14 +116,29 @@ export class FillHistory {
     return new Map(rows.map(row => [row.path, row.status as FillStatus]));
   }
 
-  // What a run found, counted in SQL rather than read file by file
-  counts(run: number): { files: number; counts: FillCounts } {
-    const by = (column: string) => Object.fromEntries((this.db.prepare(`SELECT ${column} AS key, count(*) AS n FROM fill_results WHERE run_id = ? AND ${column} IS NOT NULL GROUP BY ${column} ORDER BY ${column}`)
-      .all(run) as Array<{ key: string; n: number }>).map(row => [row.key, row.n]));
+  // What a run found, counted in SQL rather than read file by file; with over, only the files run over looked up too
+  counts(run: number, { over }: { over?: number } = {}): { files: number; counts: FillCounts } {
+    return over === undefined
+      ? this.countRows('SELECT * FROM fill_results WHERE run_id = ?', [run])
+      : this.countRows('SELECT * FROM fill_results WHERE run_id = ? AND path IN (SELECT path FROM fill_results WHERE run_id = ?)', [run, over]);
+  }
+
+  // The library as the runs over run's paths from since to run left it: each file's result in the newest of them that
+  // looked it up (what a run that left files out adds to a whole run before; files gone before since are not counted)
+  latestCounts(run: number, since: number): { files: number; counts: FillCounts } {
+    // SQLite takes the bare columns from the row that gives max(run_id)
+    return this.countRows('SELECT path, status, provider, words_from, answers, max(run_id) AS run_id FROM fill_results WHERE run_id BETWEEN ? AND ? AND run_id IN (SELECT id FROM fill_runs WHERE paths = (SELECT paths FROM fill_runs WHERE id = ?)) GROUP BY path', [since, run, run]);
+  }
+
+  // Counts over the rows source selects (fill_results' columns), with its parameters
+  private countRows(source: string, params: number[]): { files: number; counts: FillCounts } {
+    const from = `(${source}) AS picked`;
+    const by = (column: string) => Object.fromEntries((this.db.prepare(`SELECT ${column} AS key, count(*) AS n FROM ${from} WHERE ${column} IS NOT NULL GROUP BY ${column} ORDER BY ${column}`)
+      .all(...params) as Array<{ key: string; n: number }>).map(row => [row.key, row.n]));
     const status = by('status') as Partial<Record<FillStatus, number>>;
     const answers: FillCounts['answers'] = {};
-    const pairs = this.db.prepare('SELECT each.key AS provider, each.value AS kind, count(*) AS n FROM fill_results, json_each(fill_results.answers) AS each WHERE run_id = ? GROUP BY each.key, each.value ORDER BY each.key')
-      .all(run) as Array<{ provider: string; kind: AnswerKind; n: number }>;
+    const pairs = this.db.prepare(`SELECT each.key AS provider, each.value AS kind, count(*) AS n FROM ${from}, json_each(picked.answers) AS each GROUP BY each.key, each.value ORDER BY each.key`)
+      .all(...params) as Array<{ provider: string; kind: AnswerKind; n: number }>;
     for (const pair of pairs) (answers[pair.provider] ??= {})[pair.kind] = pair.n;
     for (const provider of Object.keys(answers)) answers[provider] = ordered(answers[provider], ANSWER_KINDS);
     return {

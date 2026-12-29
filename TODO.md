@@ -702,6 +702,11 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       nothing. music-metadata is the one to watch: eight minors of tag parsing, behind the `TagReader` interface
       (`src/core/tags/musicMetadata.ts`), so `just check` and a `sleeve cache fill -m` over the library should show
       any change in what the files' tags give.
+- [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
+      run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
+      `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:
+      each file's newest result over the runs on the same paths, against the last whole run.
+      Done in 0.107.0: `FillHistory.counts(run, { over })` and `latestCounts`, the columns in `historyColumns` (src/cli/cache.ts).
 
 ## Completed
 

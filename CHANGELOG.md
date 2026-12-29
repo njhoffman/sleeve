@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.107.0] - 2026-12-28
+
+### Changed
+
+- `sleeve cache history` sets a run that left files out (`--missing`, `--limit`) against the run before over its own
+  files only, so a `--missing` run's counts say what it gained instead of dropping by the files it skipped. A `now`
+  column follows such a run: each file's newest result since the last run through them all, against that run
+  (`now` in `--json`).
+
 ## [0.106.0] - 2026-12-19
 
 ### Added

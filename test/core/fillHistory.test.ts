@@ -107,6 +107,36 @@ describe('sleeve cache history', () => {
     expect(err.join('\n')).to.include('No fill run 99');
   });
 
+  it('sets a run that left files out against the run before over its own files, then shows the library now', () => {
+    const { second } = twoRuns();
+    // --missing: only c (lines) and d (none) again; d gains words
+    const missing = history.start({ version: '0.106.0', providers: ['lrclib', 'netease'], paths: ['/m'], planned: 2, limited: true });
+    history.record(missing, report('/m/c.mp3', 'lines', { lrclib: 'lines', netease: 'none' }, { provider: 'lrclib' }));
+    history.record(missing, report('/m/d.mp3', 'words', { lrclib: 'none', netease: 'words' }, { provider: 'netease' }));
+    history.finish(missing, 'done');
+    expect(history.counts(second, { over: missing }).counts.status).to.deep.equal({ lines: 1, none: 1 });
+    expect(history.latestCounts(missing, second)).to.deep.include({ files: 4 });
+    expect(history.latestCounts(missing, second).counts.status).to.deep.equal({ words: 3, lines: 1 });
+    const out: string[] = [];
+    const io: Io = { out: text => out.push(text), err: () => {} };
+    expect(cacheHistoryCommand({ runs: '2' }, io, () => history)).to.equal(0);
+    const row = (name: string) => out.find(line => line.trimStart().startsWith(name))!.trim().split(/\s{2,}/);
+    expect(row('run')).to.deep.equal(['run', String(second), String(missing), 'now']);
+    // 2 -> 2 over its own files, not 4 -> 2; now against the whole run before
+    expect(row('files')).to.deep.equal(['files', '4', '2', '4']);
+    expect(row('words  ')).to.deep.equal(['words', '2', '1', '+1', '3', '+1']);
+    expect(row('none  ')).to.deep.equal(['none', '1', '0', '-1', '0', '-1']);
+    out.length = 0;
+    cacheHistoryCommand({ runs: '2', json: true }, io, () => history);
+    expect(JSON.parse(out.join('\n')).now.counts.status).to.deep.equal({ words: 3, lines: 1 });
+    // A whole run last: no now column
+    const whole = history.start({ version: '0.106.0', providers: ['lrclib'], paths: ['/m'], planned: 4 });
+    history.finish(whole, 'done');
+    out.length = 0;
+    cacheHistoryCommand({}, io, () => history);
+    expect(row('run')).to.not.include('now');
+  });
+
   it('keeps the last KEEP_RUNS runs, the oldest going with their files', () => {
     const ids: number[] = [];
     for (let at = 0; at < KEEP_RUNS + 2; at++) {

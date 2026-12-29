@@ -296,7 +296,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 
   cache.command('history')
     .summary('Show what the last runs of sleeve cache fill found, side by side')
-    .description('Shows what the last runs of sleeve cache fill found, side by side: by status, by source, and what each provider had.')
+    .description('Shows what the last runs of sleeve cache fill found, side by side: by status, by source, and what each provider had. A run that left files out (--missing, --limit) is set against the one before over its own files, and a now column follows it: each file\'s newest result, against the last run through them all.')
     .option('-n, --runs <count>', 'how many runs, the latest last (default: 5)')
     .option('--changes [run]', 'the files whose result changed from the last run before over the same paths: the latest run\'s, or RUN\'s')
     .option('--json', 'print it as JSON')
