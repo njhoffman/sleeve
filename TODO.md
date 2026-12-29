@@ -684,11 +684,13 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 
 ## 18. Review of 2026-12-19
 
-- [ ] **The cover is served without the token.** (p3) [security] (added 2026-12-19) Since 0.105.0 the WebSocket
+- [x] **The cover is served without the token.** (p3) [security] (added 2026-12-19) (done 2026-12-28 20:54) Since 0.105.0 the WebSocket
       wants the token, but `GET /art/current?key=` and `GET /art/colors?key=` (src/daemon/server.ts) do not: any
       user of the machine, or of one forwarding the port, who guesses or sees a track key gets the cover and its
       colors, which tells what is playing. Read-only and the key must match the playing track, so low risk. Fix:
       take `?token=` (or a cookie set with the page) on those routes too, and have the page add it to the cover URL.
+      Done in 0.108.0: `/art/*` answers 401 without `&token=` (`refusedArt`, src/daemon/server.ts), the page's
+      `coverUrl` adds it; backdrop 3.116.0 sends the token its hello says (its docs/specs/sleeve.md first).
 - [x] **Fill only the songs a run left short.** (p3) [feature] (added 2026-12-19) (done 2026-12-19 21:36) `sleeve cache fill ~/Music/Sorted`
       goes through every file again, about 40 a minute while Musixmatch is asked (its matcher calls are paced), so
       the 8363 files take hours, though most answers are stored. Musixmatch's 2000 lyrics calls a day also mean a
@@ -709,12 +711,18 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       without braceExpandMax), both pinned by mocha 12.0.3 (`glob ^13`, `minimatch ^10.2.2`), the latest mocha.
       `npm audit fix` cannot move them; `--force` would downgrade mocha to 11.4.0. No real exposure: mocha globs only
       this repo's own spec patterns. Update mocha once a release takes glob 14.0.6+ and minimatch 11.0.8+.
-- [ ] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) 306 library files hold a Spotify track id
+- [x] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) (done 2026-12-28 20:54) 306 library files hold a Spotify track id
       (22 base62 characters) in their `UFID` frame for `http://musicbrainz.org`, where a MusicBrainz recording id
       (a UUID) belongs, so `FileTags.musicbrainzId` equals `spotifyId` for them (e.g. Michael Hedges, Breakfast In
       The Field, 01 - Layover). No provider uses `musicbrainzId` today, so nothing breaks; it would when one asks by
       it. Tell musicman, which writes the tags (its `docs/09-contract.md` first); in sleeve, take `mbRecordingId`
       only when it is a UUID (`src/core/tags/musicMetadata.ts`, `fromMetadata`).
+      Done in 0.108.0: `musicbrainzRecording` takes a UUID only (309 files left out: the 306 and 3 others);
+      musicman has the item for the writer and the repair (its TODO, section 8).
+- [ ] **The word effects browser test is timing-bound.** (p3) [test] (added 2026-12-28) "runs every word effect at
+      once as animations" (test/renderer/page.browser.test.ts, near line 1072) counts the animations running at a
+      moment and failed once with 12 for at least 13 while another project's suite ran beside it; alone it passes.
+      Count at a fixed point of the page's clock (or wait for the count) rather than at a wall-clock moment.
 - [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
       run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:

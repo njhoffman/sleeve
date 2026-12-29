@@ -557,11 +557,12 @@ function shortHash(text: string): string {
   return hash.toString(36);
 }
 
-// Where the page asks sleeved for the cover: the track's key, a token of its artUrl, and the try when asked again
-export function coverUrl(id: string, tries = 0): string {
+// Where the page asks sleeved for the cover: the track's key, a token of its artUrl, the try when asked again, and the
+// token sleeved wants (since 0.108.0 on /art/* too, as on the WebSocket)
+export function coverUrl(id: string, tries = 0, token: string | null = null): string {
   const key = coverTrackKey(id);
   const art = id.length > key.length ? `&art=${shortHash(id.slice(key.length + 1))}` : '';
-  return `/art/current?key=${encodeURIComponent(key)}${art}${tries ? `&try=${tries}` : ''}`;
+  return `/art/current?key=${encodeURIComponent(key)}${art}${tries ? `&try=${tries}` : ''}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
 }
 
 export function coverRetryDelay(tries: number): number | null {

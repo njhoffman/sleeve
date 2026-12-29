@@ -115,7 +115,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--socket <path>', 'the Unix socket, one JSON message per line (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .option('--no-socket', 'leave the Unix socket out')
     .option('--allow-origin <origin...>', 'web origins that may connect besides localhost pages, file:// and sleeved\'s own page; * for any')
-    .option('--no-token', 'let WebSocket clients in without the token, so every user of this machine can send commands')
+    .option('--no-token', 'let WebSocket and cover clients in without the token, so every user of this machine can send commands')
     .option('--no-notify', 'send no desktop notification when it starts or restarts')
     .action(async (options: DaemonCommandOptions) => {
       setExit(await daemonCommand(options, io));

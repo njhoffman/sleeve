@@ -93,7 +93,10 @@ describe('sleeve demo', () => {
       expect(out.some(line => line.startsWith(`2/${DEMO_PRESETS.length} word (paused): `))).to.equal(true);
       client.close();
 
-      const cover = await get(`${new URL(url).origin}/art/current?key=sleeve-demo`);
+      // The cover wants the page's token too (0.108.0)
+      const token = new URLSearchParams(new URL(url).hash.slice(1)).get('token')!;
+      expect((await get(`${new URL(url).origin}/art/current?key=sleeve-demo`)).status).to.equal(401);
+      const cover = await get(`${new URL(url).origin}/art/current?key=sleeve-demo&token=${encodeURIComponent(token)}`);
       expect(cover.status).to.equal(200);
       expect(cover.type).to.equal('image/png');
       const css = await get(`${new URL(url).origin}/user.css`);

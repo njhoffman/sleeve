@@ -191,6 +191,15 @@ describe('sleeve daemon', () => {
     expect(await wsClient(`ws://127.0.0.1:${port}/ws`).catch(error => error.message)).to.equal('WebSocket failed to open');
     expect(await wsClient(`ws://127.0.0.1:${port}/ws?token=${token.slice(1)}x`).catch(error => error.message)).to.equal('WebSocket failed to open');
     expect(err).to.include('refused a WebSocket without the token');
+    // The cover and its colors want it too (0.108.0), the refusal said once per address
+    const art = async (target: string) => (await fetch(`http://127.0.0.1:${port}${target}`)).status;
+    expect(await art('/art/current?key=k')).to.equal(401);
+    expect(await art('/art/colors?key=k')).to.equal(401);
+    expect(await art(`/art/current?key=k&token=${token.slice(1)}x`)).to.equal(401);
+    expect(err.filter(line => line.startsWith('refused /art/'))).to.have.length(1);
+    // With it, the answer is the cover's own: nothing plays here
+    expect(await art(`/art/current?key=k&token=${token}`)).to.equal(404);
+    expect(await art(`/art/colors?key=k&token=${token}`)).to.equal(404);
     expect(err.join('\n')).not.to.include(token);
     // The page's address, for a browser
     expect(await ctlCommand('page', [], { socket }, io)).to.equal(0);
@@ -222,6 +231,8 @@ describe('sleeve daemon', () => {
     const client = await wsClient(`ws://127.0.0.1:${daemon!.port}/ws`);
     await client.next(message => message.type === 'hello');
     client.close();
+    // The cover too: 404 for nothing playing, not 401
+    expect((await fetch(`http://127.0.0.1:${daemon!.port}/art/current?key=k`)).status).to.equal(404);
     expect(await ctlCommand('page', [], { socket }, io)).to.equal(1);
     expect(err.at(-1)).to.match(/^sleeved gives no page address/);
   });

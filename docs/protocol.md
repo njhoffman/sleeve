@@ -20,8 +20,9 @@ request's own `Host` (a page sleeved served, reached by an address on the LAN; s
 get `403`. Since 0.105.0 every WebSocket client also gives sleeved's token as `?token=` (`ws://127.0.0.1:6620/ws?token=...`),
 or gets `401`: the token is kept in `token` beside the Unix socket (mode 0600, made at the first start and kept until the
 file goes), and `hello` over the Unix socket says it. The page takes it from its address's fragment (`#token=`, never
-sent to sleeved), as `sleeve ctl page` and the shell give it, and keeps it for its origin. `sleeved --no-token` wants
-none. The Unix socket's directory is created `0700`; a line over 1 MiB on it is answered with a `reply` of
+sent to sleeved), as `sleeve ctl page` and the shell give it, and keeps it for its origin. Since 0.108.0 `/art/current`
+and `/art/colors` want it too, as `&token=` (or `401`), since they tell what plays; backdrop 3.116.0 sends the one its
+hello said. `sleeved --no-token` wants none. The Unix socket's directory is created `0700`; a line over 1 MiB on it is answered with a `reply` of
 `ok: false` and `Line too long`, and the connection closed.
 
 From the shell:
@@ -192,7 +193,8 @@ player names (an https URL fetched by sleeved, or a `file://` image), else the p
 the track playing now, or a track with no cover, is `404`. Since 0.99.0 a cover is looked for again when the track's
 `artUrl` comes or changes (a player may name it after the title), so a `404` is not the track's for good; a page adds
 `&art=<token>` (any token naming the `artUrl`) so a browser does not keep one cover for another, and its `coverColors`
-are taken again for the new cover. backdrop's cover palette (`palette.source: cover`) reads it.
+are taken again for the new cover, and `&token=` (since 0.108.0, as the WebSocket). backdrop's cover palette
+(`palette.source: cover`) reads it.
 
 `GET /art/colors?key=<key>` (since 0.58.0) is the last `cover` message's `colors` as JSON, with
 `Cache-Control: no-store`: `404` with `not the track playing` for another key, and with `no colors yet` before a page

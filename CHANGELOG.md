@@ -6,6 +6,19 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.108.0] - 2026-12-28
+
+### Changed
+
+- sleeved's cover and its colors (`/art/current`, `/art/colors`) want the token its WebSocket wants, as `&token=`, and
+  answer 401 without it, since they tell what is playing; the page adds it, and backdrop 3.116.0 sends the one
+  sleeved's hello says. `sleeved --no-token` lets anyone have them, as before.
+
+### Fixed
+
+- A MusicBrainz id that is not a UUID is no longer read from a file's tags: some files hold a Spotify track id in
+  the UFID frame for musicbrainz.org.
+
 ## [0.107.1] - 2026-12-28
 
 ### Changed

@@ -169,6 +169,8 @@ export class SleeveDaemon {
   private http: HttpServer | null = null;
   private unix: NetServer | null = null;
   private sockets = new Set<Socket>();
+  // Addresses refused /art/ for want of the token, so the log says each once
+  private artRefusedFrom = new Set<string>();
   private wall: () => number;
   private monotonic: () => number;
   port: number | null = null;
@@ -532,6 +534,20 @@ export class SleeveDaemon {
     return { token, page: pageAddress(this.options.host ?? DEFAULT_HOST, this.port, token) };
   }
 
+  // A request under /art/ without the token, while sleeved wants one: 401, said once in the log per address and run
+  private refusedArt(request: IncomingMessage, response: ServerResponse): boolean {
+    const token = this.options.token;
+    const url = requestUrl(request);
+    if (!token || !url || !url.pathname.startsWith('/art/') || tokenMatches(url.searchParams.get('token'), token)) return false;
+    const from = request.socket.remoteAddress ?? 'an unknown address';
+    if (!this.artRefusedFrom.has(from)) {
+      this.artRefusedFrom.add(from);
+      this.log(`refused ${url.pathname} from ${from} without the token`);
+    }
+    response.writeHead(401, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('sleeved wants its token: ?token= as for the WebSocket (sleeve ctl page)\n');
+    return true;
+  }
+
   // GET /art/colors?key=<playback.track.key>: the cover colors a page sampled for the track playing, as JSON; 404 for
   // another track, or before a page has sent them
   private serveCoverColors(request: IncomingMessage, response: ServerResponse): boolean {
@@ -567,6 +583,8 @@ export class SleeveDaemon {
         return;
       }
       if (files && await files.serve(request, response)) return;
+      // The cover and its colors tell what plays: only to a client with the token, as the WebSocket
+      if (this.refusedArt(request, response)) return;
       if (art && await art.serve(request, response, this.session.current().playback)) return;
       if (files && this.serveCoverColors(request, response)) return;
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end(`sleeved ${pkg.version}: the renderer is at /, the WebSocket at ${WEBSOCKET_PATH}\n`);

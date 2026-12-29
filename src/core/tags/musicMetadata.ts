@@ -42,6 +42,12 @@ export function firstIsrc(value: string | undefined): string | undefined {
   return undefined;
 }
 
+// A MusicBrainz recording id is a UUID: some files hold a Spotify track id in the UFID for musicbrainz.org instead
+const MUSICBRAINZ_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function musicbrainzRecording(value: string | undefined): value is string {
+  return typeof value === 'string' && MUSICBRAINZ_ID.test(value);
+}
+
 export function fromMetadata(metadata: IAudioMetadata): FileTags {
   // TSRC first, then musicman's TXXX:sp_isrc when TSRC has none worth sending
   const isrc = firstIsrc(metadata.common.isrcs?.[0]) ?? firstIsrc(nativeValue(metadata, 'TXXX:sp_isrc'));
@@ -53,7 +59,7 @@ export function fromMetadata(metadata: IAudioMetadata): FileTags {
     ...(common.album ? { album: common.album } : {}),
     ...(format.duration ? { durationMs: Math.round(format.duration * 1000) } : {}),
     ...(isrc ? { isrc } : {}),
-    ...(common.mbRecordingId ? { musicbrainzId: common.mbRecordingId } : {}),
+    ...(musicbrainzRecording(common.mbRecordingId) ? { musicbrainzId: common.mbRecordingId } : {}),
     ...(nativeValue(metadata, 'TXXX:sp_track_id') ? { spotifyId: nativeValue(metadata, 'TXXX:sp_track_id') } : {}),
     ...(Number.isFinite(spotifyDuration) && spotifyDuration > 0 ? { spotifyDurationMs: spotifyDuration } : {}),
     lyrics: lyricsOf(metadata)

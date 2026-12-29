@@ -283,6 +283,9 @@ describe('renderer view', () => {
     expect(coverUrl('a b')).to.equal('/art/current?key=a%20b');
     expect(coverUrl(named, 2)).to.match(/^\/art\/current\?key=a%20b&art=[0-9a-z]+&try=2$/);
     expect(coverUrl(named)).to.not.equal(coverUrl(other));
+    // With the token sleeved wants (0.108.0)
+    expect(coverUrl('a b', 0, 'a+b')).to.equal('/art/current?key=a%20b&token=a%2Bb');
+    expect(coverUrl(named, 1, 'T')).to.match(/^\/art\/current\?key=a%20b&art=[0-9a-z]+&try=1&token=T$/);
   });
 
   it('asks for a failed cover again three times, waiting longer each time', () => {

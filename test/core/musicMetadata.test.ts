@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { firstIsrc, musicMetadataReader, storedLyrics } from '../../src/core/tags/musicMetadata.ts';
+import { firstIsrc, musicbrainzRecording, musicMetadataReader, storedLyrics } from '../../src/core/tags/musicMetadata.ts';
 import { SILENCE, writeTaggedMp3 } from '../helpers/id3.ts';
 
 describe('music-metadata tag reader', () => {
@@ -21,6 +21,18 @@ describe('music-metadata tag reader', () => {
       spotifyId: '0CBShUBd6XzTAH9JMXcJx7', spotifyDurationMs: 307000, musicbrainzId: 'b4f0e8bf-3b1c-4c5d-9a5c-2f2d8a3c1e77', lyrics: []
     });
     expect(tags.durationMs).to.be.within(2900, 3200);
+  });
+
+  it('leaves out a MusicBrainz id that is not a UUID, as a Spotify id some files hold in its UFID', async () => {
+    const file = await writeTaggedMp3(path.join(dir, 'song.mp3'), {
+      artist: 'Michael Hedges', title: 'Layover', musicbrainzId: '7J8ZDAO1aEDxuWSYVWDi4n', custom: { sp_track_id: '7J8ZDAO1aEDxuWSYVWDi4n' }
+    });
+    const tags = await musicMetadataReader.read(file);
+    expect(tags).not.to.have.property('musicbrainzId');
+    expect(tags.spotifyId).to.equal('7J8ZDAO1aEDxuWSYVWDi4n');
+    expect(musicbrainzRecording('B4F0E8BF-3B1C-4C5D-9A5C-2F2D8A3C1E77')).to.equal(true);
+    expect(musicbrainzRecording('b4f0e8bf3b1c4c5d9a5c2f2d8a3c1e77')).to.equal(false);
+    expect(musicbrainzRecording(undefined)).to.equal(false);
   });
 
   it('reads the first well-formed ISRC of a tag holding several, as a remaster\'s and the original\'s', async () => {

@@ -605,7 +605,7 @@ function loadCover(key: string, tries = 0): void {
   };
   image.onload = () => done(image);
   image.onerror = () => done(null);
-  image.src = coverUrl(key, tries);
+  image.src = coverUrl(key, tries, token);
 }
 
 // The now-playing panel and the lyrics' alignment, read as often as the flow's settings
@@ -753,7 +753,7 @@ function updateThumbnail(key: string | null): void {
   thumbnailTries = 0;
   nowArt.hidden = true;
   nowArt.removeAttribute('src');
-  if (key) nowArt.src = coverUrl(key);
+  if (key) nowArt.src = coverUrl(key, 0, token);
 }
 nowArt.addEventListener('load', () => { nowArt.hidden = false; });
 // Asked for again as the cover behind is (loadCover), while the same track plays
@@ -765,7 +765,7 @@ nowArt.addEventListener('error', () => {
   setTimeout(() => {
     if (thumbnailKey !== key || !key) return;
     thumbnailTries++;
-    nowArt.src = coverUrl(key, thumbnailTries);
+    nowArt.src = coverUrl(key, thumbnailTries, token);
   }, delay);
 });
 
