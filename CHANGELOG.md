@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.107.1] - 2026-12-28
+
+### Changed
+
+- Dependencies: music-metadata 13.10.0 (it reads every file of the library exactly as 13.2.2 did), TypeScript 7.1.2,
+  playwright-core 1.66.1, and Electron 45.8.2 and x11 4.4.1 for the shell.
+
 ## [0.107.0] - 2026-12-28
 
 ### Changed

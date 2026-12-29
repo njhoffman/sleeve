@@ -1,6 +1,6 @@
 {
   "name": "sleeve",
-  "version": "0.107.0",
+  "version": "0.107.1",
   "description": "Synced lyrics from several sources for what MPD or Spotify plays, shown in a window or as a desktop overlay",
   "type": "module",
   "license": "MPL-2.0",
@@ -25,18 +25,18 @@
   "dependencies": {
     "@jellybrick/dbus-next": "^0.11.4",
     "commander": "^15.1.0",
-    "music-metadata": "^13.2.2",
+    "music-metadata": "^13.10.0",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/chai": "^5.2.3",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.5",
     "@types/sinon": "^22.0.2",
     "chai": "^6.3.0",
     "mocha": "^12.0.3",
-    "playwright-core": "^1.66.0",
+    "playwright-core": "^1.66.1",
     "sinon": "^22.1.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

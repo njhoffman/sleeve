@@ -696,12 +696,25 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       switch that picks the files whose last fill result fell short (`fill_results`) would make the follow-up runs
       short, one a day until Musixmatch has been asked about every song.
       Done in 0.106.0: `sleeve cache fill --missing` (`-m`), by each file's newest result in `fill_results`.
-- [ ] **Dependency updates.** (p3) [chore] (added 2026-12-28) Behind within their ranges: music-metadata 13.2.2 ->
+- [x] **Dependency updates.** (p3) [chore] (added 2026-12-28) (done 2026-12-28 20:42) Behind within their ranges: music-metadata 13.2.2 ->
       13.10.0, typescript 7.0.2 -> 7.1.2, playwright-core 1.66.0 -> 1.66.1, @types/node 24.19.4 -> 24.19.5; in
       `shell/`, electron 45.6.1 -> 45.8.2 and x11 4.4.0 -> 4.4.1 (`npm outdated` in both). `npm audit` finds
       nothing. music-metadata is the one to watch: eight minors of tag parsing, behind the `TagReader` interface
       (`src/core/tags/musicMetadata.ts`), so `just check` and a `sleeve cache fill -m` over the library should show
       any change in what the files' tags give.
+      Done in 0.107.1, ranges raised to match. `musicMetadataReader.read` over all 7461 library files gives
+      byte-identical results under 13.2.2 and 13.10.0, embedded lyrics included.
+- [ ] **mocha's glob and minimatch advisories.** (p3) [chore] (added 2026-12-28) `npm audit` reports 3 moderate
+      advisories, dev-only: minimatch 10.2.6 (GHSA globparts amplification, escape()) and glob 13.0.7 (ignore patterns
+      without braceExpandMax), both pinned by mocha 12.0.3 (`glob ^13`, `minimatch ^10.2.2`), the latest mocha.
+      `npm audit fix` cannot move them; `--force` would downgrade mocha to 11.4.0. No real exposure: mocha globs only
+      this repo's own spec patterns. Update mocha once a release takes glob 14.0.6+ and minimatch 11.0.8+.
+- [ ] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) 306 library files hold a Spotify track id
+      (22 base62 characters) in their `UFID` frame for `http://musicbrainz.org`, where a MusicBrainz recording id
+      (a UUID) belongs, so `FileTags.musicbrainzId` equals `spotifyId` for them (e.g. Michael Hedges, Breakfast In
+      The Field, 01 - Layover). No provider uses `musicbrainzId` today, so nothing breaks; it would when one asks by
+      it. Tell musicman, which writes the tags (its `docs/09-contract.md` first); in sleeve, take `mbRecordingId`
+      only when it is a UUID (`src/core/tags/musicMetadata.ts`, `fromMetadata`).
 - [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
       run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:
