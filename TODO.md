@@ -3,7 +3,7 @@
 Roadmap and open issues for sleeve, a synced-lyrics fetcher and viewer that starts over from Sunamu
 (`~/git/Sunamu`, the working fork) and lyricist. Items that depend on the stack wait until it is decided.
 
-Reviewed: 2026-12-19
+Reviewed: 2026-12-28
 
 Categories: robustness cleanup security
 
@@ -696,6 +696,12 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       switch that picks the files whose last fill result fell short (`fill_results`) would make the follow-up runs
       short, one a day until Musixmatch has been asked about every song.
       Done in 0.106.0: `sleeve cache fill --missing` (`-m`), by each file's newest result in `fill_results`.
+- [ ] **Dependency updates.** (p3) [chore] (added 2026-12-28) Behind within their ranges: music-metadata 13.2.2 ->
+      13.10.0, typescript 7.0.2 -> 7.1.2, playwright-core 1.66.0 -> 1.66.1, @types/node 24.19.4 -> 24.19.5; in
+      `shell/`, electron 45.6.1 -> 45.8.2 and x11 4.4.0 -> 4.4.1 (`npm outdated` in both). `npm audit` finds
+      nothing. music-metadata is the one to watch: eight minors of tag parsing, behind the `TagReader` interface
+      (`src/core/tags/musicMetadata.ts`), so `just check` and a `sleeve cache fill -m` over the library should show
+      any change in what the files' tags give.
 
 ## Completed
 
