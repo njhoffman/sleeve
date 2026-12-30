@@ -71,6 +71,29 @@ describe('artist pictures', () => {
     expect(looked).to.deep.equal(['Nobody', 'Nobody']);
   });
 
+  it('answers 404 to a request the lookup outlasts, and the picture to the next once it is found', async () => {
+    const file = path.join(dir, 'p.png');
+    await writeFile(file, PNG);
+    let found: (pictures: ArtistPicture[]) => void = () => {};
+    const art = new ArtistArt({ pictures: () => null, lookup: () => new Promise(resolve => { found = resolve; }), waitMs: 20 });
+    const playback: Playback = { player: 'mpd', state: 'playing', positionMs: 0, at: 0, rate: 1, changedAt: 0, track: track({ key: 'slow' }) };
+    const session = new NowPlaying(new PlayerHub([fakePlayer('mpd', { playback })]), { lookup: async () => null as never });
+    session.start();
+    const daemon = new SleeveDaemon(session, { port: 0, socketPath: null, renderer: new StaticFiles(dir, path.join(dir, 'none.css')), artist: art });
+    await daemon.listen();
+    const status = (urlPath: string) => new Promise<number>((resolve, reject) => {
+      request({ host: '127.0.0.1', port: daemon.port!, path: urlPath }, response => { response.resume(); response.on('end', () => resolve(response.statusCode!)); }).on('error', reject).end();
+    });
+    try {
+      expect(await status('/art/artist?key=slow&kind=portrait')).to.equal(404);
+      found([{ file, kind: 'portrait' }]);
+      expect(await status('/art/artist?key=slow&kind=portrait')).to.equal(200);
+    } finally {
+      await daemon.close();
+      session.close();
+    }
+  });
+
   it('serves the playing artist\'s picture at /art/artist with the token, 404 for none and another track', async () => {
     const file = path.join(dir, 'p.png');
     await writeFile(file, PNG);

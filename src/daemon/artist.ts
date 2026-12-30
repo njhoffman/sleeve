@@ -11,7 +11,8 @@ import { requestUrl } from './static.ts';
 // Pictures of the playing track's artist, for the pages' looks (backdrop's docs/specs/sleeve.md, "The artist's
 // pictures"): GET /art/artist?key=<the track's key>&kind=portrait|background. musicman keeps them (`musicman artists`,
 // the artist_picture_files view of its docs/09-contract.md, read-only); an artist it never looked up is looked up once
-// through `musicman artists pictures NAME --format=json`, which the request waits for. One picture of the kind, picked
+// through `musicman artists pictures NAME --format=json` (7 s or so the first time), which a request waits for up to
+// WAIT_MS: the lookup goes on past it, and a later request for the track gets its answer. One picture of the kind, picked
 // at random, stays the track's for as long as it plays. 404 when there is none, so the page shows the cover instead.
 
 export const ARTIST_PATH = '/art/artist';
@@ -25,7 +26,9 @@ export interface ArtistPicture {
 
 const MAX_BYTES = 16 * 1024 * 1024;
 const KEEP = 8;
-const LOOKUP_TIMEOUT_MS = 6000;
+// How long musicman may take to look an artist up (its sources, then the downloads), and how long a request waits
+const LOOKUP_TIMEOUT_MS = 30_000;
+export const WAIT_MS = 6000;
 // An artist musicman could not look up (none found, or a source down) is not asked about again for this long
 const LOOKUP_AGAIN_MS = 60 * 60_000;
 const SERVED_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' };
@@ -92,6 +95,7 @@ export interface ArtistArtOptions {
   lookup?: LookupPictures;
   random?: () => number;
   now?: () => number;
+  waitMs?: number;
 }
 
 export class ArtistArt {
@@ -99,12 +103,14 @@ export class ArtistArt {
   private lookup: LookupPictures;
   private random: () => number;
   private now: () => number;
+  private waitMs: number;
   // The picture picked for a track key and kind, the most recent last (null: none)
   private picked = new Map<string, Promise<Picture | null>>();
   // Names musicman was asked to look up: when, so one with nothing is not asked again soon
   private looked = new Map<string, number>();
 
-  constructor({ pictures = musicmanPictures(), lookup = musicmanLookup(), random = Math.random, now = Date.now }: ArtistArtOptions = {}) {
+  constructor({ pictures = musicmanPictures(), lookup = musicmanLookup(), random = Math.random, now = Date.now, waitMs = WAIT_MS }: ArtistArtOptions = {}) {
+    this.waitMs = waitMs;
     this.pictures = pictures;
     this.lookup = lookup;
     this.random = random;
@@ -125,7 +131,10 @@ export class ArtistArt {
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end('not the track playing\n');
       return true;
     }
-    const picture = await this.picture(track, kind);
+    // Not found in time: 404 for now, the lookup going on for the next request
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), this.waitMs); });
+    const picture = await Promise.race([this.picture(track, kind), late]).finally(() => clearTimeout(timer));
     if (!picture) {
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end(`no ${kind} of the artist\n`);
       return true;

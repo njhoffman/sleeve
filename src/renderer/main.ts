@@ -625,8 +625,10 @@ function loadCover(key: string, tries = 0): void {
   image.src = coverUrl(key, tries, token);
 }
 
-// Only the newest load counts, as for the cover; a failed one is not asked for again (sleeved has none, or is older)
-function loadArtist(key: string): void {
+// Only the newest load counts, as for the cover. A failed one is asked for once more after ARTIST_RETRY_MS while the
+// track plays: sleeved answers 404 while musicman still looks a new artist up
+const ARTIST_RETRY_MS = 10_000;
+function loadArtist(key: string, tries = 0): void {
   if (artistLoad?.key === key) return;
   const image = new Image();
   const load = { key };
@@ -636,10 +638,11 @@ function loadArtist(key: string): void {
     artistLoad = null;
     artistPicture = { key, image: loaded };
     coverCheck = true;
+    if (!loaded && !tries) setTimeout(() => { if (coverTrack === key && artistPicture?.key === key && !artistPicture.image) loadArtist(key, 1); }, ARTIST_RETRY_MS);
   };
   image.onload = () => done(image);
   image.onerror = () => done(null);
-  image.src = artistUrl(key, 'background', token);
+  image.src = `${artistUrl(key, 'background', token)}${tries ? `&try=${tries}` : ''}`;
 }
 
 // The now-playing panel and the lyrics' alignment, read as often as the flow's settings

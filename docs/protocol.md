@@ -198,7 +198,7 @@ are taken again for the new cover, and `&token=` (since 0.108.0, as the WebSocke
 
 `GET /art/artist?key=<key>&kind=portrait|background` (since 0.110.0) is a picture of the playing track's artist, from
 musicman (its `artist_picture_files` view, read-only; an artist it never looked up is looked up once through
-`musicman artists pictures NAME --format=json`, which the request waits for). The artist is looked for by the track's
+`musicman artists pictures NAME --format=json`, which a request waits for up to 6 s; it goes on past that, and a page asks once more 10 s after a `404`). The artist is looked for by the track's
 artist as it is, then the first of several (`A, B`, `A & B`, `A feat. B`). One picture of the kind, picked at random,
 stays the track's while it plays. It is sent as `/art/current` sends a cover, with `&token=`; `404` for another key and
 when there is none, `400` for another kind. Pages show it for `background: artist` (`artist@0.6`), the same for

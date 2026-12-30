@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.110.1] - 2026-12-30
+
+### Fixed
+
+- An artist musicman had never looked up got no pictures: the first lookup takes about 7 s, and sleeved ended it at
+  6 s, before musicman saved anything, and did not ask again for an hour. The lookup now runs to its end while the
+  request answers 404 after 6 s, and the page asks once more 10 s later.
+
 ## [0.110.0] - 2026-12-30
 
 ### Added
