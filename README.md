@@ -205,8 +205,9 @@ A file's duration is measured from its audio, since synced lyrics are timed agai
 
 Musixmatch is asked only with an API key of your own, from <https://developer.musixmatch.com>: put it in
 `~/.config/sleeve/musixmatch-api-key` (readable only by you; a running sleeved reads it at its next lookup), or set
-`MUSIXMATCH_API_KEY`, which wins over the file. Without one it is left out of every lookup (nothing is stored for it),
-and `-p musixmatch` says so. Word times (richsync) and synced lines come only with the plans that include them: what
+`MUSIXMATCH_API_KEY`, which wins over the file. Without one it is never asked (nothing is stored for it), but what it
+answered before still counts, lyrics at any age, so a plan that ends keeps the word times it gave; `-p musixmatch` says
+it has no key. Word times (richsync) and synced lines come only with the plans that include them: what
 the plan refuses is skipped for the next best (synced lines, then the words) and not asked again until sleeved
 restarts (403); a track with nothing else reports `track.richsync.get is not in the plan`. A key it does not accept reports
 `the API key was refused`. A lookup costs two requests: the match, then the lyrics.
@@ -214,7 +215,8 @@ restarts (403); a track with nothing else reports `track.richsync.get is not in 
 Each request is counted in sleeve.db against the plan's daily limits, Grow's by default (20,000 calls, 2,000 of them
 for lyrics: the lyrics, subtitle and richsync requests). At the limit of all calls, or when Musixmatch answers 402
 (its usage limit), Musixmatch is left out until 00:00 UTC; at the lyrics calls' limit, only its lyrics calls are, so
-`sleeve musixmatch`'s other calls go on. Either way lookups go on with the other sources and nothing is stored for it,
+`sleeve musixmatch`'s other calls go on. Either way lookups go on with the other sources and Musixmatch's stored answers
+(lyrics at any age), nothing new is stored for it,
 `sleeve lyrics` says so on stderr, and `sleeve cache` shows the day's calls and the block. A 429 (too fast) is asked
 again once after a pause; a second leaves Musixmatch out for 15 minutes. Every process's calls (sleeved's, `sleeve
 tag`'s, `sleeve musixmatch`'s) keep one pace, 300 ms apart, through sleeve.db. Another plan's limits go in
@@ -263,7 +265,9 @@ recording even when they name it differently, and two recordings with the same n
 matches them. Candidates are stored unscored,
 so scoring changes apply to stored answers too. Failures (timeouts, "server busy") are not stored, and
 local providers are never cached. `--no-cache` neither reads nor stores; `--refresh` asks again and replaces
-the stored answer; `sleeve cache clear [-p provider] [--not-found]` forgets answers.
+the stored answer; `sleeve cache clear [-p provider] [--not-found]` forgets answers. Answers with lyrics past their 180
+days are asked for again, but kept until the provider answers: one that cannot be asked (no key, its daily limit) still
+gives them. sleeved's start and `--expired` prune only answers without lyrics.
 
 `sleeve cache fill PATHS` looks up every mp3 under the paths as playback would (the file's own lyrics first, your
 picks and marks honored, word times asked for when the lyrics have none) and stores the answers, so a song shows at

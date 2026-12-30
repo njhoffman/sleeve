@@ -6,6 +6,18 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.109.0] - 2026-12-29
+
+### Changed
+
+- Lyrics a service gave are kept after it can no longer be asked. Without a Musixmatch key, or at its daily limit,
+  Musixmatch is not asked, but its stored answers still count, those with lyrics at any age, so its word times stay
+  when the plan ends (before, it was left out of the lookup, stored answers and all). The same holds for word times it
+  lays over a file's own lines.
+- sleeved's start and `sleeve cache clear --expired` prune only answers without lyrics past their week; answers with
+  lyrics past their 180 days stay until their service answers again.
+- `sleeve lyrics` says a service at its daily limit is "not asked until ..., stored answers only".
+
 ## [0.108.2] - 2026-12-29
 
 ### Fixed

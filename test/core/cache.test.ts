@@ -78,7 +78,7 @@ describe('LyricsCache', () => {
     expect(cache.knownId('lrclib', { spotifyId: '0000000000000000000000' })).to.equal(null);
   });
 
-  it('removes only the answers past their time, by provider too', () => {
+  it('removes only the "none" answers past their time, by provider too, and keeps found ones at any age', () => {
     cache.put('lrclib', query, []);
     cache.put('other', query, [candidate]);
     cache.put('netease', query, []);
@@ -88,9 +88,22 @@ describe('LyricsCache', () => {
     expect(cache.clear({ provider: 'netease', expiredOnly: true })).to.equal(1);
     expect(cache.prune()).to.equal(1);
     expect(cache.get('other', query)).to.not.equal(null);
-    time = 1_000_000 + FOUND_TTL_MS + 1;
-    expect(cache.prune()).to.equal(1);
-    expect(cache.stats().answers).to.equal(0);
+    time = 1_000_000 + 3 * FOUND_TTL_MS;
+    expect(cache.prune()).to.equal(0);
+    expect(cache.clear({ expiredOnly: true })).to.equal(0);
+    expect(cache.stats().answers).to.equal(1);
+  });
+
+  it('gives a found answer past its time with anyAge, never a "none" one', () => {
+    cache.put('other', query, [candidate]);
+    cache.put('lrclib', query, []);
+    time = 1_000_000 + 3 * FOUND_TTL_MS;
+    expect(cache.get('other', query)).to.equal(null);
+    expect(cache.get('other', query, { anyAge: true })).to.deep.equal({ candidates: [candidate], fetchedAt: 1_000_000 });
+    expect(cache.get('lrclib', query, { anyAge: true })).to.equal(null);
+    // Asked again, the new answer replaces it
+    cache.put('other', query, []);
+    expect(cache.get('other', query, { anyAge: true })).to.deep.equal({ candidates: [], fetchedAt: time });
   });
 
   it('replaces an earlier answer for the same track', () => {

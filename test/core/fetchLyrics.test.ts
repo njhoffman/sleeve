@@ -1,6 +1,6 @@
 import { expect } from 'chai';
-import { LyricsCache } from '../../src/core/cache.ts';
-import { fetchLyrics, queryForFile, quotaOf } from '../../src/core/fetchLyrics.ts';
+import { FOUND_TTL_MS, LyricsCache } from '../../src/core/cache.ts';
+import { fetchLyrics, queryForFile, quotaOf, type ProviderAnswer } from '../../src/core/fetchLyrics.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
 import type { FileTags, TagReader } from '../../src/core/tags/reader.ts';
@@ -142,6 +142,49 @@ describe('fetchLyrics', () => {
     expect(cache.get('online', query)).to.not.equal(null);
   });
 
+  it('reads the stored answers of a provider that cannot be asked, at any age, and never asks it', async () => {
+    let time = 1_000_000;
+    const cache = new LyricsCache(':memory:', { now: () => time });
+    let asked = 0;
+    let key = true;
+    const paid: Provider = { ...provider('paid', false, async () => { asked++; return [answer('paid', synced)]; }), unavailable: () => key ? null : 'paid has no API key' };
+    const online = provider('online', false, async () => [answer('online', unsynced)]);
+    expect((await fetchLyrics(query, { cache, providers: [paid, online] })).best?.provider).to.equal('paid');
+    expect(asked).to.equal(1);
+    // The plan ends, and years go by: what it answered still counts, with refresh too, and is not stored again
+    key = false;
+    time += 3 * FOUND_TTL_MS;
+    const answers: ProviderAnswer[] = [];
+    const later = await fetchLyrics(query, { cache, providers: [paid, online], refresh: true, onAnswer: given => answers.push(given) });
+    expect(asked).to.equal(1);
+    expect(later.best?.provider).to.equal('paid');
+    expect(later.best?.cachedAt).to.equal(1_000_000);
+    expect(later.errors).to.deep.equal([]);
+    expect(answers.map(given => given.provider).sort()).to.deep.equal(['online', 'paid']);
+    expect(cache.get('paid', query, { anyAge: true })?.fetchedAt).to.equal(1_000_000);
+    // A track it has no answer for: left out, not reported
+    const none: ProviderAnswer[] = [];
+    await fetchLyrics({ ...query, title: 'Other Song' }, { cache, providers: [paid, online], onAnswer: given => none.push(given) });
+    expect(none.map(given => given.provider)).to.deep.equal(['online']);
+    expect(asked).to.equal(1);
+    cache.close();
+  });
+
+  it('lends the stored word times of a provider that cannot be asked over a file\'s own lines', async () => {
+    const cache = new LyricsCache(':memory:');
+    const lines: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'Come up to meet you' }] };
+    const worded: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'Come up to meet you', words: [
+      { time: 1000, text: 'Come ' }, { time: 1300, text: 'up ' }, { time: 1500, text: 'to ' }, { time: 1700, text: 'meet ' }, { time: 1900, text: 'you' }] }] };
+    cache.put('paid', query, [answer('paid', worded)]);
+    const paid: Provider = { ...provider('paid', false, async () => { throw new Error('asked'); }), words: true, unavailable: () => 'paid has no API key' };
+    const result = await fetchLyrics(query, { cache, providers: [provider('embedded', true, async () => [answer('embedded', lines, { exact: true })]), paid] });
+    expect(result.best?.provider).to.equal('embedded');
+    expect(result.best?.wordsFrom?.provider).to.equal('paid');
+    expect(result.best?.lyrics.lines[0].words?.length).to.equal(5);
+    expect(result.errors).to.deep.equal([]);
+    cache.close();
+  });
+
   it('does not store an answer a provider gave in part because word times were not wanted', async () => {
     const cache = new LyricsCache(':memory:');
     const thrifty = provider('thrifty', false, async (_query, context) => {
@@ -188,10 +231,15 @@ describe('fetchLyrics', () => {
     expect(second.errors).to.deep.equal([]);
     expect(second.best?.provider).to.equal('online');
     expect(asked).to.equal(2);
-    // Left out from then on, without being asked
+    // Not asked from then on: its stored answer counts, and without one it is reported limited
     expect(quotaOf(cache)!.blocked('limited', 'lyrics')).to.not.equal(null);
-    await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
+    const third = await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
     expect(asked).to.equal(2);
+    expect(third.best?.provider).to.equal('limited');
+    const answers: ProviderAnswer[] = [];
+    await fetchLyrics({ ...query, title: 'Other Song' }, { cache, providers: [limited, online], onAnswer: given => answers.push(given) });
+    expect(asked).to.equal(2);
+    expect(answers.find(given => given.provider === 'limited')).to.deep.equal({ provider: 'limited', limited: true });
     cache.close();
   });
 

@@ -196,11 +196,12 @@ export async function lyricsCommand(file: string | undefined, options: LyricsOpt
   const stores = openStores({ cache: options.cache !== false, prefs: options.prefs !== false }, fetchOptions);
   let result: LyricsResult;
   try {
-    // A provider whose daily limit is used up is left out of the lookup: say so, on stderr, before and whatever it finds
+    // A provider whose daily limit is used up is not asked (its stored answers still count): say so, on stderr, before and
+    // whatever it finds
     const quota = quotaOf(stores.cache ?? undefined);
     for (const provider of providers ?? []) {
       const block = provider.local || provider.unavailable?.() ? null : quota?.blocked(provider.name, 'lyrics');
-      if (block) warn(io, `${provider.name} left out until ${new Date(block.until).toISOString().slice(0, 16).replace('T', ' ')} UTC: ${block.reason}`);
+      if (block) warn(io, `${provider.name} not asked until ${new Date(block.until).toISOString().slice(0, 16).replace('T', ' ')} UTC, stored answers only: ${block.reason}`);
     }
     result = await fetchLyrics(query, {
       ...rest, providers, timeoutMs, all: Boolean(options.all), refresh: Boolean(options.refresh),

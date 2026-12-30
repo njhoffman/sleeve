@@ -478,6 +478,15 @@ out of the words once they are there.
       with no text, which enhanced (A2) LRC uses for the last word's end, and `formatLrc` never writes one: reading it
       into the planned `end` (Line ends, above) and writing it lets sidecar files carry line ends without a new format.
       Done in 0.62.0 with Line ends.
+- [x] **Stored answers outlive the service.** (p2) [feature] (added 2026-12-29) (done 2026-12-29 21:24) 314 library files have word times from
+      Musixmatch alone (250 its words over the file's lines, 64 its lyrics), at $200 a month for about one new such file
+      a week. Without the key (or at its daily limit) Musixmatch is left out of the lookup, stored answers included, so
+      they would vanish the day the plan ends; and sleeved deletes answers past their 180 days when it starts. Decided
+      2026-12-29: keep them in sleeve.db. A service that cannot be asked reads its stored answers only (a found one at
+      any age), and pruning keeps found answers past their time; asking the service again still replaces them.
+      Done in 0.109.0: `notAsked` in `fetchLyrics.ts` reads a keyless or limited provider's stored answers
+      (`LyricsCache.get`'s `anyAge`), words lent over a file's lines included; `prune` and `--expired` drop only
+      "none" answers. Live, without the key: 310 and 400 words on two of the 314 files, where 0.108.2 showed none.
 
 ### Display
 
@@ -730,6 +739,12 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       effects, so the count fell as the read slid later into the word (now it waits for a frame with the full set);
       and the 12-line song from 5 s could end before the next line became current (the test sings 28 lines now).
       15 runs out of 15 pass with all 8 cores busy.
+- [ ] **The current-line style browser test is timing-bound too.** (p3) [test] (added 2026-12-29) "styles the current line
+      and the word being sung with --lyrics-current-* and --lyrics-word-*" (test/renderer/page.browser.test.ts) failed
+      twice with other projects' suites loading the machine (load 20-47 on 8 CPUs): a 15 s waitForFunction timeout, then
+      getComputedStyle on a word that was gone by the time it was read. Alone it passes (3 of 3, on 0.108.2 and 0.109.0).
+      Wait for the word and read its style in one step, as 0.108.1 did for the word effects. The shell's xvfb tests
+      (test/shell/layout.test.ts) timed out in the same run.
 - [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
       run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:

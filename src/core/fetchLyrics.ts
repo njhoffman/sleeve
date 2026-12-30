@@ -103,9 +103,14 @@ export type ProviderAnswer =
   | { provider: string; failed: true; offline: boolean }
   | { provider: string; limited: true };
 
+// Why an online provider cannot be asked in this lookup: no API key (unavailable) or its daily limit used up (limited)
+type NotAsked = 'unavailable' | 'limited';
+
 type RunOptions = Required<Pick<FetchOptions, 'timeoutMs' | 'fetch' | 'userAgent'>> & {
   tags: TagReader; signal?: AbortSignal; cache?: LyricsCache; refresh?: boolean; quota?: ProviderQuota; words?: boolean;
   onAnswer?: (answer: ProviderAnswer) => void;
+  // The providers that cannot be asked: only their stored answers are read
+  notAsked?: Map<string, NotAsked>;
 };
 
 // A cache that cannot be read or written is reported once per lookup and otherwise ignored
@@ -117,6 +122,29 @@ function cached(provider: Provider, query: TrackQuery, options: RunOptions, erro
   } catch (error) {
     errors.push({ provider: 'cache', message: error instanceof Error ? error.message : String(error) });
     return null;
+  }
+}
+
+// For a provider that cannot be asked: its stored answer, a found one at any age (what it once had beats nothing), even
+// with refresh
+function storedOnly(provider: Provider, query: TrackQuery, options: RunOptions, errors: ProviderError[]): Candidate[] | null {
+  if (!options.cache) return null;
+  try {
+    const answer = options.cache.get(provider.name, query, { anyAge: true });
+    return answer ? answer.candidates.map(candidate => ({ ...candidate, cachedAt: answer.fetchedAt })) : null;
+  } catch (error) {
+    errors.push({ provider: 'cache', message: error instanceof Error ? error.message : String(error) });
+    return null;
+  }
+}
+
+// Thrown by ask() for a provider that cannot be asked and has nothing stored
+class NothingStored extends Error {
+  why: NotAsked;
+
+  constructor(why: NotAsked) {
+    super(why);
+    this.why = why;
   }
 }
 
@@ -186,13 +214,16 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
   const results = await Promise.all(providers.map(async provider => {
     const before = errors.length;
     let limited = false;
+    let silent = false;
     const candidates = await ask(provider).catch((error: unknown) => {
-      if (!(error instanceof QuotaExhausted)) throw error;
-      limited = true;
+      // No key and nothing stored: neither asked nor reported, as if not among the providers
+      if (error instanceof NothingStored && error.why === 'unavailable') silent = true;
+      else if (!(error instanceof QuotaExhausted) && !(error instanceof NothingStored)) throw error;
+      else limited = true;
       return [];
     });
     const scored = candidates.map(candidate => scoreCandidate(query, candidate));
-    if (options.onAnswer) {
+    if (options.onAnswer && !silent) {
       const failure = errors.slice(before).find(error => error.provider === provider.name);
       options.onAnswer(limited ? { provider: provider.name, limited: true }
         : failure && !scored.length ? { provider: provider.name, failed: true, offline: Boolean(failure.offline) }
@@ -205,6 +236,12 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
   return { candidates: results.flat().map(candidate => scoreCandidate(query, candidate)), errors };
 
   async function ask(provider: Provider): Promise<Candidate[]> {
+    const why = options.notAsked?.get(provider.name);
+    if (why) {
+      const kept = storedOnly(provider, query, options, errors);
+      if (kept) return latinCandidates(kept);
+      throw new NothingStored(why);
+    }
     const stored = cached(provider, query, options, errors);
     if (stored) return latinCandidates(stored);
     // Stands still while the provider's requests wait their turn at a throttled fetch (a fill's or a tag run's)
@@ -259,12 +296,21 @@ function blocked(quota: ProviderQuota | undefined, provider: Provider): boolean 
 }
 
 export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {}): Promise<LyricsResult> {
-  // A provider that cannot be asked now (no API key, its daily limit used up) is left out, so nothing it would answer is
-  // stored as "none" and the lookup is not taken as failed
+  // A provider that cannot be asked now (no API key, its daily limit used up) is not asked, so nothing it would answer is
+  // stored as "none" and the lookup is not taken as failed. With a cache its stored answers still count, a found one at
+  // any age (storedOnly), so lyrics from a service no longer paid for stay; without one it is left out.
   const quota = quotaOf(options.cache);
-  const usable = (options.providers ?? DEFAULT_PROVIDERS).filter(provider => !provider.unavailable?.());
-  const providers = usable.filter(provider => !blocked(quota, provider));
-  for (const provider of usable) if (!providers.includes(provider)) options.onAnswer?.({ provider: provider.name, limited: true });
+  const listed = options.providers ?? DEFAULT_PROVIDERS;
+  const notAsked = new Map<string, NotAsked>();
+  for (const provider of listed) {
+    if (provider.local) continue;
+    if (provider.unavailable?.()) notAsked.set(provider.name, 'unavailable');
+    else if (blocked(quota, provider)) notAsked.set(provider.name, 'limited');
+  }
+  const providers = options.cache ? listed : listed.filter(provider => !notAsked.has(provider.name));
+  if (!options.cache) {
+    for (const provider of listed) if (notAsked.get(provider.name) === 'limited') options.onAnswer?.({ provider: provider.name, limited: true });
+  }
   const settings: RunOptions = {
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     fetch: options.fetch ?? globalThis.fetch,
@@ -275,6 +321,7 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     ...(quota ? { quota } : {}),
     ...(options.words === false ? { words: false } : {}),
     ...(options.refresh ? { refresh: true } : {}),
+    ...(notAsked.size && options.cache ? { notAsked } : {}),
     // Each provider's candidates as ranking sees them: the user's reports applied, and scored against the typical length
     // when the query has none (a reported record is not what the provider "had")
     ...(options.onAnswer ? {

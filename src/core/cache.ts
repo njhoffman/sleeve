@@ -12,7 +12,8 @@ import type { Candidate, ScoredCandidate, TrackQuery } from './types.ts';
 // A track is matched as db.ts defines (its ISRC or Spotify id, else normalized names and a duration within
 // DURATION_WINDOW_MS). Found answers (one candidate at least that could be shown: in the Latin script and scoring at
 // THRESHOLD) are kept for FOUND_TTL_MS; "none" answers, and those whose every candidate is the wrong song, length or
-// script, for NOT_FOUND_TTL_MS, after which the provider is asked again.
+// script, for NOT_FOUND_TTL_MS, after which the provider is asked again. Only expired "none" answers are pruned: a found
+// one past its time stays until its provider answers again, so lyrics from a service no longer paid for are kept.
 
 export { DURATION_WINDOW_MS, defaultDatabasePath };
 export const FOUND_TTL_MS = 180 * 24 * 3600 * 1000;
@@ -35,7 +36,8 @@ export interface ClearOptions {
   provider?: string;
   // Only the "none" answers, so those tracks are asked again
   notFoundOnly?: boolean;
-  // Only the answers past their time (FOUND_TTL_MS, NOT_FOUND_TTL_MS): get() no longer returns them anyway
+  // Only the "none" answers past their time (NOT_FOUND_TTL_MS). Found answers past FOUND_TTL_MS stay: they are asked
+  // for again when their provider can be asked, and stand in for it when it cannot (get's anyAge)
   expiredOnly?: boolean;
 }
 
@@ -134,12 +136,14 @@ export class LyricsCache {
     return null;
   }
 
-  // The provider's stored answer for the track, or null when there is none or it is too old
-  get(provider: string, query: TrackQuery): CachedAnswer | null {
+  // The provider's stored answer for the track, or null when there is none or it is too old. anyAge takes a found
+  // answer past its time too (still not a "none" one), for a provider that cannot be asked again (no key, its daily
+  // limit): what it once had beats nothing.
+  get(provider: string, query: TrackQuery, { anyAge = false }: { anyAge?: boolean } = {}): CachedAnswer | null {
     const [row] = this.matching(provider, query);
     if (!row) return null;
     rememberIds(this.database, 'answers', row, trackKey(query));
-    const ttl = row.found ? FOUND_TTL_MS : NOT_FOUND_TTL_MS;
+    const ttl = row.found ? (anyAge ? Infinity : FOUND_TTL_MS) : NOT_FOUND_TTL_MS;
     if (this.now() - row.fetched_at > ttl) return null;
     return { candidates: JSON.parse(row.candidates) as Candidate[], fetchedAt: row.fetched_at };
   }
@@ -195,16 +199,16 @@ export class LyricsCache {
     const conditions = [
       ...(provider ? ['provider = ?'] : []),
       ...(notFoundOnly ? ['found = 0'] : []),
-      ...(expiredOnly ? ['((found = 1 AND fetched_at < ?) OR (found = 0 AND fetched_at < ?))'] : [])
+      ...(expiredOnly ? ['found = 0 AND fetched_at < ?'] : [])
     ];
-    const params = [...(provider ? [provider] : []), ...(expiredOnly ? [now - FOUND_TTL_MS, now - NOT_FOUND_TTL_MS] : [])];
+    const params = [...(provider ? [provider] : []), ...(expiredOnly ? [now - NOT_FOUND_TTL_MS] : [])];
     const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
     const result = this.db.prepare(`DELETE FROM answers${where}`).run(...params);
     return Number(result.changes);
   }
 
-  // Removes the answers past their time, as sleeved does when it starts, and gives the write-ahead log's pages back to
-  // the file; returns how many
+  // Removes the "none" answers past their time (found ones stay, see clear), as sleeved does when it starts, and gives
+  // the write-ahead log's pages back to the file; returns how many
   prune(): number {
     this.reassess();
     const removed = this.clear({ expiredOnly: true });
