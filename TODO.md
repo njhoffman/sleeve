@@ -676,21 +676,6 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.72.0 as a probe on demand, not the last resync (MPD never resyncs while playing): `Player.probe`,
       `PlayerHub.probe`, protocol `sync`, `sleeve ctl sync`, `now --once`, the page's `s`.
 
-## 17. Artist pictures (2026-12-12)
-
-- [ ] **Serve the playing artist's pictures.** (p2) [feature] (added 2026-12-12) musicman 1.155.0 keeps several
-      pictures per artist (`musicman artists`), each a portrait or a background (width at least 1.5 times the height),
-      with its size. Read them from musicman's `artist_picture_files` view (read-only; banned ones are left out),
-      matched on the track's Spotify artist id, then its MusicBrainz artist id, then the name; or ask
-      `musicman artists pictures ARTIST --format=json`, which looks up an artist it has not seen (about 2 s, so
-      a Spotify-only artist gets pictures too). Contract: musicman's `docs/09-contract.md` (artist_picture_files).
-      Serve one at random as `/art/artist?key=&kind=portrait|background`, the same one for the whole track, 404
-      when there is none so a page falls back to the cover. The files live on charon only until musicman's host
-      sync carries them (minerva has no audio files yet either).
-- [ ] **Page looks with the artist's pictures.** (p2) [feature] (added 2026-12-12) A portrait in the cover's place,
-      and a background behind the lyrics (blurred and dimmed like the cover, with the scrim), as `style` names
-      backdrop's presets can pick. Needs the item above; contract in backdrop's `docs/specs/sleeve.md`.
-
 ## 18. Review of 2026-12-19
 
 - [x] **The cover is served without the token.** (p3) [security] (added 2026-12-19) (done 2026-12-28 20:54) Since 0.105.0 the WebSocket
@@ -1576,3 +1561,18 @@ From the review of 2026-12-05: sleeved, the players it follows and the commands 
 ### 16. sleeved access (completed 2026-12-12)
 
 - [x] **Anyone on the machine can command sleeved over its port.** (p2) [security] (added 2026-12-12) (done 2026-12-12 12:25) The WebSocket on 127.0.0.1:6620 takes commands (seek, display, offsets, picks, demo) from any local user, and from every user of a machine that forwards the port (backdrop's audio relay, its TODO "The forwarded sleeved port is open to every local user"). Origin checks stop other sites, not other users. Require a token on the WebSocket, kept in a 0600 file beside the socket and given in hello over the socket, so the page and shell get it from there.
+
+### 17. Artist pictures (completed 2026-12-30)
+
+- [x] **Serve the playing artist's pictures.** (p2) [feature] (added 2026-12-12) (done 2026-12-30 00:13) musicman 1.155.0 keeps several
+      pictures per artist (`musicman artists`), each a portrait or a background (width at least 1.5 times the height),
+      with its size. Read them from musicman's `artist_picture_files` view (read-only; banned ones are left out),
+      matched on the track's Spotify artist id, then its MusicBrainz artist id, then the name; or ask
+      `musicman artists pictures ARTIST --format=json`, which looks up an artist it has not seen (about 2 s, so
+      a Spotify-only artist gets pictures too). Contract: musicman's `docs/09-contract.md` (artist_picture_files).
+      Serve one at random as `/art/artist?key=&kind=portrait|background`, the same one for the whole track, 404
+      when there is none so a page falls back to the cover. The files live on charon only until musicman's host
+      sync carries them (minerva has no audio files yet either).
+- [x] **Page looks with the artist's pictures.** (p2) [feature] (added 2026-12-12) (done 2026-12-30 00:13) A portrait in the cover's place,
+      and a background behind the lyrics (blurred and dimmed like the cover, with the scrim), as `style` names
+      backdrop's presets can pick. Needs the item above; contract in backdrop's `docs/specs/sleeve.md`.

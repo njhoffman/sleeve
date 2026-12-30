@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
-import { describeReport, describeSync, parseWordEffects, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleParam } from '../../src/protocol/messages.ts';
+import { describeReport, describeSync, parseWordEffects, parseBackground, parseCommand, parseCoverColors, parseLyricsBackground, parseStylePairs, styleNameError, styleParam } from '../../src/protocol/messages.ts';
 import { fromWire, SessionMirror } from '../../src/protocol/mirror.ts';
 
 const best: ScoredCandidate = {
@@ -96,6 +96,13 @@ describe('parseCommand', () => {
     expect((parseBackground('#10203080') as { alpha: number }).alpha).to.be.closeTo(0.5, 0.01);
     expect(parseBackground('cover')).to.deep.equal({ kind: 'cover', alpha: null });
     expect(parseBackground('cover@.6')).to.deep.equal({ kind: 'cover', alpha: 0.6 });
+    // The artist's picture in the cover's place (0.110.0)
+    expect(parseBackground('artist')).to.deep.equal({ kind: 'cover', alpha: null, artist: true });
+    expect(parseBackground('Artist@0.6')).to.deep.equal({ kind: 'cover', alpha: 0.6, artist: true });
+    expect(parseBackground('artist@2')).to.equal(null);
+    expect(parseLyricsBackground('artist')).to.deep.equal({ kind: 'cover', alpha: null, artist: true });
+    expect(parseCommand('{"type":"display","background":"artist@0.5","lyricsBackground":"artist"}')).to.have.property('command');
+    expect(styleNameError('--now-art')).to.equal(null);
     expect(parseCommand('{"type":"display"}')).to.deep.equal({ error: 'display needs something to change' });
     expect(parseCommand('{"type":"display","replace":true}')).to.have.property('command');
     expect(parseCommand('{"type":"display","replace":"yes"}')).to.deep.equal({ error: 'display needs replace to be true or false' });

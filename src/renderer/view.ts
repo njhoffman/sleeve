@@ -565,6 +565,12 @@ export function coverUrl(id: string, tries = 0, token: string | null = null): st
   return `/art/current?key=${encodeURIComponent(key)}${art}${tries ? `&try=${tries}` : ''}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
 }
 
+// Where the page asks sleeved for the artist's picture of a kind (since 0.110.0): the track's key and the token; 404
+// when there is none, and the page shows the cover instead
+export function artistUrl(id: string, kind: 'portrait' | 'background', token: string | null = null): string {
+  return `/art/artist?key=${encodeURIComponent(coverTrackKey(id))}&kind=${kind}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+}
+
 export function coverRetryDelay(tries: number): number | null {
   return COVER_RETRY_MS[tries] ?? null;
 }
@@ -629,7 +635,7 @@ export function fadedBackground(background: PageBackground | null, opacity: numb
   if (opacity >= 1 || !background || background.kind === 'transparent') return background;
   const alpha = (value: number) => Math.round(value * opacity * 1000) / 1000;
   if (background.kind === 'color') return { ...background, alpha: alpha(background.alpha) };
-  return { kind: 'cover', alpha: alpha(background.alpha ?? 1) };
+  return { ...background, alpha: alpha(background.alpha ?? 1) };
 }
 
 // What a gradient over a background (--lyrics-background-gradient, --now-background-gradient) does to the colors under

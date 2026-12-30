@@ -506,7 +506,9 @@ decides, every stop of a gradient counted.
 `--lyrics-area` and `--now-area` (`WxH+X+Y`, in pixels or percent of the window, so `33%x100%+0+0` is the left third) put them in
 part of the window, with text wrapped and sized to its area. `--lyrics-area: none` leaves the lyrics out altogether, for a page that
 shows only the panel or the cover. `--background` fills the window: `transparent`, `#rrggbb`, `#rrggbbaa`,
-`cover` or `cover@0.6`, where the alpha is the background's alone and text stays solid.
+`cover` or `cover@0.6`, where the alpha is the background's alone and text stays solid. `artist` and `artist@0.6` show a wide
+picture of the artist in the cover's place, as musicman keeps them (`musicman artists`), and the cover when there is none;
+`--now-art: artist` puts the artist's portrait in the panel's cover place.
 
 `--lyrics-background` lays something behind the lyrics area alone, over whatever the window shows: `none` (the default),
 a veil (`#rrggbb`, `#rrggbbaa`), or the cover (`cover`, opaque over the page's own color, or `cover@0.6` over the window).

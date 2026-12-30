@@ -196,6 +196,14 @@ the track playing now, or a track with no cover, is `404`. Since 0.99.0 a cover 
 are taken again for the new cover, and `&token=` (since 0.108.0, as the WebSocket). backdrop's cover palette
 (`palette.source: cover`) reads it.
 
+`GET /art/artist?key=<key>&kind=portrait|background` (since 0.110.0) is a picture of the playing track's artist, from
+musicman (its `artist_picture_files` view, read-only; an artist it never looked up is looked up once through
+`musicman artists pictures NAME --format=json`, which the request waits for). The artist is looked for by the track's
+artist as it is, then the first of several (`A, B`, `A & B`, `A feat. B`). One picture of the kind, picked at random,
+stays the track's while it plays. It is sent as `/art/current` sends a cover, with `&token=`; `404` for another key and
+when there is none, `400` for another kind. Pages show it for `background: artist` (`artist@0.6`), the same for
+`lyricsBackground`, and `--now-art: artist` (the portrait in the panel's cover place), each falling back to the cover.
+
 `GET /art/colors?key=<key>` (since 0.58.0) is the last `cover` message's `colors` as JSON, with
 `Cache-Control: no-store`: `404` with `not the track playing` for another key, and with `no colors yet` before a page
 has sampled the cover (or when it has none).

@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -536,6 +536,14 @@ let coverLoad: { key: string; image: HTMLImageElement } | null = null;
 // load ending, so the layers' settings are not read every frame
 let coverCheck = true;
 let coverTrack: string | null | undefined = undefined;
+// The artist's wide picture for a layer whose background says artist (since 0.110.0), loaded once per track as the
+// cover is; image null: sleeved has none (or is older), and the layer shows the cover
+let artistPicture: { key: string; image: HTMLImageElement | null } | null = null;
+let artistLoad: { key: string } | null = null;
+const layerArtist = (layer: CoverLayer) => {
+  const shown = layer === windowArt ? background : lyricsBackground;
+  return shown?.kind === 'cover' && !!shown.artist;
+};
 
 // Each layer gets the cover its place wants, or none, on its own: a change to one never draws the other again, and the
 // cover is fetched once per track whichever layers show it
@@ -551,14 +559,23 @@ function updateArt(state: NowState): void {
   coverCheck = false;
   for (const layer of [windowArt, lyricsArt]) {
     const wanted = key && layer.wanted() ? key : null;
-    if (layer.key === wanted) continue;
-    if (wanted && cover?.key !== wanted) {
+    const artistWanted = !!wanted && layerArtist(layer);
+    if (artistWanted && artistPicture?.key !== wanted) {
+      // The artist's picture is asked for first; what the layer shows stays until it answers
+      loadArtist(wanted!);
+      continue;
+    }
+    const fromArtist = artistWanted && !!artistPicture!.image;
+    // What the layer shows: the artist's picture or the cover, of the track
+    const shown = wanted ? `${fromArtist ? 'artist' : 'cover'}:${wanted}` : null;
+    if (layer.key === shown) continue;
+    if (wanted && !fromArtist && cover?.key !== wanted) {
       // Shown once it loads (coverCheck again), the last cover staying until then
       loadCover(wanted);
       continue;
     }
-    layer.key = wanted;
-    const image = wanted ? cover!.image : null;
+    layer.key = shown;
+    const image = !wanted ? null : fromArtist ? artistPicture!.image : cover!.image;
     if (image) layer.show(image);
     else layer.clear();
     if (layer === windowArt) {
@@ -596,7 +613,7 @@ function loadCover(key: string, tries = 0): void {
     coverCheck = true;
     if (loaded) {
       // Layers that settled on this track without a cover take it now
-      for (const layer of [windowArt, lyricsArt]) if (layer.key === key) layer.key = null;
+      for (const layer of [windowArt, lyricsArt]) if (layer.key === `cover:${key}`) layer.key = null;
       reportColors(coverTrackKey(key), loaded);
       return;
     }
@@ -608,6 +625,23 @@ function loadCover(key: string, tries = 0): void {
   image.src = coverUrl(key, tries, token);
 }
 
+// Only the newest load counts, as for the cover; a failed one is not asked for again (sleeved has none, or is older)
+function loadArtist(key: string): void {
+  if (artistLoad?.key === key) return;
+  const image = new Image();
+  const load = { key };
+  artistLoad = load;
+  const done = (loaded: HTMLImageElement | null) => {
+    if (artistLoad !== load) return;
+    artistLoad = null;
+    artistPicture = { key, image: loaded };
+    coverCheck = true;
+  };
+  image.onload = () => done(image);
+  image.onerror = () => done(null);
+  image.src = artistUrl(key, 'background', token);
+}
+
 // The now-playing panel and the lyrics' alignment, read as often as the flow's settings
 
 const pageParams = new URLSearchParams(location.search);
@@ -617,6 +651,10 @@ let backgroundShown: string | null | undefined = undefined;
 let lyricsBackgroundShown: string | null | undefined = undefined;
 let displaysSeen = 0;
 let thumbnailKey: string | null | undefined = undefined;
+// --now-art: artist puts the artist's portrait in the panel's cover place (since 0.110.0), the cover when there is none
+let nowArtArtist = false;
+let thumbnailArtist = false;
+let thumbnailOnArtist = false;
 // --song-fade: on a change of song the panel dips out and back over it, its text and cover swapped at the bottom of
 // the dip (held until then), and the new song's lyrics fade in over half of it
 const SONG_FADE_MS = 800;
@@ -682,6 +720,7 @@ function readDisplay(): void {
   dataset.wordEffects = next.wordEffects.join(' ');
   wordFills = [];
   statusText = '';
+  nowArtArtist = setting('--now-art') === 'artist';
   if (recover) thumbnailKey = undefined;
   placeAreas();
   // The words' places as the new alignment and style lay them out: the ball's hops and the gradients' rows go by them,
@@ -748,18 +787,25 @@ function panelLine(line: HTMLElement, text: string): void {
 
 let thumbnailTries = 0;
 function updateThumbnail(key: string | null): void {
-  if (key === thumbnailKey) return;
+  if (key === thumbnailKey && nowArtArtist === thumbnailArtist) return;
   thumbnailKey = key;
+  thumbnailArtist = thumbnailOnArtist = nowArtArtist;
   thumbnailTries = 0;
   nowArt.hidden = true;
   nowArt.removeAttribute('src');
-  if (key) nowArt.src = coverUrl(key, 0, token);
+  if (key) nowArt.src = nowArtArtist ? artistUrl(key, 'portrait', token) : coverUrl(key, 0, token);
 }
 nowArt.addEventListener('load', () => { nowArt.hidden = false; });
 // Asked for again as the cover behind is (loadCover), while the same track plays
 nowArt.addEventListener('error', () => {
   nowArt.hidden = true;
   const key = thumbnailKey;
+  if (thumbnailOnArtist && key) {
+    // No portrait: the cover
+    thumbnailOnArtist = false;
+    nowArt.src = coverUrl(key, 0, token);
+    return;
+  }
   const delay = key ? coverRetryDelay(thumbnailTries) : null;
   if (delay === null) return;
   setTimeout(() => {

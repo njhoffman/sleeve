@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.110.0] - 2026-12-30
+
+### Added
+
+- sleeved serves pictures of the playing track's artist at `/art/artist?key=&kind=portrait|background`, from
+  musicman's artist pictures (read-only), asking `musicman artists pictures` once for an artist it never looked up.
+  One picture of each kind is picked at random and kept for the whole track.
+- `background: artist` and `artist@0.6` (and the same for the lyrics background) show the artist's wide picture in the
+  cover's place, with the cover's looks; `--now-art: artist` puts the artist's portrait in the now panel's cover place.
+  Both show the cover when there is no picture of the artist.
+
 ## [0.109.0] - 2026-12-29
 
 ### Changed

@@ -361,10 +361,10 @@ with display: where the lyrics go inside the window, WxH+X+Y in pixels or percen
 with display: the area the now\-playing panel stands in
 .TP
 .B \-\-background \fIfill\fR
-with display: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, the alpha the background's alone
+with display: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6 (artist, artist@0.6: the artist's picture), the alpha the background's alone
 .TP
 .B \-\-lyrics\-background \fIfill\fR
-with display: behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6; the cover's look from \-\-lyrics\-art\-* over \-\-art\-*
+with display: behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6 (or artist); the cover's look from \-\-lyrics\-art\-* over \-\-art\-*
 .TP
 .B \-\-style \fIname=value\fR
 with display: a stylesheet variable over the page's stylesheet, e.g. \-\-art\-animation=sleeve\-art\-swirl; once for each, an empty value removes one
@@ -490,10 +490,10 @@ where the lyrics go inside the window, WxH+X+Y in pixels or percent, or none
 the area the now\-playing panel stands in, WxH+X+Y in pixels or percent
 .TP
 .B \-\-background \fIfill\fR
-what fills the window: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6
+what fills the window: transparent, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6
 .TP
 .B \-\-lyrics\-background \fIfill\fR
-behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6
+behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6
 .TP
 .B \-\-style \fIname=value\fR ...
 a stylesheet variable over the page's stylesheet, e.g. \-\-art\-animation=sleeve\-art\-swirl; once for each

@@ -82,18 +82,19 @@ export function isLyricsArea(text: string): boolean {
 export type PageBackground =
   | { kind: 'transparent' }
   | { kind: 'color'; color: string; alpha: number }
-  // alpha null: the cover over the page's own color, as a window draws it; a number: at that opacity, over what is behind the window
-  | { kind: 'cover'; alpha: number | null };
+  // alpha null: the cover over the page's own color, as a window draws it; a number: at that opacity, over what is behind the window.
+  // artist (since 0.110.0): the artist's wide picture in the cover's place (/art/artist), the cover while there is none
+  | { kind: 'cover'; alpha: number | null; artist?: boolean };
 
-// transparent, #rrggbb, #rrggbbaa, cover or cover@0.6; null for anything else
+// transparent, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6; null for anything else
 export function parseBackground(text: string): PageBackground | null {
   const value = text.trim().toLowerCase();
   if (value === 'transparent') return { kind: 'transparent' };
-  if (value === 'cover') return { kind: 'cover', alpha: null };
-  const cover = /^cover@(\d*\.?\d+)$/.exec(value);
-  if (cover) {
-    const alpha = Number(cover[1]);
-    return alpha <= 1 ? { kind: 'cover', alpha } : null;
+  const picture = /^(cover|artist)(?:@(\d*\.?\d+))?$/.exec(value);
+  if (picture) {
+    const alpha = picture[2] === undefined ? null : Number(picture[2]);
+    if (alpha !== null && alpha > 1) return null;
+    return picture[1] === 'artist' ? { kind: 'cover', alpha, artist: true } : { kind: 'cover', alpha };
   }
   const color = /^(#[0-9a-f]{6})([0-9a-f]{2})?$/.exec(value);
   return color ? { kind: 'color', color: color[1], alpha: color[2] ? Number.parseInt(color[2], 16) / 255 : 1 } : null;
@@ -116,11 +117,11 @@ export function parseLyricsBackground(text: string): PageBackground | null {
 export type StyleVariables = Record<string, string>;
 const NOW_BACKGROUND = ['opacity', 'mask', 'falloff', 'gradient', 'shadow', 'inner-shadow', 'border', 'blur', 'saturate', 'brightness'].map(name => `background-${name}`);
 const NOW_PARTS = ['title', 'artist', 'album', 'source', 'seek', 'track', 'times', 'badge', 'shadow'].map(name => `${name}-opacity`);
-const NOW_LOOK = [...NOW_BACKGROUND, ...NOW_PARTS, 'font', 'letter-spacing', 'cover-radius', 'cover-shadow', 'cover-spin', 'text-scale', 'cover-scale', 'color', 'color-dim', 'glow', 'weight', 'title-weight', 'background', 'background-padding', 'background-radius', 'background-edge', 'background-shape', 'halo', 'halo-size'];
+const NOW_LOOK = [...NOW_BACKGROUND, ...NOW_PARTS, 'font', 'letter-spacing', 'art', 'cover-radius', 'cover-shadow', 'cover-spin', 'text-scale', 'cover-scale', 'color', 'color-dim', 'glow', 'weight', 'title-weight', 'background', 'background-padding', 'background-radius', 'background-edge', 'background-shape', 'halo', 'halo-size'];
 const STYLE_NAME = new RegExp(`^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin|opacity|cover-opacity|text-opacity|${NOW_LOOK.join('|')})$|^--background-opacity$|^--song-fade$`);
 const STYLE_COMPUTED = ['--lyrics-mask-edge-used', '--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics-veil', '--swirl-tint-color'];
 const STYLE_VALUE = /^[a-z0-9 .,%()#+-]{0,100}$/i;
-export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity, --now-text-scale, --now-cover-scale, --now-color, --now-color-dim, --now-glow, --now-weight, --now-title-weight, --now-background(-padding, -radius, -edge, -shape, -opacity, -mask, -falloff, -gradient, -shadow, -inner-shadow, -border, -blur, -saturate, -brightness), --now-(title, artist, album, source, seek, track, times, badge, shadow)-opacity, --now-font, --now-letter-spacing, --now-cover-radius, --now-cover-shadow, --now-cover-spin, --now-halo(-size), --background-opacity or --song-fade names, with values of letters, digits, spaces and . , % ( ) # + -';
+export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity, --now-text-scale, --now-cover-scale, --now-color, --now-color-dim, --now-glow, --now-weight, --now-title-weight, --now-background(-padding, -radius, -edge, -shape, -opacity, -mask, -falloff, -gradient, -shadow, -inner-shadow, -border, -blur, -saturate, -brightness), --now-(title, artist, album, source, seek, track, times, badge, shadow)-opacity, --now-font, --now-letter-spacing, --now-art, --now-cover-radius, --now-cover-shadow, --now-cover-spin, --now-halo(-size), --background-opacity or --song-fade names, with values of letters, digits, spaces and . , % ( ) # + -';
 
 // The page's own options, which it also reads from its stylesheet: set through their options (lyricsArea, align,
 // lyricsBackground), which check them, never through style
@@ -481,8 +482,8 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.wordEffects !== undefined && (typeof record.wordEffects !== 'string' || !parseWordEffects(record.wordEffects))) return failed(`display needs wordEffects to be none or some of ${WORD_EFFECTS.join(', ')}`);
     if (record.lyricsArea !== undefined && (typeof record.lyricsArea !== 'string' || !isLyricsArea(record.lyricsArea))) return failed(`display needs lyricsArea to be WxH+X+Y, in pixels or percent, or none, not ${String(record.lyricsArea)}`);
     if (record.nowArea !== undefined && (typeof record.nowArea !== 'string' || !parseArea(record.nowArea))) return failed(`display needs nowArea to be WxH+X+Y, in pixels or percent, not ${String(record.nowArea)}`);
-    if (record.background !== undefined && (typeof record.background !== 'string' || !parseBackground(record.background))) return failed(`display needs background to be transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, not ${String(record.background)}`);
-    if (record.lyricsBackground !== undefined && (typeof record.lyricsBackground !== 'string' || !parseLyricsBackground(record.lyricsBackground))) return failed(`display needs lyricsBackground to be none, #rrggbb, #rrggbbaa, cover or cover@0.6, not ${String(record.lyricsBackground)}`);
+    if (record.background !== undefined && (typeof record.background !== 'string' || !parseBackground(record.background))) return failed(`display needs background to be transparent, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6, not ${String(record.background)}`);
+    if (record.lyricsBackground !== undefined && (typeof record.lyricsBackground !== 'string' || !parseLyricsBackground(record.lyricsBackground))) return failed(`display needs lyricsBackground to be none, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6, not ${String(record.lyricsBackground)}`);
     if (record.style !== undefined) {
       const style = parseStyle(record.style);
       if ('error' in style) return failed(`display has a style it cannot take: ${style.error}`);

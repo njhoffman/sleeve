@@ -54,7 +54,8 @@
   --lyrics-area:   where the lyrics go inside the window, WxH+X+Y in pixels or percent of the window, e.g. 33%x100%+0+0
                    (the left third), or none for no lyrics at all; unset: the whole window. Text wraps and sizes to it.
   --now-area:      the area the panel stands in, --now-position placing it inside; unset: the whole window
-  --background:    what fills the window: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6, the alpha the background's alone so
+  --background:    what fills the window: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6 (artist or artist@0.6: the artist's
+                   wide picture in the cover's place, the cover when there is none), the alpha the background's alone so
                    text stays solid; unset: nothing on the overlay, the cover in a window (--art-background: off for none) */
   --lyrics-fade-top: 20%;        /* how far the lyrics take to fade out toward the top, in percent of their height: lower is a quicker, harder edge, 0% none */
   --lyrics-fade-bottom: 24%;     /* the same toward the bottom */
@@ -193,6 +194,7 @@
   --now-background-brightness: 1;
   --now-font: inherit;
   --now-letter-spacing: normal;
+  --now-art: cover;              /* what its cover place shows: cover, or artist (the artist's portrait, the cover without one) */
   --now-cover-radius: 6px;       /* its cover's corners; 50% for a round one */
   --now-cover-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
   --now-cover-spin: 0s;          /* its cover turning, a turn every so long, like a record (while it plays): 8s; 0s still */

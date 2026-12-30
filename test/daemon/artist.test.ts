@@ -1,0 +1,105 @@
+import { expect } from 'chai';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { ArtistArt, artistNames, type ArtistPicture } from '../../src/daemon/artist.ts';
+import { SleeveDaemon } from '../../src/daemon/server.ts';
+import { StaticFiles } from '../../src/daemon/static.ts';
+import { NowPlaying } from '../../src/now/session.ts';
+import { PlayerHub } from '../../src/players/hub.ts';
+import type { Playback, PlayingTrack } from '../../src/players/types.ts';
+import { fakePlayer } from '../helpers/players.ts';
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 1, 2]);
+
+describe('artist pictures', () => {
+  let dir: string;
+  beforeEach(async () => { dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-artist-')); });
+  afterEach(async () => { await rm(dir, { recursive: true, force: true }); });
+
+  const track = (extra: Partial<PlayingTrack> = {}): PlayingTrack => ({ key: 'k', artist: 'Radiohead', title: 'T', ...extra });
+
+  it('looks an artist up as named, then as the first of several', () => {
+    expect(artistNames('Radiohead')).to.deep.equal(['Radiohead']);
+    expect(artistNames('Daft Punk, Pharrell Williams')).to.deep.equal(['Daft Punk, Pharrell Williams', 'Daft Punk']);
+    expect(artistNames('Simon & Garfunkel')).to.deep.equal(['Simon & Garfunkel', 'Simon']);
+    expect(artistNames('Calvin Harris feat. Rihanna')).to.deep.equal(['Calvin Harris feat. Rihanna', 'Calvin Harris']);
+    expect(artistNames('A ft B')).to.deep.equal(['A ft B', 'A']);
+    expect(artistNames('  ')).to.deep.equal([]);
+  });
+
+  it('picks one picture of the kind at random and keeps it for the track, skipping one that cannot be read', async () => {
+    const files = ['p1.png', 'p2.jpg', 'wide.png'].map(name => path.join(dir, name));
+    await writeFile(files[0], PNG);
+    await writeFile(files[1], JPEG);
+    await writeFile(files[2], PNG);
+    const known: ArtistPicture[] = [
+      { file: files[0], kind: 'portrait' }, { file: files[1], kind: 'portrait' }, { file: path.join(dir, 'gone.png'), kind: 'background' }, { file: files[2], kind: 'background' }
+    ];
+    let roll = 0.6;
+    const art = new ArtistArt({ pictures: name => (name === 'Radiohead' ? known : null), lookup: async () => { throw new Error('not asked'); }, random: () => roll });
+    expect(await art.picture(track(), 'portrait')).to.deep.equal({ format: 'image/jpeg', data: new Uint8Array(JPEG) });
+    roll = 0;
+    // The same for the whole track
+    expect((await art.picture(track(), 'portrait'))?.format).to.equal('image/jpeg');
+    expect((await art.picture(track({ key: 'k2' }), 'portrait'))?.format).to.equal('image/png');
+    // The first background is gone: the next one serves
+    expect((await art.picture(track(), 'background'))?.format).to.equal('image/png');
+  });
+
+  it('has musicman look up an artist it does not know, once an hour, and finds the first of several by its name', async () => {
+    const file = path.join(dir, 'p.png');
+    await writeFile(file, PNG);
+    const looked: string[] = [];
+    let clock = 0;
+    let found: ArtistPicture[] = [];
+    const art = new ArtistArt({
+      pictures: name => (name === 'Daft Punk' ? [{ file, kind: 'portrait' }] : null),
+      lookup: async name => { looked.push(name); return found; },
+      random: () => 0, now: () => clock
+    });
+    expect((await art.picture(track({ artist: 'Daft Punk, Pharrell Williams' }), 'portrait'))?.format).to.equal('image/png');
+    expect(looked).to.deep.equal([]);
+    expect(await art.picture(track({ key: 'a', artist: 'Nobody' }), 'portrait')).to.equal(null);
+    expect(await art.picture(track({ key: 'b', artist: 'Nobody' }), 'portrait')).to.equal(null);
+    expect(looked).to.deep.equal(['Nobody']);
+    clock = 61 * 60_000;
+    found = [{ file, kind: 'background' }];
+    expect((await art.picture(track({ key: 'c', artist: 'Nobody' }), 'background'))?.format).to.equal('image/png');
+    expect(looked).to.deep.equal(['Nobody', 'Nobody']);
+  });
+
+  it('serves the playing artist\'s picture at /art/artist with the token, 404 for none and another track', async () => {
+    const file = path.join(dir, 'p.png');
+    await writeFile(file, PNG);
+    const playback: Playback = { player: 'mpd', state: 'playing', positionMs: 0, at: 0, rate: 1, changedAt: 0, track: track({ key: '/m/song.mp3' }) };
+    const session = new NowPlaying(new PlayerHub([fakePlayer('mpd', { playback })]), { lookup: async () => null as never });
+    session.start();
+    const daemon = new SleeveDaemon(session, {
+      port: 0, socketPath: null, token: 'secret', renderer: new StaticFiles(dir, path.join(dir, 'none.css')),
+      artist: new ArtistArt({ pictures: () => [{ file, kind: 'portrait' }], lookup: async () => [] })
+    });
+    await daemon.listen();
+    const get = (urlPath: string) => new Promise<{ status: number; type: unknown }>((resolve, reject) => {
+      const req = request({ host: '127.0.0.1', port: daemon.port!, path: urlPath }, response => {
+        response.resume();
+        response.on('end', () => resolve({ status: response.statusCode!, type: response.headers['content-type'] }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+    const key = encodeURIComponent('/m/song.mp3');
+    try {
+      expect(await get(`/art/artist?key=${key}&kind=portrait&token=secret`)).to.deep.equal({ status: 200, type: 'image/png' });
+      expect((await get(`/art/artist?key=${key}&kind=portrait`)).status).to.equal(401);
+      expect((await get(`/art/artist?key=${key}&kind=background&token=secret`)).status).to.equal(404);
+      expect((await get(`/art/artist?key=other&kind=portrait&token=secret`)).status).to.equal(404);
+      expect((await get(`/art/artist?key=${key}&kind=sideways&token=secret`)).status).to.equal(400);
+    } finally {
+      await daemon.close();
+      session.close();
+    }
+  });
+});

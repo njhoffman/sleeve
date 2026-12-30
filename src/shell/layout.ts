@@ -228,8 +228,8 @@ export const SHELL_HELP: Record<keyof typeof SHELL_OPTIONS, ShellOptionHelp> = {
   'lyrics-word-effects': { value: 'effects', description: 'effects over the word style, commas between; none for none', choices: ['none', ...WORD_EFFECTS] },
   'lyrics-area': { value: 'area', description: 'where the lyrics go inside the window, WxH+X+Y in pixels or percent, or none' },
   'now-area': { value: 'area', description: 'the area the now-playing panel stands in, WxH+X+Y in pixels or percent' },
-  background: { value: 'fill', description: 'what fills the window: transparent, #rrggbb, #rrggbbaa, cover or cover@0.6' },
-  'lyrics-background': { value: 'fill', description: 'behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover or cover@0.6' },
+  background: { value: 'fill', description: 'what fills the window: transparent, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6' },
+  'lyrics-background': { value: 'fill', description: 'behind the lyrics area alone: none, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6' },
   style: { value: 'name=value', description: 'a stylesheet variable over the page\'s stylesheet, e.g. --art-animation=sleeve-art-swirl; once for each' }
 };
 
@@ -285,9 +285,9 @@ export function parseShellArgs(argv: string[]): ShellOptions {
     return value;
   };
   const fill = text('background') ?? null;
-  if (fill !== null && !parseBackground(fill)) throw new Error(`Invalid --background: ${fill} (transparent, #rrggbb, #rrggbbaa, cover or cover@0.6)`);
+  if (fill !== null && !parseBackground(fill)) throw new Error(`Invalid --background: ${fill} (transparent, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6)`);
   const lyricsFill = text('lyrics-background') ?? null;
-  if (lyricsFill !== null && !parseLyricsBackground(lyricsFill)) throw new Error(`Invalid --lyrics-background: ${lyricsFill} (none, #rrggbb, #rrggbbaa, cover or cover@0.6)`);
+  if (lyricsFill !== null && !parseLyricsBackground(lyricsFill)) throw new Error(`Invalid --lyrics-background: ${lyricsFill} (none, #rrggbb, #rrggbbaa, cover, cover@0.6, artist or artist@0.6)`);
   const styleFlags = Array.isArray(values.style) ? values.style as string[] : [];
   const parsedStyle = parseStylePairs(styleFlags, '=');
   if ('error' in parsedStyle) throw new Error(`Invalid --style: ${parsedStyle.error}`);

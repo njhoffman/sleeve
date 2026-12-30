@@ -40,7 +40,7 @@ Related projects (keep them in mind before designing player, tagging or window f
   promised in its `docs/specs/sleeve.md`. A change to either goes there first.
 - **musicman** (`~/git/musicman`) manages the library, MPD and Spotify, and writes ID3 tags, including
   custom `TXXX:sp_*` fields. sleeve must never clobber them when it writes lyrics. sleeve reads only what
-  musicman's `docs/09-contract.md` promises (`paths.json`, the `spotify_track_files` view read-only, and
+  musicman's `docs/09-contract.md` promises (`paths.json`, the `spotify_track_files` and `artist_picture_files` views read-only, `musicman artists pictures`, and
   `musicman spotify queue --format json`); never its other tables. A change sleeve needs from musicman goes
   into that contract first.
 - **harmonic** (`~/git/harmonic`) is a music visualizer in its early days, driven by stems separated offline, and meant

@@ -19,6 +19,7 @@ import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from '.
 // The cover colors a page sampled (serveCoverColors), beside the cover itself at /art/current
 const COVER_COLORS_PATH = '/art/colors';
 import { CoverArt } from './art.ts';
+import { ArtistArt } from './artist.ts';
 import { requestUrl, StaticFiles } from './static.ts';
 import { tokenMatches } from './token.ts';
 import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions } from './websocket.ts';
@@ -49,6 +50,8 @@ export interface DaemonOptions {
   renderer?: StaticFiles | null;
   // The cover of the track playing, at /art/current (src/daemon/art.ts); left out with the renderer
   art?: CoverArt;
+  // The playing artist's pictures, at /art/artist (src/daemon/artist.ts); null leaves them out (the demo)
+  artist?: ArtistArt | null;
   // Where player problems are read from, checked on every change and every few seconds
   problems?: () => PlayerProblem[];
   // The players' output latency (the hub), and where a change to it is kept (config.json); without one, latency is refused
@@ -573,6 +576,7 @@ export class SleeveDaemon {
   private async listenWebSocket(): Promise<void> {
     const files = this.options.renderer === null ? null : this.options.renderer ?? new StaticFiles();
     const art = files ? this.options.art ?? new CoverArt() : null;
+    const artist = files && this.options.artist !== null ? this.options.artist ?? new ArtistArt() : null;
     const answer = async (request: IncomingMessage, response: ServerResponse) => {
       if (!hostAllowed(request.headers.host, this.options.host)) {
         response.writeHead(421, { 'Content-Type': 'text/plain' }).end('sleeved answers to localhost and IP addresses only\n');
@@ -586,6 +590,7 @@ export class SleeveDaemon {
       // The cover and its colors tell what plays: only to a client with the token, as the WebSocket
       if (this.refusedArt(request, response)) return;
       if (art && await art.serve(request, response, this.session.current().playback)) return;
+      if (artist && await artist.serve(request, response, this.session.current().playback)) return;
       if (files && this.serveCoverColors(request, response)) return;
       response.writeHead(404, { 'Content-Type': 'text/plain' }).end(`sleeved ${pkg.version}: the renderer is at /, the WebSocket at ${WEBSOCKET_PATH}\n`);
     };

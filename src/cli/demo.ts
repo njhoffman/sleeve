@@ -156,7 +156,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   // sleeved's own token (the file beside its socket): the shell, which asks sleeved's socket or that file, opens the
   // demo's page with it
   const token = readOrCreateToken(path.dirname(defaultSocketPath(deps.env)));
-  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), demo: tour, token });
+  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), artist: null, demo: tour, token });
   const input = deps.input ?? process.stdin;
   const keys = input.isTTY && input.setRawMode;
   const onKey = (chunk: Buffer | string) => {
