@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.108.2] - 2026-12-29
+
+### Fixed
+
+- `npm audit` is clean again: the test runner's glob and minimatch are held at their fixed versions (dev-only;
+  nothing sleeve ships used them).
+
 ## [0.108.1] - 2026-12-28
 
 ### Fixed

@@ -706,11 +706,14 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       any change in what the files' tags give.
       Done in 0.107.1, ranges raised to match. `musicMetadataReader.read` over all 7461 library files gives
       byte-identical results under 13.2.2 and 13.10.0, embedded lyrics included.
-- [ ] **mocha's glob and minimatch advisories.** (p3) [chore] (added 2026-12-28) `npm audit` reports 3 moderate
+- [x] **mocha's glob and minimatch advisories.** (p3) [chore] (added 2026-12-28) (done 2026-12-29 20:07) `npm audit` reports 3 moderate
       advisories, dev-only: minimatch 10.2.6 (GHSA globparts amplification, escape()) and glob 13.0.7 (ignore patterns
       without braceExpandMax), both pinned by mocha 12.0.3 (`glob ^13`, `minimatch ^10.2.2`), the latest mocha.
       `npm audit fix` cannot move them; `--force` would downgrade mocha to 11.4.0. No real exposure: mocha globs only
       this repo's own spec patterns. Update mocha once a release takes glob 14.0.6+ and minimatch 11.0.8+.
+      Done in 0.108.2: `overrides` in package.json give mocha glob ^14.0.9 and minimatch ^11.0.31 (`npm audit`: 0).
+      mocha calls only `glob.hasMagic`, `glob.sync` and `minimatch()`, unchanged across those majors; the suite, a
+      single file and `--ignore` pick the same files. Drop the overrides once a mocha release takes them itself.
 - [x] **Spotify ids in the MusicBrainz UFID.** (p3) [bug] (added 2026-12-28) (done 2026-12-28 20:54) 306 library files hold a Spotify track id
       (22 base62 characters) in their `UFID` frame for `http://musicbrainz.org`, where a MusicBrainz recording id
       (a UUID) belongs, so `FileTags.musicbrainzId` equals `spotifyId` for them (e.g. Michael Hedges, Breakfast In

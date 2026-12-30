@@ -1,6 +1,6 @@
 {
   "name": "sleeve",
-  "version": "0.108.1",
+  "version": "0.108.2",
   "description": "Synced lyrics from several sources for what MPD or Spotify plays, shown in a window or as a desktop overlay",
   "type": "module",
   "license": "MPL-2.0",
@@ -38,5 +38,9 @@
     "playwright-core": "^1.66.1",
     "sinon": "^22.1.0",
     "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.31"
   }
 }
