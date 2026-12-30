@@ -69,6 +69,28 @@ describe('LyricsCache', () => {
     expect(cache.stats().byProvider).to.deep.equal({ lrclib: { found: 1, notFound: 0 } });
   });
 
+  it('reassesses in batches once per sleeve version, as sleeved prunes after listening', async () => {
+    const stale = [{ ...candidate, track: { artist: 'Someone Else', title: 'Other Song' } }];
+    for (const title of ['One', 'Two', 'Three', 'Four', 'Five']) cache.put('lrclib', { ...query, title }, [{ ...candidate, track: { ...candidate.track, title } }]);
+    const stored = () => cache.stats().byProvider.lrclib;
+    // Three of them stored before their candidates were scored
+    cache.database.db.prepare("UPDATE answers SET found = 1, candidates = ? WHERE title_key IN ('one', 'three', 'five')").run(JSON.stringify(stale));
+    time += NOT_FOUND_TTL_MS + 1;
+    expect(await cache.prunePaced('1.0.0', { batch: 2 })).to.equal(3);
+    expect(cache.assessedBy()).to.equal('1.0.0');
+    expect(stored()).to.deep.equal({ found: 2, notFound: 0 });
+    // The same version reads no answer again: one made unshowable now stays found
+    cache.database.db.prepare("UPDATE answers SET candidates = ? WHERE title_key = 'two'").run(JSON.stringify(stale));
+    expect(await cache.prunePaced('1.0.0')).to.equal(0);
+    expect(cache.database.db.prepare("SELECT found FROM answers WHERE title_key = 'two'").get()).to.deep.equal({ found: 1 });
+    // Stopping as sleeved does leaves the version unrecorded, for the next start
+    expect(await cache.prunePaced('1.1.0', { stopped: () => true })).to.equal(0);
+    expect(cache.assessedBy()).to.equal('1.0.0');
+    // A new version reads them again: that one is none now, and past its time
+    expect(await cache.prunePaced('1.1.0')).to.equal(1);
+    expect(stored()).to.deep.equal({ found: 1, notFound: 0 });
+  });
+
   it('gives the id of the stored candidate that fits the track, by Spotify id, ISRC or names', () => {
     const ids = { spotifyId: '7ujL8Is7FyIE8uoe4O3807', isrc: 'GBAYE0000351' };
     const wrong = { ...candidate, id: 'wrong', track: { artist: 'Someone Else', title: 'Other Song' } };

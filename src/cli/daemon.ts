@@ -66,9 +66,6 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
   const stop = deps.stop ?? signalled();
   const { session, hub, cache, close } = await openSession(options, io, deps);
   for (const { player, problem } of hub.problems()) warn(io, `${player}: ${problem}`);
-  // Answers past their time are never returned again: kept, sleeve.db would only grow
-  const pruned = cache?.prune() ?? 0;
-  if (pruned) io.err(`pruned ${pruned} expired answer${pruned === 1 ? '' : 's'}`);
   const daemon = new SleeveDaemon(session, {
     host: options.host ?? DEFAULT_HOST,
     port,
@@ -83,10 +80,17 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
   const now = deps.now ?? Date.now;
   const stopped = lastStopFile(runtimeDir, socketPath, port);
   let listening = false;
+  let stopping = false;
+  let pruning: Promise<void> = Promise.resolve();
   try {
     await daemon.listen();
     listening = true;
     deps.listening?.(daemon);
+    // Answers past their time are never returned again: kept, sleeve.db would only grow. After listening, a little at
+    // a time, since a new version reads every answer again (35 s on a large cache)
+    pruning = (cache?.prunePaced(pkg.version, { stopped: () => stopping }) ?? Promise.resolve(0))
+      .then(pruned => { if (pruned) io.err(`pruned ${pruned} expired answer${pruned === 1 ? '' : 's'}`); })
+      .catch(error => warn(io, `pruning the cache failed: ${error instanceof Error ? error.message : String(error)}`));
     if (options.notify !== false) {
       const where = [port !== null ? `${options.host ?? DEFAULT_HOST}:${daemon.port ?? port}` : null, socketPath].filter(Boolean).join(' and ');
       (deps.notify ?? desktopNotify(deps.env))(startNotice(pkg.version, readLastStop(stopped), now(), where));
@@ -97,6 +101,8 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
     io.err('stopping');
     return 0;
   } finally {
+    stopping = true;
+    await pruning;
     await daemon.close();
     await close();
     // A start within a minute of this says it restarted

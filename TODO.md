@@ -735,7 +735,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:
       each file's newest result over the runs on the same paths, against the last whole run.
       Done in 0.107.0: `FillHistory.counts(run, { over })` and `latestCounts`, the columns in `historyColumns` (src/cli/cache.ts).
-- [ ] **sleeved takes 35 s to listen on charon.** (p2) [bug] (added 2026-12-30) Restarted on 2026-12-30, sleeved
+- [x] **sleeved takes 35 s to listen on charon.** (p2) [bug] (added 2026-12-30) (done 2026-12-30 00:48) Restarted on 2026-12-30, sleeved
       used 75 to 85% of a core and 570 MB for 35 s between the players' first try and `listening` (port and socket),
       so pages and backdrop's watcher could not connect; the run before it used 38 s of CPU in 3.5 minutes. Profile
       the start (`--cpu-prof`): likely the cache's prune or a full read of `sleeve.db`. Listen first and do the

@@ -78,6 +78,9 @@ function usableForKeys(row: KeyRow): ScoredCandidate[] {
   return usableCandidates(keyQuery(row), keyed);
 }
 
+// The found answers prunePaced reads between two turns of the event loop
+const PRUNE_BATCH = 200;
+
 export class LyricsCache {
   readonly file: string;
   // Shared with the other stores of sleeve.db (the provider quota)
@@ -163,7 +166,16 @@ export class LyricsCache {
   // Found answers none of whose candidates could be shown now (the scoring changed, or they were stored before 0.99.0, when
   // any candidate counted) become "none" answers, kept NOT_FOUND_TTL_MS from when they were fetched; returns how many
   reassess(): number {
-    const rows = this.db.prepare('SELECT id, artist_key, title_key, duration_ms, isrc, spotify_id, candidates FROM answers WHERE found = 1').all() as unknown as Array<KeyRow & { id: number }>;
+    let count = 0;
+    for (let after: number | null = 0; after !== null;) ({ after, count } = this.reassessBatch(after, Infinity, count));
+    return count;
+  }
+
+  // The found answers with ids past after, at most limit of them: those that could not be shown become "none" answers.
+  // Returns the last id read (null once none is left) and count plus how many changed.
+  private reassessBatch(after: number, limit: number, count: number): { after: number | null; count: number } {
+    const sql = `SELECT id, artist_key, title_key, duration_ms, isrc, spotify_id, candidates FROM answers WHERE found = 1 AND id > ? ORDER BY id${Number.isFinite(limit) ? ' LIMIT ?' : ''}`;
+    const rows = this.db.prepare(sql).all(...(Number.isFinite(limit) ? [after, limit] : [after])) as unknown as Array<KeyRow & { id: number }>;
     const unusable = rows.filter(row => !usableForKeys(row).length).map(row => row.id);
     if (unusable.length) {
       const update = this.db.prepare('UPDATE answers SET found = 0 WHERE id = ?');
@@ -171,7 +183,30 @@ export class LyricsCache {
         for (const id of unusable) update.run(id);
       });
     }
-    return unusable.length;
+    const last = rows.at(-1)?.id;
+    return { after: last !== undefined && rows.length >= limit ? last : null, count: count + unusable.length };
+  }
+
+  // The sleeve version whose scoring last reassessed the found answers, or null
+  assessedBy(): string | null {
+    return (this.db.prepare("SELECT value FROM cache_state WHERE key = 'assessed_by'").get() as { value: string } | undefined)?.value ?? null;
+  }
+
+  // prune for sleeved, which listens first: the found answers are reassessed only when the scoring may have changed (a
+  // sleeve version other than the one that did it last; every answer's candidates are read, hundreds of megabytes
+  // on a large cache), batch rows at a time with the event loop given back between batches. Stops, pruning nothing,
+  // once stopped() says so (sleeved stopping). Resolves to how many were pruned.
+  async prunePaced(version: string, { batch = PRUNE_BATCH, stopped = () => false }: { batch?: number; stopped?: () => boolean } = {}): Promise<number> {
+    if (this.assessedBy() !== version) {
+      for (let after: number | null = 0, count = 0; after !== null;) {
+        if (stopped()) return 0;
+        ({ after, count } = this.reassessBatch(after, batch, count));
+        await new Promise(resolve => setImmediate(resolve));
+      }
+      if (stopped()) return 0;
+      this.db.prepare("INSERT INTO cache_state (key, value) VALUES ('assessed_by', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(version);
+    }
+    return this.removeExpired();
   }
 
   stats(): CacheStats {
@@ -211,6 +246,10 @@ export class LyricsCache {
   // the write-ahead log's pages back to the file; returns how many
   prune(): number {
     this.reassess();
+    return this.removeExpired();
+  }
+
+  private removeExpired(): number {
     const removed = this.clear({ expiredOnly: true });
     if (removed && this.file !== ':memory:') {
       try { this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { /* another process is writing: the next checkpoint will */ }

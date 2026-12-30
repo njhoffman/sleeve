@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts). Schema 18: provider_blocks by kind, provider_pace.
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -277,6 +277,14 @@ const MIGRATIONS: Record<number, string> = {
     CREATE TABLE IF NOT EXISTS provider_pace (
       provider TEXT PRIMARY KEY,
       next_at INTEGER NOT NULL
+    );
+  `,
+  // What the cache did last, by key: the sleeve version whose scoring last reassessed the found answers
+  // (LyricsCache.prunePaced), so a start does not read every answer again
+  19: `
+    CREATE TABLE IF NOT EXISTS cache_state (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
     );
   `
 };

@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.110.2] - 2026-12-30
+
+### Fixed
+
+- sleeved listens at once on a large cache: it took 35 s on a 275 MB `sleeve.db`, reading every stored answer again
+  before listening. It now prunes expired answers after it listens, and reads the stored answers again only once
+  per sleeve version, a few hundred at a time. `sleeve.db` moves to schema 19, which older sleeves refuse.
+
 ## [0.110.1] - 2026-12-30
 
 ### Fixed
