@@ -730,6 +730,9 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       getComputedStyle on a word that was gone by the time it was read. Alone it passes (3 of 3, on 0.108.2 and 0.109.0).
       Wait for the word and read its style in one step, as 0.108.1 did for the word effects. The shell's xvfb tests
       (test/shell/layout.test.ts) timed out in the same run.
+- [ ] **package-lock.json was left at 0.110.1.** (p3) [chore] (added 2026-12-30) The 0.110.2 bump (ef7dc57) changed
+      package.json only, so the next `npm install` leaves the tree dirty. Bump with
+      `npm version --no-git-tag-version X.Y.Z`, which writes both files, and add a test that their versions agree.
 - [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
       run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:
