@@ -193,33 +193,41 @@ Categories: robustness cleanup security
 
 ## 6. Display
 
-- [ ] **style.css edits are only partly applied to an open page.** (p2) [bug] (added 2026-12-31) `readDisplay`
+- [x] **style.css edits are only partly applied to an open page.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:39) `readDisplay`
       (src/renderer/main.ts) returns early when no display setting changed, so what it reads after that waits for a
       reload: `--lyrics-halo`, `--lyrics-background-shape`, `-blur`, `-gradient` and `-opacity`,
       `--background-opacity`, `--now-art`. Reproduced with the halo and the backdrop blur. Fix: `checkUserCss` forces
       the next `readDisplay` through.
-- [ ] **A bolder current line that wraps to another row sits off the anchor.** (p2) [bug] (added 2026-12-31) With
+      Done in 0.111.1: as the fix says (`displayStale`).
+- [x] **A bolder current line that wraps to another row sits off the anchor.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:39) With
       `--lyrics-current-weight` over `--lyrics-weight` (demo preset big-and-bold) one line gains a row as another
       loses one, `#lines` keeps its height, the ResizeObserver does not fire and `centers` is stale: 27 px off on
       every line change (reproduced). Fix: `measure()` after `mark()` when the weights differ.
-- [ ] **Messages are unreadable on a light background.** (p2) [bug] (added 2026-12-31) `#message`
+      Done in 0.111.1: as the fix says (`reweighted`).
+- [x] **Messages are unreadable on a light background.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:39) `#message`
       (src/renderer/style.css) always uses `--dim`, with no rule for the art, solid and themed modes: "No lyrics
       found" is 38% near-white on #f5f5f5 (reproduced). Fix: `--overlay-text` and the theme's shadow there, as `.line`
       and `#status` have.
-- [ ] **Text keeps its color after a live --art-dim or --art-opacity change.** (p2) [bug] (added 2026-12-31)
+      Done in 0.111.1: as the fix says, at 65% of `--overlay-text`.
+- [x] **Text keeps its color after a live --art-dim or --art-opacity change.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:39)
       `applyTint` (src/renderer/main.ts) works the colors out again only when the tint changes: a white cover at dim
       0, opacity 1 keeps light text where a fresh page has dark (reproduced); `cover` to `cover@0.6` should do it too.
       Fix: opacity, dim and base in the `tintShown` key.
-- [ ] **sleeve shell --window never remembers its place on Linux.** (p2) [bug] (added 2026-12-31) shell/main.ts saves
+      Done in 0.111.1: as the fix says (`lookShown`).
+- [x] **sleeve shell --window never remembers its place on Linux.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:39) shell/main.ts saves
       on `moved` and `resized`, which Electron emits on macOS and Windows only; window.json is never written
       (reproduced on Xvfb, and there is none in ~/.local/state/sleeve), though the README promises it. Fix: `move` and
       `resize` (`save` is debounced already), the saved bounds checked against the present displays, and write errors
       caught.
-- [ ] **The overlay keeps its first geometry when monitors change.** (p2) [robustness] (added 2026-12-31)
+      Done in 0.111.1: as the fix says (`boundsOnScreen`); a place not yet saved is written as the window closes.
+      test/shell/window.test.ts moves the real window under Xvfb.
+- [x] **The overlay keeps its first geometry when monitors change.** (p2) [robustness] (added 2026-12-31) (done 2026-12-31 18:39)
       shell/main.ts works the bounds out once: no `screen` display event is heard, and `followBackdrop` passes colors
       on but not changed monitors or a taller visualizer, so a hotplug or new resolution leaves the overlay misplaced
       until restarted (read, not reproduced; `--managed` and `--geometry` are not concerned). Fix: `overlayGeometry`
       again on both, applied to the window.
+      Done in 0.111.1: `keepPlaced` (shell/main.ts), on backdrop's state and on `screen` events. Tested under Xvfb through
+      backdrop's state; the `screen` events of a real hotplug are not tested.
 - [ ] **A new artist shows the last track's picture for 6 s.** (p3) [bug] (added 2026-12-31) With `background: artist`
       the layer waits for the artist request before showing anything (`updateArt` in src/renderer/main.ts), so
       the previous artist stays until sleeved's 6 s wait ends (reproduced: 6.9 s). Fix: the cover when the artist has

@@ -6,6 +6,19 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.111.1] - 2026-12-31
+
+### Fixed
+
+- Edits to your `style.css` show on an open page whole: the halo, the lyrics background's shape, blur, gradient and opacity,
+  `--background-opacity` and `--now-art` waited for a reload.
+- A current line in a bolder weight that wraps onto another row stays where the line sung belongs.
+- "No lyrics found" and the other messages can be read on a light background or cover.
+- The text's colors follow a live change of `--art-dim`, `--art-opacity` or `--bg`, as they do on a fresh page.
+- `sleeve shell --window` remembers where it was on Linux, and opens where it can be seen when that monitor is gone.
+- The overlay moves when a monitor is added, removed or changes its resolution, and when backdrop's visualizer does, unless
+  `--geometry` places it.
+
 ## [0.111.0] - 2026-12-31
 
 ### Added
