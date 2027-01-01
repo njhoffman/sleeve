@@ -11,7 +11,7 @@ import { SleeveDaemon } from '../../src/daemon/server.ts';
 import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { demoCommand } from '../../src/cli/demo.ts';
-import { DEMO_PRESETS } from '../../src/demo/presets.ts';
+import { PRESETS } from '../../src/presets/catalogue.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
@@ -456,7 +456,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       await page.goto(`${base}/?style=${encodeURIComponent(`--art-animation:sleeve-art-drift;--motion:${motion}`)}`);
       await page.waitForSelector('#art canvas.shown');
       await page.waitForSelector('#lines .line.current');
-      expect(problems).to.deep.equal([]);
+      // Going on from the page opened first can cut its stylesheet check off, which counts as a failed request
+      expect(problems.filter(problem => !/^failed: .*\/user\.css$/.test(problem))).to.deep.equal([]);
       return looks(page);
     };
     const still = await openWith('auto');
@@ -1436,7 +1437,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       expect(await page.locator('#demo-options li').allTextContents()).to.deep.equal(['--lyrics-words pop']);
       await page.waitForSelector('html[data-lyrics-words="pop"]');
       await page.keyboard.press('ArrowRight');
-      const next = DEMO_PRESETS[DEMO_PRESETS.findIndex(preset => preset.name === 'pop') + 1];
+      const next = PRESETS[PRESETS.findIndex(preset => preset.name === 'pop') + 1];
       await page.waitForFunction(name => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('demo-name').textContent === name, next.name);
       await page.waitForSelector('html[data-lyrics-words="underline"]');
       await page.keyboard.press(' ');
