@@ -145,7 +145,14 @@ export const netease: Provider = {
       result?: { songs?: NeteaseSong[] };
     };
     const songs = bestSongs(query, body.result?.songs ?? []);
-    const found = await Promise.all(songs.map(song => lyricsFor(song, context)));
-    return found.filter((candidate): candidate is Candidate => candidate !== null);
+    const settled = await Promise.allSettled(songs.map(song => lyricsFor(song, context)));
+    const found = settled.flatMap(result => result.status === 'fulfilled' && result.value ? [result.value] : []);
+    const failed = settled.find(result => result.status === 'rejected');
+    if (failed) {
+      // One song's request failing leaves the other's lyrics as they are, not stored as all NetEase has
+      if (!found.length || context.signal.aborted) throw failed.reason;
+      context.partial?.(failed.reason);
+    }
+    return found;
   }
 };

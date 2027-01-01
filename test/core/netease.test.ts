@@ -92,6 +92,17 @@ describe('NetEase provider', () => {
     expect(isPureMusic(lines(''))).to.equal(false);
   });
 
+  it('keeps one song\'s lyrics when the other\'s request fails, saying so, and fails when neither gives any', async () => {
+    const search = { match: /\/api\/search\/get\?/, body: deathCabSearch };
+    const broken = { match: /\/api\/song\/lyric\?/, status: 502, body: 'bad gateway' };
+    const { context: ctx } = context([search, { match: /\/api\/song\/lyric\?id=17286440&/, body: deathCabLyric }, broken]);
+    const partial: unknown[] = [];
+    expect((await netease.search(deathCab, { ...ctx, partial: error => partial.push(error) })).map(candidate => candidate.id)).to.deep.equal(['17286440']);
+    expect(partial.map(error => (error as Error).message)).to.have.length(1);
+    expect((partial[0] as Error).message).to.match(/502/);
+    await netease.search(deathCab, context([search, broken]).context).then(() => expect.fail('should fail'), (error: Error) => expect(error.message).to.match(/502/));
+  });
+
   it('has nothing when the search finds nothing that could match', async () => {
     const { context: ctx, calls } = context([{ match: /\/api\/search\/get\?/, body: deathCabSearch }]);
     expect(await netease.search({ artist: 'Someone Else', title: 'Another Song', durationMs: 200_000 }, ctx)).to.deep.equal([]);
