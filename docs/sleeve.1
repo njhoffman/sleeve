@@ -756,6 +756,87 @@ Delete it, its ratings too
 .br
 Delete yours of that name: sleeve's own karaoke is back
 .RE
+.SS "sleeve presets save\-style"
+.B sleeve presets save\-style PRESET KIND NAME [switches]
+.PP
+Saves the settings a preset has of one kind, with those you set over them, as a style any preset can take: in the gallery, on the preset page and with show, apply and save. Its name cannot be one of sleeve's.
+.TP
+.I PRESET
+the preset to start from (defaults: sleeve's own look)
+.TP
+.I KIND
+the kind of style
+.TP
+.I NAME
+the name to save it under: small letters, digits and hyphens
+.TP
+.B \-\-layout \fIstyle\fR
+where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-right, panel\-corner, card\-left, artist\-card, column, tall, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low, low\-band)
+.TP
+.B \-\-background \fIstyle\fR
+what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, paper, sharp, sharp\-dark, whole\-cover, framed, artist, artist\-blurred, drift, breathe, flow, flow\-slow, flow\-busy, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, focus\-pull, focus\-trade, sharp\-over\-soft, sharp\-in\-haze, sharp\-in\-shadow, bokeh, focus\-rim, focus\-lens, focus\-sweep, develop, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
+.TP
+.B \-\-colors \fIstyle\fR
+the text's colors, in place of the preset's (auto, glow, faded, faint, blue, sky, pale\-blue, mint, ember, gold, film\-gold, slate, neon, ice, rose, ink)
+.TP
+.B \-\-lettering \fIstyle\fR
+the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, spaced, depth)
+.TP
+.B \-\-words \fIstyle\fR
+how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, popping\-smooth, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, show, rising, flickering, typing, focusing, duet)
+.TP
+.B \-\-set \fIsetting=value\fR ...
+a setting of that kind and its value (sleeve presets properties lists them)
+.TP
+.B \-\-summary \fItext\fR
+what it looks like (default: the preset it is from)
+.TP
+.B \-\-force
+replace your style of that name
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets save\-style karaoke colors my\-gold
+.br
+The colors of karaoke, for any preset
+.RE
+.PP
+.RS 4
+.B sleeve presets save\-style defaults colors my\-mint \-\-set \-\-lyrics\-color=#b8f2dc
+.br
+A color style from a setting of your own
+.RE
+.PP
+.RS 4
+.B sleeve presets save\-style pop lettering my\-letters \-\-force
+.br
+In place of your my\-letters
+.RE
+.SS "sleeve presets delete\-style"
+.B sleeve presets delete\-style KIND NAME [switches]
+.PP
+Deletes a style of your own, and the ratings given with it. One that a preset of yours is made with stays until that preset is saved without it or deleted.
+.TP
+.I KIND
+the kind of style
+.TP
+.I NAME
+your style
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets delete\-style colors my\-gold
+.br
+Delete it, and the ratings given with it
+.RE
+.PP
+.RS 4
+.B sleeve presets delete\-style lettering my\-letters
+.br
+The same for a style of the lettering
+.RE
 .SS "sleeve presets styles"
 .B sleeve presets styles [KIND] [switches]
 .PP

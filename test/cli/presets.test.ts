@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { Io } from '../../src/cli/output.ts';
-import { presetsApplyCommand, presetsCommand, presetsDeleteCommand, presetsListCommand, presetsPropertiesCommand, presetsSaveCommand, presetsShowCommand, presetsStylesCommand } from '../../src/cli/presets.ts';
+import { presetsApplyCommand, presetsCommand, presetsDeleteCommand, presetsDeleteStyleCommand, presetsListCommand, presetsPropertiesCommand, presetsSaveCommand, presetsSaveStyleCommand, presetsShowCommand, presetsStylesCommand } from '../../src/cli/presets.ts';
 import { PRESETS, presetNamed } from '../../src/presets/catalogue.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
 import { PROPERTIES } from '../../src/presets/properties.ts';
@@ -66,6 +66,41 @@ describe('sleeve presets', () => {
     presetsDeleteCommand('my-karaoke', io);
     expect(() => presetsDeleteCommand('my-karaoke', io)).to.throw('You have no preset');
     expect(() => presetsDeleteCommand('karaoke', io)).to.throw('not yours');
+  });
+
+  it('saves a style of the user\'s own from a preset and settings, and deletes it once nothing is made with it', () => {
+    const shown = (...args: Parameters<typeof presetsShowCommand> extends [infer N, infer O, ...unknown[]] ? [N, O] : never) => {
+      out.length = 0;
+      presetsShowCommand(args[0], { ...args[1], json: true }, io);
+      return JSON.parse(out[0]).display;
+    };
+    const ratings = new PresetRatings();
+    try {
+      expect(presetsSaveStyleCommand('karaoke', 'colors', 'my-gold', { set: ['--lyrics-color=#b8f2dc'] }, io)).to.equal(0);
+      expect(out[0]).to.match(/^Saved the colors style my-gold in .*colors\/my-gold\.json$/);
+      const look = shown('pop', { colors: 'my-gold' });
+      expect(look.style['--lyrics-color']).to.equal('#b8f2dc');
+      expect(() => presetsSaveStyleCommand('pop', 'colors', 'my-gold', {}, io)).to.throw('--force');
+      ratings.rate('pop', { colors: 'my-gold' }, 3);
+      presetsSaveStyleCommand('defaults', 'colors', 'my-gold', { force: true, set: ['--lyrics-color=#ffffff'] }, io);
+      expect(ratings.all().get('pop')?.size ?? 0, 'a rating of the look it had').to.equal(0);
+      presetsSaveCommand('pop', 'golden', { colors: 'my-gold' }, io);
+      expect(() => presetsSaveStyleCommand('pop', 'colors', 'my-gold', {}, io)).to.throw('golden would change with it');
+      expect(() => presetsDeleteStyleCommand('colors', 'my-gold', io)).to.throw('golden is made with my-gold');
+      presetsDeleteCommand('golden', io);
+      expect(presetsDeleteStyleCommand('colors', 'my-gold', io)).to.equal(0);
+      expect(() => presetsShowCommand('pop', { colors: 'my-gold' }, io)).to.throw('No colors style');
+      expect(() => presetsDeleteStyleCommand('colors', 'my-gold', io)).to.throw('You have no colors style');
+      expect(() => presetsDeleteStyleCommand('colors', 'blue', io)).to.throw('not yours');
+      expect(() => presetsSaveStyleCommand('pop', 'colors', 'blue', { force: true }, io)).to.throw('another name');
+      expect(() => presetsSaveStyleCommand('pop', 'hues', 'x', {}, io)).to.throw('No kind of style');
+      expect(() => presetsSaveStyleCommand('pop', 'colors', 'x', { set: ['align=left'] }, io)).to.throw('No colors setting align');
+      expect(() => presetsSaveStyleCommand('pop', 'colors', 'x', { set: ['--lyrics-color'] }, io)).to.throw('Not a setting');
+      expect(() => presetsSaveStyleCommand('pop', 'layout', 'x', { set: ['align=sideways'] }, io)).to.throw('align');
+    } finally {
+      ratings.forget('pop');
+      ratings.close();
+    }
   });
 
   it('has the rating of what was saved, not of the preset it replaces', () => {

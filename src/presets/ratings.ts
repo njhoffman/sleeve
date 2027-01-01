@@ -1,5 +1,5 @@
 import { defaultDatabasePath, openShared, type SleeveDatabase } from '../core/db.ts';
-import { stylesKey, type Rating, type Styles } from './kinds.ts';
+import { stylesKey, type Rating, type StyleKind, type Styles } from './kinds.ts';
 
 // What the user thinks of the presets, kept in sleeve.db
 
@@ -44,6 +44,16 @@ export class PresetRatings {
   // A preset deleted takes its ratings with it
   forget(preset: string): void {
     this.database.db.prepare('DELETE FROM preset_ratings WHERE preset = ?').run(preset);
+  }
+
+  // A style of the user's own deleted, or saved over, takes every rating of a preset with it chosen along
+  forgetStyle(kind: StyleKind, name: string): void {
+    for (const [preset, rated] of this.all()) {
+      for (const key of rated.keys()) {
+        const chosen: Styles = Object.fromEntries(key.split(' ').filter(Boolean).map(each => each.split('=')));
+        if (chosen[kind] === name) this.rate(preset, chosen, null);
+      }
+    }
   }
 
   close(): void {

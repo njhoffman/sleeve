@@ -2,11 +2,11 @@ import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
 import { everywhere, lookOf, presetNamed, presetOptions, propertyDefaults, type Preset, type Styles } from '../presets/catalogue.ts';
 import { partOf, STYLE_KINDS, type Look, type StyleKind } from '../presets/kinds.ts';
-import { PROPERTIES, type Control } from '../presets/properties.ts';
+import { PROPERTIES, propertyNamed, withValue, type Control } from '../presets/properties.ts';
 import { hardWith } from '../presets/readable.ts';
 import { sinceOf } from '../presets/since.ts';
 import { allPresets, deletePreset, ownPresets, PRESET_NAME, savePreset } from '../presets/own.ts';
-import { ownStyles } from '../presets/ownStyles.ts';
+import { deleteStyle, OWN_NAME, OWN_NAME_RULE, ownStyles, saveStyle } from '../presets/ownStyles.ts';
 import { PresetRatings, stylesKey } from '../presets/ratings.ts';
 import { presetMadeOf } from '../presets/gallery.ts';
 import { DEFAULT_STYLES, isOwnStyle, styleNamed, stylesOf, useOwnStyles } from '../presets/styles.ts';
@@ -135,12 +135,7 @@ export function presetsSaveCommand(from: string, name: string, options: PresetSa
     if (presetNamed(name)) throw new UsageError(`${name} is one of sleeve's presets: --force has yours take its place`);
   }
   const file = savePreset(name, { ...made, ...(options.description ? { description: options.description } : {}) });
-  const ratings = new PresetRatings();
-  try {
-    ratings.saved(name, ratings.all().get(from)?.get(stylesKey(chosen)) ?? null);
-  } finally {
-    ratings.close();
-  }
+  withRatings(ratings => ratings.saved(name, ratings.all().get(from)?.get(stylesKey(chosen)) ?? null));
   done(io, `Saved ${name} in ${file}`);
   return 0;
 }
@@ -148,15 +143,66 @@ export function presetsSaveCommand(from: string, name: string, options: PresetSa
 export function presetsDeleteCommand(name: string, io: Io): number {
   if (!deletePreset(name)) throw new UsageError(presetNamed(name) ? `${name} is one of sleeve's presets, not yours (the gallery can hide it)` : `You have no preset ${name}`);
   // Its ratings go with it, but for a preset of sleeve's it stood in for
-  if (!presetNamed(name)) {
-    const ratings = new PresetRatings();
-    try {
-      ratings.forget(name);
-    } finally {
-      ratings.close();
-    }
-  }
+  if (!presetNamed(name)) withRatings(ratings => ratings.forget(name));
   done(io, `Deleted ${name}${presetNamed(name) ? '; sleeve\'s own is back' : ''}`);
+  return 0;
+}
+
+export interface PresetSaveStyleOptions extends PresetStyleOptions {
+  set?: string[];
+  summary?: string;
+  force?: boolean;
+}
+
+const withRatings = (use: (ratings: PresetRatings) => void): void => {
+  const ratings = new PresetRatings();
+  try {
+    use(ratings);
+  } finally {
+    ratings.close();
+  }
+};
+
+// The user's presets made with a style of theirs
+const madeWith = (kind: StyleKind, name: string): string[] => ownPresets().presets.filter(preset => preset.styles[kind] === name).map(preset => preset.name);
+
+// A preset's settings of one kind, with those set here over them, as a style of the user's own
+export function presetsSaveStyleCommand(from: string, kindName: string, name: string, options: PresetSaveStyleOptions, io: Io): number {
+  const [kind] = kindsNamed(kindName);
+  let look = partOf(lookOf(named(from), chosenStyles(options)), kind);
+  for (const given of options.set ?? []) {
+    const at = given.indexOf('='), setting = given.slice(0, at).trim(), value = given.slice(at + 1).trim();
+    if (at < 1 || !value) throw new UsageError(`Not a setting and its value: ${given} (as --lyrics-color=#ffd479)`);
+    if (propertyNamed(setting)?.kind !== kind) throw new UsageError(`No ${kind} setting ${setting} (sleeve presets properties ${kind})`);
+    look = withValue(look, setting, value);
+  }
+  if (!OWN_NAME.test(name)) throw new UsageError(`Not a name for a style: ${name} (${OWN_NAME_RULE})`);
+  if (styleNamed(kind, name) && !isOwnStyle(kind, name)) throw new UsageError(`${name} is one of sleeve's own ${kind} styles: take another name`);
+  const had = isOwnStyle(kind, name);
+  if (had && !options.force) {
+    const users = madeWith(kind, name);
+    throw new UsageError(`You have a ${kind} style ${name} already: --force replaces it${users.length ? `, and ${users.join(', ')} would change with it` : ''}`);
+  }
+  let file: string;
+  try {
+    file = saveStyle(kind, name, { summary: options.summary?.trim() || `From ${from}`, display: look });
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+  if (had) withRatings(ratings => ratings.forgetStyle(kind, name));
+  useOwnStyles(ownStyles().styles);
+  done(io, `Saved the ${kind} style ${name} in ${file}`);
+  return 0;
+}
+
+export function presetsDeleteStyleCommand(kindName: string, name: string, io: Io): number {
+  const [kind] = kindsNamed(kindName);
+  const users = madeWith(kind, name);
+  if (isOwnStyle(kind, name) && users.length) throw new UsageError(`${users.join(', ')} ${users.length > 1 ? 'are' : 'is'} made with ${name}: delete or save ${users.length > 1 ? 'those' : 'that'} without it first`);
+  if (!deleteStyle(kind, name)) throw new UsageError(styleNamed(kind, name) ? `${name} is one of sleeve's ${kind} styles, not yours` : `You have no ${kind} style ${name}`);
+  withRatings(ratings => ratings.forgetStyle(kind, name));
+  useOwnStyles(ownStyles().styles);
+  done(io, `Deleted the ${kind} style ${name}`);
   return 0;
 }
 

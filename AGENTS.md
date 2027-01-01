@@ -25,7 +25,7 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `check`, `reports`, `review`,
-  `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `presets` (the gallery, `gallery.ts`; with `list`, `show`, `apply`, `save`, `delete`, `styles` and `web`), `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
+  `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `presets` (the gallery, `gallery.ts`; with `list`, `show`, `apply`, `save`, `delete`, `save-style`, `delete-style`, `styles` and `web`), `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
   defined in `program.ts` (`index.ts` is the entry: cached help first, then the program). The help (help-format v1, `helpFormat.ts`),
   manpage, completions and README usage are all made from that program plus `helpSpec.ts` (usage forms, argument rows, examples, the
   pages of ctl's actions) and `helpValues.ts` (the values switches take, each described) in

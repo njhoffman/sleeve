@@ -21,7 +21,7 @@ Categories: robustness cleanup security contract
       sleeved's line timers wait meanwhile. Fix: keep the runs by lyrics object (`WeakMap`).
       Done in 0.124.0: as described (`letterRuns`); 20 records and 2 from NetEase take 9 ms a ranking, 38
       before.
-- [ ] **`sleeve check` may call lyrics early in songs with long pauses.** (p2) [bug] (added 2027-01-01) A line's first
+- [~] **`sleeve check` may call lyrics early in songs with long pauses.** (p2) [bug] (added 2027-01-01) A line's first
       word starts at the middle of the silence before it (`placed`, src/listen/align.ts), so short lines 4 s apart
       came out 1.65 s early, over the 1 s limit, on made-up sound; real songs stayed under it. Fix: a line starts at
       its first letter. The limits then have to be proved again on new songs (AGENTS.md).
@@ -384,8 +384,9 @@ Categories: robustness cleanup security contract
       Only the preset and styles are in the address, and the page's instance name is new each time, so the server
       sends every old look with each display message. Fix: both in `sessionStorage`.
       Done in 0.124.0: as described, for a reload only, since a tab duplicated has the same storage.
-- [ ] **Your own styles from the command line.** (p3) [feature] (added 2027-01-01) Only the page saves and deletes
+- [x] **Your own styles from the command line.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 11:55) Only the page saves and deletes
       them; `saveStyle` and `deleteStyle` are there.
+      Done in 0.124.0: `sleeve presets save-style` and `delete-style`, with `--set` for single settings.
 - [ ] **Save what is on screen as a preset.** (p3) [feature] (added 2027-01-01) What `sleeve ctl display` changed
       cannot be kept. The protocol returns the displays and `savePreset` checks them; a look laid over the shell's
       start options needs a rule.

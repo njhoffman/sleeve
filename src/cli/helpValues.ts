@@ -345,11 +345,15 @@ export const VALUE_USES: Record<string, ValueUse> = {
   'presets show preset': { usage: 'sleeve presets show VALUE [switches]', example: 'sleeve presets show VALUE', text: 'The styles and options that make VALUE' },
   'presets apply preset': { usage: 'sleeve presets apply VALUE [switches]', example: 'sleeve presets apply VALUE', text: 'Every open page takes the VALUE look' },
   'presets save preset': { usage: 'sleeve presets save VALUE NAME [switches]', example: 'sleeve presets save VALUE my-VALUE', text: 'Save VALUE as a preset of your own, to change' },
+  'presets save-style preset': { usage: 'sleeve presets save-style VALUE KIND NAME [switches]', example: 'sleeve presets save-style VALUE colors my-colors', text: 'Save the colors of VALUE as a style of your own' },
+  'presets save-style kind': { usage: 'sleeve presets save-style PRESET VALUE NAME [switches]', example: 'sleeve presets save-style sunamu VALUE my-VALUE', text: 'Save what sunamu has of VALUE as a style of your own' },
+  'presets delete-style kind': { usage: 'sleeve presets delete-style VALUE NAME', example: 'sleeve presets delete-style VALUE my-VALUE', text: 'Delete your VALUE style my-VALUE' },
   'presets properties kind': { usage: 'sleeve presets properties VALUE', example: 'sleeve presets properties VALUE', text: 'Every setting a VALUE style can have' },
   'presets styles kind': { usage: 'sleeve presets styles VALUE', example: 'sleeve presets styles VALUE', text: 'Every VALUE style' },
   ...Object.fromEntries(STYLE_KINDS.flatMap(kind => [
     [`presets show --${kind}`, { usage: `sleeve presets show PRESET --${kind}=VALUE`, example: `sleeve presets show sunamu --${kind} VALUE`, text: `What makes sunamu with the VALUE ${kind}` }],
     [`presets apply --${kind}`, { usage: `sleeve presets apply PRESET --${kind}=VALUE`, example: `sleeve presets apply sunamu --${kind} VALUE`, text: `Every open page takes sunamu with the VALUE ${kind}` }],
+    [`presets save-style --${kind}`, { usage: `sleeve presets save-style PRESET KIND NAME --${kind}=VALUE`, example: `sleeve presets save-style sunamu ${kind} my-VALUE --${kind} VALUE`, text: `Save the VALUE ${kind} as a style of your own, to change` }],
     [`presets save --${kind}`, { usage: `sleeve presets save PRESET NAME --${kind}=VALUE`, example: `sleeve presets save sunamu my-sunamu --${kind} VALUE`, text: `Save sunamu with the VALUE ${kind} as your own` }]
   ])),
   'completion shell': { usage: 'sleeve completion VALUE', example: 'sleeve completion VALUE', text: 'Print the VALUE completion' }

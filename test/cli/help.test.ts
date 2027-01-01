@@ -10,6 +10,7 @@ import { cachedHelp, helpColor, helpRequest, helpWidth, storeHelp } from '../../
 import { renderHelp } from '../../src/cli/helpFormat.ts';
 import { COMMAND_HELP, CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES } from '../../src/cli/helpSpec.ts';
 import { buildProgram, main } from '../../src/cli/program.ts';
+import { deleteStyle, saveStyle } from '../../src/presets/ownStyles.ts';
 import { PLAIN, type StreamStyle } from '../../src/cli/style.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -147,7 +148,7 @@ describe('help (help-format v1)', () => {
     // What bash offers for the words typed, the last being the one completed
     const complete = (...words: string[]) => {
       const script = `source ${JSON.stringify(path.join(dir, 'sleeve.bash'))}\nCOMP_WORDS=(${words.map(word => JSON.stringify(word)).join(' ')}); COMP_CWORD=${words.length - 1}; _sleeve; printf '%s\\n' "\${COMPREPLY[@]}"`;
-      const result = spawnSync('bash', ['--norc', '--noprofile'], { input: script, encoding: 'utf8', env: { PATH: process.env.PATH, HISTFILE: '' } });
+      const result = spawnSync('bash', ['--norc', '--noprofile'], { input: script, encoding: 'utf8', env: { PATH: process.env.PATH, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, HISTFILE: '' } });
       return result.stdout.split('\n').filter(Boolean);
     };
     const zsh = zshCompletion(program());
@@ -160,6 +161,18 @@ describe('help (help-format v1)', () => {
       return only.length ? items.filter(item => only.includes(item)) : items;
     };
 
+    it('the user\'s own styles to delete, of the kind given', () => {
+      const styles = path.join(process.env.XDG_CONFIG_HOME!, 'sleeve/styles');
+      saveStyle('colors', 'my-hue', { summary: 'Mine', display: { style: { '--lyrics-color': '#ffffff' } } }, styles);
+      try {
+        expect(complete('sleeve', 'presets', 'delete-style', '')).to.include('colors');
+        expect(complete('sleeve', 'presets', 'delete-style', 'colors', '')).to.deep.equal(['my-hue']);
+        expect(complete('sleeve', 'presets', 'delete-style', 'layout', '')).to.deep.equal([]);
+      } finally {
+        deleteStyle('colors', 'my-hue', styles);
+      }
+    });
+
     for (const command of commands) {
       const valued = command.options.filter(option => completionWords(option.completion).length);
       if (!valued.length) continue;
@@ -170,7 +183,7 @@ describe('help (help-format v1)', () => {
           const named = /\(([^()]*)\)$/.exec(switchEntry(text, option.long))?.[1].split('; default: ')[0].split(', ');
           expect(named, `${option.long} in the help`).to.deep.equal([...words]);
           expect(complete('sleeve', ...command.path, option.long, ''), `${option.long} in bash`).to.deep.equal([...words]);
-          const fn = zsh.slice(zsh.indexOf(`_sleeve_${command.path.join('_')}() {`));
+          const fn = zsh.slice(zsh.indexOf(`_sleeve_${command.path.join('_').replace(/-/g, '_')}() {`));
           const spec = fn.slice(0, fn.indexOf('\n}'));
           // The option's action calls its kind's function, with the values it takes when only some
           const call = new RegExp(`['{,]\\*?${option.long}[^']*'?\\[[^\\]]*(?:\\\\\\][^\\]]*)*\\]:[^:]*: (_sleeve_kind_\\w+)([^']*)'`).exec(spec);

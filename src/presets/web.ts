@@ -19,7 +19,8 @@ import { isOwnStyle, STYLES, stylesOf } from './styles.ts';
 // page (src/web/) asks for the presets, sends what is chosen and changed, and this makes the look of it, shows it in the
 // page's frame, and saves, rates, deletes and applies. It keeps nothing of what a page is at.
 
-export interface PresetsWebDeps extends Pick<GalleryDeps, 'presets' | 'save' | 'remove' | 'own' | 'ratings'> {
+export interface PresetsWebDeps extends Pick<GalleryDeps, 'presets' | 'save' | 'remove' | 'own'> {
+  ratings: GalleryDeps['ratings'] & { forgetStyle(kind: StyleKind, name: string): void };
   files: StaticFiles;
   token: string;
   version: string;
@@ -166,7 +167,7 @@ export class PresetsWeb {
         const users = presets.filter(preset => preset.styles[kind] === name).map(preset => preset.name);
         if (users.length) throw new Refused(409, `${users.join(', ')} ${users.length > 1 ? 'are' : 'is'} made with ${name}: delete or save ${users.length > 1 ? 'those' : 'that'} without it first`);
         if (!this.deps.removeStyle(kind, name)) throw new Refused(400, `${name} is not one of your ${kind} styles`);
-        this.unrate(kind, name);
+        this.deps.ratings.forgetStyle(kind, name);
         return this.changed();
       }
       default: throw new Refused(404, `No ${what} here`);
@@ -220,18 +221,8 @@ export class PresetsWeb {
     const text = typeof summary === 'string' ? summary.trim() : '';
     this.deps.saveStyle(kind, as, { summary: text || `From ${preset.name}`, display: partOf(look, kind) });
     // What was thought of it is of the look it had
-    if (had) this.unrate(kind, as);
+    if (had) this.deps.ratings.forgetStyle(kind, as);
     return this.changed();
-  }
-
-  // Takes back every rating of a preset with this style chosen over it
-  private unrate(kind: StyleKind, name: string): void {
-    for (const [preset, rated] of this.deps.ratings.all()) {
-      for (const key of rated.keys()) {
-        const chosen: Styles = Object.fromEntries(key.split(' ').filter(Boolean).map(each => each.split('=')));
-        if (chosen[kind] === name) this.deps.ratings.rate(preset, chosen, null);
-      }
-    }
   }
 
   private picture(name: string): Buffer {

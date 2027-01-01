@@ -115,6 +115,16 @@ sleeve presets save karaoke my-karaoke --colors rose --force
 sleeve presets delete my-karaoke
 # Delete yours of that name: sleeve's own karaoke is back
 sleeve presets delete karaoke
+# The colors of karaoke, for any preset
+sleeve presets save-style karaoke colors my-gold
+# A color style from a setting of your own
+sleeve presets save-style defaults colors my-mint --set --lyrics-color=#b8f2dc
+# In place of your my-letters
+sleeve presets save-style pop lettering my-letters --force
+# Delete it, and the ratings given with it
+sleeve presets delete-style colors my-gold
+# The same for a style of the lettering
+sleeve presets delete-style lettering my-letters
 # Every style, by kind
 sleeve presets styles
 # The backgrounds alone
@@ -682,6 +692,8 @@ kind of style and Shift-Left and Shift-Right step through its styles; Alt-1 to A
 saves it as a preset of your own (Alt-d deletes one), Ctrl-o puts it on the overlay and Ctrl-d starts a tour. The preview
 has every key, what makes the look, and what it costs in GPU and CPU. Your presets are JSON files in
 `~/.config/sleeve/presets`, which `sleeve presets save` and `delete` write and remove too; the ratings are in `sleeve.db`.
+A style of your own, which any preset can take, comes from the preset page or from `sleeve presets save-style`: what a preset
+has of one kind, with settings of yours over it (`--set --lyrics-color=#b8f2dc`). `delete-style` deletes it.
 
 `just preset-videos` records a clip of each preset, yours too, into `~/Videos/sleeve`: 12 silent seconds of the demo's song, all
 of them in about ten minutes, or some with `--look NAME`. It needs Chrome and ffmpeg.

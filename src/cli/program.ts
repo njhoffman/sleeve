@@ -8,7 +8,7 @@ import type { CtlOptions } from './ctl.ts';
 import type { LineOptions } from './line.ts';
 import type { DemoCommandOptions } from './demo.ts';
 import type { PresetsWebOptions } from './presetsWeb.ts';
-import type { PresetApplyOptions, PresetListOptions, PresetSaveOptions, PresetShowOptions } from './presets.ts';
+import type { PresetApplyOptions, PresetListOptions, PresetSaveOptions, PresetSaveStyleOptions, PresetShowOptions } from './presets.ts';
 import type { MusixmatchOptions } from './musixmatch.ts';
 import type { DaemonCommandOptions } from './daemon.ts';
 import { helpColor, helpRequest, helpWidth } from './helpCache.ts';
@@ -229,6 +229,28 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .argument('<name>', 'your preset')
     .action(async (name: string) => {
       setExit((await import('./presets.ts')).presetsDeleteCommand(name, io));
+    });
+
+  withStyles(presets.command('save-style')
+    .summary('Save what a preset has of one kind as a style of your own')
+    .description('Saves the settings a preset has of one kind, with those you set over them, as a style any preset can take: in the gallery, on the preset page and with show, apply and save. Its name cannot be one of sleeve\'s.')
+    .argument('<preset>', 'the preset to start from (defaults: sleeve\'s own look)')
+    .argument('<kind>', 'the kind of style')
+    .argument('<name>', 'the name to save it under: small letters, digits and hyphens'))
+    .option('--set <setting=value...>', 'a setting of that kind and its value (sleeve presets properties lists them)')
+    .option('--summary <text>', 'what it looks like (default: the preset it is from)')
+    .option('--force', 'replace your style of that name')
+    .action(async (preset: string, kind: string, name: string, options: PresetSaveStyleOptions) => {
+      setExit((await import('./presets.ts')).presetsSaveStyleCommand(preset, kind, name, options, io));
+    });
+
+  presets.command('delete-style')
+    .summary('Delete a style of your own')
+    .description('Deletes a style of your own, and the ratings given with it. One that a preset of yours is made with stays until that preset is saved without it or deleted.')
+    .argument('<kind>', 'the kind of style')
+    .argument('<name>', 'your style')
+    .action(async (kind: string, name: string) => {
+      setExit((await import('./presets.ts')).presetsDeleteStyleCommand(kind, name, io));
     });
 
   presets.command('styles')

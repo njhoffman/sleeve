@@ -21,12 +21,12 @@ import { MUSIXMATCH_METHOD_HELP, MUSIXMATCH_METHODS } from './musixmatch.ts';
 // What a value completes to: the values of a kind (helpValues.ts; only some of them, or several with commas between),
 // the words a command takes first (ctl's actions, each with a page of its own), files, directories, or nothing; after:
 // a kind by the command's first argument (ctl's action), for an argument that follows it. A preset's are the user's own
-// too, which the shell reads from their directory as it completes (own-presets: only those)
+// too, which the shell reads from their directory as it completes (own-presets: only those; own-styles: those of the kind given first)
 export type Completion =
   | { kind: string; only?: readonly string[]; commas?: boolean }
   | { actions: readonly Row[] }
   | { after: Record<string, string> }
-  | 'files' | 'directories' | 'own-presets' | null;
+  | 'files' | 'directories' | 'own-presets' | 'own-styles' | null;
 
 // Only these have stored answers: the file's own lyrics are read each time
 const ONLINE_PROVIDERS = DEFAULT_PROVIDERS.filter(provider => !provider.local).map(provider => provider.name);
@@ -68,7 +68,7 @@ const actionRows = (command: string): Row[] => Object.entries(ACTIONS[command].p
 // An option's values in one command, where they differ from OPTION_VALUES', by command and long name
 const COMMAND_OPTION_VALUES: Record<string, Completion> = {
   'demo --start': { kind: 'look' },
-  ...Object.fromEntries(['show', 'apply', 'save'].flatMap(command => STYLE_KINDS.map(kind => [`presets ${command} --${kind}`, { kind: `style-${kind}` }]))),
+  ...Object.fromEntries(['show', 'apply', 'save', 'save-style'].flatMap(command => STYLE_KINDS.map(kind => [`presets ${command} --${kind}`, { kind: `style-${kind}` }]))),
   'cache clear --provider': { kind: 'provider', only: ONLINE_PROVIDERS }
 };
 
@@ -119,6 +119,10 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'presets apply preset': { kind: 'look' },
   'presets save preset': { kind: 'look' },
   'presets delete name': 'own-presets',
+  'presets save-style preset': { kind: 'look' },
+  'presets save-style kind': { kind: 'style-kind' },
+  'presets delete-style kind': { kind: 'style-kind' },
+  'presets delete-style name': 'own-styles',
   'presets styles kind': { kind: 'style-kind' },
   'presets properties kind': { kind: 'style-kind' },
   'completion shell': { kind: 'completion-shell' }
@@ -666,6 +670,7 @@ function zshAction(completion: Completion): string {
   if (completion === 'files') return '_files';
   if (completion === 'directories') return '_files -/';
   if (completion === 'own-presets') return ' _sleeve_own_presets';
+  if (completion === 'own-styles') return ' _sleeve_own_styles $line[1]';
   if (!completion) return '';
   if ('after' in completion) {
     const cases = Object.entries(completion.after).map(([first, kind]) => `(${first}) ${kindFunction(kind)} ;;`);
@@ -765,6 +770,7 @@ function bashValue(completion: Completion): string {
   if (completion === 'files') return '_sleeve_files';
   if (completion === 'directories') return '_sleeve_directories';
   if (completion === 'own-presets') return '_sleeve_words "$(_sleeve_own_presets)"';
+  if (completion === 'own-styles') return '_sleeve_words "$(_sleeve_own_presets "styles/$first")"';
   if (!completion) return 'return 0';
   if ('after' in completion) {
     const cases = Object.entries(completion.after).map(([first, kind]) => `${first}) _sleeve_words '${bashWords(completionWords({ kind }))}' ;;`);

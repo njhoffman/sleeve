@@ -19,6 +19,10 @@ All notable changes to sleeve are recorded here. The format follows
 
 - `sleeve demo`, the gallery and the preset page show what sleeved has while it runs, rather than asking the players and the lyrics sources again each.
 
+### Added
+
+- `sleeve presets save-style` saves what a preset has of one kind (its colors, say), with settings of yours over it (`--set`), as a style any preset can take; `delete-style` deletes one.
+
 ## [0.123.0] - 2027-01-01
 
 ### Added

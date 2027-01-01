@@ -21,6 +21,7 @@ export interface CommandHelp {
 // A directory of the library, for examples that run as they are (SONG, a file of it, is in helpValues.ts)
 const ALBUMS = '~/Music/Sorted/Rated/Rock';
 const SOCKET_FILE: Row = ['$XDG_RUNTIME_DIR/sleeve/sleeved.sock', 'sleeved\'s Unix socket'];
+const OWN_STYLES: Row = ['$XDG_CONFIG_HOME/sleeve/styles/KIND/NAME.json', 'your own styles'];
 const OWN_PRESETS: Row = ['$XDG_CONFIG_HOME/sleeve/presets/NAME.json', 'your own presets'];
 const DB_FILE: Row = ['$XDG_DATA_HOME/sleeve/sleeve.db', 'stored answers, picks, offsets and reports'];
 const MPD_ENV: Row[] = [
@@ -174,6 +175,23 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     ],
     files: [OWN_PRESETS],
     seeAlso: ['sleeve presets save']
+  },
+  'presets save-style': {
+    examples: [
+      ['sleeve presets save-style karaoke colors my-gold', 'The colors of karaoke, for any preset'],
+      ['sleeve presets save-style defaults colors my-mint --set --lyrics-color=#b8f2dc', 'A color style from a setting of your own'],
+      ['sleeve presets save-style pop lettering my-letters --force', 'In place of your my-letters']
+    ],
+    files: [OWN_STYLES],
+    seeAlso: ['sleeve presets properties', 'sleeve presets delete-style']
+  },
+  'presets delete-style': {
+    examples: [
+      ['sleeve presets delete-style colors my-gold', 'Delete it, and the ratings given with it'],
+      ['sleeve presets delete-style lettering my-letters', 'The same for a style of the lettering']
+    ],
+    files: [OWN_STYLES],
+    seeAlso: ['sleeve presets save-style', 'sleeve presets styles']
   },
   'presets web': {
     examples: [
