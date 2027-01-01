@@ -49,8 +49,8 @@ Related projects (keep them in mind before designing player, tagging or window f
   `musicman spotify queue --format json`); never its other tables. A change sleeve needs from musicman goes
   into that contract first.
 - **harmonic** (`~/git/harmonic`) is a music visualizer in its early days, driven by stems separated offline, and meant
-  to take lyrics too. No contract exists yet; `TODO.md` has the ideas ("Lyrics for harmonic"). Keep what it would need
-  in mind before changing `sleeve lyrics --json`.
+  to take lyrics too. `docs/harmonic.md` proposes the contract (not agreed yet): the fields of `sleeve lyrics --json`,
+  with and without `--words`, that it would read. A change to those goes there first.
 
 ## Commands
 

@@ -99,6 +99,16 @@ describe('word timing', () => {
     expect(wordFill({ text: 'a', start: 1000, end: 1000 }, 1000)).to.equal(1);
   });
 
+  it('gives words of one time and a line sung into the next as they show, the offset applied (docs/harmonic.md)', () => {
+    const lines = [
+      { time: 1000, text: 'one two three', end: 2600, words: [{ time: 1000, text: 'one ' }, { time: 1000, text: 'two ' }, { time: 1500, text: 'three' }] },
+      { time: 2000, text: 'four', end: 2400, words: [{ time: 1950, text: 'four' }] }
+    ];
+    const best = { provider: 'lrclib', id: '1', track: { artist: 'A', title: 'T' }, exact: true, score: 1, lyrics: { synced: true, instrumental: false, lines } };
+    const rows = wordRows({ best, offsetMs: 100 } as unknown as LyricsResult);
+    expect(rows.map(({ start, end, line, text }) => [start, end, line, text])).to.deep.equal([[1100, 1100, 0, 'one'], [1100, 1600, 0, 'two'], [1600, 2100, 0, 'three'], [2100, 2500, 1, 'four']]);
+  });
+
   it('lists every word with its line, times (offset applied) and where they came from, blank lines left out', () => {
     const lines: LyricLine[] = [
       { time: 1000, text: 'hi there', words: [{ time: 1000, text: 'hi ' }, { time: 1400, text: 'there' }], end: 2000 },

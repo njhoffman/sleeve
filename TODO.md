@@ -98,7 +98,7 @@ Categories: robustness cleanup security
       Done in 0.111.3: NetEase joins words with no-break spaces, which something dropped before they were saved (sleeve makes them
       plain ones now). `gluedLyrics` (src/core/match.ts) tells such lyrics; the online sources are asked despite them and
       rank above them. The files keep their text.
-- [~] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
+- [ ] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
       and wants timed lyrics for its scenes. It has just started, and its real separation waits on AWS GPU quota (noted
       2026-11-04), so nothing here is decided. Ideas, to settle with it: sleeve as its source of lyrics, instead of its
       planned "import line-timed lyrics" and `lyric_tracks` fetching a second time (`sleeve lyrics FILE --json` may be
@@ -107,6 +107,9 @@ Categories: robustness cleanup security
       by artist, title and length, in milliseconds. In the other direction, aligning lyrics to its vocal stem could give
       the word timings no provider has (see "A source of word timings"); untried. A contract goes in writing first, as
       with musicman.
+      Since 2026-12-31 `docs/harmonic.md` proposes the contract: harmonic imports with `sleeve lyrics`, by the recording's
+      file, into its `harmonic.lyrics.v1`. Nothing to change in sleeve for it. Waits for harmonic to agree; the vocal stem's
+      word times are still untried.
 - [x] **Lookups by ISRC or Spotify id read a provider's whole table.** (p1) [perf] (added 2026-12-31) (done 2026-12-31 18:12) `trackMatch`
       with `sameLength` (src/core/db.ts, since 0.84.0) nests its ORs, so SQLite uses only `provider = ?` of an index.
       Measured on the real sleeve.db (22,932 answers): 184 ms by ISRC, 36 ms by Spotify id, under 0.1 ms by names;
@@ -429,9 +432,11 @@ out of the words once they are there.
 
 ### Measuring
 
-- [~] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
+- [x] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) (done 2026-12-31 23:48) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
+      Done in 0.115.2: `sleeve lyrics FILE --words --json` has all of it, checked against harmonic's own reader over 82 songs;
+      `docs/harmonic.md` says what the times are like.
 
 ### The clock under the words
 

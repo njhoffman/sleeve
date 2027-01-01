@@ -13,6 +13,8 @@ import type { LyricWord, Lyrics } from './types.ts';
 //   either side (the line's start before the first, the next line's start after the last). Each word stays the line's
 //   own text, up to the next word, so the words concatenated are the line's text. The source line's end, shifted the
 //   same, becomes the line's end.
+// - A time more than LATE_MS into the line after is of another line of the song: the sources split a verse differently, and
+//   a line that repeats its words took some sung later. It is left out, as if its word had no pair, and the end with it.
 //
 // Fewer than half the sung lines paired means other lyrics or another version: then nothing is laid over.
 
@@ -45,6 +47,7 @@ export function wordsFit(line: { time: number; text: string }, words: Array<{ ti
 export const MAX_SHIFT_MS = 15_000;
 export const MIN_LINE_SIMILARITY = 0.6;
 const MIN_SHARE = 0.5;
+const LATE_MS = 1000;
 // A word after the last timed one, with no next line to end at, takes this long
 const TAIL_WORD_MS = 400;
 
@@ -137,11 +140,14 @@ function linePairs(mine: Target[], theirs: Source[]): Array<[Target, Source]> {
   return out;
 }
 
-// Every word's time: its pair's where it has one, the rest spread evenly between the times on either side
-function wordTimes(target: Target, source: Source, end: number | null): number[] {
+// Every word's time: its pair's where it has one, the rest spread evenly between the times on either side; stray when a
+// pair's time was another line's
+function wordTimes(target: Target, source: Source, end: number | null): { times: number[]; stray: boolean } {
   const shift = target.time - source.time;
   const known: Array<number | null> = target.texts.map(() => null);
   for (const [i, j] of wordPairs(target.keys, source.keys)) known[i] = source.words[j].time + shift;
+  const stray = end !== null && known.some(time => time !== null && time > end + LATE_MS);
+  if (stray) known.forEach((time, at) => { if (time !== null && time > end + LATE_MS) known[at] = null; });
   const times: number[] = [];
   for (let i = 0; i < known.length;) {
     if (known[i] !== null) {
@@ -159,7 +165,7 @@ function wordTimes(target: Target, source: Source, end: number | null): number[]
     for (let k = 0; k < count; k++) times.push(Math.round(first ? from + ((to - from) * k) / count : from + ((to - from) * (k + 1)) / (count + 1)));
     i = next;
   }
-  return times;
+  return { times, stray };
 }
 
 // The target with the source's word times on every line that pairs, or null when none does (or too few)
@@ -174,8 +180,8 @@ export function overlayWords(target: Lyrics, source: Lyrics): Lyrics | null {
   const out = [...target.lines];
   for (const [line, from] of paired) {
     const end = target.lines.slice(line.at + 1).find(next => next.time !== null)?.time ?? null;
-    const times = wordTimes(line, from, end);
-    const ends = from.end !== undefined ? from.end + line.time - from.time : undefined;
+    const { times, stray } = wordTimes(line, from, end);
+    const ends = from.end !== undefined && !stray ? from.end + line.time - from.time : undefined;
     out[line.at] = {
       ...target.lines[line.at], text: target.lines[line.at].text.trim(), words: line.texts.map((text, at) => ({ time: times[at], text })),
       ...(ends !== undefined && ends >= times[times.length - 1] ? { end: ends } : {})

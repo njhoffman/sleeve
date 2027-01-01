@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.115.2] - 2026-12-31
+
+### Added
+
+- `docs/harmonic.md`: what `sleeve lyrics --json` and `--words --json` give another program, and what real word times are like.
+
+### Fixed
+
+- A line whose words repeat could take word times from a later line when they came from another source (the last word of "call
+  it what you want" 26 s late), so it never finished filling. Times more than a second into the next line are left out.
+
 ## [0.115.1] - 2026-12-31
 
 ### Changed

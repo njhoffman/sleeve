@@ -97,6 +97,16 @@ describe('overlayWords', () => {
     expect(out.lines[0].words!.map(word => word.time)).to.deep.equal([1_500, 2_000]);
   });
 
+  it('leaves out times sung well into the next line, where the sources split a verse differently, but not a small overlap', () => {
+    // One line of the source holds what the target has on two
+    const source: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'call it what you want want', end: 31_000, words: [1000, 1200, 1400, 20_000, 30_000, 30_500].map((time, at) => ({ time, text: ['call ', 'it ', 'what ', 'you ', 'want ', 'want'][at] })) }] };
+    const target = (next: number): Lyrics => ({ synced: true, instrumental: false, lines: [{ time: 1000, text: 'call it what you want' }, { time: next, text: '' }] });
+    const [line] = overlayWords(target(3000), source)!.lines;
+    expect(line.words!.map(word => word.time)).to.deep.equal([1000, 1200, 1400, 1933, 2467]);
+    expect(line).to.not.have.property('end');
+    expect(overlayWords(target(29_500), source)!.lines[0].words!.map(word => word.time)).to.deep.equal([1000, 1200, 1400, 20_000, 30_000]);
+  });
+
   it('spreads words after the last timed one up to the next line', () => {
     const out = overlayWords(lyrics([{ time: 1_000, text: 'one two extra words' }, { time: 4_000, text: 'next' }]), lyrics([timed(1_000, 'one two', 500), timed(4_000, 'next')]))!;
     expect(out.lines[0].words!.map(word => word.time)).to.deep.equal([1_000, 1_500, 2_333, 3_167]);
