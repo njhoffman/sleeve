@@ -5,9 +5,11 @@ import { enableCompileCache } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { cachedHelp, helpColor, helpWidth, storeHelp, type HelpContext } from './helpCache.ts';
+import { endOnClosedPipe } from './pipe.ts';
 import { streamStyle } from './style.ts';
 
 const args = process.argv.slice(2);
+endOnClosedPipe(args);
 const context: HelpContext = {
   env: process.env,
   width: helpWidth(process.env, process.stdout.columns),
