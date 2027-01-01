@@ -72,6 +72,9 @@ Categories: robustness cleanup security
       It Ain't Easy; Phish Ghost, Talk; Sublime Boss D.J., Burritos, Get Ready; Smashing Pumpkins Geek U.S.A.), the
       file's for Cypress Hill's Psycobetabuckdown and for the three by 2Pac (damaged text), 12 unclear. 9 not heard (no
       synced online lyrics, Ray LaMontagne's Crazy among them, a Gnarls Barkley cover). No file changed.
+      The 11 were replaced on 2026-12-31. Heard whole (item below), the other 20 with lyrics to compare: the online text is
+      the sung one for 2 more (Kero One's Princess Diamond, Sublime's Don't Push), the file's for 2
+      (311's Do You Right, Radio Citizen's The Hop), 16 without a verdict. The 2 files are not changed.
 - [~] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same
@@ -81,6 +84,13 @@ Categories: robustness cleanup security
       40 and 3, so a repeated chorus can still mislead it. Whole songs should do better than excerpts (untried). About 34
       s of CPU per 30 s of audio, a 1.2 GB model, and Python, which sleeve does not need today. To decide: an on-demand
       command that proposes (an offset, or which answer is sung) and never applies unasked.
+      Whole songs, 2026-12-31 (26 songs, `whole-20261231/` in the kit): aligned in one go they do worse than excerpts, as
+      text drifts over the gaps (`an.py`). In windows of 30 s with 3 s to spare (`an2.py`), a sure answer is one where the
+      text beats every other song's and at least 35% of its lines agree on the offset within 400 ms: 8 of the 36 texts.
+      For those 8, times moved by 1.5 s either way were found again within 190 ms, 16 of 16; for the rest it was often
+      over 1 s off. That line was drawn after seeing the results, so it needs songs of its own to prove it. About half
+      the song's length to listen (5 threads), then 1 s. Plan, waiting for a yes: a command for one song, which says
+      "cannot tell" unless sure, proposes an offset or the other answer, and applies nothing.
 - [x] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50) Some files hold lines such as
       "Sailingonmyeverystep" (Pearl Jam, Dead Man; several by 2Pac), which also keeps word times from being laid over
       them. Find where the spaces went (NetEase's text, or sleeve's tagging), and prefer an online answer with the same
