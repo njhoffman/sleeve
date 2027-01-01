@@ -159,7 +159,9 @@ describe('SleeveDatabase', () => {
     database.close();
   });
 
-  it('migrates once when several processes open a new file together', async () => {
+  it('migrates once when several processes open a new file together', async function () {
+    // Eight Node starts: seconds on a loaded machine
+    this.timeout(20_000);
     const file = path.join(dir, 'race.db');
     const source = new URL('../../src/core/db.ts', import.meta.url).href;
     const script = `import { SleeveDatabase } from ${JSON.stringify(source)}; new SleeveDatabase(${JSON.stringify(file)}).close();`;

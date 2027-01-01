@@ -1090,22 +1090,18 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     type Styled = { document: { querySelector(selector: string): unknown; querySelectorAll(selector: string): ArrayLike<unknown> }; getComputedStyle(element: unknown): { color: string; textShadow: string; transform: string } };
     const style = encodeURIComponent('--lyrics-current-color:#00ff00;--lyrics-current-glow:3px;--lyrics-word-color:#ff00ff;--lyrics-word-glow:12px;--lyrics-word-scale:1.2');
     const fill = await open(`?words=estimate&style=${style}`);
-    await fill.page.waitForSelector('#lines .line.current .word.singing');
-    // Grown to its size once its transition is over
-    await fill.page.waitForFunction(() => {
+    // Read in the step that finds the word grown to its size (its transition over): a moment later another may be sung
+    const looks = await (await fill.page.waitForFunction(() => {
       const root = globalThis as unknown as Styled;
       const word = root.document.querySelector('#lines .line.current .word.singing');
-      return !!word && root.getComputedStyle(word).transform.startsWith('matrix(1.2, 0, 0, 1.2');
-    });
-    const looks = await fill.page.evaluate(() => {
-      const root = globalThis as unknown as Styled;
+      if (!word || !root.document.querySelector('#lines .line.current .word:not(.singing)') || !root.getComputedStyle(word).transform.startsWith('matrix(1.2, 0, 0, 1.2')) return null;
       const look = (selector: string) => root.getComputedStyle(root.document.querySelector(selector));
       return {
         lineShadow: look('#lines .line.current').textShadow,
         word: look('#lines .line.current .word.singing .fill').color, glow: look('#lines .line.current .word.singing').textShadow,
         other: look('#lines .line.current .word:not(.singing)').textShadow, otherFill: look('#lines .line.current .word:not(.singing) .fill').color
       };
-    });
+    })).jsonValue() as { lineShadow: string; word: string; glow: string; other: string; otherFill: string };
     // A worded current line keeps its words to come in the coming color: the current one is in the sung part and the glow
     expect(looks.lineShadow).to.match(/rgba\(0, 255, 0, [0-9.]+\) 0px 0px [0-9.]+px$/);
     expect(looks.word).to.equal('rgb(255, 0, 255)');
@@ -1130,12 +1126,11 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     });
     // Without them, the word being sung looks as the rest
     const plain = await open('?words=estimate');
-    await plain.page.waitForSelector('#lines .line.current .word.singing');
-    const same = await plain.page.evaluate(() => {
+    const same = await (await plain.page.waitForFunction(() => {
       const root = globalThis as unknown as Styled;
-      const look = (selector: string) => root.getComputedStyle(root.document.querySelector(selector));
-      return [look('#lines .line.current .word.singing'), look('#lines .line.current .word:not(.singing)')].map(each => ({ transform: each.transform }));
-    });
+      const words = ['#lines .line.current .word.singing', '#lines .line.current .word:not(.singing)'].map(selector => root.document.querySelector(selector));
+      return words.every(Boolean) ? words.map(word => ({ transform: root.getComputedStyle(word).transform })) : null;
+    })).jsonValue() as Array<{ transform: string }>;
     expect(same.map(each => each.transform === 'none' ? 'matrix(1, 0, 0, 1, 0, 0)' : each.transform)).to.deep.equal(['matrix(1, 0, 0, 1, 0, 0)', 'matrix(1, 0, 0, 1, 0, 0)']);
     for (const each of [fill, underline, whole, plain]) expect(each.problems).to.deep.equal([]);
   });
