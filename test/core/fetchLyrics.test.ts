@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { FOUND_TTL_MS, LyricsCache } from '../../src/core/cache.ts';
 import { fetchLyrics, queryForFile, quotaOf, type ProviderAnswer } from '../../src/core/fetchLyrics.ts';
+import { QuotaExhausted } from '../../src/core/quota.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
 import type { FileTags, TagReader } from '../../src/core/tags/reader.ts';
@@ -229,7 +230,8 @@ describe('fetchLyrics', () => {
     expect(first.best?.provider).to.equal('limited');
     const second = await fetchLyrics(query, { cache, providers: [limited, online], refresh: true });
     expect(second.errors).to.deep.equal([]);
-    expect(second.best?.provider).to.equal('online');
+    // What it found before stands in, as it does from then on
+    expect(second.best?.provider).to.equal('limited');
     expect(asked).to.equal(2);
     // Not asked from then on: its stored answer counts, and without one it is reported limited
     expect(quotaOf(cache)!.blocked('limited', 'lyrics')).to.not.equal(null);
@@ -371,6 +373,30 @@ describe('fetchLyrics', () => {
       expect(refreshed.best?.cachedAt).to.equal(undefined);
       expect((await fetchLyrics(query, { providers, cache })).best?.lyrics.synced).to.equal(true);
       expect(asked).to.have.length(2);
+    });
+
+    it('falls back to what a provider found before, at any age, when it fails now, and still reports the failure', async () => {
+      let time = 1_000_000;
+      const aging = new LyricsCache(':memory:', { now: () => time });
+      aging.put('paid', query, [answer('paid', synced)]);
+      const refused = provider('paid', false, async () => { throw new Error('401 refused'); });
+      const answers: ProviderAnswer[] = [];
+      // A refresh that fails, while the answer is still fresh
+      const refreshed = await fetchLyrics(query, { cache: aging, providers: [refused], refresh: true });
+      expect(refreshed.best?.cachedAt).to.equal(1_000_000);
+      time += 3 * FOUND_TTL_MS;
+      const later = await fetchLyrics(query, { cache: aging, providers: [refused], onAnswer: given => answers.push(given) });
+      expect(later.best).to.deep.include({ provider: 'paid', cachedAt: 1_000_000 });
+      expect(later.errors).to.deep.equal([{ provider: 'paid', message: '401 refused' }]);
+      expect(answers).to.deep.equal([{ provider: 'paid', failed: true, offline: false }]);
+      // Its daily limit reached in this very lookup: the same, with nothing to report
+      const limited = provider('paid', false, async () => { throw new QuotaExhausted('paid', time + 1000, 'limit reached'); });
+      const spent = await fetchLyrics(query, { cache: aging, providers: [limited] });
+      expect(spent.best?.provider).to.equal('paid');
+      expect(spent.errors).to.deep.equal([]);
+      // Not stored anew
+      expect(aging.get('paid', query)).to.equal(null);
+      aging.close();
     });
 
     it('does not store failures or local answers', async () => {

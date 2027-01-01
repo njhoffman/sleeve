@@ -21,7 +21,8 @@ import { heldTimeout } from './throttle.ts';
 // goes online unless `all` asks for every candidate. Online providers run in parallel, each with its own
 // timeout, and a provider that fails or times out is reported in errors without holding up the rest. With a
 // cache, an online provider's stored answer for the track stands in for asking it, and every answer it gives
-// (found or not) is stored; `refresh` asks again and replaces what is stored.
+// (found or not) is stored; `refresh` asks again and replaces what is stored. A provider that fails is reported, and
+// what it found before, at any age, stands in.
 //
 // With prefs, the user's pick for the track is the answer, even under the threshold, as long as its provider is
 // among those asked. Without `all` nothing else is asked: an online pick is the copy stored with it, a local
@@ -125,7 +126,7 @@ function cached(provider: Provider, query: TrackQuery, options: RunOptions, erro
   }
 }
 
-// For a provider that cannot be asked: its stored answer, a found one at any age (what it once had beats nothing), even
+// For a provider that cannot be asked, or failed when it was: its stored answer, a found one at any age (what it once had beats nothing), even
 // with refresh
 function storedOnly(provider: Provider, query: TrackQuery, options: RunOptions, errors: ProviderError[]): Candidate[] | null {
   if (!options.cache) return null;
@@ -210,6 +211,8 @@ type Progress = (candidates: ScoredCandidate[], errors: ProviderError[]) => void
 async function run(providers: Provider[], query: TrackQuery, options: RunOptions, progress?: Progress) {
   const errors: ProviderError[] = [];
   const answered: ScoredCandidate[] = [];
+  // The providers that failed, whatever their stored answers stood in with
+  const fellBack = new Set<string>();
   let pending = providers.length;
   const results = await Promise.all(providers.map(async provider => {
     const before = errors.length;
@@ -226,7 +229,7 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
     if (options.onAnswer && !silent) {
       const failure = errors.slice(before).find(error => error.provider === provider.name);
       options.onAnswer(limited ? { provider: provider.name, limited: true }
-        : failure && !scored.length ? { provider: provider.name, failed: true, offline: Boolean(failure.offline) }
+        : failure && (!scored.length || fellBack.has(provider.name)) ? { provider: provider.name, failed: true, offline: Boolean(failure.offline) }
         : { provider: provider.name, candidates: scored });
     }
     answered.push(...scored);
@@ -267,11 +270,17 @@ async function run(providers: Provider[], query: TrackQuery, options: RunOptions
       if (!partial) store(provider, query, candidates, options, errors);
       return latinCandidates(candidates);
     } catch (error) {
+      // What it once answered stands in, past its time too: a plan that ended, no network, a refresh that failed
+      const kept = storedOnly(provider, query, options, errors);
       // A daily limit reached in this lookup: left out from here on as below, not a failure to ask about again (run()
       // takes it as nothing found)
-      if (error instanceof QuotaExhausted) throw error;
+      if (error instanceof QuotaExhausted) {
+        if (!kept) throw error;
+        return latinCandidates(kept);
+      }
       errors.push({ provider: provider.name, message: message(error, signal), ...(networkDown(error) ? { offline: true } : {}) });
-      return [];
+      fellBack.add(provider.name);
+      return latinCandidates(kept ?? []);
     }
   }
 }
