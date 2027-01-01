@@ -151,4 +151,4 @@ Each step is a release of its own.
 4. Done (0.115.0): saving, ratings and the fzf gallery. `alt-d` deletes a preset of the user's own, and `alt-h` lists the hidden.
 5. The web page and `alt-e` in the gallery: done (0.117.0). The pictures on its list and the user's own
    styles (`styles/KIND/NAME.json`), which the page is the way to make: done (0.118.0).
-6. backdrop's contract: written (Styles in `docs/specs/sleeve.md` there), with what it needs of sleeve in 0.118.0. Then backdrop's side.
+6. backdrop's contract: written (Styles in `docs/specs/sleeve.md` there), with what it needs of sleeve in 0.118.0. backdrop's side: done (its 3.139.0 and 3.140.0).

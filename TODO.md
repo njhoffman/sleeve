@@ -396,7 +396,7 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [x] **Say where a style is hard to read on a preset.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 02:30) Dark ink on a dark background, pale blue on paper: a mark
       beside such a pair in the gallery and on the page, from what `just test-presets --all` finds.
       Done in 0.118.0: `src/presets/readable.ts`, on the page, in the gallery and in `sleeve presets styles --json`.
-- [~] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) 26 of its 49 presets
+- [x] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 09:00) Done in backdrop 3.139.0 (layouts) and 3.140.0 (styles). 26 of its 49 presets
       with lyrics are three layouts in other styles. Presets there keep the layout, GLava and the wallpaper; sleeve's styles
       are picked over them, a kind at a time; the layouts it lacks are added. Agreed 2027-01-01
       (`docs/specs/presets.md`, backdrop); its contract first. After the web page. Narrowed the same day to colors,
