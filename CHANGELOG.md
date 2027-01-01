@@ -6,6 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.111.3] - 2026-12-31
+
+### Fixed
+
+- Lyrics in a file whose words were run together ("Sailingonmyeverystep") give way to an online answer with spaces; they
+  are still shown when there is none.
+- Titles, artists and lines with an okina, a modifier apostrophe or a micro sign ("Hawaiʻi", "Donʼt Stop", "µ-Ziq") are no
+  longer refused as another alphabet.
+- `.lrc` files in UTF-16 or Windows-1252 are read as they were written.
+- A pick made before a file had its ISRC is found again once it has one, along with an offset stored under the ISRC.
+- Many small `sleeve cache fill` runs no longer push the library's own run out of the history `--missing` goes by.
+- LRCLIB's search for word times no longer times out while it waits its turn behind other files.
+- After the clock is set back, Musixmatch is asked again at once; a lookup that ends while it waits its turn counts no call.
+
 ## [0.111.2] - 2026-12-31
 
 ### Changed

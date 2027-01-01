@@ -72,7 +72,7 @@ Categories: robustness cleanup security
       It Ain't Easy; Phish Ghost, Talk; Sublime Boss D.J., Burritos, Get Ready; Smashing Pumpkins Geek U.S.A.), the
       file's for Cypress Hill's Psycobetabuckdown and for the three by 2Pac (damaged text), 12 unclear. 9 not heard (no
       synced online lyrics, Ray LaMontagne's Crazy among them, a Gnarls Barkley cover). No file changed.
-- [ ] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) The user's idea: score lyrics by the audio, and
+- [~] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same
       length 156 of 156 times; without matching the length 149, so scores compare only against text of equal length, not
@@ -81,10 +81,13 @@ Categories: robustness cleanup security
       40 and 3, so a repeated chorus can still mislead it. Whole songs should do better than excerpts (untried). About 34
       s of CPU per 30 s of audio, a 1.2 GB model, and Python, which sleeve does not need today. To decide: an on-demand
       command that proposes (an offset, or which answer is sung) and never applies unasked.
-- [ ] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) Some files hold lines such as
+- [x] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50) Some files hold lines such as
       "Sailingonmyeverystep" (Pearl Jam, Dead Man; several by 2Pac), which also keeps word times from being laid over
       them. Find where the spaces went (NetEase's text, or sleeve's tagging), and prefer an online answer with the same
       letters and its spaces.
+      Done in 0.111.3: NetEase joins words with no-break spaces, which something dropped before they were saved (sleeve makes them
+      plain ones now). `gluedLyrics` (src/core/match.ts) tells such lyrics; the online sources are asked despite them and
+      rank above them. The files keep their text.
 - [ ] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
       and wants timed lyrics for its scenes. It has just started, and its real separation waits on AWS GPU quota (noted
       2026-11-04), so nothing here is decided. Ideas, to settle with it: sleeve as its source of lyrics, instead of its
@@ -151,29 +154,36 @@ Categories: robustness cleanup security
       "none" answers.
       Done in 0.111.0 (`plainTitle`, src/core/match.ts). Measured over the library: of 7461 files 155 have such a suffix,
       LRCLIB had nothing for 18 of them, and the plain title finds synced lyrics for 4. Spotify-only songs not measured.
-- [ ] **The word-synced search times out while waiting its turn.** (p3) [bug] (added 2026-12-31)
+- [x] **The word-synced search times out while waiting its turn.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50)
       `AbortSignal.timeout(left)` (src/core/providers/lrclib.ts) keeps running while the request queues behind the
       throttle, though the lookup's own timeout is held. Reproduced with 12 jobs and a 4 s timeout: 11 of 12 files
       timed out; the defaults (2 jobs, 10 s) should not reach it. Fix: a `heldTimeout(left)`, held with the lookup's.
-- [ ] **A clock set back stops Musixmatch until the time catches up.** (p3) [robustness] (added 2026-12-31)
+      Done in 0.111.3: the search has a `heldTimeout` of its own, held with the lookup's (`holdsLike` takes several).
+- [x] **A clock set back stops Musixmatch until the time catches up.** (p3) [robustness] (added 2026-12-31) (done 2026-12-31 20:50)
       `ProviderQuota.pace` (src/core/quota.ts) keeps `next_at` in wall time: after an hour's step back it asks for a
       3,600 s wait (reproduced), so every lookup times out, each having counted a call. Fix: take a `next_at` more
       than a minute ahead as stale, and count the call after the wait.
-- [ ] **Apostrophe letters and the micro sign count as foreign script.** (p3) [bug] (added 2026-12-31) `isLatin`
+      Done in 0.111.3: a turn over a minute ahead is taken as none, and the call is counted once its turn comes.
+- [x] **Apostrophe letters and the micro sign count as foreign script.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50) `isLatin`
       (src/core/script.ts) fails on letters whose script is Common: U+02BC, U+02BB and U+00B5, so "Donʼt Stop",
       "Hawaiʻi" and "µ-Ziq" are refused (reproduced); a line with one is dropped, and a track named with one loses
       every candidate. Fix: read the first two as an apostrophe and let Common-script letters pass.
-- [ ] **Sidecar .lrc files that are not UTF-8 show garbage.** (p3) [bug] (added 2026-12-31) `sidecar`
+      Done in 0.111.3: the two read as an apostrophe, in titles to match by too, and letters of every script pass.
+- [x] **Sidecar .lrc files that are not UTF-8 show garbage.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50) `sidecar`
       (src/core/providers/local.ts) reads as UTF-8 only: UTF-16 comes out as unsynced lines full of NULs, Latin-1 with
       replacement characters (reproduced). Fix: honor the byte order mark, then strict UTF-8, then windows-1252.
-- [ ] **A pick can be hidden by another row once the file gets an ISRC.** (p3) [bug] (added 2026-12-31)
+      Done in 0.111.3: `decodeText` (src/core/providers/local.ts), in that order.
+- [x] **A pick can be hidden by another row once the file gets an ISRC.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50)
       `TrackPrefs.row` (src/core/prefs.ts) uses only the best-ranked row. A file's pick stored without an ISRC
       vanishes once the file is tagged with the ISRC of a row that has only an offset (reproduced); it is still
       stored. Fix: take each missing field from the next matching row, or merge the rows.
-- [ ] **Twenty small fills erase what --missing goes by.** (p3) [robustness] (added 2026-12-31) `KEEP_RUNS`
+      Done in 0.111.3: each field comes from the best row that has it; a change to one is made in the best row and taken out
+      of the others, so a cleared pick stays cleared.
+- [x] **Twenty small fills erase what --missing goes by.** (p3) [robustness] (added 2026-12-31) (done 2026-12-31 20:50) `KEEP_RUNS`
       (src/core/fillHistory.ts) counts runs of any size, so 20 single-album runs drop the library run's results and
       `sleeve cache fill --missing` picks every file again (reproduced). Fix: also keep the newest whole run per set
       of paths, or each file's latest status in a table of its own.
+      Done in 0.111.3: the newest run per set of paths, and the newest whole one, stay besides the last 20.
 - [ ] **A scoring mistake can delete paid answers for good.** (p3) [robustness] (added 2026-12-31) A new version's
       `reassess` turns a found answer its scoring refuses into "none", and `removeExpired` deletes it in the same
       start when it is over 7 days old (src/core/cache.ts; reproduced on an altered row). Musixmatch-only answers
@@ -457,7 +467,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       effects, so the count fell as the read slid later into the word (now it waits for a frame with the full set);
       and the 12-line song from 5 s could end before the next line became current (the test sings 28 lines now).
       15 runs out of 15 pass with all 8 cores busy.
-- [ ] **The current-line style browser test is timing-bound too.** (p3) [test] (added 2026-12-29) "styles the current line
+- [x] **The current-line style browser test is timing-bound too.** (p3) [test] (added 2026-12-29) (done 2026-12-31 20:50) "styles the current line
       and the word being sung with --lyrics-current-* and --lyrics-word-*" (test/renderer/page.browser.test.ts) failed
       twice with other projects' suites loading the machine (load 20-47 on 8 CPUs): a 15 s waitForFunction timeout, then
       getComputedStyle on a word that was gone by the time it was read. Alone it passes (3 of 3, on 0.108.2 and 0.109.0).
@@ -468,6 +478,7 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       part by its own opacity", "sweeps each word by animations" and "paints gradients across each line" passed then, and
       "migrates once when several processes open a new file together" (test/core/db.test.ts: eight Node starts within
       mocha's 2 s) passed 2 of 3. Give the last a longer timeout. The dip is measured by the page's clock since 0.110.3.
+      Done in 0.111.3: the style is read in the step that finds the word, and the db test has 20 s.
 - [x] **package-lock.json was left at 0.110.1.** (p3) [chore] (added 2026-12-30) (done 2026-12-31 18:12) The 0.110.2 bump (ef7dc57) changed
       package.json only, so the next `npm install` leaves the tree dirty. Bump with
       `npm version --no-git-tag-version X.Y.Z`, which writes both files, and add a test that their versions agree.
