@@ -5,6 +5,7 @@ import { PRESETS, presetNamed } from '../../src/presets/catalogue.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
 import { PROPERTIES } from '../../src/presets/properties.ts';
 import { DATED } from '../../src/presets/since.ts';
+import { PresetRatings } from '../../src/presets/ratings.ts';
 import { deleteStyle, saveStyle } from '../../src/presets/ownStyles.ts';
 import { STYLES, useOwnStyles } from '../../src/presets/styles.ts';
 
@@ -65,6 +66,22 @@ describe('sleeve presets', () => {
     presetsDeleteCommand('my-karaoke', io);
     expect(() => presetsDeleteCommand('my-karaoke', io)).to.throw('You have no preset');
     expect(() => presetsDeleteCommand('karaoke', io)).to.throw('not yours');
+  });
+
+  it('has the rating of what was saved, not of the preset it replaces', () => {
+    const ratings = new PresetRatings();
+    try {
+      ratings.rate('pop', { colors: 'blue' }, 3);
+      presetsSaveCommand('pop', 'rated', { colors: 'blue' }, io);
+      expect([...ratings.all().get('rated')!]).to.deep.equal([['', 3]]);
+      ratings.rate('rated', { words: 'ball' }, 0);
+      presetsSaveCommand('karaoke', 'rated', { force: true }, io);
+      expect(ratings.all().has('rated')).to.equal(false);
+    } finally {
+      ratings.forget('pop');
+      ratings.close();
+      presetsDeleteCommand('rated', io);
+    }
   });
 
   it('lists the presets when there is no terminal for the gallery', async () => {

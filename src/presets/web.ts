@@ -198,12 +198,11 @@ export class PresetsWeb {
       if (mine.has(as)) throw new Refused(409, `You have a ${as} already`);
       if (presetNamed(as)) throw new Refused(409, `${as} is one of sleeve's own: yours would stand in for it`);
     }
-    const rating = edited ? undefined : this.deps.ratings.all().get(preset.name)?.get(stylesKey(chosen));
+    // With settings changed it is another look than the one rated
+    const rating = edited ? null : this.deps.ratings.all().get(preset.name)?.get(stylesKey(chosen)) ?? null;
     const text = typeof description === 'string' ? description.trim() : '';
     this.deps.save(as, { ...own, description: text || `${own.description}${edited ? ', with changes of your own' : ''}` });
-    // The rating of what was saved goes with it; another look's does not stay on the name
-    if (rating !== undefined) this.deps.ratings.rate(as, {}, rating);
-    else if (edited && mine.has(as)) this.deps.ratings.rate(as, {}, null);
+    this.deps.ratings.saved(as, rating);
     return this.changed();
   }
 

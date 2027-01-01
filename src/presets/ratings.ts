@@ -33,6 +33,14 @@ export class PresetRatings {
     }
   }
 
+  // A look saved under a name: what was thought of the one it had goes, and the rating of what was saved comes with it
+  saved(preset: string, rating: Rating | null): void {
+    this.database.transaction(() => {
+      this.forget(preset);
+      if (rating !== null) this.rate(preset, {}, rating);
+    });
+  }
+
   // A preset deleted takes its ratings with it
   forget(preset: string): void {
     this.database.db.prepare('DELETE FROM preset_ratings WHERE preset = ?').run(preset);

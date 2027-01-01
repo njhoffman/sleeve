@@ -372,13 +372,14 @@ Categories: robustness cleanup security contract
 
 ## Presets, gallery and styles
 
-- [ ] **Saving over a preset of yours keeps the old one's rating.** (p3) [bug] (added 2027-01-01) A hidden one (rated
+- [x] **Saving over a preset of yours keeps the old one's rating.** (p3) [bug] (added 2027-01-01) (done 2027-01-01 11:45) A hidden one (rated
       0) stays out of the list after a new look is saved under its name. The gallery, the page and `sleeve presets
       save` each do it their own way. Fix: one function that forgets the name's ratings and carries over the source's.
-- [ ] **The preset page drops the newest change after an error.** (p3) [bug] (added 2027-01-01) `show()`
+      Done in 0.124.0: `PresetRatings.saved`, in all three.
+- [~] **The preset page drops the newest change after an error.** (p3) [bug] (added 2027-01-01) `show()`
       (src/web/main.ts) leaves its loop when a request fails while a newer change waits, and that one is never sent.
       Fix: catch inside the loop.
-- [ ] **Reloading the preset page loses unsaved settings and leaves a look behind.** (p3) [bug] (added 2027-01-01)
+- [~] **Reloading the preset page loses unsaved settings and leaves a look behind.** (p3) [bug] (added 2027-01-01)
       Only the preset and styles are in the address, and the page's instance name is new each time, so the server
       sends every old look with each display message. Fix: both in `sessionStorage`.
 - [ ] **Your own styles from the command line.** (p3) [feature] (added 2027-01-01) Only the page saves and deletes
@@ -456,7 +457,7 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       0.122.0 each runs a session over the real players beside sleeved: three ask the providers at once (reproduced),
       Musixmatch's daily limit and `musicman spotify queue` included. Fix: follow sleeved over its socket
       (`DaemonClient`, `SessionMirror`) when it runs (src/demo/stage.ts).
-- [ ] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) Every
+- [~] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) Every
       `--window` shares `window.json`, and `--title` counts for managed overlays only (shell/main.ts). Fix: a place
       per title, and the title kept.
 - [x] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) (done 2027-01-01 11:40) sleeved, the command line and

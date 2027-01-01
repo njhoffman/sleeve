@@ -20,6 +20,7 @@ function setUp(useSong?: (song: DemoSong) => Promise<void>) {
     save: (name, preset) => void own.set(name, preset), remove: name => own.delete(name), own: () => new Set(own.keys()),
     ratings: {
       all: () => new Map([...rated].map(([name, each]) => [name, new Map(each)])),
+      saved: (preset, rating) => void rated.set(preset, new Map(rating === null ? [] : [['', rating]])),
       rate: (preset, chosen, rating) => {
         const each = rated.get(preset) ?? new Map<string, Rating>();
         rated.set(preset, each);
@@ -116,6 +117,16 @@ describe('the preset gallery', () => {
     expect(gallery.look('pop')).to.deep.equal(presetNamed('pop')!.change);
     expect(gallery.remove('pop')).to.equal(false);
     expect([...own.keys()]).to.deep.equal(['my-band']);
+  });
+
+  it('forgets what was thought of a look that another is saved over', () => {
+    const { gallery } = setUp();
+    gallery.save('pop', 'mine');
+    gallery.rate('mine', 0);
+    expect(gallery.entries().some(({ preset }) => preset.name === 'mine')).to.equal(false);
+    gallery.save('ticker-band', 'mine');
+    expect(gallery.entry('mine')).to.deep.include({ rating: null });
+    expect(gallery.entries().some(({ preset }) => preset.name === 'mine')).to.equal(true);
   });
 
   it('keeps the exact look of every preset with a style of each kind in place of its own', () => {

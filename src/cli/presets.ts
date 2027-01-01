@@ -7,7 +7,7 @@ import { hardWith } from '../presets/readable.ts';
 import { sinceOf } from '../presets/since.ts';
 import { allPresets, deletePreset, ownPresets, PRESET_NAME, savePreset } from '../presets/own.ts';
 import { ownStyles } from '../presets/ownStyles.ts';
-import { PresetRatings } from '../presets/ratings.ts';
+import { PresetRatings, stylesKey } from '../presets/ratings.ts';
 import { presetMadeOf } from '../presets/gallery.ts';
 import { DEFAULT_STYLES, isOwnStyle, styleNamed, stylesOf, useOwnStyles } from '../presets/styles.ts';
 import type { DisplayCommand } from '../protocol/messages.ts';
@@ -127,13 +127,21 @@ export async function presetsApplyCommand(name: string, options: PresetApplyOpti
 }
 
 export function presetsSaveCommand(from: string, name: string, options: PresetSaveOptions, io: Io): number {
-  const made = presetMadeOf(named(from), chosenStyles(options));
+  const chosen = chosenStyles(options);
+  const made = presetMadeOf(named(from), chosen);
   if (!PRESET_NAME.test(name)) throw new UsageError(`Not a name for a preset: ${name} (small letters, digits and hyphens, at most 40)`);
   if (!options.force) {
     if (ownPresets().presets.some(preset => preset.name === name)) throw new UsageError(`You have a preset ${name} already: --force replaces it`);
     if (presetNamed(name)) throw new UsageError(`${name} is one of sleeve's presets: --force has yours take its place`);
   }
-  done(io, `Saved ${name} in ${savePreset(name, { ...made, ...(options.description ? { description: options.description } : {}) })}`);
+  const file = savePreset(name, { ...made, ...(options.description ? { description: options.description } : {}) });
+  const ratings = new PresetRatings();
+  try {
+    ratings.saved(name, ratings.all().get(from)?.get(stylesKey(chosen)) ?? null);
+  } finally {
+    ratings.close();
+  }
+  done(io, `Saved ${name} in ${file}`);
   return 0;
 }
 

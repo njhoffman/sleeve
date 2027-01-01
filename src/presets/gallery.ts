@@ -24,6 +24,7 @@ export interface GalleryDeps {
   ratings: {
     all(): Map<string, Map<string, Rating>>;
     rate(preset: string, chosen: Styles, rating: Rating | null): void;
+    saved(preset: string, rating: Rating | null): void;
     forget(preset: string): void;
   };
   display: (request: DisplayRequest) => void;
@@ -199,7 +200,7 @@ export class Gallery implements DemoControl {
     if (!entry) throw new Error(`No preset ${from}`);
     if (!PRESET_NAME.test(name)) throw new Error('A name has small letters, digits and hyphens, at most 40');
     this.deps.save(name, presetMadeOf(entry.preset, entry.chosen));
-    if (entry.rating !== null) this.deps.ratings.rate(name, {}, entry.rating);
+    this.deps.ratings.saved(name, entry.rating);
     this.chosen.delete(from);
     this.chosen.delete(name);
     this.reload();
