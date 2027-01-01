@@ -58,11 +58,15 @@ export function heldTimeout(ms: number, now: () => number = Date.now): HeldTimeo
   };
 }
 
-// A signal made from one of heldTimeout's (AbortSignal.any with a shorter timeout, say) holds it as that one does while
-// its request waits its turn
-export function holdsLike(signal: AbortSignal, from: AbortSignal): void {
-  const pause = holds.get(from);
-  if (pause) holds.set(signal, pause);
+// A signal made from some of heldTimeout's (AbortSignal.any of the lookup's and a shorter one, say) holds each of them
+// while its request waits its turn
+export function holdsLike(signal: AbortSignal, ...from: AbortSignal[]): void {
+  const pauses = from.map(each => holds.get(each)).filter(pause => pause !== undefined);
+  if (!pauses.length) return;
+  holds.set(signal, () => {
+    const resumes = pauses.map(pause => pause());
+    return () => resumes.forEach(resume => resume());
+  });
 }
 
 export interface ThrottleOptions {

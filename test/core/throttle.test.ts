@@ -187,4 +187,14 @@ describe('throttledFetch', () => {
     await waiting.catch(caught => { error = caught; });
     expect(error!.message).to.equal('gone');
   });
+
+  it('holds a shorter timeout combined with the lookup\'s while the request waits its turn', async () => {
+    const lookup = heldTimeout(5000), own = heldTimeout(60);
+    const signal = AbortSignal.any([lookup.signal, own.signal]);
+    holdsLike(signal, lookup.signal, own.signal);
+    const fetch = throttledFetch((async () => new Response('')) as typeof globalThis.fetch, { gapMs: 200 });
+    await fetch('https://lrclib.net/api/get?a');
+    // Waits 200 ms for its turn, past its own 60 ms
+    expect((await fetch('https://lrclib.net/api/search?b', { signal })).status).to.equal(200);
+  });
 });

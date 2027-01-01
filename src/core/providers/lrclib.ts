@@ -6,7 +6,7 @@ import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, Lyrics, TrackQuery } from '../types.ts';
 import { plainTitle } from '../match.ts';
 import { wordsFit } from '../words.ts';
-import { holdsLike } from '../throttle.ts';
+import { heldTimeout, holdsLike } from '../throttle.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
 
 // LRCLIB (https://lrclib.net): free, keyless, synced LRC. /api/get matches artist, title, album and a
@@ -260,8 +260,10 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
             context.partial?.(new Error('no time left to search for better copies'));
             return [candidate];
           }
-          const bounded = Number.isFinite(left) ? AbortSignal.any([context.signal, AbortSignal.timeout(left)]) : context.signal;
-          holdsLike(bounded, context.signal);
+          // Held as the lookup's is while the request waits its turn behind other files' (throttle.ts)
+          const own = Number.isFinite(left) ? heldTimeout(left).signal : null;
+          const bounded = own ? AbortSignal.any([context.signal, own]) : context.signal;
+          if (own) holdsLike(bounded, context.signal, own);
           try {
             const records = await request('/search', { artist_name: query.artist, track_name: query.title }, { ...context, signal: bounded }, retry, clock, hold, application()) as LrclibRecord[] | null;
             const better = (records ?? []).filter(other => other.id !== record.id).map(toCandidate)

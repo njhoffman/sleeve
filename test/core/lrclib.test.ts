@@ -4,6 +4,7 @@ import type { ProviderContext } from '../../src/core/providers/provider.ts';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { throttledFetch } from '../../src/core/throttle.ts';
 import { fakeFetch, fixture, type Route } from '../helpers/fetch.ts';
 
 const deathCab = fixture('lrclib/get-death-cab-interior-decorator.json') as LrclibRecord;
@@ -318,6 +319,16 @@ describe('LRCLIB provider', () => {
       expect((await provider.search(query, { ...base, timeLeft: () => 800, partial: error => partial.push(error) })).map(candidate => candidate.id)).to.deep.equal(['321980']);
       expect(searched).to.have.length(1);
       expect((partial[0] as Error).message).to.equal('no time left to search for better copies');
+    });
+
+    it('does not count the wait for its turn against the search for word times', async () => {
+      const fake = fakeFetch([{ match: /\/api\/get\?/, body: deathCab }, { match: /\/api\/search\?/, body: [] }]);
+      const partial: unknown[] = [];
+      // 0.1 s left for the search once the margin is off, and 0.3 s to wait for its turn behind get
+      const ctx: ProviderContext = { fetch: throttledFetch(fake.fetch, { gapMs: 300 }), signal: new AbortController().signal, userAgent: 'sleeve-test', tags: { read: async () => { throw new Error('not used'); } } };
+      await provider.search(query, { ...ctx, timeLeft: () => 1100, partial: error => partial.push(error) });
+      expect(partial).to.deep.equal([]);
+      expect(fake.calls.some(call => String(call.url).includes('/api/search'))).to.equal(true);
     });
 
     it('falls back to the LRC without the flag, or when the lyricsfile is broken or has no words', () => {
