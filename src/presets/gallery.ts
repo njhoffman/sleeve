@@ -5,7 +5,7 @@ import { lookOf, presetNamed, presetOptions, stylesheetDefaults, type Preset, ty
 import { partOf, STYLE_KINDS, type Look, type StyleKind } from './kinds.ts';
 import { PRESET_NAME, type OwnPreset } from './own.ts';
 import { stylesKey, type Rating } from './ratings.ts';
-import { STYLES } from './styles.ts';
+import { STYLES, stylesOf } from './styles.ts';
 
 // The preset gallery's state (docs/specs/presets.md): the presets, the styles chosen over each, their ratings, which one
 // the window shows, and the tour. src/cli/gallery.ts puts an fzf list in front of it and a window behind it; this knows
@@ -156,7 +156,7 @@ export class Gallery implements DemoControl {
     // With settings of its own over the style, the plain style is another look
     const plain = Object.keys(partOf(preset.own, this.kind)).length === 0;
     const own = preset.styles[this.kind];
-    const others = STYLES[this.kind].map(style => style.name).filter(style => !(plain && style === (own ?? STYLES[this.kind][0].name)));
+    const others = stylesOf(this.kind).map(style => style.name).filter(style => !(plain && style === (own ?? STYLES[this.kind][0].name)));
     return [undefined, ...others].filter(style => style === chosen[this.kind] || style === undefined || this.showHidden || this.ratingOf(name, this.withStyle(chosen, style)) !== 0);
   }
 

@@ -154,7 +154,7 @@ describe('completion data', () => {
 
     it('offers subcommands, actions, topics and values under tags of their own, switches only through _arguments', () => {
       const describes = [...script.matchAll(/_describe (?:-V )?-t (\S+) /g)].map(match => match[1]);
-      expect([...new Set(describes)].sort()).to.deep.equal(['actions', 'commands', 'own-presets', 'topics', ...VALUE_KINDS.map(kind => kind.name)].sort());
+      expect([...new Set(describes)].sort()).to.deep.equal(['actions', 'commands', 'own-presets', 'own-styles', 'topics', ...VALUE_KINDS.map(kind => kind.name)].sort());
       // No switch in a described list
       for (const { items } of arrays) for (const item of items) expect(item).to.not.match(/^-/);
     });

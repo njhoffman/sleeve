@@ -1,10 +1,12 @@
 import { expect } from 'chai';
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { openInBrowser, openPresetsPage, presetsWebCommand, type OpenedPage } from '../../src/cli/presetsWeb.ts';
 import { lookOf, presetNamed } from '../../src/presets/catalogue.ts';
-import type { Look } from '../../src/presets/kinds.ts';
+import { partOf, type Look } from '../../src/presets/kinds.ts';
 import { ownPresets, ownPresetsDir } from '../../src/presets/own.ts';
+import { ownStyles, ownStylesDir } from '../../src/presets/ownStyles.ts';
+import { picturesDir, savePicture } from '../../src/presets/pictures.ts';
 import { PROPERTIES } from '../../src/presets/properties.ts';
 import { PresetRatings } from '../../src/presets/ratings.ts';
 import { API_PATH, TOKEN_HEADER, type Catalogue, type Shown } from '../../src/web/api.ts';
@@ -28,7 +30,7 @@ describe('the preset page\'s server', () => {
     await page.close();
     for (const name of ratings.all().keys()) ratings.forget(name);
     ratings.close();
-    rmSync(ownPresetsDir(), { recursive: true, force: true });
+    for (const dir of [ownPresetsDir(), ownStylesDir(), picturesDir()]) rmSync(dir, { recursive: true, force: true });
   });
   const ask = async (what: string, body?: unknown, headers: Record<string, string> = { [TOKEN_HEADER]: token }) => {
     const response = await fetch(`${origin}${API_PATH}${what}`, { headers, ...(body === undefined ? {} : { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }) });
@@ -45,7 +47,7 @@ describe('the preset page\'s server', () => {
     const html = await fetch(`${origin}/presets`);
     expect([html.status, html.headers.get('content-type')]).to.deep.equal([200, 'text/html; charset=utf-8']);
     expect(html.headers.get('content-security-policy')).to.include('default-src \'self\'');
-    for (const file of ['/src/web/main.ts', '/src/web/page.css', '/src/presets/properties.ts', '/src/presets/kinds.ts']) expect((await fetch(origin + file)).status, file).to.equal(200);
+    for (const file of ['/src/web/main.ts', '/src/web/page.css', '/src/presets/properties.ts', '/src/presets/readable.ts', '/src/presets/kinds.ts']) expect((await fetch(origin + file)).status, file).to.equal(200);
     for (const file of ['/src/presets/web.ts', '/src/presets/own.ts']) expect((await fetch(origin + file)).status, file).to.equal(404);
   });
 
@@ -116,6 +118,49 @@ describe('the preset page\'s server', () => {
     await ask('rate', { ...at, rating: null });
     expect(ratings.all().get('pop')?.size ?? 0).to.equal(0);
     expect((await ask('rate', { ...at, rating: 7 })).status).to.equal(400);
+  });
+
+  it('keeps what a look has of a kind as a style, for any preset, asking before it changes one', async () => {
+    const made = { name: 'pop', chosen: { colors: 'blue' }, edits: { align: 'right', style: { '--lyrics-current-color': '#ff0000' } } };
+    const { look } = (await shown(made.name, made.chosen, made.edits)).body as Shown;
+    const { status, body } = await ask('save-style', { ...made, kind: 'colors', as: 'mine' }) as { status: number; body: Catalogue };
+    expect(status).to.equal(200);
+    expect(body.styles.colors.at(-1)).to.deep.equal({ name: 'mine', summary: 'From pop', own: true, cost: null });
+    expect(ownStyles().styles).to.deep.equal({ colors: [{ name: 'mine', summary: 'From pop', look: partOf(look, 'colors') }] });
+    expect(((await shown('karaoke', { colors: 'mine' })).body as Shown).look.style).to.include({ '--lyrics-current-color': '#ff0000' });
+    expect((await ask('save-style', { ...made, kind: 'colors', as: 'blue', replace: true })).status, 'sleeve\'s own keeps its look').to.equal(400);
+    expect((await ask('save-style', { ...made, kind: 'nope', as: 'other' })).status).to.equal(400);
+    expect((await ask('save-style', { ...made, kind: 'colors', as: '../x' })).status).to.equal(400);
+
+    await ask('rate', { name: 'karaoke', chosen: { colors: 'mine', words: 'ball' }, rating: 2 });
+    await ask('save', { name: 'pop', chosen: { colors: 'mine' }, as: 'made-of-mine' });
+    expect(await ask('save-style', { ...made, kind: 'colors', as: 'mine' })).to.deep.equal({ status: 409, body: { error: 'You have a colors style mine already, and made-of-mine would change with it' } });
+    expect((await ask('save-style', { ...made, kind: 'colors', as: 'mine', summary: ' Red ', replace: true })).status).to.equal(200);
+    expect(ownStyles().styles.colors![0].summary).to.equal('Red');
+    expect(ratings.all().get('karaoke')?.size ?? 0, 'a rating of the look it had').to.equal(0);
+    expect(await ask('delete-style', { kind: 'colors', name: 'mine' })).to.deep.equal({ status: 409, body: { error: 'made-of-mine is made with mine: delete or save that without it first' } });
+    await ask('delete', { name: 'made-of-mine' });
+    expect((await ask('delete-style', { kind: 'colors', name: 'blue' })).status).to.equal(400);
+    expect((await ask('delete-style', { kind: 'colors', name: 'mine' })).status).to.equal(200);
+    expect(ownStyles()).to.deep.equal({ styles: {}, problems: [] });
+    expect((await shown('karaoke', { colors: 'mine' })).status).to.equal(400);
+  });
+
+  it('has the picture taken of a preset as it is, and none once its look is another', async () => {
+    const pop = presetNamed('pop')!;
+    savePicture('pop', { align: 'left' }, Buffer.from('old'));
+    const listed = async () => ((await ask('catalogue')).body as Catalogue).presets.find(({ name }) => name === 'pop')!.picture;
+    expect(await listed()).to.equal(null);
+    savePicture('pop', pop.change, Buffer.from('jpeg'));
+    expect(readdirSync(picturesDir())).to.deep.equal([await listed()]);
+    const get = (name: string, given = token) => fetch(`${origin}${API_PATH}picture/${name}`, { headers: { [TOKEN_HEADER]: given } });
+    const picture = await get('pop');
+    expect([picture.headers.get('content-type'), await picture.text()]).to.deep.equal(['image/jpeg', 'jpeg']);
+    expect((await get('pop', 'wrong')).status).to.equal(401);
+    expect((await get('karaoke')).status).to.equal(404);
+    expect((await get('..%2f..%2fx')).status).to.equal(404);
+    await ask('save', { name: 'pop', as: 'pop', edits: { align: 'right' }, replace: true });
+    expect(await listed(), 'the user\'s own in its place').to.equal(null);
   });
 
   it('deletes only the user\'s own, and applies a look to the open pages', async () => {

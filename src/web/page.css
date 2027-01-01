@@ -51,6 +51,7 @@ nav, aside { display: flex; flex-direction: column; gap: 10px; min-height: 0; pa
 }
 #presets button:hover { background: var(--field); }
 #presets button[aria-current=true] { background: var(--field); border-color: var(--accent); }
+#presets .picture { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin-bottom: 6px; border-radius: 4px; background: #000; }
 #presets .line { display: flex; gap: 8px; align-items: baseline; }
 #presets .preset-name { font-weight: 600; overflow-wrap: anywhere; }
 #presets .marks { margin-left: auto; color: var(--accent); font-size: 12px; white-space: nowrap; }
@@ -83,6 +84,7 @@ main > header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: fle
 .style-picker button { padding: 0; }
 .style-picker p { color: var(--dim); font-size: 12.5px; line-height: 1.35; }
 
+.style-picker p.hard { color: var(--bad); }
 #kinds { display: flex; gap: 2px; margin: 0 -4px; }
 #kinds button { flex: 1 1 auto; padding: 4px 6px; border-color: transparent; background: none; color: var(--dim); font-size: 13px; text-transform: capitalize; }
 #kinds button[aria-selected=true] { background: var(--field); color: var(--text); }
@@ -90,6 +92,7 @@ main > header { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: fle
 #find { flex: 1; min-width: 0; }
 #properties { flex: 1; overflow-y: auto; margin: 0 -12px; padding: 0 12px 16px; }
 #properties .none { padding: 12px 0; color: var(--dim); }
+#style-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 14px; }
 .property { padding: 9px 0; border-top: 1px solid #2c2f33; }
 .property .head { display: flex; gap: 8px; align-items: baseline; min-height: 24px; }
 .property .head label, .property .head .label { font-weight: 550; }

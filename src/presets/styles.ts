@@ -151,6 +151,14 @@ export const STYLES: Record<StyleKind, readonly PresetStyle[]> = {
 
 export const DEFAULT_STYLES = Object.fromEntries(Object.entries(STYLES).map(([kind, [first]]) => [kind, first.name])) as Record<StyleKind, string>;
 
+// The user's own (ownStyles.ts), as last read from their files: read again with the user's presets, which are made of them
+export type OwnStyles = Partial<Record<StyleKind, readonly PresetStyle[]>>;
+let own: OwnStyles = {};
+export const useOwnStyles = (styles: OwnStyles): void => { own = styles; };
+
+export const stylesOf = (kind: StyleKind): readonly PresetStyle[] => [...STYLES[kind], ...(own[kind] ?? [])];
+export const isOwnStyle = (kind: StyleKind, name: string): boolean => own[kind]?.some(style => style.name === name) ?? false;
+
 export function styleNamed(kind: StyleKind, name: string): PresetStyle | null {
-  return STYLES[kind].find(style => style.name === name) ?? null;
+  return stylesOf(kind).find(style => style.name === name) ?? null;
 }

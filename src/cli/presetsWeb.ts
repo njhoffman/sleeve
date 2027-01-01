@@ -3,6 +3,7 @@ import { DemoStage } from '../demo/stage.ts';
 import type { Styles } from '../presets/catalogue.ts';
 import { PresetsWeb, type PresetsWebDeps } from '../presets/web.ts';
 import { allPresets, deletePreset, ownPresets, savePreset } from '../presets/own.ts';
+import { deleteStyle, saveStyle } from '../presets/ownStyles.ts';
 import { PresetRatings } from '../presets/ratings.ts';
 import pkg from '../../package.json' with { type: 'json' };
 import { parsePort, signalled } from './demo.ts';
@@ -38,7 +39,7 @@ export async function openPresetsPage({ ratings, costs = costsHere(), apply = ap
     port,
     pages: given => (web = new PresetsWeb({
       ...given, version: pkg.version, costs, ratings, onChange, apply: look => apply(look),
-      presets: () => allPresets(), own: () => new Set(ownPresets().presets.map(preset => preset.name)), problems: () => ownPresets().problems, save: savePreset, remove: deletePreset
+      presets: () => allPresets(), own: () => new Set(ownPresets().presets.map(preset => preset.name)), problems: () => ownPresets().problems, save: savePreset, remove: deletePreset, saveStyle, removeStyle: deleteStyle
     }))
   });
   await stage.open();

@@ -344,6 +344,7 @@ export const VALUE_USES: Record<string, ValueUse> = {
   'presets show preset': { usage: 'sleeve presets show VALUE [switches]', example: 'sleeve presets show VALUE', text: 'The styles and options that make VALUE' },
   'presets apply preset': { usage: 'sleeve presets apply VALUE [switches]', example: 'sleeve presets apply VALUE', text: 'Every open page takes the VALUE look' },
   'presets save preset': { usage: 'sleeve presets save VALUE NAME [switches]', example: 'sleeve presets save VALUE my-VALUE', text: 'Save VALUE as a preset of your own, to change' },
+  'presets properties kind': { usage: 'sleeve presets properties VALUE', example: 'sleeve presets properties VALUE', text: 'Every setting a VALUE style can have' },
   'presets styles kind': { usage: 'sleeve presets styles VALUE', example: 'sleeve presets styles VALUE', text: 'Every VALUE style' },
   ...Object.fromEntries(STYLE_KINDS.flatMap(kind => [
     [`presets show --${kind}`, { usage: `sleeve presets show PRESET --${kind}=VALUE`, example: `sleeve presets show sunamu --${kind} VALUE`, text: `What makes sunamu with the VALUE ${kind}` }],

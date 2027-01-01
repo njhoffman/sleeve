@@ -11,6 +11,7 @@ import { DEMO_LINES, DEMO_TRACK, demoResult } from '../demo/song.ts';
 import { NowPlaying } from '../now/session.ts';
 import { lookOf, PRESETS, type Preset } from '../presets/catalogue.ts';
 import { STYLE_KINDS, type Look, type StyleKind } from '../presets/kinds.ts';
+import { lookKey as keyOf } from '../presets/pictures.ts';
 import { STYLES } from '../presets/styles.ts';
 
 // Looks tried in headless Chrome over the demo's song: whether the page reports anything, the word sung is in sight and
@@ -32,8 +33,6 @@ export const presetLooks = (presets: readonly Preset[] = PRESETS): NamedLook[] =
 export const styleLooks = (kinds: readonly StyleKind[] = STYLE_KINDS): NamedLook[] =>
   kinds.flatMap(kind => STYLES[kind].map(({ name }) => ({ name: `${kind}=${name}`, look: lookOf(named(SHOWN_ON[kind]), { [kind]: name }) })));
 
-const keyOf = (look: Look) => JSON.stringify(Object.entries({ ...look, style: Object.entries(look.style ?? {}).sort() }).sort());
-
 // Every preset with every style, one kind at a time; a look two of them share is tried once
 export function everyCombination(kinds: readonly StyleKind[] = STYLE_KINDS): NamedLook[] {
   const looks = new Map<string, NamedLook>();
@@ -48,6 +47,12 @@ export function everyCombination(kinds: readonly StyleKind[] = STYLE_KINDS): Nam
   }
   return [...looks.values()];
 }
+
+// Every color style that gives the lyrics colors, on every background, in the middle of the window with the rest as a window starts: what the table of
+// pairs hard to read (src/presets/unreadable.ts) is made from
+export const colorPairs = (): NamedLook[] => STYLES.background.flatMap(background => STYLES.colors.filter(({ look }) => textColors(look).length).map(colors => ({
+  name: `background=${background.name} colors=${colors.name}`, look: lookOf({ styles: { layout: 'centered', background: background.name, colors: colors.name }, own: {} })
+})));
 
 const BROWSERS = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
 
@@ -150,17 +155,31 @@ const see = (page: Page): Promise<Seen> => page.evaluate(() => {
 // The contrast of a word with what is right around its letters (its shadow included), from the picture with the lyrics and
 // the one without: 1 to 21
 type Pixels = { width: number; height: number; data: ArrayLike<number> };
+const linear = (value: number) => (value /= 255) <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+const lightOf = (r: number, g: number, b: number) => 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+const contrastOf = (one: number, other: number) => (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+
+// The colors a look gives the lyrics, every stop of a gradient; what it leaves to the page is not among them
+const TEXT_COLORS = ['--lyrics-color', '--lyrics-color-coming', '--lyrics-current-color', '--lyrics-sung-color', '--lyrics-word-color'];
+export const textColors = (look: Look): string[] => [...new Set(TEXT_COLORS.flatMap(name => look.style?.[name]?.match(/#[0-9a-f]{6}/gi) ?? []))];
+
+// The least contrast of any of these colors against the middle brightness of what is behind the words: unlike
+// pictureContrast, whatever glow, outline or font they have, and for the words still to come too
+export function colorContrast(colors: readonly string[], behind: Pixels): number {
+  const lights = Array.from({ length: behind.width * behind.height }, (_, at) => lightOf(behind.data[at * 4], behind.data[at * 4 + 1], behind.data[at * 4 + 2])).sort((a, b) => a - b);
+  return Math.min(...colors.map(color => contrastOf(lightOf(...[1, 3, 5].map(at => Number.parseInt(color.slice(at, at + 2), 16)) as [number, number, number]), lights[lights.length >> 1])));
+}
+
 export function pictureContrast(withText: Pixels, without: Pixels): number {
-  const linear = (value: number) => (value /= 255) <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   const pixels = Array.from({ length: withText.width * withText.height }, (_, at) => {
     const [r, g, b] = [0, 1, 2].map(channel => withText.data[at * 4 + channel]);
     const change = [0, 1, 2].reduce((sum, channel) => sum + Math.abs(withText.data[at * 4 + channel] - without.data[at * 4 + channel]), 0);
-    return { light: 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b), change };
+    return { light: lightOf(r, g, b), change };
   }).sort((a, b) => b.change - a.change);
   const middle = (part: typeof pixels) => part.map(pixel => pixel.light).sort((a, b) => a - b)[part.length >> 1];
   // The letters' insides changed the most, and what lies between letters the least
   const text = middle(pixels.slice(0, Math.max(1, Math.floor(pixels.length * 0.1)))), behind = middle(pixels.slice(Math.floor(pixels.length * 0.5)));
-  return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
+  return contrastOf(text, behind);
 }
 
 export interface Tried {
@@ -168,12 +187,18 @@ export interface Tried {
   problems: string[];
   contrast: number | null;
   picture: Buffer | null;
+  // The same as a small JPEG, with `small`
+  small?: Buffer;
 }
 
 export interface TryOptions {
   pages?: number;
   // Takes a picture of each, and measures the contrast
   pictures?: boolean;
+  // Takes a small JPEG of each
+  small?: boolean;
+  // Measures the look's own text colors (colorContrast), not how the words came out
+  byColor?: boolean;
   // How long a look has to settle: a line's move and a word's effect take about 0.3 s
   settleMs?: number;
   size?: { width: number; height: number };
@@ -195,6 +220,11 @@ function within(box: Box, size: { width: number; height: number }): Box | null {
   return width > 0 && height > 0 ? { x, y, width, height } : null;
 }
 
+const around = (boxes: readonly Box[]): Box => {
+  const x = Math.min(...boxes.map(box => box.x)), y = Math.min(...boxes.map(box => box.y));
+  return { x, y, width: Math.max(...boxes.map(box => box.x + box.width)) - x, height: Math.max(...boxes.map(box => box.y + box.height)) - y };
+};
+
 // How long a held song is given to reach the page, and how often the close-ups are taken again for a word that moved
 const HOLD_MS = 60;
 const TAKES = 4;
@@ -207,7 +237,7 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // Tries every look, several at once, each worker with a sleeved and a Chrome of its own: a display change reaches every page
 // of a sleeved, and the pages of one Chrome wait for each other to draw. null without Chrome.
-export async function tryLooks(looks: readonly NamedLook[], { pages = 3, pictures = false, settleMs = 450, size = { width: 1280, height: 720 }, readable = READABLE, onTried }: TryOptions = {}): Promise<Tried[] | null> {
+export async function tryLooks(looks: readonly NamedLook[], { pages = 3, pictures = false, small = false, byColor = false, settleMs = 450, size = { width: 1280, height: 720 }, readable = READABLE, onTried }: TryOptions = {}): Promise<Tried[] | null> {
   if (!await chromeHere()) return null;
   const results: Tried[] = [];
   let next = 0;
@@ -241,26 +271,28 @@ export async function tryLooks(looks: readonly NamedLook[], { pages = 3, picture
         await drawn(page);
         const seen = await see(page);
         const wrong = placementProblems(seen);
-        if (!pictures) return { problems: wrong, contrast: null, picture: null };
+        const taken = small ? { small: await page.screenshot({ type: 'jpeg', quality: 75 }) } : {};
+        if (!pictures) return { problems: wrong, contrast: null, picture: null, ...taken };
         const hide = (hidden: boolean) => page.evaluate(hidden => { (globalThis as unknown as PageWorld).document.querySelector('#lines')!.style.visibility = hidden ? 'hidden' : ''; }, hidden);
         const picture = await page.screenshot();
         let read = seen.read, contrast: number | null = null;
         for (let take = 0; take < TAKES; take++) {
-          const clip = read && within(read, size);
-          if (!clip) return { problems: wrong, contrast: null, picture };
+          // A color is measured behind the whole line: one word can lie on a spot of the cover
+          const clip = read && within(byColor && seen.line.length ? around(seen.line) : read, size);
+          if (!clip) return { problems: wrong, contrast: null, picture, ...taken };
           const withText = await page.screenshot({ clip });
           await hide(true);
           const without = await page.screenshot({ clip });
           await hide(false);
-          contrast = pictureContrast(readPng(withText), readPng(without));
+          contrast = byColor ? colorContrast(textColors(look), readPng(without)) : pictureContrast(readPng(withText), readPng(without));
           // A word still gliding into place was not where both were taken
           const now = (await see(page)).read;
           if (now && read && Math.abs(now.x - read.x) + Math.abs(now.y - read.y) < 2) break;
           read = now;
         }
-        if (contrast === null) return { problems: wrong, contrast, picture };
+        if (contrast === null) return { problems: wrong, contrast, picture, ...taken };
         if (contrast < readable) wrong.push(`hard to read: contrast ${contrast.toFixed(1)}`);
-        return { problems: wrong, contrast, picture };
+        return { problems: wrong, contrast, picture, ...taken };
       };
       // The first look waits for the cover, the fonts and the shaders; it is not one of those tried
       await look({});
@@ -269,7 +301,7 @@ export async function tryLooks(looks: readonly NamedLook[], { pages = 3, picture
         reported = [];
         let tried = await look(wanted);
         // A busy machine can show a frame late: what is wrong each time is wrong. What the page reports counts always
-        for (let again = 0; again < 2 && tried.problems.length; again++) tried = await look(wanted);
+        for (let again = 0; again < (byColor ? 0 : 2) && tried.problems.length; again++) tried = await look(wanted);
         const result = { name, ...tried, problems: [...new Set([...reported, ...tried.problems])] };
         results.push(result);
         onTried?.(result);

@@ -135,10 +135,16 @@ shell-install:
 
 # Every preset and every style in headless Chrome (about a minute): page errors, the word sung in sight and readable, the
 # panel not over it, with a picture of each in ~/.cache/sleeve/presets. --all tries every preset with every style (about
-# half an hour); --kind colors only that kind's styles, --look NAME only looks with that in their name, --no-pictures
+# half an hour); --kind colors only that kind's styles, --look NAME only looks with that in their name, --pairs every
+# color style on every background (ten minutes; what is hard to read goes in src/presets/readable.ts), --no-pictures
 # neither pictures nor contrast
 test-presets *args:
     node src/bench/tryPresets.ts "$@"
+
+# The picture each preset has in the list of sleeve presets web, yours too, into ~/.cache/sleeve/presets (a minute or so);
+# --look NAME only those with that in their name
+preset-pictures *args:
+    node src/bench/tryPresets.ts --presets "$@"
 
 # What each background costs the GPU, the CPU and memory in the real shell (overlays, and a floated 1280x720 --window), kept in
 # benchmarks/gpu.jsonl, with the average of every run so far. NVIDIA's driver is sampled with nvidia-smi pmon.

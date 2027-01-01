@@ -21,7 +21,7 @@ export function requestUrl(request: IncomingMessage): URL | null {
 
 export const SOURCE_ROOT = path.resolve(import.meta.dirname, '..');
 
-const SERVED = ['renderer/', 'web/', 'presets/kinds.ts', 'presets/properties.ts', 'protocol/', 'now/lines.ts', 'now/state.ts', 'players/clock.ts', 'players/types.ts', 'core/types.ts'];
+const SERVED = ['renderer/', 'web/', 'presets/kinds.ts', 'presets/properties.ts', 'presets/readable.ts', 'protocol/', 'now/lines.ts', 'now/state.ts', 'players/clock.ts', 'players/types.ts', 'core/types.ts'];
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

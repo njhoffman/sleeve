@@ -1,10 +1,11 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseCommand } from '../protocol/messages.ts';
 import { lookOf, PRESETS, type Preset, type Styles } from './catalogue.ts';
 import { kindOfVariable, SETTING_KINDS, STYLE_KINDS, type Look } from './kinds.ts';
-import { styleNamed } from './styles.ts';
+import { OWN_NAME, OWN_NAME_RULE, ownStyles, writeWhole } from './ownStyles.ts';
+import { styleNamed, useOwnStyles } from './styles.ts';
 
 // The user's own presets, a JSON file each in ~/.config/sleeve/presets (docs/specs/presets.md): a description, the styles,
 // and the settings over them as a display change has them. One named as a shipped preset takes its place.
@@ -15,7 +16,7 @@ export interface OwnPreset {
   display?: Look;
 }
 
-export const PRESET_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+export const PRESET_NAME = OWN_NAME;
 
 export const ownPresetsDir = (env: NodeJS.ProcessEnv = process.env) => path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'sleeve', 'presets');
 
@@ -43,9 +44,12 @@ export function readOwnPreset(name: string, text: string): Preset {
   return { name, description: description || 'A preset of your own', of: null, styles: styles as Styles, own, change };
 }
 
-// The user's presets by name, and what is wrong with the files that hold none
+// The user's presets by name, and what is wrong with the files that hold none. Their styles, in the directory beside, are
+// read first: a preset can be made of them
 export function ownPresets(dir = ownPresetsDir()): { presets: Preset[]; problems: string[] } {
-  const presets: Preset[] = [], problems: string[] = [];
+  const { styles, problems } = ownStyles(path.join(path.dirname(dir), 'styles'));
+  useOwnStyles(styles);
+  const presets: Preset[] = [];
   let files: string[];
   try {
     files = readdirSync(dir).filter(file => file.endsWith('.json')).sort();
@@ -55,7 +59,7 @@ export function ownPresets(dir = ownPresetsDir()): { presets: Preset[]; problems
   for (const file of files) {
     const name = file.slice(0, -'.json'.length);
     try {
-      if (!PRESET_NAME.test(name)) throw new Error('a name has small letters, digits and hyphens');
+      if (!PRESET_NAME.test(name)) throw new Error(`a name has ${OWN_NAME_RULE}`);
       presets.push(readOwnPreset(name, readFileSync(path.join(dir, file), 'utf8')));
     } catch (error) {
       problems.push(`${path.join(dir, file)}: ${error instanceof Error ? error.message : String(error)}`);
@@ -73,14 +77,11 @@ export function allPresets(own: readonly Preset[] = ownPresets().presets): Prese
 }
 
 export function savePreset(name: string, { description, styles, display }: OwnPreset, dir = ownPresetsDir()): string {
-  if (!PRESET_NAME.test(name)) throw new Error(`Not a name for a preset: ${name} (small letters, digits and hyphens, at most 40)`);
+  if (!PRESET_NAME.test(name)) throw new Error(`Not a name for a preset: ${name} (${OWN_NAME_RULE})`);
   const text = `${JSON.stringify({ description, styles, ...(display && Object.keys(display).length ? { display } : {}) }, null, 2)}\n`;
   readOwnPreset(name, text);
-  mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${name}.json`);
-  // Whole or not at all: written beside it, then moved over it
-  writeFileSync(`${file}.new`, text);
-  renameSync(`${file}.new`, file);
+  writeWhole(file, text);
   return file;
 }
 

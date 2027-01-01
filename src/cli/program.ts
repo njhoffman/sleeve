@@ -238,6 +238,15 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
       setExit((await import('./presets.ts')).presetsStylesCommand(kind, options, io));
     });
 
+  presets.command('properties')
+    .summary('List every setting a look can have, with what it takes')
+    .description('Lists every setting a look can have, by the kind of style it is of: the page\'s own (as sleeve ctl display has them over the socket) and its stylesheet variables, each with a line of help and the values it takes. A style sets only what is of its kind. A range is where looks are made, not what is accepted.')
+    .argument('[kind]', 'only the settings of this kind')
+    .option('--json', 'as JSON, with the default, the version each came in and the control it has on the preset page')
+    .action(async (kind: string | undefined, options: { json?: boolean }) => {
+      setExit((await import('./presets.ts')).presetsPropertiesCommand(kind, options, io));
+    });
+
   presets.command('web')
     .summary('Browse the presets on a web page, with a control for every setting')
     .description('Serves the preset page until Ctrl-C and prints an address that opens it once, within a minute: every preset drawn as sleeve draws it over the demo\'s song, a picker for each kind of style, and a control for every setting. What you make of one can be saved as a preset of your own, put on the pages open now, or copied as sleeve shell options. Leaves sleeved alone until you apply a look.')

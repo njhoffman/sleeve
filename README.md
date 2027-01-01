@@ -119,6 +119,10 @@ sleeve presets delete karaoke
 sleeve presets styles
 # The backgrounds alone
 sleeve presets styles background
+# What a color style can set
+sleeve presets properties colors
+# Every setting, for programs such as backdrop
+sleeve presets properties --json
 # The page, in your browser
 sleeve presets web --open
 # On a port of your choice, its address printed

@@ -6,6 +6,21 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.118.0] - 2027-01-01
+
+### Added
+
+- Styles of your own: on the preset page, `Save as a colors style` (or of any other kind) keeps what the look has of that kind
+  under a name, in `~/.config/sleeve/styles/KIND/NAME.json`. Any preset takes it from then on: on the page, in the gallery, with
+  `sleeve presets apply karaoke --colors NAME`, and in the completions. The names of sleeve's styles stay sleeve's.
+- Each preset on the page has its picture in the list, once `just preset-pictures` has taken them (a minute or so; yours too).
+  A preset whose look has changed has none until the next time.
+- Colors that are hard to read on a background, or a background under them, are marked on the page and in the gallery: dark
+  ink on anything but paper, and light colors on paper. Every color style was measured on every background.
+- `sleeve presets properties`: every setting a look can have, with what it takes; with `--json` also its default and the version
+  it came in. `sleeve presets styles --json` says which styles are yours and which are hard to read together. backdrop
+  will offer sleeve's styles from these.
+
 ## [0.117.0] - 2027-01-01
 
 ### Added

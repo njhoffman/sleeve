@@ -26,11 +26,14 @@ export interface PresetShown {
   // By the styles chosen over it ('' for none), as stylesKey writes them
   ratings: Record<string, Rating>;
   cost: CostShown | null;
+  // Its picture, for GET picture/NAME; null when none was taken of it as it is
+  picture: string | null;
 }
 
 export interface StyleShown {
   name: string;
   summary: string;
+  own: boolean;
   cost: CostShown | null;
 }
 
@@ -43,7 +46,7 @@ export interface Catalogue {
   styles: Record<StyleKind, StyleShown[]>;
   // What each property is in a window where no look sets it; '' for what is worked out
   defaults: Record<string, string>;
-  // Files of the user's that hold no preset
+  // Files of the user's that hold no preset or style
   problems: string[];
 }
 
@@ -72,11 +75,18 @@ export interface SaveRequest extends Made {
   description?: string;
   replace?: boolean;
 }
+// POST save-style: what the look has of a kind, kept as a style of the user's own; 409 as for save
+export interface SaveStyleRequest extends Made {
+  kind: StyleKind;
+  as: string;
+  summary?: string;
+  replace?: boolean;
+}
 // POST rate: null takes the rating back
 export interface RateRequest {
   name: string;
   chosen: Styles;
   rating: Rating | null;
 }
-// POST delete takes { name }, POST apply a Made. save, rate and delete answer with the Catalogue as it is then; a
-// failure is { error } with a status of 400 or more
+// POST delete takes { name }, POST delete-style { kind, name }, POST apply a Made. Those that save, rate and delete
+// answer with the Catalogue as it is then; GET picture/NAME with a JPEG; a failure is { error } with a status of 400 or more

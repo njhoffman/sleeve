@@ -26,7 +26,7 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
   `docs.ts`; `helpCache.ts` keeps rendered help in `~/.cache/sleeve/help/` for fzf-tab's previews.
 - `src/presets/`: the looks the page can take: the kinds of style and which kind each setting is (`kinds.ts`), the styles
   (`styles.ts`), and the presets made of them with the variants (`catalogue.ts`; `docs/specs/presets.md`);
-  the user's own (`own.ts`), their ratings (`ratings.ts`), what each costs (`costs.ts`), and the gallery's state, which knows of no fzf or window (`gallery.ts`).
+  the user's own (`own.ts`) and their styles (`ownStyles.ts`), the pictures of the presets (`pictures.ts`), the colors hard to read on a background (`readable.ts`), their ratings (`ratings.ts`), what each costs (`costs.ts`), and the gallery's state, which knows of no fzf or window (`gallery.ts`).
 - `src/web/`: the preset page (`sleeve presets web`), in a browser: its state (`state.ts`, free of the DOM), what it and its server say
   to each other (`api.ts`), and the DOM (`main.ts`). The server's side is `src/presets/web.ts`, which makes every look the page shows.
 - `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets (`stage.ts` is its server, the gallery's too),
@@ -110,8 +110,10 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   `sleeve help KIND` and `sleeve help VALUE` explain them. A new `sleeve ctl` action or Musixmatch method needs its page in
   `helpSpec.ts` (CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES). `test/cli/completionData.test.ts` holds them to it.
 - A new stylesheet variable needs a kind of style in `src/presets/kinds.ts`, and a label, a line of help and a control in
-  `src/presets/properties.ts` (`test/presets/properties.test.ts`). A style sets what is of its kind only, and a
+  `src/presets/properties.ts` (`test/presets/properties.test.ts`), and the version it comes in in `src/presets/since.ts`. A style sets what is of its kind only, and a
   preset's name keeps its look (`test/presets/catalogue.test.ts` holds both).
+- A new background or color style is measured against the others with `just test-presets --pairs`, and what it prints goes in
+  `src/presets/readable.ts`.
 - A new preset or style is tried by the suite in Chrome (`test/renderer/presets.browser.test.ts`) and measured with
   `just bench-presets --look NAME`; look at its picture with `just test-presets --look NAME`.
 - `program.ts` imports no command's module at the top: each action imports its own, so `sleeve ctl` from a key starts

@@ -1,7 +1,7 @@
 import { STYLE_KINDS, stylesKey, type Rating, type StyleKind } from '../presets/kinds.ts';
 import { numberOf, type Control } from '../presets/properties.ts';
 import { API_PATH, TOKEN_HEADER, type Catalogue, type PresetShown, type Shown } from './api.ts';
-import { chosenIn, colorText, Editor, filterPresets, ownStyleText, parseColor, RATING_FILTERS, rowsOf, valueProblem, withUnit, type Colors, type RatingFilter, type Row } from './state.ts';
+import { chosenIn, colorText, Editor, filterPresets, hardHere, ownStyleText, parseColor, RATING_FILTERS, rowsOf, valueProblem, withUnit, type Colors, type RatingFilter, type Row } from './state.ts';
 
 // The preset page (docs/specs/presets.md): the presets on the left, the chosen one in the real page's own frame, a picker
 // for each kind of style under it, and every setting with a control on the right. The server makes the look
@@ -31,6 +31,19 @@ class Failed extends Error {
     super(message);
     this.status = status;
   }
+}
+
+// A picture as an address an <img> takes: asked for with the token, which an <img> cannot send
+async function pictureAddress(name: string): Promise<string> {
+  const response = await fetch(`${API_PATH}picture/${encodeURIComponent(name)}`, { headers: { [TOKEN_HEADER]: token } });
+  if (!response.ok) throw new Failed(response.status, `No picture of ${name}`);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error(`No picture of ${name}`));
+    reader.readAsDataURL(blob);
+  });
 }
 
 async function ask<T>(what: string, body?: unknown): Promise<T> {
@@ -101,13 +114,41 @@ function changed(): void {
 
 const stars = (rating: Rating | undefined) => (rating === 0 ? 'hidden' : '\u2605'.repeat(rating ?? 0));
 
+// The pictures loaded, by their file's name, which changes with the look; each is asked for as it comes into sight
+const pictures = new Map<string, Promise<string>>();
+const loaded = new Map<string, string>();
+const inSight = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    inSight.unobserve(target);
+    const { name = '', file = '' } = (target as HTMLImageElement).dataset;
+    if (!pictures.has(file)) pictures.set(file, pictureAddress(name));
+    pictures.get(file)!.then(address => {
+      loaded.set(file, address);
+      (target as HTMLImageElement).src = address;
+    }, () => pictures.delete(file));
+  }
+}, { rootMargin: '400px' });
+
+function pictureOf({ name, picture }: PresetShown): HTMLImageElement {
+  const image = element('img', { className: 'picture', alt: '', width: 1280, height: 720 });
+  const address = loaded.get(picture!);
+  if (address) image.src = address;
+  else {
+    Object.assign(image.dataset, { name, file: picture! });
+    inSight.observe(image);
+  }
+  return image;
+}
+
 function drawList(): void {
+  inSight.disconnect();
   const list = $('presets');
   const found = filterPresets(catalogue.presets, $<HTMLInputElement>('filter').value, $<HTMLSelectElement>('rating-filter').value as RatingFilter, $<HTMLInputElement>('variants').checked);
   const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.preset : undefined;
   list.replaceChildren(...found.map(each => {
     const marks = [editor.touched(each.name) ? 'changed' : '', each.own ? 'yours' : '', stars(each.ratings[''])].filter(Boolean).join(' ');
-    const button = element('button', { type: 'button' }, element('span', { className: 'line' }, element('span', { className: 'preset-name', text: each.name }), element('span', { className: 'marks', text: marks })), element('span', { className: 'what', text: each.description }));
+    const button = element('button', { type: 'button' }, ...(each.picture ? [pictureOf(each)] : []), element('span', { className: 'line' }, element('span', { className: 'preset-name', text: each.name }), element('span', { className: 'marks', text: marks })), element('span', { className: 'what', text: each.description }));
     button.dataset.preset = each.name;
     button.setAttribute('aria-current', String(each.name === editor.name));
     button.onclick = () => choose(each.name);
@@ -150,13 +191,14 @@ function drawHead(): void {
 }
 
 // What changes the presets themselves answers with the catalogue as it is then
-async function change(what: string, body: unknown): Promise<boolean> {
+async function change(what: string, body: unknown, then = () => {}): Promise<boolean> {
   try {
     catalogue = await ask<Catalogue>(what, body);
   } catch (error) {
     failed(error);
     return false;
   }
+  then();
   if (!catalogue.presets.some(({ name }) => name === editor.name)) editor.select(catalogue.presets[0].name);
   changed();
   return true;
@@ -169,7 +211,8 @@ function drawStyles(): void {
   const focused = document.activeElement?.id;
   $('styles').replaceChildren(...STYLE_KINDS.map(each => {
     const styles = catalogue.styles[each];
-    const select = element('select', { id: `style-${each}` }, element('optgroup', { label: 'The preset\'s own' }, element('option', { value: '', text: ownStyleText(catalogue, at, each) })), element('optgroup', { label: 'In its place' }, ...styles.map(({ name }) => element('option', { value: name, text: name }))));
+    const select = element('select', { id: `style-${each}` }, element('optgroup', { label: 'The preset\'s own' }, element('option', { value: '', text: ownStyleText(catalogue, at, each) })), ...[['In its place', false], ['Yours', true]].map(([label, own]) => [label as string, styles.filter(style => style.own === own)] as const).filter(([, some]) => some.length)
+      .map(([label, some]) => element('optgroup', { label }, ...some.map(({ name }) => element('option', { value: name, text: hardHere(catalogue, at, editor.draft, each, name) ? `${name} (hard to read here)` : name })))));
     select.value = chosen[each] ?? '';
     const pick = (name: string) => {
       editor.style(each, name || undefined);
@@ -185,6 +228,8 @@ function drawStyles(): void {
     const named = styles.find(({ name }) => name === (chosen[each] ?? at.styles[each] ?? styles[0].name));
     const box = element('div', { className: `style-picker${chosen[each] ? ' chosen' : ''}` }, element('label', { htmlFor: select.id }, element('span', { text: each }), element('small', { text: chosen[each] ? 'changed' : '' })), step(-1, '\u2039', 'Previous'), select, step(1, '\u203a', 'Next'),
       element('p', { text: `${named?.summary ?? ''}${chosen[each] && named?.cost && named.cost.level !== 'light' ? `. ${named.cost.level[0].toUpperCase()}${named.cost.level.slice(1)} to draw` : ''}` }));
+    const hard = each === 'colors' ? hardHere(catalogue, at, editor.draft) : null;
+    if (hard) box.append(element('p', { className: 'hard', text: `${hard.colors} can be hard to read on ${hard.background}` }));
     return box;
   }));
   if (focused?.startsWith('style-')) document.getElementById(focused)?.focus();
@@ -239,6 +284,18 @@ function drawProperties(): void {
     box.scrollTop = 0;
   }
   for (const row of rows) drawn.get(row.property.name)!.update(row);
+  // A search is over every kind, and a style is of one
+  $('style-actions').hidden = words.length > 0;
+  $('save-style').textContent = `Save as a ${kind} style`;
+  const mine = ownStyleHere();
+  $('delete-style').hidden = !mine;
+  $('delete-style').textContent = `Delete ${mine ?? ''}`;
+}
+
+// The style of the user's own the kind has now, the preset's or chosen
+function ownStyleHere(): string | null {
+  const name = editor.draft.chosen[kind] ?? preset().styles[kind];
+  return catalogue.styles[kind].find(style => style.own && style.name === name)?.name ?? null;
 }
 
 function propertyRow({ property }: Row): Drawn {
@@ -439,11 +496,30 @@ function loadFrame(): void {
 
 // Saving
 
+// What the dialog saves: the preset as it is now, or the kind shown as a style
+let saving: StyleKind | null = null;
+
 function askName(): void {
   const at = preset();
+  saving = null;
+  $('save-title').textContent = 'Save as a preset of your own';
   $<HTMLInputElement>('save-name').value = at.own ? at.name : `my-${at.name}`.slice(0, 40);
   $<HTMLInputElement>('save-description').value = at.own ? at.description : '';
   $<HTMLInputElement>('save-description').placeholder = at.description;
+  openDialog();
+}
+
+function askStyleName(): void {
+  saving = kind;
+  const mine = ownStyleHere();
+  $('save-title').textContent = `Save as a ${kind} style of your own`;
+  $<HTMLInputElement>('save-name').value = mine ?? `my-${editor.draft.chosen[kind] ?? preset().styles[kind] ?? preset().name}`.slice(0, 40);
+  $<HTMLInputElement>('save-description').value = catalogue.styles[kind].find(({ name }) => name === mine)?.summary ?? '';
+  $<HTMLInputElement>('save-description').placeholder = `From ${preset().name}`;
+  openDialog();
+}
+
+function openDialog(): void {
   sure = null;
   sayProblem('');
   $<HTMLDialogElement>('save-dialog').showModal();
@@ -458,17 +534,20 @@ function sayProblem(text: string): void {
 
 async function save(): Promise<void> {
   const as = $<HTMLInputElement>('save-name').value.trim();
-  const at = preset();
+  const at = preset(), of = saving, description = $<HTMLInputElement>('save-description').value;
   try {
     // One's own, saved over itself, is not asked about
-    catalogue = await ask<Catalogue>('save', { ...editor.made, as, description: $<HTMLInputElement>('save-description').value, replace: sure === as || (at.own && as === at.name) });
+    catalogue = of ? await ask<Catalogue>('save-style', { ...editor.made, kind: of, as, summary: description, replace: sure === as })
+      : await ask<Catalogue>('save', { ...editor.made, as, description, replace: sure === as || (at.own && as === at.name) });
   } catch (error) {
     sure = error instanceof Failed && error.status === 409 ? as : null;
     sayProblem(error instanceof Error ? error.message : String(error));
     return;
   }
   $<HTMLDialogElement>('save-dialog').close();
-  editor.saved(as);
+  // The look stays as it is: what was changed of the kind is the style now
+  if (of) editor.style(of, as);
+  else editor.saved(as);
   changed();
   notice(`Saved ${as}`);
 }
@@ -511,6 +590,12 @@ function listen(): void {
       changed();
       notice(`Deleted ${name}`);
     });
+  };
+  $('save-style').onclick = askStyleName;
+  $('delete-style').onclick = () => {
+    const name = ownStyleHere(), of = kind;
+    if (!name || !confirm(`Delete the ${of} style ${name}? There is no way back.`)) return;
+    void change('delete-style', { kind: of, name }, () => editor.forgetStyle(of, name)).then(done => { if (done) notice(`Deleted ${name}`); });
   };
   $('kinds').onkeydown = event => {
     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;

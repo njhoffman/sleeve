@@ -359,19 +359,23 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       clip (`.word .fill`, src/renderer/style.css) cuts its own glow.
       Done in 0.115.3: the clip opens as far as the glow reaches once a word starts. One color had it too, a box around every
       word sung (`neon`): a word sung no longer hides what is past its box, and the one being sung glows by a filter.
-- [~] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or
+- [x] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) (done 2027-01-01 02:30) `just test-presets --all` (3900 looks or
       so, half an hour) was stopped after 500, when it had found two bugs; look at what the rest says.
+      Done in 0.118.0: some 6500 looks, no drawing bug; what it found was colors that clash, now marked. It measured the word sung only, which hid
+      dark ink on dark backgrounds: `--pairs` measures by color.
 - [x] **An fzf gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:28) `sleeve presets`, after `glava-gallery`: run one, step through its
       styles, rate, save and delete.
       Done in 0.115.0: `sleeve presets` in a terminal (`src/cli/gallery.ts`), and `sleeve presets save` and `delete`.
 - [x] **A web page for presets.** (p2) [feature] (added 2026-12-31) (done 2027-01-01 01:48) Browse, adjust live and save, over the demo's server.
       Done in 0.117.0: `sleeve presets web` and `Alt-e` in the gallery (`src/web/`, `src/presets/web.ts`).
-- [ ] **Pictures on the preset page, and styles of your own.** (p2) [feature] (added 2027-01-01) The rest of step 5 of `docs/specs/presets.md`: a
+- [x] **Pictures on the preset page, and styles of your own.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 02:30) The rest of step 5 of `docs/specs/presets.md`: a
       picture on each preset of the list, made by the test script and kept in `~/.cache/sleeve`, and `styles/KIND/NAME.json`, saved from
       the page.
-- [ ] **Say where a style is hard to read on a preset.** (p3) [feature] (added 2027-01-01) Dark ink on a dark background, pale blue on paper: a mark
+      Done in 0.118.0: `just preset-pictures` (`src/presets/pictures.ts`), and `Save as a colors style` on the page (`src/presets/ownStyles.ts`).
+- [x] **Say where a style is hard to read on a preset.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 02:30) Dark ink on a dark background, pale blue on paper: a mark
       beside such a pair in the gallery and on the page, from what `just test-presets --all` finds.
-- [ ] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) 26 of its 49 presets
+      Done in 0.118.0: `src/presets/readable.ts`, on the page, in the gallery and in `sleeve presets styles --json`.
+- [~] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) 26 of its 49 presets
       with lyrics are three layouts in other styles. Presets there keep the layout, GLava and the wallpaper; sleeve's styles
       are picked over them, a kind at a time; the layouts it lacks are added. Agreed 2027-01-01
       (`docs/specs/presets.md`, backdrop); its contract first. After the web page.

@@ -1,4 +1,5 @@
 import { STYLE_KINDS, partOf, type Look, type StyleKind, type Styles } from '../presets/kinds.ts';
+import { hardPair } from '../presets/readable.ts';
 import { PROPERTIES, valueIn, withValue, type Control, type Property } from '../presets/properties.ts';
 import type { Catalogue, Made, PresetShown } from './api.ts';
 
@@ -99,6 +100,14 @@ export class Editor {
     this.future = this.future.filter(step => step.name !== name);
   }
 
+  // A style deleted: no draft has it any more, nor a step that leads to one
+  forgetStyle(kind: StyleKind, style: string): void {
+    const has = ({ chosen }: Draft) => chosen[kind] === style;
+    for (const [name, { chosen: { [kind]: _, ...chosen }, edits }] of [...this.drafts].filter(([, draft]) => has(draft))) this.keep(name, { chosen, edits });
+    this.past = this.past.filter(({ draft }) => !has(draft));
+    this.future = this.future.filter(({ draft }) => !has(draft));
+  }
+
   private put(draft: Draft, step = true): void {
     if (step) {
       this.past.push({ name: this.name, draft: this.draft });
@@ -150,6 +159,15 @@ export function ownStyleText(catalogue: Catalogue, preset: PresetShown, kind: St
   const changed = preset.changed.includes(kind);
   if (!style) return changed ? 'its own' : catalogue.styles[kind][0].name;
   return changed ? `${style}, changed` : style;
+}
+
+// The background and colors chosen for a preset that are hard to read together, if they are; with one of the kinds and a
+// style, as if that style were picked
+export function hardHere(catalogue: Catalogue, preset: PresetShown, { chosen, edits }: Pick<Made, 'chosen' | 'edits'>, kind?: StyleKind, style?: string): { background: string; colors: string } | null {
+  const edited = STYLE_KINDS.filter(each => each !== kind && Object.keys(partOf(edits, each)).length > 0);
+  if (edited.includes('background') || edited.includes('colors')) return null;
+  const { [kind ?? 'layout']: _, ...rest } = chosen;
+  return hardPair(preset, kind ? { ...rest, ...(style ? { [kind]: style } : {}) } : chosen, { background: catalogue.styles.background[0].name, colors: catalogue.styles.colors[0].name });
 }
 
 export interface Row {

@@ -49,10 +49,11 @@
       <label><input id="differs" type="checkbox"> only what is set</label>
     </div>
     <div id="properties" role="tabpanel"></div>
+    <div id="style-actions"><button id="save-style" type="button"></button><button id="delete-style" type="button"></button></div>
   </aside>
   <dialog id="save-dialog">
     <form method="dialog">
-      <h2>Save as a preset of your own</h2>
+      <h2 id="save-title"></h2>
       <label>Name <input id="save-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
       <label>Description <input id="save-description" autocomplete="off"></label>
       <p id="save-problem" role="alert"></p>

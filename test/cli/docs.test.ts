@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { spawnSync } from 'node:child_process';
 import { deletePreset, savePreset } from '../../src/presets/own.ts';
+import { deleteStyle, saveStyle } from '../../src/presets/ownStyles.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -78,6 +79,25 @@ describe('the manpage and the completions', () => {
       expect(page).to.deep.include({ title: 'sleeve my-blue', passing: true, arguments: [['colors', 'blue']] });
     } finally {
       deletePreset('my-blue');
+    }
+  });
+
+  it('complete the user\'s own styles where a style of that kind goes, and help explains one', function () {
+    if (!has('zsh') || !has('bash')) this.skip();
+    saveStyle('colors', 'my-rust', { summary: 'Rust on sand', display: { style: { '--lyrics-color': '#b7410e' } } });
+    try {
+      const { XDG_CONFIG_HOME, PATH } = process.env;
+      const env = { XDG_CONFIG_HOME, PATH, HISTFILE: '' };
+      const zsh = `${zshCompletion(program()).replace(/^if \[\[.*$/m, '')}\n_describe() { print -l -- \${(P)@[-1]} }\n_sleeve_kind_style_colors; print -- --; _sleeve_kind_style_words`;
+      const [colors, words] = spawnSync('zsh', ['-f', '-c', zsh], { encoding: 'utf8', env }).stdout.split('--\n');
+      expect(colors).to.match(/^my-rust:Rust on sand$/m).and.to.match(/^blue:/m);
+      expect(words).to.not.include('my-rust');
+      const bash = `${bashCompletion(program())}\nfor kind in colors words; do COMP_WORDS=(sleeve presets show karaoke --$kind my-); COMP_CWORD=5; _sleeve; echo "\${COMPREPLY[@]}"; done`;
+      expect(spawnSync('bash', ['--norc', '-c', bash], { encoding: 'utf8', env }).stdout).to.equal('my-rust\n\n');
+      for (const topic of [['my-rust'], ['style-colors', 'my-rust']]) expect(helpPage(program(), topic, { strict: true })).to.deep.include({ title: `sleeve ${topic.join(' ')}`, summary: 'A colors style of your own', passing: true });
+      expect(() => helpPage(program(), ['style-words', 'my-rust'], { strict: true })).to.throw('Unknown command or topic');
+    } finally {
+      deleteStyle('colors', 'my-rust');
     }
   });
 

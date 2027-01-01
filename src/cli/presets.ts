@@ -1,11 +1,15 @@
 import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { everywhere, lookOf, presetNamed, presetOptions, type Preset, type Styles } from '../presets/catalogue.ts';
+import { everywhere, lookOf, presetNamed, presetOptions, propertyDefaults, type Preset, type Styles } from '../presets/catalogue.ts';
 import { partOf, STYLE_KINDS, type Look, type StyleKind } from '../presets/kinds.ts';
+import { PROPERTIES, type Control } from '../presets/properties.ts';
+import { hardWith } from '../presets/readable.ts';
+import { sinceOf } from '../presets/since.ts';
 import { allPresets, deletePreset, ownPresets, PRESET_NAME, savePreset } from '../presets/own.ts';
+import { ownStyles } from '../presets/ownStyles.ts';
 import { PresetRatings } from '../presets/ratings.ts';
 import { presetMadeOf } from '../presets/gallery.ts';
-import { DEFAULT_STYLES, STYLES, styleNamed } from '../presets/styles.ts';
+import { DEFAULT_STYLES, isOwnStyle, styleNamed, stylesOf, useOwnStyles } from '../presets/styles.ts';
 import type { DisplayCommand } from '../protocol/messages.ts';
 import { presetSummary } from './helpValues.ts';
 import { done, outStyle, warn, type Io } from './output.ts';
@@ -48,7 +52,7 @@ export function chosenStyles(options: PresetStyleOptions): Styles {
   for (const kind of STYLE_KINDS) {
     const name = options[kind];
     if (name === undefined) continue;
-    if (!styleNamed(kind, name)) throw new UsageError(`No ${kind} style ${name} (${STYLES[kind].map(style => style.name).join(', ')})`);
+    if (!styleNamed(kind, name)) throw new UsageError(`No ${kind} style ${name} (${stylesOf(kind).map(style => style.name).join(', ')})`);
     chosen[kind] = name;
   }
   return chosen;
@@ -158,17 +162,58 @@ export async function presetsCommand(io: Io, terminal = Boolean(process.stdin.is
   return presetsListCommand({}, io);
 }
 
-export function presetsStylesCommand(kind: string | undefined, options: { json?: boolean }, io: Io): number {
+function kindsNamed(kind: string | undefined): readonly StyleKind[] {
   if (kind !== undefined && !(STYLE_KINDS as readonly string[]).includes(kind)) throw new UsageError(`No kind of style ${kind} (${STYLE_KINDS.join(', ')})`);
-  const kinds = kind === undefined ? STYLE_KINDS : [kind as StyleKind];
+  return kind === undefined ? STYLE_KINDS : [kind as StyleKind];
+}
+
+// What a setting takes, in a few words
+export function controlText(control: Control): string {
+  const words = 'words' in control ? control.words ?? [] : [];
+  switch (control.type) {
+    case 'number': return [`${control.min} to ${control.max}${control.unit}`, ...words].join(', ');
+    case 'color': return ['#rrggbb', ...(control.alpha ? ['#rrggbbaa'] : []), ...(control.gradient ? ['2 to 4 of them'] : []), ...words].join(', ');
+    case 'choice': return control.values.join(', ');
+    case 'several': return `some of ${control.values.join(', ')}, or none`;
+    case 'text': return [`as ${control.example}`, ...words].join(', ');
+  }
+}
+
+// Every setting a look can have: for a person, and with --json for programs (backdrop, by its docs/specs/sleeve.md)
+export function presetsPropertiesCommand(kind: string | undefined, options: { json?: boolean }, io: Io): number {
+  const kinds = kindsNamed(kind);
+  const properties = PROPERTIES.filter(property => kinds.includes(property.kind));
   if (options.json) {
-    io.out(JSON.stringify(Object.fromEntries(kinds.map(each => [each, STYLES[each].map(({ name, summary, look }) => ({ name, summary, display: look }))])), null, 2));
+    const defaults = propertyDefaults();
+    io.out(JSON.stringify(properties.map(({ name, kind: of, label, help, control }) => ({ name, kind: of, label, help, since: sinceOf(name), default: defaults[name], control })), null, 2));
+    return 0;
+  }
+  const { cyan, bold, dim } = paint(outStyle(io));
+  kinds.forEach((each, at) => {
+    if (kinds.length > 1) io.out(`${at ? '\n' : ''}${bold(each)}`);
+    const indent = kinds.length > 1 ? '  ' : '';
+    for (const { name, help, control } of properties.filter(property => property.kind === each)) {
+      io.out(`${indent}${cyan(name)}`);
+      io.out(`${indent}    ${help}`);
+      io.out(`${indent}    ${dim(controlText(control))}`);
+    }
+  });
+  return 0;
+}
+
+export function presetsStylesCommand(kind: string | undefined, options: { json?: boolean }, io: Io): number {
+  const kinds = kindsNamed(kind);
+  const { styles: own, problems } = ownStyles();
+  useOwnStyles(own);
+  for (const text of problems) warn(io, `left out: ${text}`);
+  if (options.json) {
+    io.out(JSON.stringify(Object.fromEntries(kinds.map(each => [each, stylesOf(each).map(({ name, summary, look }) => ({ name, summary, ...(isOwnStyle(each, name) ? { own: true } : {}), ...(hardWith(each, name).length ? { hardToReadWith: hardWith(each, name) } : {}), display: look }))])), null, 2));
     return 0;
   }
   const { cyan, bold } = paint(outStyle(io));
   kinds.forEach((each, at) => {
     if (kinds.length > 1) io.out(`${at ? '\n' : ''}${bold(each)}`);
-    for (const line of columns(STYLES[each].map(style => [style.name, style.summary]), cyan, kinds.length > 1 ? '  ' : '')) io.out(line);
+    for (const line of columns(stylesOf(each).map(style => [style.name, style.summary]), cyan, kinds.length > 1 ? '  ' : '')) io.out(line);
   });
   return 0;
 }

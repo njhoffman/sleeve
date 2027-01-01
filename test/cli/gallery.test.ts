@@ -36,6 +36,12 @@ describe('the preset gallery\'s fzf list', () => {
     expect(preview).to.include('pop (defaults with other styles)').and.to.include('light, 5% of the GPU, 20% of a core').and.to.include('--lyrics-words pop');
     expect(Math.max(...preview.split('\n').filter(line => !line.includes('--')).map(line => line.length))).to.be.at.most(60);
     expect(await run.answer('/preview', '', '')).to.equal('No preset matches');
+    const { gallery } = run, hard = 'Can be hard to read: ink on sharp-dark';
+    expect(await run.answer('/preview', 'paper', '')).to.not.include('hard to read');
+    gallery.kind = 'background';
+    for (let step = 0; step < 60 && gallery.entry('paper')!.chosen.background !== 'sharp-dark'; step++) gallery.stepStyle('paper', 1);
+    expect(await run.answer('/preview', 'paper', '')).to.include(hard);
+    gallery.drop('paper');
     expect(await key('style-next', '')).to.equal('');
   });
 

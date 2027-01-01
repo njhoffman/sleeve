@@ -780,6 +780,30 @@ Every style, by kind
 .br
 The backgrounds alone
 .RE
+.SS "sleeve presets properties"
+.B sleeve presets properties [KIND] [switches]
+.PP
+Lists every setting a look can have, by the kind of style it is of: the page's own (as sleeve ctl display has them over the socket) and its stylesheet variables, each with a line of help and the values it takes. A style sets only what is of its kind. A range is where looks are made, not what is accepted.
+.TP
+.I KIND
+only the settings of this kind
+.TP
+.B \-\-json
+as JSON, with the default, the version each came in and the control it has on the preset page
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets properties colors
+.br
+What a color style can set
+.RE
+.PP
+.RS 4
+.B sleeve presets properties \-\-json
+.br
+Every setting, for programs such as backdrop
+.RE
 .SS "sleeve presets web"
 .B sleeve presets web [switches]
 .PP

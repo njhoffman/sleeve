@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import type { StyleVariables } from '../protocol/messages.ts';
 import { displaySettings, type DisplaySettings } from '../renderer/view.ts';
 import { over, partOf, STYLE_KINDS, type Look, type Styles } from './kinds.ts';
-import { STYLES, styleNamed } from './styles.ts';
+import { PROPERTIES } from './properties.ts';
+import { styleNamed, stylesOf } from './styles.ts';
 
 // The presets: whole looks the page can take, each made of a style of each kind it cares about (styles.ts) and settings
 // of its own over them. sleeve presets lists and applies them, and sleeve demo shows them in turn, in this order.
@@ -133,7 +134,7 @@ export function lookOf(preset: Pick<Preset, 'styles' | 'own'>, chosen: Styles = 
     const name = chosen[kind] ?? preset.styles[kind];
     if (name !== undefined) {
       const style = styleNamed(kind, name);
-      if (!style) throw new Error(`No ${kind} style ${name} (${STYLES[kind].map(each => each.name).join(', ')})`);
+      if (!style) throw new Error(`No ${kind} style ${name} (${stylesOf(kind).map(each => each.name).join(', ')})`);
       look = over(look, style.look);
     }
     if (chosen[kind] === undefined) look = over(look, partOf(preset.own, kind));
@@ -165,6 +166,17 @@ export function stylesheetDefaults(css: string = readFileSync(fileURLToPath(new 
     if (match) defaults[match[1]] = match[2].replace(/\s+/g, ' ');
   }
   return defaults;
+}
+
+// What each property is in a window that no look changes
+export function propertyDefaults(stylesheet = stylesheetDefaults()): Record<string, string> {
+  const settings = displaySettings(() => '', { get: () => null }, false, {});
+  // null there is what a window does by itself
+  const unset: Record<string, string> = { background: 'cover', lyricsBackground: 'none', lyricsArea: '', nowArea: '', wordEffects: 'none' };
+  return Object.fromEntries(PROPERTIES.map(({ name }) => {
+    const own = /^var\((--[a-z0-9-]+)\)$/.exec(stylesheet[name] ?? '');
+    return [name, name.startsWith('--') ? (own ? stylesheet[own[1]] : stylesheet[name]) ?? '' : unset[name] ?? String(settings[name as keyof typeof settings])];
+  }));
 }
 
 const NO_PARAMS = { get: () => null };

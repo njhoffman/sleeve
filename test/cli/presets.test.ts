@@ -1,9 +1,12 @@
 import { expect } from 'chai';
 import type { Io } from '../../src/cli/output.ts';
-import { presetsApplyCommand, presetsCommand, presetsDeleteCommand, presetsListCommand, presetsSaveCommand, presetsShowCommand, presetsStylesCommand } from '../../src/cli/presets.ts';
+import { presetsApplyCommand, presetsCommand, presetsDeleteCommand, presetsListCommand, presetsPropertiesCommand, presetsSaveCommand, presetsShowCommand, presetsStylesCommand } from '../../src/cli/presets.ts';
 import { PRESETS, presetNamed } from '../../src/presets/catalogue.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
-import { STYLES } from '../../src/presets/styles.ts';
+import { PROPERTIES } from '../../src/presets/properties.ts';
+import { DATED } from '../../src/presets/since.ts';
+import { deleteStyle, saveStyle } from '../../src/presets/ownStyles.ts';
+import { STYLES, useOwnStyles } from '../../src/presets/styles.ts';
 
 describe('sleeve presets', () => {
   let out: string[], io: Io;
@@ -77,7 +80,32 @@ describe('sleeve presets', () => {
     expect(out).to.have.length(STYLES.colors.length);
     out.length = 0;
     presetsStylesCommand('words', { json: true }, io);
-    expect(JSON.parse(out[0]).words.find((each: { name: string }) => each.name === 'popping').display).to.deep.equal({ words: 'pop' });
+    expect(JSON.parse(out[0]).words.find((each: { name: string }) => each.name === 'popping')).to.deep.include({ display: { words: 'pop' } }).and.to.not.have.any.keys('own', 'hardToReadWith');
+    out.length = 0;
+    saveStyle('colors', 'rust', { summary: 'Rust', display: { style: { '--lyrics-color': '#b7410e' } } });
+    try {
+      presetsStylesCommand('colors', { json: true }, io);
+      const { colors } = JSON.parse(out[0]);
+      expect(colors.at(-1)).to.deep.equal({ name: 'rust', summary: 'Rust', own: true, display: { style: { '--lyrics-color': '#b7410e' } } });
+      expect(colors.find((each: { name: string }) => each.name === 'ink').hardToReadWith).to.include('sharp-dark');
+    } finally {
+      deleteStyle('colors', 'rust');
+      useOwnStyles({});
+    }
+  });
+
+  it('lists every setting with what it takes, and for programs its kind, its default and the version it came in', () => {
+    expect(presetsPropertiesCommand('words', {}, io)).to.equal(0);
+    expect(out.slice(0, 3)).to.deep.equal(['words', '    How the words of the line show as they are sung', '    fill, word, pop, underline, none']);
+    out.length = 0;
+    presetsPropertiesCommand(undefined, { json: true }, io);
+    const all = JSON.parse(out[0]) as Array<Record<string, unknown>>;
+    expect(all.map(({ name }) => name)).to.deep.equal(PROPERTIES.map(({ name }) => name));
+    expect(all.find(({ name }) => name === '--lyrics-scale')).to.deep.include({ kind: 'layout', since: '0.56.0', default: '1' });
+    expect(all.find(({ name }) => name === 'background')).to.deep.include({ kind: 'background', since: '0.35.0', default: 'cover' });
+    expect(all.filter(each => each.since === null || typeof each.default !== 'string')).to.deep.equal([]);
+    expect(DATED.filter(name => !PROPERTIES.some(property => property.name === name)), 'dated, but no setting').to.deep.equal([]);
+    expect(() => presetsPropertiesCommand('nope', {}, io)).to.throw('No kind of style nope (layout, ');
   });
 
   it('refuses a preset, a style or a kind there is not, before asking for sleeved', async () => {

@@ -4,8 +4,10 @@
 // test keeps it current: just man writes it again); `sleeve completion zsh|bash` prints the completions, which just
 // install-docs puts in place; just readme writes the README's usage again (a test keeps it current too).
 import type { Preset } from '../presets/catalogue.ts';
-import { STYLE_KINDS } from '../presets/kinds.ts';
+import { STYLE_KINDS, type StyleKind } from '../presets/kinds.ts';
 import { ownPresets } from '../presets/own.ts';
+import { ownStyles } from '../presets/ownStyles.ts';
+import type { PresetStyle } from '../presets/styles.ts';
 import type { Argument, Command, Option } from 'commander';
 import type { HelpPage, Row } from './helpFormat.ts';
 import { COMMAND_HELP, CTL_ACTION_PAGES, HELP_COMMAND, MUSIXMATCH_METHOD_PAGES, PROGRAM_HELP, type ActionHelp, type CommandHelp } from './helpSpec.ts';
@@ -117,6 +119,7 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'presets save preset': { kind: 'look' },
   'presets delete name': 'own-presets',
   'presets styles kind': { kind: 'style-kind' },
+  'presets properties kind': { kind: 'style-kind' },
   'completion shell': { kind: 'completion-shell' }
 };
 
@@ -385,6 +388,19 @@ const ownPresetPage = ({ name, description, styles }: Preset, title: string): He
   passing: true
 });
 
+const ownStylePage = (kind: StyleKind, { name, summary }: PresetStyle, title: string): HelpPage => ({
+  title,
+  summary: `A ${kind} style of your own`,
+  usage: [`sleeve presets apply PRESET --${kind} ${name}`, `sleeve presets show PRESET --${kind} ${name}`],
+  description: [sentence(summary)],
+  examples: [[`sleeve presets apply strip --${kind} ${name}`, 'The strip preset with this style']],
+  seeAlso: [`sleeve presets styles ${kind}`, `sleeve help style-${kind}`],
+  passing: true
+});
+
+// The kind of style a kind of value is (style-colors); null for any other
+const styleKindOf = (name: string): StyleKind | null => STYLE_KINDS.find(kind => name === `style-${kind}`) ?? null;
+
 // sleeve help TOPIC: a kind of value (sleeve help preset), a value (sleeve help card), or a kind's value (sleeve help
 // preset lyrics, for a value that is also a command's name)
 function topicPage(words: string[], commands: CommandDoc[]): HelpPage {
@@ -396,6 +412,15 @@ function topicPage(words: string[], commands: CommandDoc[]): HelpPage {
   // One of the user's own, by its name or as sleeve help look NAME
   const own = (words.length === 1 || (words.length === 2 && first === 'look')) && ownPresets().presets.find(preset => preset.name === words.at(-1));
   if (own) return ownPresetPage(own, `sleeve ${words.join(' ')}`);
+  // A style of the user's own, by its name or as sleeve help style-colors NAME
+  const of = words.length === 2 ? styleKindOf(first) : null;
+  if (words.length === 1 || of) {
+    const { styles } = ownStyles();
+    for (const each of of ? [of] : STYLE_KINDS) {
+      const style = styles[each]?.find(({ name }) => name === words.at(-1));
+      if (style) return ownStylePage(each, style, `sleeve ${words.join(' ')}`);
+    }
+  }
   const kinds = VALUE_KINDS.filter(each => each.values.some(([value]) => value === first));
   if (kinds.length && words.length === 1) return valuePage(first, kinds, uses, `sleeve ${first}`);
   throw new UsageError(`Unknown command or topic: sleeve ${words.join(' ')} (sleeve help --help lists them)`);
@@ -598,7 +623,7 @@ function zshKindFunctions(): string[] {
       `${kindFunction(kind.name)}() {`,
       `  local -a values=(${items.join(' ')})`,
       '  (( $# )) && values=(${(M)values:#(${(j:|:)~@}):*})',
-      ...(kind.name === 'look' ? ['  _sleeve_own_presets'] : []),
+      ...(kind.name === 'look' ? ['  _sleeve_own_presets'] : styleKindOf(kind.name) ? [`  _sleeve_own_styles ${styleKindOf(kind.name)}`] : []),
       `  _describe -V -t ${kind.name} ${quoted(label)} values`,
       '}',
       `${kindFunction(kind.name, true)}() {`,
@@ -608,18 +633,22 @@ function zshKindFunctions(): string[] {
   });
 }
 
-// The user's own presets (src/presets/own.ts), each with its file's description line
-const ZSH_OWN_PRESETS = [
-  '# The presets in your config directory, a group of their own',
-  '_sleeve_own_presets() {',
+// The user's own presets and styles (src/presets/own.ts, ownStyles.ts), each with its file's description or summary line
+const zshOwn = (name: string, comment: string, files: string, field: string, fallback: string, tag: string, label: string) => [
+  `# ${comment}`,
+  `${name}() {`,
   '  local file line; local -a own',
-  '  for file in ${XDG_CONFIG_HOME:-$HOME/.config}/sleeve/presets/*.json(N); do',
-  '    line=${${(M)${(f)"$(<$file)"}:#*\\"description\\":*}[1]}',
-  '    line=${${line#*\\"description\\": \\"}%\\"*}',
-  '    own+=("${file:t:r}:${${line:-A preset of your own}[1,70]}")',
+  `  for file in \${XDG_CONFIG_HOME:-$HOME/.config}/sleeve/${files}/*.json(N); do`,
+  `    line=\${\${(M)\${(f)"$(<$file)"}:#*\\"${field}\\":*}[1]}`,
+  `    line=\${\${line#*\\"${field}\\": \\"}%\\"*}`,
+  `    own+=("\${file:t:r}:\${\${line:-${fallback}}[1,70]}")`,
   '  done',
-  "  (( $#own )) && _describe -V -t own-presets 'your own presets' own",
+  `  (( $#own )) && _describe -V -t ${tag} '${label}' own`,
   '}'
+];
+const ZSH_OWN_PRESETS = [
+  ...zshOwn('_sleeve_own_presets', 'The presets in your config directory, a group of their own', 'presets', 'description', 'A preset of your own', 'own-presets', 'your own presets'),
+  ...zshOwn('_sleeve_own_styles', 'Your styles of the kind given, the same way', 'styles/$1', 'summary', 'A style of your own', 'own-styles', 'your own styles')
 ];
 
 function zshActionFunctions(): string[] {
@@ -742,6 +771,7 @@ function bashValue(completion: Completion): string {
   }
   const words = completionWords(completion);
   if ('kind' in completion && completion.kind === 'look') return `_sleeve_words '${bashWords(words)}'" $(_sleeve_own_presets)"`;
+  if ('kind' in completion && styleKindOf(completion.kind)) return `_sleeve_words '${bashWords(words)}'" $(_sleeve_own_presets styles/${styleKindOf(completion.kind)})"`;
   return 'commas' in completion && completion.commas ? `_sleeve_list '${bashWords(words)}'` : `_sleeve_words '${bashWords(words)}'`;
 }
 
@@ -788,10 +818,10 @@ export function bashCompletion(program: Command): string {
     '_sleeve_files() { local IFS=$\'\\n\'; COMPREPLY=($(compgen -f -- "$cur")); compopt -o filenames 2>/dev/null; }',
     '_sleeve_directories() { local IFS=$\'\\n\'; COMPREPLY=($(compgen -d -- "$cur")); compopt -o filenames 2>/dev/null; }',
     '',
-    '# The presets in your config directory',
+    '# The presets in your config directory, or the styles of a kind (styles/colors)',
     '_sleeve_own_presets() {',
     '  local file',
-    '  for file in "${XDG_CONFIG_HOME:-$HOME/.config}"/sleeve/presets/*.json; do',
+    '  for file in "${XDG_CONFIG_HOME:-$HOME/.config}"/sleeve/"${1:-presets}"/*.json; do',
     '    [[ -e $file ]] && file=${file##*/} && echo "${file%.json}"',
     '  done',
     '}',

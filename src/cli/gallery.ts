@@ -9,10 +9,11 @@ import type { DisplayRequest } from '../daemon/server.ts';
 import type { Styles } from '../presets/catalogue.ts';
 import { costOf, type PresetMeasurement } from '../presets/costs.ts';
 import { Gallery, type GalleryEntry } from '../presets/gallery.ts';
-import { STYLE_KINDS } from '../presets/kinds.ts';
+import { partOf, STYLE_KINDS } from '../presets/kinds.ts';
 import { allPresets, deletePreset, ownPresets, savePreset } from '../presets/own.ts';
 import { PresetRatings, type Rating } from '../presets/ratings.ts';
-import { STYLES, styleNamed } from '../presets/styles.ts';
+import { hardPair } from '../presets/readable.ts';
+import { DEFAULT_STYLES, STYLES, styleNamed } from '../presets/styles.ts';
 import { costsHere, type Costs } from './costsHere.ts';
 import { systemSession } from './demo.ts';
 import { wrap } from './helpFormat.ts';
@@ -101,6 +102,8 @@ export function galleryPreview(gallery: Gallery, name: string, costs: Costs, pai
     const style = here ? styleNamed(kind, chosen[kind] ?? preset.styles[kind] ?? STYLES[kind][0].name) : null;
     if (style) for (const line of wrap(style.summary, width - 13)) lines.push(dim(`             ${line}`));
   }
+  const hard = hardPair({ styles: preset.styles, changed: STYLE_KINDS.filter(kind => Object.keys(partOf(preset.own, kind)).length > 0) }, chosen, DEFAULT_STYLES);
+  if (hard) for (const line of wrap(`Can be hard to read: ${hard.colors} on ${hard.background}`, width)) lines.push(yellow(line));
   lines.push('', `${bold('Rating')}  ${rating === null ? 'none' : rating === 0 ? 'hidden' : `${rating} of 3`}`, '');
   const measured = costs.looks.get(name);
   lines.push(`${bold('Cost')}${dim(` over a whole monitor on ${costs.host}`)}`, `  ${measured && !own ? costText(measured, paints) : 'not measured'}`);

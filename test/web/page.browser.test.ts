@@ -4,6 +4,9 @@ import type { Browser, Page } from 'playwright-core';
 import { chromeHere, launchChrome } from '../../src/bench/looks.ts';
 import { openPresetsPage, type OpenedPage } from '../../src/cli/presetsWeb.ts';
 import { ownPresets, ownPresetsDir } from '../../src/presets/own.ts';
+import { ownStyles, ownStylesDir } from '../../src/presets/ownStyles.ts';
+import { picturesDir, savePicture } from '../../src/presets/pictures.ts';
+import { presetNamed } from '../../src/presets/catalogue.ts';
 import { PROPERTIES } from '../../src/presets/properties.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
 import { PresetRatings } from '../../src/presets/ratings.ts';
@@ -32,7 +35,7 @@ describe('the preset page in a browser', function () {
     await opened?.close();
     for (const name of ratings?.all().keys() ?? []) ratings.forget(name);
     ratings?.close();
-    rmSync(ownPresetsDir(), { recursive: true, force: true });
+    for (const dir of [ownPresetsDir(), ownStylesDir(), picturesDir()]) rmSync(dir, { recursive: true, force: true });
   });
   const open = async (at?: Parameters<OpenedPage['address']>[0]) => {
     await page.goto(opened.address(at));
@@ -124,6 +127,35 @@ describe('the preset page in a browser', function () {
     expect(ownPresets().presets).to.deep.equal([]);
     // Chrome itself logs the 409 that asked about the name
     expect(errors.filter(text => !text.includes('409'))).to.deep.equal([]);
+  });
+
+  it('keeps a kind as a style of one\'s own, chosen at once, and deletes it', async () => {
+    await open({ name: 'pop' });
+    await page.click('#kind-colors');
+    await page.locator('.property[title="--lyrics-color"] input[type=color]').fill('#b7410e');
+    await page.click('#save-style:text-is("Save as a colors style")');
+    await page.fill('#save-name', 'rust');
+    await page.click('#save-go');
+    await page.locator('#notice:has-text("Saved rust")').waitFor();
+    expect(await page.inputValue('#style-colors')).to.equal('rust');
+    await page.locator('.property .back:visible').waitFor({ state: 'hidden' });
+    expect(await inFrame('--lyrics-color', '#b7410e')).to.equal('#b7410e');
+    expect(ownStyles().styles.colors!.map(({ name }) => name)).to.deep.equal(['rust']);
+    page.once('dialog', dialog => void dialog.accept());
+    await page.click('#delete-style:text-is("Delete rust")');
+    await page.locator('#notice:has-text("Deleted rust")').waitFor();
+    expect(await page.inputValue('#style-colors')).to.equal('');
+    expect(await inFrame('--lyrics-color', 'auto')).to.equal('auto');
+    expect(errors).to.deep.equal([]);
+  });
+
+  it('shows the picture of each preset that has one', async () => {
+    const jpeg = await page.screenshot({ type: 'jpeg' });
+    savePicture('pop', presetNamed('pop')!.change, jpeg);
+    await open({ name: 'pop' });
+    await page.locator('#presets button[data-preset=pop] img.picture[src^="data:image/jpeg"]').waitFor();
+    expect(await page.locator('#presets img').count()).to.equal(1);
+    expect(errors).to.deep.equal([]);
   });
 
   it('fits a narrow window with nothing past its side', async () => {

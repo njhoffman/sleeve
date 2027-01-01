@@ -80,7 +80,7 @@ The page shows the real renderer in a frame, so what is adjusted is what will sh
 ## The rest, as it follows
 
 **Files.** The shipped presets and styles are in the repo. The user's own are `~/.config/sleeve/presets/NAME.json` and
-`~/.config/sleeve/styles/KIND/NAME.json`, which win by name. JSON, because it is the protocol's form and needs no new dependency.
+`~/.config/sleeve/styles/KIND/NAME.json`. A preset of the user's wins by name; a style never takes one of sleeve's names, which keep their look (backdrop picks them by name). JSON, because it is the protocol's form and needs no new dependency.
 Ratings go in `sleeve.db`.
 
 **Commands.** `sleeve presets` opens the gallery; `list`, `show`, `apply`, `save`, `delete` and `web` work without it.
@@ -102,8 +102,9 @@ One window, which takes each look in place, so switching is immediate.
 
 **The web page.** Presets as cards with pictures, filtered by word, kind and rating; the chosen one large; a style picker for each kind;
 every property as a control (color, slider, choice, text) grouped by kind, with a mark on what differs and a
-way back; save, save as, delete, and copy as `sleeve shell` options. Pictures are made by the test script below and kept in
-`~/.cache/sleeve`, not in the repo.
+way back; save, save as, delete, and copy as `sleeve shell` options. Pictures are made by the test script below (`just preset-pictures`) and kept in
+`~/.cache/sleeve`, not in the repo, named for the look they show. Colors hard to read on a background are marked, from a table
+measured with `just test-presets --pairs` (`src/presets/readable.ts`).
 
 **New presets and styles**, from the gaps above and the user's own: an artist wall and an artist card, a blue karaoke
 (their `lyrics-custom`), a colored glowing panel, a framed whole cover, slow and busy flow, a duet for backing vocals,
@@ -144,6 +145,6 @@ Each step is a release of its own.
 2. Done (0.114.0): the tests over every preset and style, and the benchmark.
 3. Done (0.114.0): new presets and styles, checked with step 2.
 4. Done (0.115.0): saving, ratings and the fzf gallery. `alt-d` deletes a preset of the user's own, and `alt-h` lists the hidden.
-5. The web page and `alt-e` in the gallery: done (0.117.0), without pictures on the list. Then those pictures, and the user's own
-   styles (`styles/KIND/NAME.json`), which the page is the way to make.
-6. backdrop's contract.
+5. The web page and `alt-e` in the gallery: done (0.117.0). The pictures on its list and the user's own
+   styles (`styles/KIND/NAME.json`), which the page is the way to make: done (0.118.0).
+6. backdrop's contract: written (Styles in `docs/specs/sleeve.md` there), with what it needs of sleeve in 0.118.0. Then backdrop's side.

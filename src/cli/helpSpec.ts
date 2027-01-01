@@ -183,6 +183,13 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     files: [OWN_PRESETS, [DB_FILE[0], 'their ratings']],
     seeAlso: ['sleeve presets', 'sleeve styles']
   },
+  'presets properties': {
+    examples: [
+      ['sleeve presets properties colors', 'What a color style can set'],
+      ['sleeve presets properties --json', 'Every setting, for programs such as backdrop']
+    ],
+    seeAlso: ['sleeve styles', 'sleeve presets styles']
+  },
   'presets styles': {
     examples: [
       ['sleeve presets styles', 'Every style, by kind'],

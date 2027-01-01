@@ -4,16 +4,16 @@ import path from 'node:path';
 import type { DisplayRequest } from '../daemon/server.ts';
 import { requestUrl, SOURCE_ROOT, type StaticFiles } from '../daemon/static.ts';
 import { tokenMatches } from '../daemon/token.ts';
-import { displaySettings } from '../renderer/view.ts';
-import { API_PATH, PAGE_PATH, TOKEN_HEADER, type Catalogue, type CostShown, type Made, type RateRequest, type SaveRequest, type Shown, type ShowRequest } from '../web/api.ts';
-import { lookOf, presetNamed, presetOptions, stylesheetDefaults, type Preset, type Styles } from './catalogue.ts';
+import { API_PATH, PAGE_PATH, TOKEN_HEADER, type Catalogue, type CostShown, type Made, type RateRequest, type SaveRequest, type SaveStyleRequest, type Shown, type ShowRequest } from '../web/api.ts';
+import { lookOf, presetNamed, presetOptions, propertyDefaults, stylesheetDefaults, type Preset, type Styles } from './catalogue.ts';
 import { costOf, type PresetMeasurement } from './costs.ts';
 import { presetMadeOf, type GalleryDeps } from './gallery.ts';
-import { over, partOf, STYLE_KINDS, type Look } from './kinds.ts';
+import { over, partOf, STYLE_KINDS, type Look, type StyleKind } from './kinds.ts';
 import { PRESET_NAME, readOwnPreset, type OwnPreset } from './own.ts';
-import { PROPERTIES } from './properties.ts';
+import { OWN_NAME, OWN_NAME_RULE } from './ownStyles.ts';
+import { pictureName, picturesHere, readPicture } from './pictures.ts';
 import { stylesKey } from './ratings.ts';
-import { STYLES } from './styles.ts';
+import { isOwnStyle, STYLES, stylesOf } from './styles.ts';
 
 // The preset page's side of the server (docs/specs/presets.md): what sleeve presets web adds to the demo's server. The
 // page (src/web/) asks for the presets, sends what is chosen and changed, and this makes the look of it, shows it in the
@@ -23,6 +23,8 @@ export interface PresetsWebDeps extends Pick<GalleryDeps, 'presets' | 'save' | '
   files: StaticFiles;
   token: string;
   version: string;
+  saveStyle: (kind: StyleKind, name: string, style: { summary: string; display: Look }) => void;
+  removeStyle: (kind: StyleKind, name: string) => boolean;
   display: (request: DisplayRequest) => void;
   // To the pages sleeved serves; throws when it cannot
   apply: (look: Look) => Promise<void>;
@@ -49,18 +51,12 @@ const INSTANCE = /^web-[a-z0-9]{1,32}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const costShown = (cost: PresetMeasurement | undefined): CostShown | null => (cost ? { level: costOf(cost), gpu: Math.round(cost.gpuPercent), cpu: Math.round(cost.cpuPercent) } : null);
-
-// What each property is in a window that no look changes
-export function propertyDefaults(stylesheet = stylesheetDefaults()): Record<string, string> {
-  const settings = displaySettings(() => '', { get: () => null }, false, {});
-  // null there is what a window does by itself
-  const unset: Record<string, string> = { background: 'cover', lyricsBackground: 'none', lyricsArea: '', nowArea: '', wordEffects: 'none' };
-  return Object.fromEntries(PROPERTIES.map(({ name }) => {
-    const own = /^var\((--[a-z0-9-]+)\)$/.exec(stylesheet[name] ?? '');
-    return [name, name.startsWith('--') ? (own ? stylesheet[own[1]] : stylesheet[name]) ?? '' : unset[name] ?? String(settings[name as keyof typeof settings])];
-  }));
+function kindGiven(kind: unknown): StyleKind {
+  if (!(STYLE_KINDS as readonly unknown[]).includes(kind)) throw new Refused(400, `No kind of style ${String(kind)}`);
+  return kind as StyleKind;
 }
+
+const costShown = (cost: PresetMeasurement | undefined): CostShown | null => (cost ? { level: costOf(cost), gpu: Math.round(cost.gpuPercent), cpu: Math.round(cost.cpuPercent) } : null);
 
 export class PresetsWeb {
   private deps: PresetsWebDeps;
@@ -85,15 +81,17 @@ export class PresetsWeb {
 
   catalogue(): Catalogue {
     const { presets, own, ratings, costs, problems, version } = this.deps;
-    const mine = own(), rated = ratings.all();
+    const mine = own(), rated = ratings.all(), pictures = picturesHere();
+    const pictureOf = (name: string, look: Look) => [pictureName(name, look)].find(file => pictures.has(file)) ?? null;
     return {
       version, host: costs?.host ?? '', problems: problems?.() ?? [], defaults: propertyDefaults(this.defaults),
-      presets: presets().map(({ name, description, of, styles, own: settings }) => ({
+      presets: presets().map(({ name, description, of, styles, own: settings, change }) => ({
         name, description, of, own: mine.has(name), styles, changed: STYLE_KINDS.filter(kind => Object.keys(partOf(settings, kind)).length > 0),
         // Measured as sleeve has it: one of the user's with its name is another look
-        ratings: Object.fromEntries(rated.get(name) ?? []), cost: mine.has(name) ? null : costShown(costs?.looks.get(name))
+        ratings: Object.fromEntries(rated.get(name) ?? []), cost: mine.has(name) ? null : costShown(costs?.looks.get(name)),
+        picture: pictureOf(name, change)
       })),
-      styles: Object.fromEntries(STYLE_KINDS.map(kind => [kind, STYLES[kind].map(({ name, summary }) => ({ name, summary, cost: costShown(costs?.looks.get(`${kind}=${name}`)) }))])) as Catalogue['styles']
+      styles: Object.fromEntries(STYLE_KINDS.map(kind => [kind, stylesOf(kind).map(({ name, summary }) => ({ name, summary, own: isOwnStyle(kind, name), cost: costShown(costs?.looks.get(`${kind}=${name}`)) }))])) as Catalogue['styles']
     };
   }
 
@@ -111,7 +109,10 @@ export class PresetsWeb {
       if (!tokenMatches(Array.isArray(given) ? given[0] : given, this.deps.token)) throw new Refused(401, 'The page needs its address with the token: open it again from sleeve presets web');
       const what = route.slice(API_PATH.length);
       if (what === 'catalogue' && request.method === 'GET') json(response, 200, this.catalogue());
-      else if (request.method !== 'POST') throw new Refused(404, `No ${what} to read`);
+      else if (what.startsWith('picture/') && request.method === 'GET') {
+        const picture = this.picture(what.slice('picture/'.length));
+        response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': picture.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' }).end(picture);
+      } else if (request.method !== 'POST') throw new Refused(404, `No ${what} to read`);
       else json(response, 200, await this.run(what, await body(request)));
     } catch (error) {
       // Anything else is the server's own failure, or a file it could not write: said as it is, to the user's own page
@@ -157,6 +158,17 @@ export class PresetsWeb {
         if (!presetNamed(name)) this.deps.ratings.forget(name);
         return this.changed();
       }
+      case 'save-style': return this.saveStyle(given);
+      case 'delete-style': {
+        const kind = kindGiven(given.kind), name = String(given.name);
+        const presets = this.deps.presets();
+        if (!isOwnStyle(kind, name)) throw new Refused(400, `${name} is not one of your ${kind} styles`);
+        const users = presets.filter(preset => preset.styles[kind] === name).map(preset => preset.name);
+        if (users.length) throw new Refused(409, `${users.join(', ')} ${users.length > 1 ? 'are' : 'is'} made with ${name}: delete or save ${users.length > 1 ? 'those' : 'that'} without it first`);
+        if (!this.deps.removeStyle(kind, name)) throw new Refused(400, `${name} is not one of your ${kind} styles`);
+        this.unrate(kind, name);
+        return this.changed();
+      }
       default: throw new Refused(404, `No ${what} here`);
     }
   }
@@ -193,6 +205,41 @@ export class PresetsWeb {
     if (rating !== undefined) this.deps.ratings.rate(as, {}, rating);
     else if (edited && mine.has(as)) this.deps.ratings.rate(as, {}, null);
     return this.changed();
+  }
+
+  private saveStyle(given: Record<string, unknown>): Catalogue {
+    const { as, summary, replace } = given as unknown as SaveStyleRequest;
+    const kind = kindGiven(given.kind);
+    if (typeof as !== 'string' || !OWN_NAME.test(as)) throw new Refused(400, `A name has ${OWN_NAME_RULE}`);
+    if (STYLES[kind].some(({ name }) => name === as)) throw new Refused(400, `${as} is one of sleeve's own ${kind} styles: take another name`);
+    const { preset, look } = this.made(given);
+    const had = isOwnStyle(kind, as);
+    if (had && replace !== true) {
+      const users = this.deps.presets().filter(each => each.styles[kind] === as).map(({ name }) => name);
+      throw new Refused(409, `You have a ${kind} style ${as} already${users.length ? `, and ${users.join(', ')} would change with it` : ''}`);
+    }
+    const text = typeof summary === 'string' ? summary.trim() : '';
+    this.deps.saveStyle(kind, as, { summary: text || `From ${preset.name}`, display: partOf(look, kind) });
+    // What was thought of it is of the look it had
+    if (had) this.unrate(kind, as);
+    return this.changed();
+  }
+
+  // Takes back every rating of a preset with this style chosen over it
+  private unrate(kind: StyleKind, name: string): void {
+    for (const [preset, rated] of this.deps.ratings.all()) {
+      for (const key of rated.keys()) {
+        const chosen: Styles = Object.fromEntries(key.split(' ').filter(Boolean).map(each => each.split('=')));
+        if (chosen[kind] === name) this.deps.ratings.rate(preset, chosen, null);
+      }
+    }
+  }
+
+  private picture(name: string): Buffer {
+    const preset = this.deps.presets().find(each => each.name === name);
+    const picture = preset && readPicture(pictureName(name, preset.change));
+    if (!picture) throw new Refused(404, `No picture of ${name}`);
+    return picture;
   }
 
   private changed(): Catalogue {

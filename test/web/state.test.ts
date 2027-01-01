@@ -1,9 +1,9 @@
 import { expect } from 'chai';
 import type { Catalogue, PresetShown } from '../../src/web/api.ts';
-import { chosenIn, colorText, Editor, filterPresets, ownStyleText, parseColor, rowsOf, valueProblem, withUnit } from '../../src/web/state.ts';
+import { chosenIn, colorText, Editor, filterPresets, hardHere, ownStyleText, parseColor, rowsOf, valueProblem, withUnit } from '../../src/web/state.ts';
 import { propertyNamed } from '../../src/presets/properties.ts';
 
-const preset = (name: string, more: Partial<PresetShown> = {}): PresetShown => ({ name, description: `The ${name} look`, of: null, own: false, styles: {}, changed: [], ratings: {}, cost: null, ...more });
+const preset = (name: string, more: Partial<PresetShown> = {}): PresetShown => ({ name, description: `The ${name} look`, of: null, own: false, styles: {}, changed: [], ratings: {}, cost: null, picture: null, ...more });
 
 describe('the preset page\'s state', () => {
   it('keeps what is changed of each preset while others are looked at', () => {
@@ -50,6 +50,31 @@ describe('the preset page\'s state', () => {
     expect([editor.touched('one'), editor.canRedo]).to.deep.equal([false, false]);
     editor.undo();
     expect(editor.touched('one')).to.equal(true);
+  });
+
+  it('says which styles are hard to read over what a preset has, and not once its colors are changed by hand', () => {
+    const styles = { background: [{ name: 'cover' }, { name: 'sharp-dark' }], colors: [{ name: 'auto' }, { name: 'ink' }] };
+    const catalogue = { styles } as unknown as Catalogue, paper = preset('paper', { styles: { background: 'paper', colors: 'ink' } });
+    const made = { chosen: {}, edits: {} };
+    expect(hardHere(catalogue, paper, made)).to.equal(null);
+    expect(hardHere(catalogue, paper, made, 'background', 'sharp-dark')).to.deep.equal({ background: 'sharp-dark', colors: 'ink' });
+    expect(hardHere(catalogue, paper, { chosen: { background: 'sharp-dark' }, edits: {} })).to.deep.equal({ background: 'sharp-dark', colors: 'ink' });
+    expect(hardHere(catalogue, paper, { chosen: { background: 'sharp-dark' }, edits: {} }, 'colors', 'auto')).to.equal(null);
+    expect(hardHere(catalogue, paper, { chosen: { background: 'sharp-dark' }, edits: { style: { '--lyrics-color': '#ffffff' } } })).to.equal(null);
+  });
+
+  it('forgets a style deleted, in every preset and in the steps back, and keeps the rest', () => {
+    const editor = new Editor('one', { colors: 'mine', words: 'ball' });
+    editor.set('align', 'right');
+    editor.select('two');
+    editor.style('colors', 'mine');
+    editor.style('colors', 'blue');
+    editor.forgetStyle('colors', 'mine');
+    expect(editor.made).to.deep.equal({ name: 'two', chosen: { colors: 'blue' }, edits: {} });
+    while (editor.canUndo) editor.undo();
+    expect(editor.touched('two')).to.equal(false);
+    editor.select('one');
+    expect(editor.made).to.deep.equal({ name: 'one', chosen: { words: 'ball' }, edits: { align: 'right' } });
   });
 
   it('leaves nothing changed after a save, and goes to what was saved', () => {

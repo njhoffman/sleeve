@@ -1,16 +1,19 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { allPresets } from '../presets/own.ts';
+import { picturesDir, savePicture } from '../presets/pictures.ts';
 import { STYLE_KINDS, type StyleKind } from '../presets/kinds.ts';
-import { everyCombination, MIXED_READABLE, presetLooks, READABLE, styleLooks, tryLooks } from './looks.ts';
+import { colorPairs, everyCombination, MIXED_READABLE, presetLooks, READABLE, styleLooks, tryLooks } from './looks.ts';
 
 // `just test-presets`: every preset and every style in headless Chrome, with a picture and the measured contrast of each,
-// or with --all every preset with every style. Exits 1 when a look has a problem.
+// or with --all every preset with every style, or with --pairs every color style on every background. With
+// --least N the contrast a look has to have, in place of 3, or 2 for looks put together. With
+// --presets only the presets, the user's own too, and only the small picture each has on the preset page. Exits 1 when a look has a problem.
 
 const { values } = parseArgs({ options: {
-  all: { type: 'boolean', default: false }, kind: { type: 'string', multiple: true }, look: { type: 'string', multiple: true }, pages: { type: 'string', default: '3' },
-  out: { type: 'string', default: path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'sleeve', 'presets') }, 'no-pictures': { type: 'boolean', default: false }
+  presets: { type: 'boolean', default: false }, all: { type: 'boolean', default: false }, pairs: { type: 'boolean', default: false }, kind: { type: 'string', multiple: true }, look: { type: 'string', multiple: true }, pages: { type: 'string', default: '3' }, least: { type: 'string' },
+  out: { type: 'string', default: picturesDir() }, 'no-pictures': { type: 'boolean', default: false }
 } });
 
 async function main(): Promise<number> {
@@ -20,15 +23,17 @@ async function main(): Promise<number> {
     return 2;
   }
   const kinds = values.kind as StyleKind[] | undefined;
-  const looks = (values.all ? everyCombination(kinds) : [...(kinds ? [] : presetLooks()), ...styleLooks(kinds)]).filter(({ name }) => !values.look || values.look.some(part => name.includes(part)));
-  const pictures = !values['no-pictures'];
+  const looks = (values.presets ? presetLooks(allPresets()) : values.pairs ? colorPairs() : values.all ? everyCombination(kinds) : [...(kinds ? [] : presetLooks()), ...styleLooks(kinds)]).filter(({ name }) => !values.look || values.look.some(part => name.includes(part)));
+  const pictures = !values['no-pictures'] && !values.presets;
+  const mixed = values.all || values.pairs;
   if (pictures) mkdirSync(values.out, { recursive: true });
   const started = Date.now();
   let done = 0;
-  console.error(`${looks.length} looks, ${values.pages} at once${pictures ? `, pictures${values.all ? ' of those with problems' : ''} in ${values.out}` : ''}`);
-  const tried = await tryLooks(looks, { pages: Number(values.pages), pictures, readable: values.all ? MIXED_READABLE : READABLE, onTried: ({ name, picture, problems }) => {
+  console.error(`${looks.length} looks, ${values.pages} at once${pictures ? `, pictures${mixed ? ' of those with problems' : ''} in ${values.out}` : ''}`);
+  const tried = await tryLooks(looks, { pages: Number(values.pages), pictures, small: values.presets, byColor: values.pairs, readable: values.least ? Number(values.least) : mixed ? MIXED_READABLE : READABLE, onTried: ({ name, picture, small, problems }) => {
+    if (small) savePicture(name, looks.find(each => each.name === name)!.look, small);
     // Some 3400 pictures with --all: only those with a problem are kept
-    if (picture && (!values.all || problems.length)) writeFileSync(path.join(values.out, `${name.replace(/ /g, '--')}.png`), picture);
+    if (picture && (!mixed || problems.length)) writeFileSync(path.join(values.out, `${name.replace(/ /g, '--')}.png`), picture);
     if (problems.length) console.log(`FAIL ${name}: ${problems.join('; ')}`);
     if (++done % 50 === 0) console.error(`${done}/${looks.length}, ${Math.round((Date.now() - started) / 1000)} s`);
   } });
