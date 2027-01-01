@@ -1,9 +1,10 @@
+import { EventEmitter } from 'node:events';
 import { expect } from 'chai';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Io } from '../../src/cli/output.ts';
-import { reviewCommand, type Ask, type ReviewDeps } from '../../src/cli/review.ts';
+import { reviewCommand, terminalAsk, type Ask, type ReviewDeps } from '../../src/cli/review.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';
 import { musicMetadataReader } from '../../src/core/tags/musicMetadata.ts';
@@ -163,5 +164,19 @@ describe('sleeve review', () => {
     expect(await review({ ask: asked })).to.equal(1);
     expect(err.join('\n')).to.include('not written:');
     expect(err.at(-1)).to.equal('0 written · 0 marked · 0 skipped · 1 failed');
+  });
+
+  it('takes the first key of several read at once that answers, and no letter of an arrow key', async () => {
+    const input = Object.assign(new EventEmitter(), { setRawMode() {}, resume() {}, pause() {} });
+    const ask = terminalAsk(input as unknown as NodeJS.ReadStream, () => {});
+    const press = async (keys: string, ...reads: string[]) => {
+      const answer = ask('?', keys);
+      for (const read of reads) input.emit('data', Buffer.from(read));
+      return answer;
+    };
+    expect(await press('12k', '12')).to.equal('1');
+    expect(await press('12k', '92')).to.equal('2');
+    expect(await press('aps', '\u001b[A', '\u001bOA', 'x', 'S')).to.equal('s');
+    expect(await press('aps', '\u0003')).to.equal('q');
   });
 });

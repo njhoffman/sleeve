@@ -34,15 +34,18 @@ export interface ReviewDeps extends Pick<FetchOptions, 'cache' | 'prefs' | 'tags
 }
 
 // Keys from a terminal, each answered at once
-function terminalAsk(input: NodeJS.ReadStream, write: (text: string) => unknown): Ask {
+export function terminalAsk(input: NodeJS.ReadStream, write: (text: string) => unknown): Ask {
   return (prompt, keys) => new Promise(resolve => {
     // Raw first: a key pressed as the prompt appears should not be echoed after it
     input.setRawMode(true);
     input.resume();
     write(prompt);
     const press = (data: Buffer) => {
-      const key = data.toString().toLowerCase();
-      if (key !== '\u0003' && key !== 'q' && !keys.includes(key)) return;
+      // One read can hold several keys: the first that answers counts. An arrow or function key is one escape sequence,
+      // whose letters are no keys
+      const typed = data.toString().replace(/\u001b(?:\[[\d;]*[ -/]*[@-~]|O.)?/g, '').toLowerCase();
+      const key = [...typed].find(each => each === '\u0003' || each === 'q' || keys.includes(each));
+      if (key === undefined) return;
       input.off('data', press);
       input.setRawMode(false);
       input.pause();
