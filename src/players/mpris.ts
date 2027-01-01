@@ -64,9 +64,13 @@ export interface MprisPlayerOptions {
   resyncMs?: number;
   // Wait after a new track before reading the position again, since players report a new track in pieces
   settleMs?: number;
-  // What plays after a track (MPRIS has no queue; for Spotify, musicman's spotifyNext), asked once per track and
-  // given as playback.next; failures leave it unknown
+  // What plays after a track (MPRIS has no queue; for Spotify, musicman's spotifyNext), given as playback.next: asked
+  // once the track has played nextDelayMs (a track skipped past is not asked about), once more after nextRetryMs when
+  // that gave nothing or failed, and again nextEndMs before the end, as the queue may have changed
   next?: (track: PlayingTrack) => Promise<PlayingTrack | null>;
+  nextDelayMs?: number;
+  nextRetryMs?: number;
+  nextEndMs?: number;
   // After an attach that failed (the player not answering yet as it starts), how long before trying again while it
   // is still there
   attachRetryMs?: number;
@@ -76,6 +80,18 @@ export interface MprisPlayerOptions {
 
 // Attaches tried in a row before waiting for the player to come again
 const ATTACH_TRIES = 5;
+// What plays after a track, and the asking for it
+interface Following {
+  key: string;
+  next: PlayingTrack | null;
+  asking: boolean;
+  // The first answer gave nothing, and the second asking is yet to come
+  retryDue: boolean;
+  // When it was last asked, by the player's clock; null before the first time
+  askedAt: number | null;
+  timer: NodeJS.Timeout | null;
+}
+
 // ISRCs of tracks the queue gave as next, kept for when they start
 const QUEUED_ISRCS = 8;
 
@@ -183,14 +199,20 @@ export class MprisPlayer implements Player {
   private lastProblem: string | null = null;
   private closed = false;
   private nextOf: MprisPlayerOptions['next'];
-  // The track next was asked for, and the answer once it came
-  private following: { key: string; next: PlayingTrack | null } | null = null;
+  private nextDelayMs: number;
+  private nextRetryMs: number;
+  private nextEndMs: number;
+  // The track next is asked for, and the answer once it came
+  private following: Following | null = null;
   private queuedIsrcs = new Map<string, string>();
 
   // identity: the part of the bus name after org.mpris.MediaPlayer2. ('spotify')
   constructor(bus: MprisBus, identity: string, options: MprisPlayerOptions = {}) {
     this.bus = bus;
     this.nextOf = options.next;
+    this.nextDelayMs = options.nextDelayMs ?? 1000;
+    this.nextRetryMs = options.nextRetryMs ?? 10_000;
+    this.nextEndMs = options.nextEndMs ?? 30_000;
     this.identity = identity;
     this.pattern = mprisPattern(identity);
     this.name = mprisPlayerName(identity);
@@ -460,24 +482,73 @@ export class MprisPlayer implements Player {
     if (track) this.askNext(track);
   }
 
-  // Asks once per track what plays after it, and gives it with the playback when it comes
+  // Plans when to ask what plays after the track, on every change to the playback (MprisPlayerOptions.next)
   private askNext(track: PlayingTrack): void {
-    if (!this.nextOf || this.following?.key === track.key) return;
-    const following = { key: track.key, next: null as PlayingTrack | null };
-    this.following = following;
-    this.nextOf(track).then(next => {
-      if (this.following !== following || this.closed || !next) return;
-      following.next = next;
-      if (next.isrc) {
-        this.queuedIsrcs.set(next.key, next.isrc);
-        // The last few: a track skipped past is not coming back soon
-        for (const key of [...this.queuedIsrcs.keys()].slice(0, -QUEUED_ISRCS)) this.queuedIsrcs.delete(key);
-      }
-      if (this.playback?.track?.key === track.key) {
-        this.playback = { ...this.playback, next };
-        this.listeners.emit(this.playback);
-      }
-    }, () => {});
+    if (!this.nextOf) return;
+    if (this.following?.key !== track.key) {
+      this.cancelNext();
+      const following: Following = { key: track.key, next: null, asking: false, retryDue: false, askedAt: null, timer: null };
+      this.following = following;
+      this.askLater(following, this.nextDelayMs);
+    } else if (this.following.askedAt !== null && !this.following.asking && !this.following.retryDue) {
+      this.askNearEnd(this.following);
+    }
+  }
+
+  private cancelNext(): void {
+    if (this.following?.timer) clearTimeout(this.following.timer);
+    if (this.following) this.following.timer = null;
+  }
+
+  private askLater(following: Following, ms: number): void {
+    if (following.timer) clearTimeout(following.timer);
+    following.timer = setTimeout(() => {
+      following.timer = null;
+      if (this.following !== following || this.closed) return;
+      // Stopped, or the player gone: asked when the track is back
+      if (this.playback?.track?.key !== following.key) this.following = null;
+      else void this.fetchNext(following, this.playback.track);
+    }, ms);
+  }
+
+  // Once more nextEndMs before the end, while it plays and unless it was asked about as lately as that
+  private askNearEnd(following: Following): void {
+    if (following.timer) clearTimeout(following.timer);
+    following.timer = null;
+    const playback = this.playback;
+    const durationMs = playback?.track?.durationMs;
+    if (!playback || playback.state !== 'playing' || !durationMs || following.askedAt === null) return;
+    const now = this.now();
+    const left = (durationMs - positionAt(playback, now)) / playback.rate;
+    const wait = Math.max(0, left - this.nextEndMs);
+    if (left > 0 && now + wait - following.askedAt >= this.nextEndMs) this.askLater(following, wait);
+  }
+
+  private async fetchNext(following: Following, track: PlayingTrack): Promise<void> {
+    const again = following.askedAt !== null;
+    following.asking = true;
+    following.askedAt = this.now();
+    // Failing is as knowing nothing: what was known stays
+    const next = await this.nextOf!(track).catch(() => null);
+    following.asking = false;
+    if (this.following !== following || this.closed) return;
+    if (next) this.tookNext(following, next);
+    following.retryDue = !next && !again;
+    if (!following.retryDue) this.askNearEnd(following);
+    else this.askLater(following, this.nextRetryMs);
+  }
+
+  private tookNext(following: Following, next: PlayingTrack): void {
+    if (next.isrc) {
+      this.queuedIsrcs.set(next.key, next.isrc);
+      // The last few: a track skipped past is not coming back soon
+      for (const key of [...this.queuedIsrcs.keys()].slice(0, -QUEUED_ISRCS)) this.queuedIsrcs.delete(key);
+    }
+    const same = JSON.stringify(following.next) === JSON.stringify(next);
+    following.next = next;
+    if (same || this.playback?.track?.key !== following.key) return;
+    this.playback = { ...this.playback, next };
+    this.listeners.emit(this.playback);
   }
 
   // Players signal Seeked, and not all of them do it reliably, so the position is also read back
@@ -503,6 +574,7 @@ export class MprisPlayer implements Player {
 
   async close(): Promise<void> {
     this.closed = true;
+    this.cancelNext();
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
     this.detach('closed');

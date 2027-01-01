@@ -397,12 +397,64 @@ describe('MprisPlayer', () => {
     expect(player.problem()).to.equal('no session bus');
   });
 
+  it('asks what plays next again when it gave nothing or failed, once, and keeps the answer', async () => {
+    for (const first of [async () => null, async () => { throw new Error('musicman failed'); }]) {
+      const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+      let asked = 0;
+      const each = new MprisPlayer(fake.bus, 'spotify', {
+        now: () => time, resyncMs: 0, settleMs: 0, nextDelayMs: 0, nextRetryMs: 20,
+        next: () => (++asked === 1 ? first() : Promise.resolve({ key: 'n', artist: 'A', title: 'Next' }))
+      });
+      try {
+        each.start();
+        await until(() => each.current()?.next?.title === 'Next');
+        expect(asked).to.equal(2);
+      } finally {
+        await each.close();
+      }
+    }
+  });
+
+  it('asks what plays next again near the end, when the queue may have changed', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    let asked = 0;
+    player = new MprisPlayer(fake.bus, 'spotify', {
+      now: () => time, resyncMs: 0, settleMs: 0, nextDelayMs: 0, nextEndMs: 30_000,
+      next: async () => ({ key: `n${++asked}`, artist: 'A', title: `Next ${asked}` })
+    });
+    player.start();
+    await until(() => player.current()?.next?.title === 'Next 1');
+    const durationMs = player.current()!.track!.durationMs!;
+    // Into the last 30 s: the seek is when it is planned anew
+    time += 60_000;
+    fake.seek((durationMs - 20_000) * 1000);
+    await until(() => player.current()?.next?.title === 'Next 2');
+    fake.seek((durationMs - 10_000) * 1000);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(asked).to.equal(2);
+  });
+
+  it('asks nothing for tracks skipped past', async () => {
+    const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
+    const asked: string[] = [];
+    player = new MprisPlayer(fake.bus, 'spotify', {
+      now: () => time, resyncMs: 0, settleMs: 0, nextDelayMs: 150,
+      next: async track => { asked.push(track.key); return null; }
+    });
+    player.start();
+    await player.ready();
+    fake.change({ Metadata: metadata(ID2, 'Other') });
+    await until(() => asked.length > 0);
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(asked).to.deep.equal([`/com/spotify/track/${ID2}`]);
+  });
+
   it('gives what plays next with the playback once asked, once per track, and drops an answer for a track gone', async () => {
     const fake = fakeBus({ PlaybackStatus: 'Playing', Rate: 1, Metadata: metadata(ID1), Position: 0 });
     const asked: string[] = [];
     const answers = new Map<string, (track: { key: string; artist: string; title: string; isrc?: string } | null) => void>();
     player = new MprisPlayer(fake.bus, 'spotify', {
-      now: () => time, resyncMs: 0, settleMs: 0,
+      now: () => time, resyncMs: 0, settleMs: 0, nextDelayMs: 0,
       next: track => { asked.push(track.key); return new Promise(resolve => answers.set(track.key, resolve)); }
     });
     player.start();
