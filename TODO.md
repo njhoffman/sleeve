@@ -354,9 +354,11 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       layers of their own, or the shadow as a blurred copy.
       Done in 0.115.1: a still copy behind each line casts its shadow and the sung words' glow (`shadeLines`), and a word
       has a glow filter only while it glows. Not for looks whose words hide, dim or are outlined (`shadeable`).
-- [~] **A glow is cut off at each word's edges where the rest of the line dims.** (p3) [bug] (added 2026-12-31) With a gradient, a glow on
+- [x] **A glow is cut off at each word's edges where the rest of the line dims.** (p3) [bug] (added 2026-12-31) (done 2027-01-01 00:20) With a gradient, a glow on
       the words sung and `spotlight` (karaoke with `--colors mint`), dark seams stand between the words: the sung copy's
       clip (`.word .fill`, src/renderer/style.css) cuts its own glow.
+      Done in 0.115.3: the clip opens as far as the glow reaches once a word starts. One color had it too, a box around every
+      word sung (`neon`): a word sung no longer hides what is past its box, and the one being sung glows by a filter.
 - [~] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or
       so, half an hour) was stopped after 500, when it had found two bugs; look at what the rest says.
 - [x] **An fzf gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:28) `sleeve presets`, after `glava-gallery`: run one, step through its

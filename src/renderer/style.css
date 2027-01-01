@@ -698,7 +698,9 @@ html.halo .line > .halo {
   top: 0;
   color: var(--text);
   text-shadow: 0 0 var(--lyrics-sung-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent);
-  clip-path: inset(0 calc((1 - var(--fill)) * 100%) 0 0);
+  /* Open once the word starts, past its box as far as its glow reaches, or the glow would end at the word's edges */
+  --reach: calc(-3 * var(--fill) * var(--lyrics-sung-glow));
+  clip-path: inset(var(--reach) calc((1 - var(--fill)) * 100% + var(--reach)) var(--reach) var(--reach));
   overflow: hidden;
   opacity: var(--lyrics-sung-opacity);
   display: none;
@@ -707,6 +709,13 @@ html.halo .line > .halo {
    it starts. fill slides the copy (clipping) in from the left and this back the other way, so the text stays put. */
 .word .fill > .sweep { display: block; white-space: pre; }
 .line.current .word .fill { display: inline; }
+/* The sliding copy's own edge cuts a text-shadow too: once all of the word is sung nothing is left to hide */
+.line.current .word:not(.singing, .ahead) .fill { overflow: visible; }
+/* and until then the glow is a filter's, which is cast by what shows past that edge (a text-shadow's blur is twice as wide) */
+html.sung-glow .line.current .word.singing .fill {
+  text-shadow: none;
+  filter: drop-shadow(0 0 calc(var(--lyrics-sung-glow) / 2) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent));
+}
 /* --lyrics-words (html[data-lyrics-words], set from the page's options): fill sweeps as above; word lights each word
    whole as it starts (the page sets --fill to 0 or 1); pop does too and lifts the word being sung (.singing);
    underline leaves the line in its own color and sweeps a bar under each word as it is sung; none builds no words. */

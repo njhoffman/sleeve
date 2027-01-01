@@ -531,6 +531,33 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(problems).to.deep.equal([]);
   });
 
+  it('lets the glow of a word sung past the word\'s own box, in one color or a gradient', async () => {
+    type Node = object;
+    type Root = { document: { querySelectorAll(selector: string): Iterable<Node> }; getComputedStyle(node: Node): { filter: string; clipPath: string; overflow: string; textShadow: string } };
+    const { page, problems } = await open();
+    for (const [color, more] of [['#ff8040', ''], ['#ff8040 #40a0ff', '&lyrics-word-effects=spotlight']]) {
+      await page.goto(`${base}/?words=estimate${more}&style=${encodeURIComponent(`--lyrics-sung-color:${color};--lyrics-sung-glow:6px`)}`);
+      // Both read at once: the song goes on
+      const styles = await (await page.waitForFunction(() => {
+        const root = globalThis as unknown as Root;
+        const [sung, singing] = ['.line.current .word:not(.singing, .ahead) .fill', '.line.current .word.singing .fill'].map(selector => {
+          const [node] = Array.from(root.document.querySelectorAll(selector));
+          if (!node) return null;
+          const { filter, clipPath, overflow, textShadow } = root.getComputedStyle(node);
+          return { filter, clipPath, overflow, textShadow };
+        });
+        return sung && singing ? { sung, singing } : null;
+      })).jsonValue() as Record<'sung' | 'singing', { filter: string; clipPath: string; overflow: string; textShadow: string }>;
+      // Three times the glow's width around the word
+      expect(styles.sung.clipPath, color).to.match(/^inset\(-18px( |\))/);
+      expect(styles.sung.overflow).to.equal('visible');
+      // Its copy still slides in, so its edge hides what is not sung yet: the glow is a filter's
+      expect(styles.singing).to.include({ overflow: 'hidden', textShadow: 'none' });
+      expect(styles.singing.filter).to.contain('drop-shadow');
+    }
+    expect(problems).to.deep.equal([]);
+  });
+
   it('casts no glow from a halo\'s box behind letters in a gradient', async () => {
     // By the still copy's text-shadow, and by the line's filter where words dim
     const shadows = async (style: string, copy: boolean) => {
@@ -1230,7 +1257,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     });
     const copy = await fill.page.evaluate(() => {
       const root = globalThis as unknown as Painted;
-      return root.getComputedStyle(root.document.querySelector('#lines .line.current .word .fill')).textShadow;
+      return root.getComputedStyle(root.document.querySelector('#lines .line.current .word:not(.singing) .fill')).textShadow;
     });
     // The sung color at full alpha (--lyrics-glow-opacity 1), as color-mix gives it
     expect(copy).to.match(/^(rgb\(255, 64, 0\)|color\(srgb 1 0\.25\d* 0\)) 0px 0px 6px$/);

@@ -6,10 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.115.3] - 2027-01-01
+
 ### Changed
 
 - `docs/harmonic.md` is now an agreed contract: which fields of `sleeve lyrics --json` and `--words --json` another program can
   rely on, what they mean, and the exit codes.
+
+### Fixed
+
+- The glow on words sung (`--lyrics-sung-glow`) ended at each word's box, which drew a faint box around every word in one color
+  (`neon`) and dark seams between words in a gradient with `spotlight`. It now fades out freely.
 
 ## [0.115.2] - 2026-12-31
 
