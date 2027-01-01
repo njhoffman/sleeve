@@ -1,8 +1,8 @@
 import { DURATION_WINDOW_MS, defaultDatabasePath, eitherArm, normalizeIsrc, normalizeSpotifyId, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
 import { artistAsKeyed, normalizeArtist, normalizeTitle, scoreCandidate, THRESHOLD } from './match.ts';
 import { keepsOut, reportFor, type LyricsReport } from './reports.ts';
-import { latinCandidates } from './script.ts';
-import type { Candidate, ScoredCandidate, TrackQuery } from './types.ts';
+import { latinCandidates, latinLyrics } from './script.ts';
+import type { Candidate, Lyrics, ScoredCandidate, TrackQuery } from './types.ts';
 
 // What online providers answered, so the same track is not fetched again: the candidates a provider returned
 // for a track (or that it had none), kept per provider. Candidates are stored unscored, so a change to the
@@ -92,6 +92,10 @@ export function nextBatch(size: number, tookMs: number, most = PRUNE_BATCH): num
   return Math.max(1, Math.min(fits, size * 2, most));
 }
 
+// otherSongs: how many rows it may look at for each song wanted, and the fewest lines that make one worth comparing with
+const OTHER_TRIES = 20;
+const OTHER_LINES = 12;
+
 export class LyricsCache {
   readonly file: string;
   // Shared with the other stores of sleeve.db (the provider quota)
@@ -117,6 +121,25 @@ export class LyricsCache {
     const { where, params } = trackMatch(key, { provider });
     const sql = `SELECT id, duration_ms, isrc, spotify_id, candidates, fetched_at, found FROM answers WHERE ${where} ORDER BY fetched_at DESC`;
     return rankRows(this.db.prepare(sql).all(...params) as unknown as Row[], key);
+  }
+
+  // Synced lyrics of other artists' songs, one each, from all over the store and the same ones each time; for telling how
+  // well a song's own lyrics fit it (src/listen/judge.ts)
+  otherSongs(query: TrackQuery, count: number): Lyrics[] {
+    const { artist } = trackKey(query);
+    const { last } = this.db.prepare('SELECT MAX(id) AS last FROM answers').get() as { last: number | null };
+    const next = this.db.prepare('SELECT id, artist_key, candidates FROM answers WHERE id >= ? AND found = 1 AND artist_key <> ? ORDER BY id LIMIT 1');
+    const found = new Map<string, Lyrics>();
+    const tries = count * OTHER_TRIES;
+    for (let each = 0; last && each < tries && found.size < count; each++) {
+      // Far apart first, then between those
+      const row = next.get(Math.floor(((each * 0.618034) % 1) * last) + 1, artist) as { artist_key: string; candidates: string } | undefined;
+      if (!row || found.has(row.artist_key)) continue;
+      const lyrics = (JSON.parse(row.candidates) as Candidate[]).map(candidate => candidate.lyrics)
+        .find(each => each.synced && each.lines.filter(line => line.text.trim()).length >= OTHER_LINES && latinLyrics(each));
+      if (lyrics) found.set(row.artist_key, lyrics);
+    }
+    return [...found.values()];
   }
 
   // The provider's own id for the track found last, by Spotify id, ISRC or names at any length, however old (an id stays

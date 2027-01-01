@@ -75,7 +75,7 @@ Categories: robustness cleanup security
       The 11 were replaced on 2026-12-31. Heard whole (item below), the other 20 with lyrics to compare: the online text is
       the sung one for 2 more (Kero One's Princess Diamond, Sublime's Don't Push), the file's for 2
       (311's Do You Right, Radio Citizen's The Hop), 16 without a verdict. Those 2 files were replaced too, 2026-12-31.
-- [~] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) The user's idea: score lyrics by the audio, and
+- [x] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) (done 2027-01-01 05:00) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same
       length 156 of 156 times; without matching the length 149, so scores compare only against text of equal length, not
@@ -91,6 +91,13 @@ Categories: robustness cleanup security
       over 1 s off. That line was drawn after seeing the results, so it needs songs of its own to prove it. About half
       the song's length to listen (5 threads), then 1 s. Agreed 2026-12-31, after the presets: a command for one song, which says
       "cannot tell" unless sure, proposes an offset or the other answer, and applies nothing.
+      New songs, 2027-01-01: on 20 (`fresh-20270101/`) that line held for right or wrong, but one of its 9 sure offsets was 0.7 s out
+      (R.E.M., Drive), so the rule became: heard from seven starting points whose sure answers agree, and nothing under 1 s
+      said. Then, its pass mark set beforehand, 18 more songs (`final-20270101/`, `exam.ts`): another song's text accepted 0 of
+      90 times; right texts known for 13 of 18, none called off; moved by 2.2 or 5 s, every offset given within 1 s (worst
+      0.92 s, for BENEE, Soaked, a file that does run late against its lyrics). Another version of the same song as the wrong
+      text is untried.
+      Done in 0.119.0: `sleeve check` (src/listen/, src/cli/check.ts), in Node with ONNX Runtime in listen/; no Python.
 - [x] **Question marks in a diamond in NetEase lyrics.** (p2) [bug] (added 2027-01-01) (done 2027-01-01 04:26) NetEase sends U+FFFD where
       it lost a character: about ten of the stored songs, some lines nothing else (Naughty By Nature, O.P.P).
       Done in 0.118.1: taken out as lyrics are read (`mended`, src/core/script.ts), stored ones too; a contraction gets its

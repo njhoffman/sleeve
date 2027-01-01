@@ -6,6 +6,15 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.119.0] - 2027-01-01
+
+### Added
+
+- `sleeve check FILE` listens to a song and says whether the lyrics shown for it are what is sung, and in time. When they are
+  more than a second off it gives the offset that puts them right, and when other lyrics found for the song are the ones sung it
+  names those, with the command to run; it changes nothing itself, and says it cannot tell unless it is sure. It needs
+  ffmpeg and an install of its own, `just listen-install` (1.5 GB); the rest of sleeve stays as light as it was.
+
 ## [0.118.1] - 2027-01-01
 
 ### Fixed

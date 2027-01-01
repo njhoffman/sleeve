@@ -155,6 +155,10 @@ sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" -250
 sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" 2.5s --player spotify
 # Show the offsets
 sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# Whether the lyrics shown for this song are right and in time
+sleeve check ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# The same as JSON
+sleeve check --json ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
 # The lyrics reported as wrong, mistimed or with wrong word times
 sleeve reports
 # Forget what was reported about this track
@@ -805,6 +809,27 @@ Latin (a Cyrillic "е" in "hеre") are made Latin; a line with any other non-Lat
 lyrics often carry uploaders' credits, album notes or a translated title in Chinese); and lyrics with more than a
 fifth of their lines dropped, or a track named in another alphabet, are left out, as if the provider had not
 found them. Accented letters are Latin. The cache keeps what providers said, so the rule covers it too.
+
+### Checking them against the song
+
+`sleeve check FILE` listens to a song and says whether the lyrics shown for it are what is sung, and in time. When they are
+late or early it gives the offset that puts them right, and when other lyrics found for the song are the ones sung it names
+those, each with the command to run: it changes nothing itself. Otherwise it says it cannot tell, with exit status 1.
+
+It is made to say nothing rather than something wrong, so expect "Cannot tell" for about three songs in ten whose lyrics are
+fine. Times less than a second off are called in time, as it cannot hear finer than that in every song. It compares the
+lyrics with those of other artists' songs in the stored answers, so a few of those have to be there first.
+
+It needs ffmpeg and an install of its own, which nothing else in sleeve uses:
+
+```bash
+just listen-install     # ONNX Runtime into listen/ (300 MB), the model (1.2 GB) into ~/.local/share/sleeve/listen
+```
+
+Listening takes about half the song's length on half the cores, and 2.5 GB of memory; what was heard in the last 20 songs is
+kept in `~/.cache/sleeve/heard`, so asking again is quick. The model is Meta's MMS forced aligner
+([as ONNX by deskpai](https://huggingface.co/deskpai/ctc_forced_aligner)), licensed CC BY-NC 4.0: not for commercial use. It is
+downloaded from there and is no part of sleeve. Nothing about your music leaves the computer.
 
 ## Lyrics in the files
 

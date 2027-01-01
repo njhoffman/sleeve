@@ -133,6 +133,26 @@ shell-install:
     # shell-sandbox and install-shell-service need that binary before anything has run it
     cd shell && node node_modules/electron/install.js
 
+# Install what sleeve check listens with: ONNX Runtime into listen/ (300 MB) and the model (1.2 GB) into ~/.local/share/sleeve/listen
+listen-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v ffmpeg >/dev/null || echo "ffmpeg is missing: sleeve check needs it too" >&2
+    # Its install script only fetches what a graphics card needs
+    (cd listen && npm ci --ignore-scripts --no-audit --no-fund)
+    dir="${XDG_DATA_HOME:-$HOME/.local/share}/sleeve/listen"
+    model="$dir/model.onnx"
+    sum=e8bad67fd3533b3d3c145b0ca31bb15383945c13384dd8975baaa7b73f7b61ac
+    echo "The model is Meta's MMS forced aligner, as ONNX by deskpai: CC BY-NC 4.0, not for commercial use"
+    mkdir -p "$dir"
+    if [ ! -f "$model" ]; then
+      curl -fL --retry 3 -C - -o "$model.part" \
+        https://huggingface.co/deskpai/ctc_forced_aligner/resolve/77d85f9ffaa8cd367699ecff985c70e9064ca41c/04ac86b67129634da93aea76e0147ef3.onnx
+      echo "$sum  $model.part" | sha256sum -c - || { command rm -f "$model.part"; echo "The download is damaged: run this again" >&2; exit 1; }
+      mv "$model.part" "$model"
+    fi
+    echo "Installed: $model"
+
 # Every preset and every style in headless Chrome (about a minute): page errors, the word sung in sight and readable, the
 # panel not over it, with a picture of each in ~/.cache/sleeve/presets. --all tries every preset with every style (about
 # half an hour); --kind colors only that kind's styles, --look NAME only looks with that in their name, --pairs every

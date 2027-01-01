@@ -14,6 +14,7 @@ import type { DaemonCommandOptions } from './daemon.ts';
 import { helpColor, helpRequest, helpWidth } from './helpCache.ts';
 import type { LyricsOptions } from './lyrics.ts';
 import type { NowOptions } from './now.ts';
+import type { CheckOptions } from './check.ts';
 import type { TrackCommandOptions } from './prefs.ts';
 import type { ReportsOptions } from './reports.ts';
 import type { ReviewOptions } from './review.ts';
@@ -307,6 +308,15 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--reset', 'remove the offset')
     .action(async (args: string[], options: TrackCommandOptions) => {
       setExit(await (await import('./prefs.ts')).offsetCommand(args, options, io));
+    });
+
+  trackOptions(program.command('check'))
+    .summary('Listen to a song and say whether its lyrics are right and in time')
+    .description(`Listens to a song and says whether the lyrics shown for it are what is sung and in time, or what to run when they are not: an offset, or a pick of other lyrics found for it. It changes nothing itself, and says it cannot tell unless it is sure: for about three songs in ten with the right lyrics it is not. Times less than a second off are called in time. Listening takes about half the song's length and 2.5 GB of memory; what was heard is kept for the last 20 songs. It needs ffmpeg and an extra install: just listen-install, in sleeve's directory.`)
+    .argument('<file>', 'an audio file; its tags give the track')
+    .option('--json', 'print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands')
+    .action(async (file: string, options: CheckOptions) => {
+      setExit(await (await import('./check.ts')).checkCommand(file, options, io));
     });
 
   program.command('reports')

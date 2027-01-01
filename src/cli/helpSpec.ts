@@ -249,6 +249,15 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     files: [DB_FILE],
     seeAlso: ['sleeve ctl']
   },
+  check: {
+    arguments: [['FILE', 'an audio file, whose tags give the track']],
+    examples: [
+      [`sleeve check ${SONG}`, 'Whether the lyrics shown for this song are right and in time'],
+      [`sleeve check --json ${SONG}`, 'The same as JSON']
+    ],
+    files: [DB_FILE, ['$XDG_DATA_HOME/sleeve/listen/model.onnx', 'the model it listens with'], ['$XDG_CACHE_HOME/sleeve/heard/', 'what was heard in the last 20 songs']],
+    seeAlso: ['sleeve offset', 'sleeve pick', 'sleeve lyrics']
+  },
   reports: {
     usage: ['[switches]', '--reset [FILE] [switches]', '--reset --all'],
     examples: [

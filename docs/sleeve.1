@@ -1076,6 +1076,48 @@ Show this track's lyrics 250 ms sooner
 .br
 Show the offsets
 .RE
+.SS "sleeve check"
+.B sleeve check FILE [switches]
+.PP
+Listens to a song and says whether the lyrics shown for it are what is sung and in time, or what to run when they are not: an offset, or a pick of other lyrics found for it. It changes nothing itself, and says it cannot tell unless it is sure: for about three songs in ten with the right lyrics it is not. Times less than a second off are called in time. Listening takes about half the song's length and 2.5 GB of memory; what was heard is kept for the last 20 songs. It needs ffmpeg and an extra install: just listen\-install, in sleeve's directory.
+.TP
+.I FILE
+an audio file, whose tags give the track
+.TP
+.B \-a, \-\-artist \fIartist\fR
+the artist, over the file's tag
+.TP
+.B \-t, \-\-title \fItitle\fR
+the title, over the file's tag
+.TP
+.B \-\-album \fIalbum\fR
+the album, to narrow the match
+.TP
+.B \-d, \-\-duration \fIlength\fR
+the track's length in seconds or m:ss
+.TP
+.B \-p, \-\-providers \fInames\fR
+comma\-separated providers to ask, as for sleeve lyrics (sidecar, embedded, lrclib, musixmatch, netease)
+.TP
+.B \-\-timeout \fIseconds\fR
+per\-provider timeout in seconds (default: 10)
+.TP
+.B \-\-json
+print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve check ~/Music/Sorted/Rated/Rock/Indie\-Rock/Singles/"alt\-J \- Ms.mp3"
+.br
+Whether the lyrics shown for this song are right and in time
+.RE
+.PP
+.RS 4
+.B sleeve check \-\-json ~/Music/Sorted/Rated/Rock/Indie\-Rock/Singles/"alt\-J \- Ms.mp3"
+.br
+The same as JSON
+.RE
 .SS "sleeve reports"
 .B sleeve reports [switches]
 .br

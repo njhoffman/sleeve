@@ -1,0 +1,10 @@
+{
+  "name": "sleeve-listen",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What sleeve check listens with: ONNX Runtime, apart from the rest since nothing else needs it",
+  "type": "module",
+  "dependencies": {
+    "onnxruntime-node": "1.31.1"
+  }
+}

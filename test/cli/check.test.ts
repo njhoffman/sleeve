@@ -1,0 +1,124 @@
+import { expect } from 'chai';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { answerFor, checkCommand, type Listen, timesApart } from '../../src/cli/check.ts';
+import type { Io } from '../../src/cli/output.ts';
+import { LyricsCache } from '../../src/core/cache.ts';
+import type { ScoredCandidate } from '../../src/core/types.ts';
+import { NotInstalled } from '../../src/listen/ear.ts';
+import { timedLines } from '../../src/listen/letters.ts';
+import { madeUp, sing } from '../helpers/heard.ts';
+import { writeTaggedMp3 } from '../helpers/id3.ts';
+
+const timed = (id: string, lines: Array<{ time: number; text: string }>) => ({
+  candidate: { provider: 'lrclib', id, track: { artist: 'A', title: 'T' }, lyrics: { synced: true, instrumental: false, lines }, score: 1, detail: { title: 1, artist: 1, album: 1, duration: 1 } } as ScoredCandidate,
+  lines: timedLines(lines)
+});
+
+describe('sleeve check', function () {
+  this.timeout(20_000);
+  const song = madeUp(1, 20), command = (name: string, value: string) => `${name} ${value}`;
+
+  describe('what it answers', () => {
+    const shown = timed('1', song), other = timed('2', madeUp(2, 20));
+    const late = timed('3', song.map(line => ({ ...line, time: line.time + 3000 })));
+    const says = (answers: Record<string, number>) => (each: typeof shown) => each.candidate.id! in answers ? { offsetMs: answers[each.candidate.id!], agreeing: 1 } : null;
+
+    it('calls the lyrics shown right within a second, counting the offset they have', () => {
+      expect(answerFor(shown, 0, [], says({ 1: 732 }), command)).to.deep.equal({ verdict: 'right', lyrics: 'lrclib:1', offsetMs: 0 });
+      expect(answerFor(shown, 2000, [], says({ 1: 2300 }), command)).to.have.property('verdict', 'right');
+      expect(answerFor(shown, 2000, [], says({ 1: 0 }), command)).to.deep.equal({ verdict: 'offset', lyrics: 'lrclib:1', offsetMs: 0, commands: ['offset 0'] });
+    });
+
+    it('gives the offset that puts them right', () => {
+      expect(answerFor(shown, 0, [], says({ 1: -2213 }), command)).to.deep.equal({ verdict: 'offset', lyrics: 'lrclib:1', offsetMs: -2200, commands: ['offset -2200'] });
+    });
+
+    it('proposes others that are sung, those in time first', () => {
+      expect(answerFor(shown, 0, [other], says({ 2: 300 }), command)).to.deep.equal({ verdict: 'other', lyrics: 'lrclib:2', offsetMs: 0, commands: ['pick lrclib:2'] });
+      expect(answerFor(null, 0, [late, other], says({ 2: 0, 3: -3000 }), command)).to.have.property('lyrics', 'lrclib:2');
+      expect(answerFor(null, 0, [late], says({ 3: -3000 }), command)).to.have.deep.property('commands', ['pick lrclib:3', 'offset -3000']);
+    });
+
+    it('calls the lyrics shown right when others with their words and times are sung', () => {
+      expect(answerFor(shown, 0, [late], says({ 3: -3000 }), command)).to.have.property('verdict', 'right');
+      expect(answerFor(late, 0, [shown], says({ 1: 0 }), command)).to.deep.equal({ verdict: 'other', lyrics: 'lrclib:1', offsetMs: 0, commands: ['pick lrclib:1'] });
+    });
+
+    it('cannot tell when it is sure of none', () => {
+      expect(answerFor(shown, 0, [other], says({}), command)).to.have.property('verdict', 'unknown');
+    });
+
+    it('measures how far apart the times of the same words are', () => {
+      expect(timesApart(shown.lines, late.lines)).to.equal(3000);
+      expect(timesApart(shown.lines, other.lines)).to.equal(null);
+    });
+  });
+
+  describe('on a file', () => {
+    let dir: string, out: string[], err: string[], io: Io, cache: LyricsCache;
+    const savedData = process.env.XDG_DATA_HOME;
+    const hear: Listen = async () => sing(song, 90_000);
+    const local = { providers: 'embedded' };
+    beforeEach(async () => {
+      dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-check-'));
+      process.env.XDG_DATA_HOME = dir;
+      out = []; err = [];
+      io = { out: text => out.push(text), err: text => err.push(text) };
+      cache = new LyricsCache(':memory:');
+    });
+    afterEach(async () => {
+      cache.close();
+      if (savedData === undefined) delete process.env.XDG_DATA_HOME;
+      else process.env.XDG_DATA_HOME = savedData;
+      await rm(dir, { recursive: true, force: true });
+    });
+    const fillCache = (artists = 8) => {
+      for (let each = 0; each < artists; each++) {
+        const track = { artist: `Artist ${each}`, title: `Song ${each}` };
+        cache.put('lrclib', track, [{ provider: 'lrclib', id: String(each), track, lyrics: { synced: true, instrumental: false, lines: madeUp(20 + each, 20) } }]);
+      }
+    };
+    const file = (lines: Array<{ time: number; text: string }>) => writeTaggedMp3(path.join(dir, "it's a song.mp3"), { artist: 'A', title: 'T', synced: lines });
+
+    it('proposes an offset, with the command for it, and changes nothing', async () => {
+      fillCache();
+      const song5 = await file(song.map(line => ({ ...line, time: line.time + 5000 })));
+      expect(await checkCommand(song5, local, io, { cache }, hear)).to.equal(0);
+      expect(out.join('\n')).to.match(/not at these times: -\d+ms/).and.to.match(/sleeve offset '.*it'\\''s a song\.mp3' -\d+ --providers=embedded/);
+    });
+
+    it('cannot tell for another song\'s lyrics, with exit status 1', async () => {
+      fillCache();
+      expect(await checkCommand(await file(madeUp(3, 20)), { ...local, json: true }, io, { cache }, hear)).to.equal(1);
+      expect(JSON.parse(out.join(''))).to.have.property('verdict', 'unknown');
+    });
+
+    it('does not listen without synced lyrics, or songs to compare with', async () => {
+      const never: Listen = () => { throw new Error('listened'); };
+      expect(await checkCommand(await file(song), local, io, { cache }, never)).to.equal(1);
+      expect(out.at(-1)).to.contain('sleeve cache fill');
+      const bare = await writeTaggedMp3(path.join(dir, 'bare.mp3'), { artist: 'A', title: 'T' });
+      expect(await checkCommand(bare, local, io, { cache }, never)).to.equal(1);
+      expect(out.at(-1)).to.contain('No synced lyrics');
+    });
+
+    it('says what to install', async () => {
+      fillCache();
+      const bare: Listen = async () => { throw new NotInstalled('the model is not installed'); };
+      expect(await checkCommand(await file(song), local, io, { cache }, bare)).to.equal(2);
+      expect(err.join('\n')).to.contain('just listen-install');
+      // The real ear, with no model in this XDG_DATA_HOME
+      expect(await checkCommand(await file(song), local, io, { cache })).to.equal(2);
+    });
+
+    it('takes other artists\' songs from the store, one each and the same each time', () => {
+      fillCache();
+      const first = cache.otherSongs({ artist: 'Artist 3', title: 'Anything' }, 7);
+      expect(first).to.have.length(7);
+      expect(first).to.deep.equal(cache.otherSongs({ artist: 'Artist 3', title: 'Anything' }, 7));
+      expect(first.some(lyrics => lyrics.lines[0].text === madeUp(23, 1)[0].text)).to.equal(false);
+    });
+  });
+});

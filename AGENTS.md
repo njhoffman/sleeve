@@ -12,13 +12,18 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
   (`script.ts`), the stored answers (`cache.ts`), picks and offsets (`prefs.ts`), reports (`reports.ts`), the daily
   limits (`quota.ts`) and request pacing (`throttle.ts`), all in `sleeve.db` (`db.ts`); reading and writing tags
   (`tags/`, `tagger.ts`); `sleeve cache fill` and its history (`fill.ts`, `fillHistory.ts`).
+- `src/listen/`: `sleeve check`, which listens to a song for its lyrics: the sound and the model (`ear.ts`, which alone loads
+  ONNX Runtime, from `listen/`, a package of its own, and the model `just listen-install` fetches), what the model hears
+  (`letters.ts`), where words are sung (`align.ts`) and when that is sure (`judge.ts`). The limits in `judge.ts` and
+  `IN_TIME_MS` were proved on songs they were not drawn from: changing one takes new songs again (`TODO.md`, "Check lyrics
+  against the audio"). Tests sing with `test/helpers/heard.ts`; none needs the model.
 - `src/players/`: MPD, MPRIS and the hub that picks the active one; `src/now/`: the session that follows them with lyrics.
 - `src/daemon/`: sleeved, serving the session over a WebSocket and a Unix socket (`src/protocol/`, `docs/protocol.md`;
   the WebSocket wants the token in `token.ts`, which `hello` says over the socket only and `src/shell/pageToken.ts` asks for),
   the renderer's files and the cover over HTTP, and the desktop notification as it starts (`notice.ts`).
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
-- `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `reports`, `review`,
+- `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `check`, `reports`, `review`,
   `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `presets` (the gallery, `gallery.ts`; with `list`, `show`, `apply`, `save`, `delete`, `styles` and `web`), `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
   defined in `program.ts` (`index.ts` is the entry: cached help first, then the program). The help (help-format v1, `helpFormat.ts`),
   manpage, completions and README usage are all made from that program plus `helpSpec.ts` (usage forms, argument rows, examples, the
