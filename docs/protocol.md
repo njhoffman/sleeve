@@ -77,6 +77,9 @@ playback whenever it changes (play, pause, seek, track, a resync from the player
 current line itself. That keeps line changes exact to the frame in the renderer, whatever the socket's delay.
 
 A playback carries `positionMs` at `at`, a **wall-clock** time in epoch milliseconds (`Date.now()`), and `rate`.
+`positionMs` is below 0 at a song's start while the player's latency runs out (since 0.111.0; 0 before): run on from it
+as from any other, and take a position below 0 as 0.
+
 On the daemon's machine clients share its wall clock, so the position now is
 
 ```

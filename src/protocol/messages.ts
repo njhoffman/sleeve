@@ -198,7 +198,8 @@ export type Displays = Record<string, DisplayChange>;
 
 // Where playback is: positionMs at `at`, a wall-clock time (epoch milliseconds, Date.now()), running on at
 // `rate` while playing. A client on the daemon's machine shares its wall clock, which makes the position exact
-// whatever the message's delay; one elsewhere sets its own clock against hello's `now` first.
+// whatever the message's delay; one elsewhere sets its own clock against hello's `now` first. Below 0 at a song's start
+// while the player's latency runs out: run on from it, and show 0 until it is past.
 export interface WirePlayback {
   player: string;
   state: PlaybackState;

@@ -7,7 +7,7 @@ import { formatRef, parseRef } from '../core/prefs.ts';
 import type { NowPlaying } from '../now/session.ts';
 import type { NowState } from '../now/state.ts';
 import { nextLineTime } from '../now/lines.ts';
-import { monotonic, positionAt } from '../players/clock.ts';
+import { monotonic, unheardPositionAt } from '../players/clock.ts';
 import type { LatencyControl } from '../players/hub.ts';
 import type { Playback } from '../players/types.ts';
 import {
@@ -232,7 +232,7 @@ export class SleeveDaemon {
       player: playback.player,
       state: playback.state,
       track: playback.track,
-      positionMs: Math.round(positionAt(playback, this.monotonic())),
+      positionMs: Math.round(unheardPositionAt(playback, this.monotonic())),
       at: this.wall(),
       rate: playback.rate
     };
@@ -717,8 +717,13 @@ export class SleeveDaemon {
     for (const server of [this.http, this.unix]) {
       if (server) closing.push(new Promise(resolve => server.close(() => resolve())));
     }
-    // Clients that do not finish the close handshake promptly are cut off
-    setTimeout(() => { for (const socket of this.sockets) socket.destroy(); }, 200).unref();
+    // Clients that do not finish the close handshake promptly are cut off, and so are HTTP connections still open (one
+    // that sent nothing would hold the close for good)
+    const http = this.http;
+    setTimeout(() => {
+      for (const socket of this.sockets) socket.destroy();
+      http?.closeAllConnections();
+    }, 200).unref();
     await Promise.all(closing);
     this.http = this.unix = null;
     if (this.socketPath) rmSync(this.socketPath, { force: true });

@@ -16,6 +16,7 @@ import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback, PlayingTrack } from '../../src/players/types.ts';
 import type { LineMessage, LyricsMessage, ServerMessage } from '../../src/protocol/messages.ts';
+import { SessionMirror } from '../../src/protocol/mirror.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
 import { rawClient, wsClient } from '../helpers/ws.ts';
@@ -145,6 +146,33 @@ describe('sleeved', () => {
     expect(await client.next()).to.deep.include({ type: 'playback' });
     expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', loading: true, result: null });
     expect(await client.next()).to.deep.include({ type: 'lyrics', key: 'spotify:k2', trackKey: 'k2', loading: false, result: answer });
+  });
+
+  it('sends a position before the song\'s start as it is, so a client\'s clock waits out the latency too', async () => {
+    await start();
+    const client = await wsClient(`ws://127.0.0.1:${daemon.port}/ws`);
+    closers.push(() => client.close());
+    for (let at = 0; at < 4; at++) await client.next();
+    // As the hub gives a song just started on a player heard 60 s late
+    player.set(playing(-60_000));
+    const { playback } = await client.next() as Extract<ServerMessage, { type: 'playback' }>;
+    expect(playback!.positionMs).to.be.within(-60_000, -60_000 + elapsed());
+    const mirror = new SessionMirror({ wall: () => playback!.at + 61_000, monotonic: () => 0 });
+    mirror.apply({ type: 'playback', playback });
+    expect(mirror.position(0)).to.equal(playback!.positionMs + 61_000);
+    const early = new SessionMirror({ wall: () => playback!.at + 1000, monotonic: () => 0 });
+    early.apply({ type: 'playback', playback });
+    expect(early.position(0)).to.equal(0);
+  });
+
+  it('stops with a connection open that never sent a request', async () => {
+    await start();
+    const silent = connect(daemon.port!, '127.0.0.1');
+    sockets.push(silent);
+    silent.on('error', () => {});
+    await new Promise(resolve => silent.once('connect', resolve));
+    const stopped = await Promise.race([daemon.close().then(() => true), new Promise(resolve => setTimeout(resolve, 1500, false))]);
+    expect(stopped).to.equal(true);
   });
 
   it('sets the offset from a tap at the moment it was pressed, and refuses one too old or with nothing near', async () => {
