@@ -12,8 +12,8 @@ import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit 
 // duration within about 2 seconds, and answers 404 when it has nothing; /api/search returns up to 20 records
 // by artist and title. A get hit is the best candidate, so search runs when get misses or when no duration is known
 // (get needs one), and, since get answers with one record (often an old one) and word-synced records come only from
-// search, when get's record has no word times: search's word-synced records join it, and scoring (match.ts) keeps
-// those of the wrong length out. That extra search failing leaves get's answer as it was. The service answers 503 "ServerOverloaded" under load, mostly for
+// search, when get's record has no word times: search's word-synced records join it, and when get's is not synced at all
+// (plain lyrics, or marked instrumental) its synced ones too; scoring (match.ts) keeps those of the wrong length out. That extra search failing leaves get's answer as it was. The service answers 503 "ServerOverloaded" under load, mostly for
 // lookups it has not cached, so a 503 or 429 is retried once after a short pause, or after its Retry-After, which
 // also keeps every other request back until it has run out. Overloads often last minutes;
 // sleeved asks again later (src/now/session.ts) rather than holding the lookup up here.
@@ -244,29 +244,29 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
         const candidate = record && toCandidate(record);
         // Its own words parsed (not just flagged): nothing to search for
         if (candidate && candidate.lyrics.lines.some(line => line.words?.length)) return [candidate];
-        // Word times not wanted (sleeve tag): no search, and the answer is not kept for lookups that want them
-        if (candidate && context.words === false) {
+        // Synced, and word times not wanted (sleeve tag): no search, and the answer is not kept for lookups that want them
+        if (candidate?.lyrics.synced && context.words === false) {
           context.partial?.();
           return [candidate];
         }
         if (candidate) {
-          // The search for word-synced copies only adds to the record in hand: it gets what is left of the lookup's
+          // The search for better copies only adds to the record in hand: it gets what is left of the lookup's
           // time less a margin, so a slow one ends in time to return the record rather than lose it with the timeout
           const left = context.timeLeft ? context.timeLeft() - SEARCH_MARGIN_MS : Infinity;
           if (left <= 0) {
-            context.partial?.(new Error('no time left to search for word-synced copies'));
+            context.partial?.(new Error('no time left to search for better copies'));
             return [candidate];
           }
           const bounded = Number.isFinite(left) ? AbortSignal.any([context.signal, AbortSignal.timeout(left)]) : context.signal;
           holdsLike(bounded, context.signal);
           try {
             const records = await request('/search', { artist_name: query.artist, track_name: query.title }, { ...context, signal: bounded }, retry, clock, hold, application()) as LrclibRecord[] | null;
-            const worded = (records ?? []).filter(other => other.hasWordSync && other.id !== record.id).map(toCandidate)
-              .filter((other): other is Candidate => other !== null && other.lyrics.lines.some(line => line.words?.length));
-            return [candidate, ...worded];
+            const better = (records ?? []).filter(other => other.id !== record.id).map(toCandidate)
+              .filter((other): other is Candidate => other !== null && other.lyrics.synced && (!candidate.lyrics.synced || other.lyrics.lines.some(line => line.words?.length)));
+            return [candidate, ...better];
           } catch (error) {
             if (context.signal.aborted) throw error;
-            // get's answer, not stored: the word-synced records are asked for again next time
+            // get's answer, not stored: the better records are asked for again next time
             context.partial?.(error);
             return [candidate];
           }

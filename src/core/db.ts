@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts). Schema 18: provider_blocks by kind, provider_pace.
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -283,6 +283,12 @@ const MIGRATIONS: Record<number, string> = {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+  `,
+  // LRCLIB's found answers without synced lyrics, stored when a synced record beside them was not looked at (before
+  // 0.110.4): aged past FOUND_TTL_MS (180 days), so they are asked for again and still stand in when that fails
+  20: `
+    UPDATE answers SET fetched_at = MIN(fetched_at, CAST(strftime('%s', 'now') AS INTEGER) * 1000 - 180 * 86400000 - 1)
+      WHERE provider = 'lrclib' AND found = 1 AND candidates NOT LIKE '%"synced":true%';
   `
 };
 

@@ -77,6 +77,28 @@ describe('SleeveDatabase', () => {
     after.close();
   });
 
+  it('ages the lyrics LRCLIB found without times (schema 20), so they are asked for again but still stand in', () => {
+    const file = path.join(dir, 'sleeve.db');
+    const track = { artist: 'Radiohead', title: 'Airbag' };
+    const lyrics = (synced: boolean) => ({ synced, instrumental: false, lines: [{ time: synced ? 1 : null, text: 'a' }] });
+    const before = new SleeveDatabase(file);
+    const cache = new LyricsCache(before);
+    cache.put('lrclib', query, [{ provider: 'lrclib', id: '1', track, lyrics: lyrics(false) }]);
+    cache.put('lrclib', { ...query, title: 'Lucky' }, [{ provider: 'lrclib', id: '2', track: { ...track, title: 'Lucky' }, lyrics: lyrics(true) }]);
+    cache.put('lrclib', { ...query, title: 'Electioneering' }, []);
+    cache.put('netease', query, [{ provider: 'netease', id: '3', track, lyrics: lyrics(false) }]);
+    before.db.exec('PRAGMA user_version = 19');
+    before.close();
+    const after = new SleeveDatabase(file);
+    const kept = new LyricsCache(after);
+    expect(kept.get('lrclib', query)).to.equal(null);
+    expect(kept.get('lrclib', query, { anyAge: true })?.candidates).to.have.length(1);
+    expect(kept.get('lrclib', { ...query, title: 'Lucky' })?.candidates).to.have.length(1);
+    expect(kept.get('lrclib', { ...query, title: 'Electioneering' })?.candidates).to.deep.equal([]);
+    expect(kept.get('netease', query)?.candidates).to.have.length(1);
+    after.close();
+  });
+
   for (const [from, why] of [[14, 'its word times (schema 15)'], [15, 'the breaks in them (schema 16)']] as const) it(`drops the lyrics NetEase found before ${why}, keeping its misses, the rest and picks`, () => {
     const file = path.join(dir, `sleeve-${from}.db`);
     const lines = { synced: true, instrumental: false, lines: [{ time: 1, text: 'a' }] };
@@ -125,7 +147,7 @@ describe('SleeveDatabase', () => {
       CREATE TABLE tag_retries (path TEXT PRIMARY KEY, attempts INTEGER NOT NULL, next_at INTEGER NOT NULL, error TEXT NOT NULL);
       INSERT INTO tag_retries VALUES ('/a.mp3', 4, 5, 'lrclib: 503');
       CREATE TABLE track_prefs (id INTEGER PRIMARY KEY);
-      CREATE TABLE answers (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, found INTEGER NOT NULL DEFAULT 0, candidates TEXT NOT NULL DEFAULT '[]');
+      CREATE TABLE answers (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, found INTEGER NOT NULL DEFAULT 0, candidates TEXT NOT NULL DEFAULT '[]', fetched_at INTEGER NOT NULL DEFAULT 0);
       PRAGMA user_version = 4;
     `);
     old.close();

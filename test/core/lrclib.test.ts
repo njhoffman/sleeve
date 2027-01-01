@@ -242,6 +242,22 @@ describe('LRCLIB provider', () => {
       expect(partial).to.equal(1);
     });
 
+    it('searches when get\'s record is not synced, word times wanted or not, adding the synced records found', async () => {
+      const synced = { ...deathCab, id: 7 };
+      const plain = { ...deathCab, id: 8, syncedLyrics: null };
+      for (const got of [{ ...deathCab, syncedLyrics: null }, { ...deathCab, syncedLyrics: null, plainLyrics: null, instrumental: true }]) {
+        for (const words of [undefined, false]) {
+          let partial = 0;
+          const { context: ctx, calls } = context([{ match: /\/api\/get\?/, body: got }, { match: /\/api\/search\?/, body: [got, synced, plain] }]);
+          const found = await provider.search(query, { ...ctx, ...(words === false ? { words } : {}), partial: () => { partial++; } });
+          expect(found.map(candidate => [candidate.id, candidate.lyrics.synced])).to.deep.equal([[String(got.id), false], ['7', true]]);
+          expect(calls).to.have.length(2);
+          // LRCLIB's whole answer, to be stored
+          expect(partial).to.equal(0);
+        }
+      }
+    });
+
     it('keeps get\'s answer when the search for word times fails, and fails when cancelled', async () => {
       const { context: ctx } = context([{ match: /\/api\/get\?/, body: deathCab }, { match: /\/api\/search\?/, status: 500, body: { message: 'broken' } }]);
       // Said to be partial, so the lookup does not keep get's record as LRCLIB's whole answer
@@ -286,7 +302,7 @@ describe('LRCLIB provider', () => {
       partial.length = 0;
       expect((await provider.search(query, { ...base, timeLeft: () => 800, partial: error => partial.push(error) })).map(candidate => candidate.id)).to.deep.equal(['321980']);
       expect(searched).to.have.length(1);
-      expect((partial[0] as Error).message).to.equal('no time left to search for word-synced copies');
+      expect((partial[0] as Error).message).to.equal('no time left to search for better copies');
     });
 
     it('falls back to the LRC without the flag, or when the lyricsfile is broken or has no words', () => {
