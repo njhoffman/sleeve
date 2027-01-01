@@ -45,4 +45,19 @@ describe('local providers', () => {
     ]);
     expect(candidates.every(item => item.exact)).to.equal(true);
   });
+
+  it('reads a sidecar in the encoding it was written in', async () => {
+    const song = path.join(dir, 'song.mp3');
+    const text = '[00:01.00]Café “déjà vu”\n';
+    const swapped = Buffer.from(text, 'utf16le').swap16();
+    const encodings = {
+      utf8: Buffer.from(text), 'utf8 with a mark': Buffer.from(`\ufeff${text}`), utf16le: Buffer.from(`\ufeff${text}`, 'utf16le'), utf16be: Buffer.concat([Buffer.from([0xfe, 0xff]), swapped]),
+      'windows-1252': Buffer.from(text.replace('“', '\x93').replace('”', '\x94'), 'latin1')
+    };
+    for (const [name, bytes] of Object.entries(encodings)) {
+      await writeFile(sidecarPath(song), bytes);
+      const [candidate] = await sidecar.search(query(song), context({}));
+      expect(candidate?.lyrics.lines, name).to.deep.equal([{ time: 1000, text: 'Café “déjà vu”' }]);
+    }
+  });
 });

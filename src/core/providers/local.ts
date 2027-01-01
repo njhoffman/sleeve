@@ -20,6 +20,18 @@ export function sidecarPath(file: string): string {
   return path.join(path.dirname(file), `${path.basename(file, path.extname(file))}.lrc`);
 }
 
+// Lyrics files come in whatever encoding their maker used: by the byte order mark when there is one, else UTF-8 when it
+// is valid, else Windows-1252 (Latin-1 with the curly quotes)
+export function decodeText(bytes: Uint8Array): string {
+  const marked = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : null;
+  if (marked) return new TextDecoder(marked).decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
 export const sidecar: Provider = {
   name: 'sidecar',
   local: true,
@@ -28,7 +40,7 @@ export const sidecar: Provider = {
     if (!query.path) return [];
     let text: string;
     try {
-      text = await readFile(sidecarPath(query.path), 'utf8');
+      text = decodeText(await readFile(sidecarPath(query.path)));
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
