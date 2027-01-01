@@ -116,14 +116,30 @@ export class TrackPrefs {
     return this.database.db;
   }
 
-  private row(query: TrackQuery): Row | null {
+  // The track's rows, best first. There can be two: one stored without an ISRC, and one by the ISRC the file got later.
+  private rows(query: TrackQuery): Row[] {
     const key = trackKey(query);
     const { where, params } = trackMatch(key);
     const rows = this.db.prepare(`SELECT id, duration_ms, isrc, spotify_id, pick_candidate, mark, offset_ms, offset_provider, offset_id, offset_times, updated_at, reports, player_offsets FROM track_prefs WHERE ${where}`)
       .all(...params) as unknown as Row[];
-    const [row] = rankRows(rows, key);
-    if (row) rememberIds(this.database, 'track_prefs', row, key);
-    return row ?? null;
+    const ranked = rankRows(rows, key);
+    if (ranked[0]) rememberIds(this.database, 'track_prefs', ranked[0], key);
+    return ranked;
+  }
+
+  // What the rows say together: each thing (a pick or a mark, the offset, the players' offsets, the reports) from the
+  // best row that has it
+  private row(query: TrackQuery): Row | null {
+    const rows = this.rows(query);
+    if (rows.length < 2) return rows[0] ?? null;
+    const first = (has: (row: Row) => boolean) => rows.find(has) ?? rows[0];
+    const decided = first(row => row.pick_candidate !== null || row.mark !== null);
+    const { offset_ms, offset_provider, offset_id, offset_times } = first(row => row.offset_ms !== null);
+    return {
+      ...rows[0], pick_candidate: decided.pick_candidate, mark: decided.mark, offset_ms, offset_provider, offset_id, offset_times,
+      player_offsets: first(row => row.player_offsets !== null).player_offsets, reports: first(row => row.reports !== null).reports,
+      updated_at: Math.max(...rows.map(row => row.updated_at))
+    };
   }
 
   get(query: TrackQuery): TrackPrefsRecord | null {
@@ -144,7 +160,7 @@ export class TrackPrefs {
   // Writes the columns for the track's row, creating it when missing and removing it once nothing is left in it
   private update(query: TrackQuery, columns: Record<string, string | number | null>): boolean {
     return this.database.transaction(() => {
-      const existing = this.row(query);
+      const [existing, ...others] = this.rows(query);
       if (!existing) {
         if (Object.values(columns).every(value => value === null)) return false;
         const { artist, title, duration, isrc, spotifyId } = trackKey(query);
@@ -155,7 +171,12 @@ export class TrackPrefs {
       }
       const assignments = Object.keys(columns).map(name => `${name} = ?`).join(', ');
       this.db.prepare(`UPDATE track_prefs SET ${assignments}, updated_at = ? WHERE id = ?`).run(...Object.values(columns), this.now(), existing.id);
-      this.db.prepare('DELETE FROM track_prefs WHERE id = ? AND pick_candidate IS NULL AND mark IS NULL AND offset_ms IS NULL AND player_offsets IS NULL AND reports IS NULL').run(existing.id);
+      // The best row has the say now: what the others held of these columns would come back once it is cleared
+      const emptied = Object.keys(columns).map(name => `${name} = NULL`).join(', ');
+      for (const other of others) this.db.prepare(`UPDATE track_prefs SET ${emptied} WHERE id = ?`).run(other.id);
+      for (const { id } of [existing, ...others]) {
+        this.db.prepare('DELETE FROM track_prefs WHERE id = ? AND pick_candidate IS NULL AND mark IS NULL AND offset_ms IS NULL AND player_offsets IS NULL AND reports IS NULL').run(id);
+      }
       return true;
     });
   }

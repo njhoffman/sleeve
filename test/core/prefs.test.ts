@@ -162,4 +162,31 @@ describe('reports on TrackPrefs', () => {
     expect(prefs.get(query)!.offset!.ms).to.equal(100);
     expect(prefs.get({ artist: 'B', title: 'C' })).to.equal(null);
   });
+
+  describe('a track with two rows, one stored before the file had its ISRC', () => {
+    const tagged = { ...query, isrc: 'GBAYE9700378' };
+    // An offset under the ISRC from a file of another length, then a pick by names alone: both are this track's
+    beforeEach(() => {
+      prefs.setOffset({ ...tagged, durationMs: 300_000 }, 250, other);
+      prefs.setPick(query, candidate);
+    });
+
+    it('shows the pick and the offset alike', () => {
+      expect(prefs.get(tagged)).to.deep.include({ pick: candidate, offset: { ms: 250, provider: 'netease', id: '99' } });
+    });
+
+    it('clears the pick for good, and keeps the offset', () => {
+      expect(prefs.clearPick(tagged)).to.equal(true);
+      expect(prefs.get(tagged)).to.deep.include({ pick: null, offset: { ms: 250, provider: 'netease', id: '99' } });
+      expect(prefs.get(query)).to.equal(null);
+    });
+
+    it('takes a mark in place of the pick the other row held', () => {
+      prefs.setMark(tagged, 'instrumental');
+      expect(prefs.get(tagged)).to.deep.include({ pick: null, mark: 'instrumental' });
+      prefs.clearPick(tagged);
+      expect(prefs.get(tagged)).to.deep.include({ pick: null });
+      expect(prefs.get(tagged)).to.not.have.property('mark');
+    });
+  });
 });
