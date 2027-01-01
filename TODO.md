@@ -112,10 +112,12 @@ Categories: robustness cleanup security
       lyrics the other gave (reproduced). Fix: `Promise.allSettled`, returning what came with
       `context.partial(error)`, and throwing only when nothing did.
       Done in 0.110.4: as the fix says.
-- [ ] **Ask LRCLIB again with a cleaned title.** (p2) [feature] (added 2026-12-31) Queries send the title as it is, so
+- [x] **Ask LRCLIB again with a cleaned title.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 18:33) Queries send the title as it is, so
       Spotify's "Song - 2011 Remaster" may miss a record named "Song". When `/get` and `/search` both find nothing,
       ask once more without the suffixes `normalizeTitle` drops. Measure the gain first on a sample of the stored
       "none" answers.
+      Done in 0.111.0 (`plainTitle`, src/core/match.ts). Measured over the library: of 7461 files 155 have such a suffix,
+      LRCLIB had nothing for 18 of them, and the plain title finds synced lyrics for 4. Spotify-only songs not measured.
 - [ ] **The word-synced search times out while waiting its turn.** (p3) [bug] (added 2026-12-31)
       `AbortSignal.timeout(left)` (src/core/providers/lrclib.ts) keeps running while the request queues behind the
       throttle, though the lookup's own timeout is held. Reproduced with 12 jobs and a 4 s timeout: 11 of 12 files
@@ -164,12 +166,15 @@ Categories: robustness cleanup security
 
 ## 5. Players
 
-- [ ] **A blocked event loop at a song's start makes the whole MPD song late.** (p2) [bug] (added 2026-12-31)
+- [x] **A blocked event loop at a song's start makes the whole MPD song late.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:33)
       `MpdPlayer.refresh` (src/players/mpd.ts) stamps `elapsed` when the status reply is handled, and MPD is not asked
       again while it plays. Reproduced under load with `prunePaced` running: a 1.7 s stall left sleeve 1.7 s behind
       for the song. Since 0.110.2 the first start of a version reassesses 200 answers a batch while serving
       (`PRUNE_BATCH`, src/core/cache.ts). Fix: time the status round trip, stamp its middle, ask again when it took
       over some 50 ms; and limit prune batches by time (10 to 20 ms).
+      Done in 0.111.0: `timedStatus` stamps the middle and asks up to three times, the quickest counting; `nextBatch` sizes
+      prune batches for 15 ms. On a copy of the real database the longest stall went from 731 to 197 ms (one turn's
+      median from 103 to 14), in the same 14 s.
 - [ ] **Spotify's next track is asked for once, so an early answer means no prefetch.** (p3) [robustness] (added 2026-12-31)
       `askNext` (src/players/mpris.ts) never retries: `spotifyNext` gives null while Spotify's API still
       names the previous track, and any failure or a queue changed mid-song leaves the next song unknown, without its
@@ -252,16 +257,18 @@ Categories: robustness cleanup security
       share the lookup under way per name, keep no null in `picked`, and give the panel the same retry.
       Done in 0.110.3: `ArtistArt.lookUp` shares the lookup under way, no null is kept in `picked`, and the panel asks for
       the portrait once more after 10 s (`retryPortrait`), the cover staying until it is in.
-- [ ] **A player's latency is lost on the wire at a song's start.** (p2) [bug] (added 2026-12-31) The hub moves the
+- [x] **A player's latency is lost on the wire at a song's start.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:33) The hub moves the
       position back by the latency, below 0 at a song's start, and `wirePlayback` (src/daemon/server.ts) sends it
       clamped to 0, so pages, `sleeve now` and `sleeve line --word` run ahead by up to the latency until the next
       playback message, for MPD the whole song. Reproduced with 2000 ms: daemon at 1005, client at 3004. Only with
       `sleeve ctl latency` set (none is here). Fix: send the position unclamped (`positionAt` clamps at the client),
       say so in docs/protocol.md, and test the mirror with a latency.
-- [ ] **Stopping sleeved hangs on a silent TCP connection.** (p2) [robustness] (added 2026-12-31) `close()`
+      Done in 0.111.0: as the fix says (`unheardPositionAt`, src/players/clock.ts).
+- [x] **Stopping sleeved hangs on a silent TCP connection.** (p2) [robustness] (added 2026-12-31) (done 2026-12-31 18:33) `close()`
       (src/daemon/server.ts) cuts off upgraded and Unix sockets only; a plain HTTP connection that sent nothing holds
       `server.close()` for good (reproduced: still waiting after 70 s), so systemd kills sleeved after 90 s and the
       next start calls it a crash. Fix: `http.closeAllConnections()` in the 200 ms cut-off.
+      Done in 0.111.0: as the fix says.
 - [ ] **Refused and closed WebSockets leak when the client keeps its side open.** (p3) [security] (added 2026-12-31)
       `refuseUpgrade` and `answerClose` (src/daemon/websocket.ts) only `end()` the socket, and half-open ones are
       never ended: 20 refused clients left 20 connections (reproduced), no token needed, and they hold up the stop.

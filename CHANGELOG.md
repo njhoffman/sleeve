@@ -6,6 +6,23 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.111.0] - 2026-12-31
+
+### Added
+
+- LRCLIB is searched once more without "- 2024 Remaster", "(feat. X)" and the like when it has nothing under the title as it
+  is.
+
+### Fixed
+
+- A song played by MPD no longer runs late from start to end when sleeved was busy as it began, or MPD's answer was slow:
+  the position is taken from the middle of the exchange with MPD, and asked for again when that took over 50 ms.
+- sleeved stays responsive while it reads the stored answers again after an update: it works about 15 ms at a
+  time, where it held everything up for as long as 700 ms.
+- With a latency set for a player (`sleeve ctl latency`), the page, `sleeve now` and `sleeve line` no longer run ahead by it
+  from a song's start. On the wire `positionMs` can be below 0 there (docs/protocol.md).
+- Stopping sleeved no longer hangs, until systemd kills it, on a connection that never sent a request.
+
 ## [0.110.5] - 2026-12-31
 
 ### Fixed
