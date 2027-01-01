@@ -904,6 +904,7 @@ export function backingWords(texts: string[]): boolean[] {
     return backing;
   });
 }
+// By UTF-16 index, as the text's own indexes are (an emoji is two)
 
 // Word effects (WORD_EFFECTS) as Web Animations, which the compositor runs on opacity and transforms without the page's
 // script each frame (main.ts keeps them in step with the playback, as the sweeps). Each is timed from the word's own
