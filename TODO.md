@@ -75,6 +75,10 @@ Categories: robustness cleanup security
       The 11 were replaced on 2026-12-31. Heard whole (item below), the other 20 with lyrics to compare: the online text is
       the sung one for 2 more (Kero One's Princess Diamond, Sublime's Don't Push), the file's for 2
       (311's Do You Right, Radio Citizen's The Hop), 16 without a verdict. Those 2 files were replaced too, 2026-12-31.
+      `sleeve check` on the 17 left, 2027-01-01 (`suspects-20270101/` in the kit, with the files as they were): LRCLIB's text is the
+      sung one for 4 (Cypress Hill (Rap) Superstar, GZA Beneath The Surface, Nelly "5000", Sublime Steady B Loop Dub), replaced the
+      same day; the file's for 2 (Ray LaMontagne Crazy, Tep No Promises); 11 it cannot tell, left as they are.
+      Left: `sleeve tag` still has no guard against writing NetEase's lyrics when another source with other words passes.
 - [x] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) (done 2027-01-01 05:00) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same
