@@ -215,6 +215,30 @@ describe('SessionMirror', () => {
     expect(mirror.displaysSeen).to.be.greaterThan(before);
   });
 
+  it('has the look kept over a restart under every page\'s changes, but for a page a program places', () => {
+    const mirror = new SessionMirror();
+    const kept = { words: 'pop' as const, align: 'left' as const, replace: true, style: { '--lyrics-scale': '1.5' } };
+    mirror.apply({ type: 'display', displays: { '*': { align: 'center' }, one: { style: { '--lyrics-weight': '700' } } }, kept });
+    expect(mirror.displayFor(null)).to.deep.equal({ ...kept, align: 'center' });
+    expect(mirror.displayFor('one')).to.deep.equal({ ...kept, align: 'center', style: { '--lyrics-scale': '1.5', '--lyrics-weight': '700' } });
+    expect(mirror.displayFor('one', true)).to.deep.equal({ align: 'center', style: { '--lyrics-weight': '700' } });
+    mirror.apply({ type: 'display', displays: { '*': { words: 'fill', replace: true } }, kept });
+    expect(mirror.displayFor(null)).to.deep.equal({ words: 'fill', replace: true });
+    mirror.apply({ type: 'hello', protocol: 1, version: 'x' });
+    expect(mirror.displayFor(null)).to.deep.equal({});
+  });
+
+  it('takes a look to keep for every page only, and a page\'s own look checked as a change is', () => {
+    const error = (command: object) => (parseCommand(JSON.stringify(command)) as { error?: string }).error;
+    expect(error({ type: 'display', words: 'pop', replace: true, keep: true })).to.equal(undefined);
+    expect(error({ type: 'display', words: 'pop', keep: true })).to.include('keeps only');
+    expect(error({ type: 'display', words: 'pop', replace: true, keep: true, instance: 'one' })).to.include('keeps only');
+    expect(error({ type: 'look', mode: 'overlay', look: { words: 'pop' } })).to.equal(undefined);
+    expect(error({ type: 'look', mode: 'overlay', look: { words: 'nope' } })).to.include('words');
+    expect(error({ type: 'look', mode: 'tv', look: {} })).to.include('mode');
+    expect(error({ type: 'look', mode: 'window' })).to.include('look needs look');
+  });
+
   it('puts the daemon\'s wall-clock stamp on the local monotonic clock', () => {
     // Sent 250 ms ago by the wall clock; locally that is monotonic 750
     const playback = fromWire({ player: 'mpd', state: 'playing', track, positionMs: 5000, at: 1_000_000, rate: 1 }, { wall: () => 1_000_250, monotonic: () => 1000 });

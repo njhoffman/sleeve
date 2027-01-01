@@ -2,9 +2,10 @@ import type { DemoControl, DisplayRequest } from '../daemon/server.ts';
 import { Listeners } from '../players/types.ts';
 import { ShownSong } from '../demo/shownSong.ts';
 import type { DemoMessage, DemoSong } from '../protocol/messages.ts';
-import { lookOf, presetNamed, presetOptions, stylesheetDefaults, type Preset, type Styles } from './catalogue.ts';
+import { lookOf, presetNamed, presetOptions, propertyDefaults, stylesheetDefaults, type Preset, type Styles } from './catalogue.ts';
 import { partOf, STYLE_KINDS, type Look, type StyleKind } from './kinds.ts';
 import { PRESET_NAME, type OwnPreset } from './own.ts';
+import { PROPERTIES, valueIn, withValue } from './properties.ts';
 import { stylesKey, type Rating } from './ratings.ts';
 import { STYLES, stylesOf } from './styles.ts';
 
@@ -56,6 +57,23 @@ export function presetMadeOf(preset: Preset, chosen: Styles): OwnPreset {
   }, {});
   const changes = STYLE_KINDS.filter(kind => chosen[kind]).map(kind => `${kind} ${chosen[kind]}`).join(', ');
   return { description: changes ? `${preset.description}, with ${changes}` : preset.description, styles: { ...preset.styles, ...chosen }, ...(Object.keys(display).length ? { display } : {}) };
+}
+
+// A look a page shows, as a preset: its style of each kind where it is just that, and the rest as settings. What a window
+// does by itself is left out
+export function presetOfLook(look: Look): Omit<OwnPreset, 'description'> {
+  const defaults = propertyDefaults();
+  let display = PROPERTIES.reduce((rest, { name }) => valueIn(rest, name) === defaults[name] ? withValue(rest, name, undefined) : rest, look);
+  const styles: Styles = {};
+  const text = (part: Look) => JSON.stringify(PROPERTIES.map(({ name }) => valueIn(part, name) ?? null));
+  for (const kind of STYLE_KINDS) {
+    const part = partOf(display, kind);
+    const style = Object.keys(part).length ? stylesOf(kind).find(each => text(each.look) === text(part)) : undefined;
+    if (!style) continue;
+    styles[kind] = style.name;
+    display = partOf(display, kind, true);
+  }
+  return { styles, ...(Object.keys(display).length ? { display } : {}) };
 }
 
 export class Gallery implements DemoControl {

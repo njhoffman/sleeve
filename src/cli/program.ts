@@ -8,7 +8,7 @@ import type { CtlOptions } from './ctl.ts';
 import type { LineOptions } from './line.ts';
 import type { DemoCommandOptions } from './demo.ts';
 import type { PresetsWebOptions } from './presetsWeb.ts';
-import type { PresetApplyOptions, PresetListOptions, PresetSaveOptions, PresetSaveStyleOptions, PresetShowOptions } from './presets.ts';
+import type { PresetApplyOptions, PresetListOptions, PresetSaveOptions, PresetSaveShownOptions, PresetSaveStyleOptions, PresetShowOptions } from './presets.ts';
 import type { MusixmatchOptions } from './musixmatch.ts';
 import type { DaemonCommandOptions } from './daemon.ts';
 import { helpColor, helpRequest, helpWidth } from './helpCache.ts';
@@ -205,7 +205,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 
   withStyles(presets.command('apply')
     .summary('Give the open pages the look of a preset')
-    .description('Gives every page sleeved serves, the overlay too, the look of a preset in place of the one it started with, until sleeve ctl display --reset or sleeved restarts. A page with a change of its own (--instance) keeps that. Most looks cover the wallpaper: --background clear lets it show. Exits 3 when sleeved is not running.')
+    .description('Gives every page sleeved serves, the overlay too, the look of a preset in place of the one it started with, until sleeve ctl display --reset. It outlasts a restart of sleeved, but for windows backdrop places and for a look given to one --instance. A page with a change of its own (--instance) keeps that. Most looks cover the wallpaper: --background clear lets it show. Exits 3 when sleeved is not running.')
     .argument('<preset>', 'the preset'))
     .option('--instance <name>', 'only the page of this instance (the shell\'s --instance)')
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
@@ -222,6 +222,18 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--force', 'replace your preset of that name, or stand in for sleeve\'s')
     .action(async (preset: string, name: string, options: PresetSaveOptions) => {
       setExit((await import('./presets.ts')).presetsSaveCommand(preset, name, options, io));
+    });
+
+  presets.command('save-shown')
+    .summary('Save what a page shows now as a preset of your own')
+    .description('Saves the look of an open page under a name of your own: the options it started with, and every change made since, with sleeve ctl display say. The styles it turns out to be made of are named in it. Exits 3 when sleeved is not running.')
+    .argument('<name>', 'the name to save it under: small letters, digits and hyphens')
+    .option('--page <name>', 'the page, when those open look different: its instance, or overlay or window for one without')
+    .option('--description <text>', 'what it looks like')
+    .option('--force', 'replace your preset of that name, or stand in for sleeve\'s')
+    .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
+    .action(async (name: string, options: PresetSaveShownOptions) => {
+      setExit(await (await import('./presets.ts')).presetsSaveShownCommand(name, options, io));
     });
 
   presets.command('delete')

@@ -8,9 +8,9 @@ import { sinceOf } from '../presets/since.ts';
 import { allPresets, deletePreset, ownPresets, PRESET_NAME, savePreset } from '../presets/own.ts';
 import { deleteStyle, OWN_NAME, OWN_NAME_RULE, ownStyles, saveStyle } from '../presets/ownStyles.ts';
 import { PresetRatings, stylesKey } from '../presets/ratings.ts';
-import { presetMadeOf } from '../presets/gallery.ts';
+import { presetMadeOf, presetOfLook } from '../presets/gallery.ts';
 import { DEFAULT_STYLES, isOwnStyle, styleNamed, stylesOf, useOwnStyles } from '../presets/styles.ts';
-import type { DisplayCommand } from '../protocol/messages.ts';
+import type { DisplayCommand, PageLook } from '../protocol/messages.ts';
 import { presetSummary } from './helpValues.ts';
 import { done, outStyle, warn, type Io } from './output.ts';
 import { paint } from './style.ts';
@@ -110,7 +110,8 @@ export async function applyLook(look: Look, { instance, socket: socketPath = def
   if (!client) throw new SleevedNotRunning(socketPath);
   try {
     // In place of the page's start options, so the look is the same whatever they were
-    const command: Omit<DisplayCommand, 'id'> = { type: 'display', replace: true, ...(instance ? { instance } : {}), ...everywhere(look) };
+    // For every page, sleeved has it again after a restart
+    const command: Omit<DisplayCommand, 'id'> = { type: 'display', replace: true, ...(instance ? { instance } : { keep: true }), ...everywhere(look) };
     const reply = await client.send(command, 30_000);
     if (!reply.ok) throw new Error(reply.error ?? 'Failed');
   } finally {
@@ -126,16 +127,56 @@ export async function presetsApplyCommand(name: string, options: PresetApplyOpti
   return 0;
 }
 
+function checkNewPreset(name: string, force = false): void {
+  if (!PRESET_NAME.test(name)) throw new UsageError(`Not a name for a preset: ${name} (small letters, digits and hyphens, at most 40)`);
+  if (force) return;
+  if (ownPresets().presets.some(preset => preset.name === name)) throw new UsageError(`You have a preset ${name} already: --force replaces it`);
+  if (presetNamed(name)) throw new UsageError(`${name} is one of sleeve's presets: --force has yours take its place`);
+}
+
 export function presetsSaveCommand(from: string, name: string, options: PresetSaveOptions, io: Io): number {
   const chosen = chosenStyles(options);
   const made = presetMadeOf(named(from), chosen);
-  if (!PRESET_NAME.test(name)) throw new UsageError(`Not a name for a preset: ${name} (small letters, digits and hyphens, at most 40)`);
-  if (!options.force) {
-    if (ownPresets().presets.some(preset => preset.name === name)) throw new UsageError(`You have a preset ${name} already: --force replaces it`);
-    if (presetNamed(name)) throw new UsageError(`${name} is one of sleeve's presets: --force has yours take its place`);
-  }
+  checkNewPreset(name, options.force);
   const file = savePreset(name, { ...made, ...(options.description ? { description: options.description } : {}) });
   withRatings(ratings => ratings.saved(name, ratings.all().get(from)?.get(stylesKey(chosen)) ?? null));
+  done(io, `Saved ${name} in ${file}`);
+  return 0;
+}
+
+export interface PresetSaveShownOptions {
+  page?: string;
+  description?: string;
+  force?: boolean;
+  socket?: string;
+}
+
+const pageName = ({ instance, mode }: PageLook) => instance ?? mode;
+
+// What a page shows now, its start options and every change made to it, as a preset of the user's own
+export async function presetsSaveShownCommand(name: string, { page, description, force, socket: socketPath = defaultSocketPath() }: PresetSaveShownOptions, io: Io): Promise<number> {
+  checkNewPreset(name, force);
+  const client = await DaemonClient.connect(socketPath);
+  if (!client) throw new SleevedNotRunning(socketPath);
+  let pages: PageLook[];
+  try {
+    const reply = await client.send({ type: 'looks' });
+    if (!reply.ok) throw new Error(reply.error ?? 'Failed');
+    pages = reply.data as PageLook[];
+  } finally {
+    client.close();
+  }
+  if (!pages.length) throw new Error('No page is open that says how it looks');
+  const names = [...new Set(pages.map(pageName))];
+  if (page !== undefined && !names.includes(page)) throw new UsageError(`No page ${page} is open (${names.join(', ')})`);
+  // Without a name, the user's own windows before those a program placed
+  const own = pages.filter(each => !each.managed);
+  const meant = page !== undefined ? pages.filter(each => pageName(each) === page) : own.length ? own : pages;
+  if (new Set(meant.map(({ look }) => JSON.stringify(look))).size > 1) throw new UsageError(page === undefined ? `The open pages look different: say which with --page (${[...new Set(meant.map(pageName))].join(', ')})` : `Several pages are called ${page}, and they look different`);
+  // The user's styles are read before it is taken apart into them
+  ownPresets();
+  const file = savePreset(name, { description: description?.trim() || `As shown on the ${pageName(meant[0])} page`, ...presetOfLook(meant[0].look) });
+  withRatings(ratings => ratings.forget(name));
   done(io, `Saved ${name} in ${file}`);
   return 0;
 }

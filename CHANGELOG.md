@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `sleeve presets save-shown` saves what a page shows now as a preset of your own: the options it started with, and every `sleeve ctl display` change since.
+
+### Changed
+
+- A look put on the open pages (`sleeve presets apply`, the gallery, the preset page) outlasts a restart of sleeved, until `sleeve ctl display --reset`. Windows backdrop places are left to backdrop.
+
 ## [0.124.0] - 2027-01-01
 
 ### Added

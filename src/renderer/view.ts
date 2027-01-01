@@ -168,6 +168,15 @@ function pageStyle(text: string | null, given: StyleVariables | undefined): Styl
   return merged;
 }
 
+// The look a page has, all told, as a display change that would give any page the same
+export function lookShown(settings: DisplaySettings, overlay: boolean): DisplayChange {
+  const { visible: _visible, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, ...named } = settings;
+  return {
+    ...named, background: background ?? (overlay ? 'transparent' : 'cover'), lyricsBackground: lyricsBackground ?? 'none', wordEffects: wordEffects.join(' ') || 'none',
+    ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(Object.keys(style).length ? { style } : {})
+  };
+}
+
 // The URL's parameters for how the page looks, which a replacing change leaves out
 export const LOOK_PARAMS = ['now', 'now-position', 'lyrics-align', 'lyrics-direction', 'lyrics-words', 'lyrics-word-ease', 'lyrics-word-effects', 'lyrics-area', 'now-area', 'background', 'lyrics-background', 'style'];
 

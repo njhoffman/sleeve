@@ -25,7 +25,7 @@ Categories: robustness cleanup security contract
       word starts at the middle of the silence before it (`placed`, src/listen/align.ts), so short lines 4 s apart
       came out 1.65 s early, over the 1 s limit, on made-up sound; real songs stayed under it. Fix: a line starts at
       its first letter. The limits then have to be proved again on new songs (AGENTS.md).
-- [ ] **`sleeve check` over many files.** (p3) [feature] (added 2027-01-01) Doubtful and reported files one after the
+- [~] **`sleeve check` over many files.** (p3) [feature] (added 2027-01-01) Doubtful and reported files one after the
       other, resumable, the verdict shown by `sleeve review`. Costs about half a song's length and 2.5 GB of memory
       each.
 - [x] **A source of word timings.** (p2) [feature] (added 2026-11-02) (done 2026-12-31 20:00) Word-by-word highlight (0.12.0) needs `words`, and almost no
@@ -387,9 +387,11 @@ Categories: robustness cleanup security contract
 - [x] **Your own styles from the command line.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 11:55) Only the page saves and deletes
       them; `saveStyle` and `deleteStyle` are there.
       Done in 0.124.0: `sleeve presets save-style` and `delete-style`, with `--set` for single settings.
-- [ ] **Save what is on screen as a preset.** (p3) [feature] (added 2027-01-01) What `sleeve ctl display` changed
+- [x] **Save what is on screen as a preset.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 12:20) What `sleeve ctl display` changed
       cannot be kept. The protocol returns the displays and `savePreset` checks them; a look laid over the shell's
       start options needs a rule.
+      Done in 0.125.0: `sleeve presets save-shown`. Each page says how it looks, its start options included
+      (`look` and `looks`).
 Design: `docs/specs/presets.md` (agreed 2026-12-31).
 
 - [x] **Presets made of styles.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:46) Layout, background, colors, lettering and words as
@@ -470,8 +472,10 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       the demo's sessions all write it. Two sessions on one file with a counting provider would have caught two of the
       bugs above.
       Done in 0.124.0: `test/now/session.test.ts`, "on a database others write to".
-- [ ] **Keep an applied look when sleeved restarts.** (p3) [feature] (added 2027-01-01) `sleeve presets apply` lasts
+- [x] **Keep an applied look when sleeved restarts.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 12:20) `sleeve presets apply` lasts
       until then. To decide first: how it ranks against the shell's start options and what backdrop sends.
+      Done in 0.125.0: under every live change, until a reset; never on the windows backdrop places, whose start
+      options its contract promises survive.
 - [ ] **Looks that follow the song's mood and tempo.** (p2) [feature] (added 2027-01-01) musicman has tempo, key and
       mood scores for every song of the library. A style or preset by mood, the pulse by tempo. Waits for musicman's
       `song_features` view (its TODO, in its contract first).

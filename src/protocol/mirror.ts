@@ -30,6 +30,7 @@ export class SessionMirror {
   private listeners = new Listeners<NowState>();
   private clocks: MirrorClocks;
   private displays: Displays = {};
+  private kept: DisplayChange | null = null;
   // Bumped by every change to displays, for a page to notice
   displaysSeen = 0;
   // sleeve demo's tour, from its server's demo messages; null from sleeved, which runs none
@@ -46,9 +47,11 @@ export class SessionMirror {
     this.clocks = clocks;
   }
 
-  // The changes for a page naming this instance (null: none)
-  displayFor(instance: string | null): DisplayChange {
-    const all = this.displays[ALL_INSTANCES];
+  // The changes for a page naming this instance (null: none); managed: one that a program places and dresses
+  displayFor(instance: string | null, managed = false): DisplayChange {
+    const live = this.displays[ALL_INSTANCES];
+    const kept = managed || live?.replace ? null : this.kept;
+    const all = kept ? { ...kept, ...live, ...(kept.style || live?.style ? { style: { ...kept.style, ...live?.style } } : {}) } : live;
     const own = instance ? this.displays[instance] : undefined;
     // Style merges name by name, the instance's over every page's
     const style = all?.style || own?.style ? { style: { ...all?.style, ...own?.style } } : {};
@@ -63,8 +66,9 @@ export class SessionMirror {
         this.token = message.token ?? null;
         this.page = message.page ?? null;
         // A daemon starting over has forgotten them
-        if (Object.keys(this.displays).length) {
+        if (Object.keys(this.displays).length || this.kept) {
           this.displays = {};
+          this.kept = null;
           this.displaysSeen++;
         }
         this.demo = null;
@@ -89,6 +93,7 @@ export class SessionMirror {
         return false;
       case 'display':
         this.displays = message.displays;
+        this.kept = message.kept ?? null;
         this.displaysSeen++;
         return false;
       case 'demo':

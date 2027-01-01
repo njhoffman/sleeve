@@ -111,6 +111,10 @@ sleeve presets apply karaoke --background clear
 sleeve presets save karaoke my-karaoke --colors blue
 # The same in rose, in place of it
 sleeve presets save karaoke my-karaoke --colors rose --force
+# The look of the page that is open
+sleeve presets save-shown my-overlay
+# The overlay's, in place of the one saved before
+sleeve presets save-shown my-overlay --page overlay --force
 # Delete it, its ratings too
 sleeve presets delete my-karaoke
 # Delete yours of that name: sleeve's own karaoke is back
@@ -693,7 +697,10 @@ saves it as a preset of your own (Alt-d deletes one), Ctrl-o puts it on the over
 has every key, what makes the look, and what it costs in GPU and CPU. Your presets are JSON files in
 `~/.config/sleeve/presets`, which `sleeve presets save` and `delete` write and remove too; the ratings are in `sleeve.db`.
 A style of your own, which any preset can take, comes from the preset page or from `sleeve presets save-style`: what a preset
-has of one kind, with settings of yours over it (`--set --lyrics-color=#b8f2dc`). `delete-style` deletes it.
+has of one kind, with settings of yours over it (`--set --lyrics-color=#b8f2dc`). `delete-style` deletes it. `sleeve presets
+save-shown NAME` saves what a page shows now: the options it started with and every `sleeve ctl display` change since. A look put on
+the open pages with `sleeve presets apply` or from the gallery or the preset page outlasts a restart of sleeved, until
+`sleeve ctl display --reset`; windows backdrop places have only what backdrop sends them.
 
 `just preset-videos` records a clip of each preset, yours too, into `~/Videos/sleeve`: 12 silent seconds of the demo's song, all
 of them in about ten minutes, or some with `--look NAME`. It needs Chrome and ffmpeg.

@@ -12,7 +12,11 @@ import { DemoStage } from '../../src/demo/stage.ts';
 import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { demoCommand } from '../../src/cli/demo.ts';
-import { PRESETS } from '../../src/presets/catalogue.ts';
+import { applyLook, presetsSaveShownCommand } from '../../src/cli/presets.ts';
+import { DaemonClient } from '../../src/daemon/client.ts';
+import { allPresets, deletePreset } from '../../src/presets/own.ts';
+import type { PageLook } from '../../src/protocol/messages.ts';
+import { lookOf, PRESETS } from '../../src/presets/catalogue.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
@@ -727,6 +731,42 @@ function pngOf(width: number, height: number, pixel: (x: number, y: number) => [
     await text('dark');
     await display({ instance: 'dimmed', style: { '--art-dim': '0.8' } });
     await text('light');
+  });
+
+  it('says how it looks, which is saved as a preset and gives the same look', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-shown-')), socket = path.join(dir, 's.sock');
+    const unix = new SleeveDaemon(session, { port: 0, socketPath: socket });
+    await unix.listen();
+    const page = await browser!.newPage();
+    const lines: string[] = [];
+    const io = { out: (text: string) => void lines.push(text), err: (text: string) => void lines.push(text) };
+    const looks = async () => {
+      const client = await DaemonClient.connect(socket);
+      const reply = await client!.send({ type: 'looks' });
+      client!.close();
+      return reply.data as PageLook[];
+    };
+    try {
+      await page.goto(`http://127.0.0.1:${unix.port}/?instance=mine&mode=overlay&lyrics-align=right&style=--lyrics-scale:1.5`);
+      for (const end = Date.now() + STEP_MS; !(await looks()).length && Date.now() < end;) await page.waitForTimeout(100);
+      unix.display({ instance: 'mine', words: 'pop', style: { '--lyrics-weight': '600' } });
+      for (const end = Date.now() + STEP_MS; (await looks())[0].look.words !== 'pop' && Date.now() < end;) await page.waitForTimeout(100);
+      const [shown] = await looks();
+      expect(shown).to.deep.include({ instance: 'mine', mode: 'overlay' });
+      expect(shown.look).to.deep.include({ align: 'right', words: 'pop', background: 'transparent', preset: 'lyrics', style: { '--lyrics-scale': '1.5', '--lyrics-weight': '600' } });
+      expect(await presetsSaveShownCommand('as-shown', { socket }, io)).to.equal(0);
+      const saved = allPresets().find(({ name }) => name === 'as-shown')!;
+      await applyLook(lookOf(saved), { socket, instance: 'mine' });
+      await page.waitForTimeout(1500);
+      expect((await looks())[0].look).to.deep.equal(shown.look);
+      expect(await presetsSaveShownCommand('as-shown', { socket }, io).catch(error => error.message)).to.include('--force');
+      expect(await presetsSaveShownCommand('other', { socket, page: 'nope' }, io).catch(error => error.message)).to.include('mine');
+    } finally {
+      deletePreset('as-shown');
+      await page.close();
+      await unix.close();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it('goes on after a frame that throws, saying so once', async () => {

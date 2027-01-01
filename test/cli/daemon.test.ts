@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { daemonCommand } from '../../src/cli/daemon.ts';
 import { main } from '../../src/cli/program.ts';
+import { applyLook } from '../../src/cli/presets.ts';
 import type { Io } from '../../src/cli/output.ts';
 import { ctlCommand, parseLatencyArgs } from '../../src/cli/ctl.ts';
 import { presetsApplyCommand } from '../../src/cli/presets.ts';
@@ -57,6 +58,42 @@ describe('sleeve daemon', () => {
     await running?.catch(() => {});
     process.env.XDG_DATA_HOME = savedData;
     await rm(dir, { recursive: true, force: true });
+  });
+
+  it('has a look applied to every page again after a restart, and no other change, until a reset', async () => {
+    const env = { ...process.env, XDG_STATE_HOME: path.join(dir, 'state') };
+    const shown = async () => {
+      const client = await DaemonClient.connect(socket);
+      const look = { page: client!.mirror.displayFor(null), placed: client!.mirror.displayFor(null, true) };
+      client!.close();
+      return look;
+    };
+    const restart = async () => {
+      stop();
+      await running;
+      daemon = null;
+      await startDaemon({}, { env });
+    };
+    const reset = async () => {
+      const client = await DaemonClient.connect(socket);
+      await client!.send({ type: 'display', reset: true });
+      client!.close();
+    };
+    await startDaemon({}, { env });
+    await applyLook({ words: 'pop' }, { socket });
+    const applied = { preset: 'minimal', background: 'cover', words: 'pop', replace: true };
+    expect(await shown()).to.deep.equal({ page: applied, placed: applied });
+    daemon!.display({ align: 'center' });
+    daemon!.display({ instance: 'one', align: 'right' });
+    await restart();
+    expect(await shown()).to.deep.equal({ page: applied, placed: {} });
+    await applyLook({ words: 'fill' }, { socket, instance: 'one' });
+    await restart();
+    expect((await shown()).page).to.deep.equal(applied);
+    await reset();
+    expect((await shown()).page).to.deep.equal({});
+    await restart();
+    expect((await shown()).page).to.deep.equal({});
   });
 
   it('serves the session until stopped, logging to stderr', async () => {

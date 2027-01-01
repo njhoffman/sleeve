@@ -251,6 +251,7 @@ describe('shell layout', () => {
 
   it('asks the renderer for overlay mode in the URL', () => {
     expect(rendererUrl('http://127.0.0.1:6620/', 'overlay')).to.equal('http://127.0.0.1:6620/?mode=overlay');
+    expect(rendererUrl('http://127.0.0.1:6620/', 'overlay', false, { managed: true })).to.equal('http://127.0.0.1:6620/?mode=overlay&managed=1');
     expect(rendererUrl('http://127.0.0.1:6620/', 'window')).to.equal('http://127.0.0.1:6620/');
     expect(rendererUrl('http://127.0.0.1:6620/', 'overlay', true)).to.equal('http://127.0.0.1:6620/?mode=overlay&words=estimate');
   });

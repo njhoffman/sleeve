@@ -1,11 +1,12 @@
 import { expect } from 'chai';
 import type { DisplayRequest } from '../../src/daemon/server.ts';
-import { lookOf, presetNamed, PRESETS, type Preset, type Styles } from '../../src/presets/catalogue.ts';
-import { Gallery, presetMadeOf } from '../../src/presets/gallery.ts';
-import { STYLE_KINDS } from '../../src/presets/kinds.ts';
+import { everywhere, lookOf, presetNamed, PRESETS, type Preset, type Styles } from '../../src/presets/catalogue.ts';
+import { Gallery, presetMadeOf, presetOfLook } from '../../src/presets/gallery.ts';
+import { STYLE_KINDS, type Look } from '../../src/presets/kinds.ts';
 import { readOwnPreset, type OwnPreset } from '../../src/presets/own.ts';
 import type { DemoSong } from '../../src/protocol/messages.ts';
 import { stylesKey, type Rating } from '../../src/presets/ratings.ts';
+import { STYLES } from '../../src/presets/styles.ts';
 
 function setUp(useSong?: (song: DemoSong) => Promise<void>) {
   const own = new Map<string, OwnPreset>();
@@ -117,6 +118,17 @@ describe('the preset gallery', () => {
     expect(gallery.look('pop')).to.deep.equal(presetNamed('pop')!.change);
     expect(gallery.remove('pop')).to.equal(false);
     expect([...own.keys()]).to.deep.equal(['my-band']);
+  });
+
+  it('takes a look apart into the styles it is just made of, and the rest', () => {
+    for (const { name, change } of PRESETS) {
+      const made = presetOfLook(everywhere(change));
+      const clean = (look: Look) => { const { styles, display } = presetOfLook(everywhere(look)); return { styles, display }; };
+      expect(clean(lookOf({ styles: made.styles, own: made.display ?? {} })), name).to.deep.equal({ styles: made.styles, display: made.display });
+    }
+    const colors = STYLES.colors.find(style => style.name === 'blue')!.look;
+    expect(presetOfLook({ ...colors, align: 'center' })).to.deep.equal({ styles: { layout: 'centered', colors: 'blue' } });
+    expect(presetOfLook({ ...colors, nowArea: '33%x100%+0+0' })).to.deep.equal({ styles: { colors: 'blue' }, display: { nowArea: '33%x100%+0+0' } });
   });
 
   it('forgets what was thought of a look that another is saved over', () => {

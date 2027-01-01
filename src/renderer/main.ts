@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowChoices, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { choiceIndex, focusUnder, softness, SOFT_SHAPES, SWIRL_BLENDS, flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, shadeable } from './view.ts';
+import { choiceIndex, focusUnder, softness, SOFT_SHAPES, SWIRL_BLENDS, flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, lookShown, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, shadeable } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -700,6 +700,7 @@ function loadArtist(key: string, tries = 0): void {
 
 const pageParams = new URLSearchParams(location.search);
 const instance = pageParams.get('instance');
+const managed = pageParams.has('managed');
 let display: DisplaySettings | null = null;
 let backgroundShown: string | null | undefined = undefined;
 let lyricsBackgroundShown: string | null | undefined = undefined;
@@ -737,10 +738,21 @@ function applyStyle(rule: string): void {
   if (styleElement.textContent !== rule) styleElement.textContent = rule;
 }
 
+// Tells sleeved how the page looks, for sleeve presets save-shown: at each change, and to each sleeved it connects to
+let lookTold = '';
+function tellLook(settings: DisplaySettings): void {
+  if (!connection.connected) return;
+  const look = lookShown(settings, overlay), text = JSON.stringify(look);
+  if (text === lookTold) return;
+  lookTold = text;
+  void connection.send({ type: 'look', ...(instance ? { instance } : {}), mode: overlay ? 'overlay' : 'window', ...(managed ? { managed } : {}), look });
+}
+
 // Set by an edit to the user's style.css, which can change any of what readDisplay reads, not only the display's settings
 let displayStale = false;
 function readDisplay(): void {
-  const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance));
+  const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance, managed));
+  tellLook(next);
   const rule = styleRule(next.style);
   if (!displayStale && display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.direction === display.direction && next.words === display.words && next.wordEase === display.wordEase && next.wordEffects.join() === display.wordEffects.join() && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
   displayStale = false;
@@ -967,6 +979,7 @@ if (token) {
 const connection = new Connection(socketAddress(location, token));
 // A new sleeved serves new renderer code: load it rather than run the old against it
 connection.onUpgrade(() => location.reload());
+connection.onConnected(() => { lookTold = ''; });
 
 let lineElements: HTMLDivElement[] = [];
 // Per line, its word elements when it is filled word by word (empty otherwise), and the fill last set on each

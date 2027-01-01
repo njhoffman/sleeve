@@ -645,7 +645,7 @@ The same over flowing colors, as JSON
 .SS "sleeve presets apply"
 .B sleeve presets apply PRESET [switches]
 .PP
-Gives every page sleeved serves, the overlay too, the look of a preset in place of the one it started with, until sleeve ctl display \-\-reset or sleeved restarts. A page with a change of its own (\-\-instance) keeps that. Most looks cover the wallpaper: \-\-background clear lets it show. Exits 3 when sleeved is not running.
+Gives every page sleeved serves, the overlay too, the look of a preset in place of the one it started with, until sleeve ctl display \-\-reset. It outlasts a restart of sleeved, but for windows backdrop places and for a look given to one \-\-instance. A page with a change of its own (\-\-instance) keeps that. Most looks cover the wallpaper: \-\-background clear lets it show. Exits 3 when sleeved is not running.
 .TP
 .I PRESET
 the preset
@@ -734,6 +734,39 @@ Karaoke in blue, as a preset of your own
 .B sleeve presets save karaoke my\-karaoke \-\-colors rose \-\-force
 .br
 The same in rose, in place of it
+.RE
+.SS "sleeve presets save\-shown"
+.B sleeve presets save\-shown NAME [switches]
+.PP
+Saves the look of an open page under a name of your own: the options it started with, and every change made since, with sleeve ctl display say. The styles it turns out to be made of are named in it. Exits 3 when sleeved is not running.
+.TP
+.I NAME
+the name to save it under: small letters, digits and hyphens
+.TP
+.B \-\-page \fIname\fR
+the page, when those open look different: its instance, or overlay or window for one without
+.TP
+.B \-\-description \fItext\fR
+what it looks like
+.TP
+.B \-\-force
+replace your preset of that name, or stand in for sleeve's
+.TP
+.B \-\-socket \fIpath\fR
+sleeved's Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets save\-shown my\-overlay
+.br
+The look of the page that is open
+.RE
+.PP
+.RS 4
+.B sleeve presets save\-shown my\-overlay \-\-page overlay \-\-force
+.br
+The overlay's, in place of the one saved before
 .RE
 .SS "sleeve presets delete"
 .B sleeve presets delete NAME [switches]

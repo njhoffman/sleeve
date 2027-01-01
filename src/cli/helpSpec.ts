@@ -176,6 +176,14 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     files: [OWN_PRESETS],
     seeAlso: ['sleeve presets save']
   },
+  'presets save-shown': {
+    examples: [
+      ['sleeve presets save-shown my-overlay', 'The look of the page that is open'],
+      ['sleeve presets save-shown my-overlay --page overlay --force', 'The overlay\'s, in place of the one saved before']
+    ],
+    files: [OWN_PRESETS],
+    seeAlso: ['sleeve ctl display', 'sleeve presets save']
+  },
   'presets save-style': {
     examples: [
       ['sleeve presets save-style karaoke colors my-gold', 'The colors of karaoke, for any preset'],

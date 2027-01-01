@@ -12,8 +12,8 @@ import { monotonic, unheardPositionAt } from '../players/clock.ts';
 import type { LatencyControl } from '../players/hub.ts';
 import type { Playback } from '../players/types.ts';
 import {
-  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DemoMessage, type DemoSong, type DisplayChange, type DisplayCommand, type Displays, type LyricsMessage,
-  type LatencyReply, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type TapReply, type WireLine, type WirePlayback
+  ALL_INSTANCES, describeReport, parseCommand, parseCoverColors, PROTOCOL_VERSION, TAP_MAX_AGE_MS, type ClientCommand, type CoverMessage, type DemoMessage, type DemoSong, type DisplayChange, type DisplayCommand, type DisplayMessage, type Displays, type LyricsMessage,
+  type LatencyReply, type PageLook, type PlayerProblem, type ReplyMessage, type ReportReply, type ServerMessage, type TapReply, type WireLine, type WirePlayback
 } from '../protocol/messages.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath, WEBSOCKET_PATH } from './paths.ts';
 
@@ -39,6 +39,8 @@ export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | '
   & Partial<Pick<NowPlaying, 'prefetching'>>;
 
 export interface DaemonOptions {
+  // The look kept over restarts (keptLook.ts) and how to keep another, or none; without it none is
+  keptLook?: { look: DisplayChange | null; save: (look: DisplayChange | null) => void };
   // The version hello gives (package.json's); tests stand in an upgrade with another
   version?: string;
   host?: string;
@@ -93,6 +95,8 @@ interface Client {
   // Lyrics messages without the other candidates (subscribe lyrics: best)
   bestOnly: boolean;
   lastLine: string | null;
+  // How a page says it looks; null for any other client
+  look: PageLook | null;
   send(message: ServerMessage): void;
   close(): void;
 }
@@ -168,6 +172,8 @@ export class SleeveDaemon {
   private clients = new Set<Client>();
   private nextId = 1;
   private displays: Displays = {};
+  // The look applied to every page before this sleeved started
+  private kept: DisplayChange | null;
   // The playing track's cover colors, as the first page to sample them sent them (coverColors); dropped on a track change
   private coverColors: CoverMessage | null = null;
   // The artUrl they were sampled under: a cover the player names later, or anew, is sampled again
@@ -192,6 +198,7 @@ export class SleeveDaemon {
   constructor(session: DaemonSession, options: DaemonOptions = {}) {
     this.session = session;
     this.options = options;
+    this.kept = options.keptLook?.look ?? null;
     this.last = session.current();
     this.wall = options.wall ?? Date.now;
     this.monotonic = options.monotonic ?? monotonic;
@@ -269,7 +276,7 @@ export class SleeveDaemon {
     const state = this.session.current();
     client.send({ type: 'playback', playback: this.wirePlayback(state.playback) });
     this.sendLyrics(state, [client]);
-    if (Object.keys(this.displays).length) client.send({ type: 'display', displays: this.displays });
+    if (Object.keys(this.displays).length || this.kept) client.send(this.displayMessage());
     if (this.coverColors) client.send(this.coverColors);
     if (this.options.demo) client.send({ type: 'demo', ...this.options.demo.current() });
     client.send({ type: 'players', problems: this.problems() });
@@ -443,6 +450,13 @@ export class SleeveDaemon {
         const { type: _type, id: _id, ...request } = command;
         return { data: { displays: this.display(request) } };
       }
+      case 'look': {
+        const { type: _type, id: _id, ...look } = command;
+        client.look = look;
+        return {};
+      }
+      case 'looks':
+        return { data: [...this.clients].flatMap(each => each.look ?? []) };
       case 'demo': {
         const demo = this.options.demo;
         if (!demo) throw new Error('No demo runs here: start one with sleeve demo');
@@ -483,8 +497,12 @@ export class SleeveDaemon {
     }
   }
 
+  private displayMessage(): DisplayMessage {
+    return { type: 'display', displays: this.displays, ...(this.kept ? { kept: this.kept } : {}) };
+  }
+
   // Changes how one instance's page looks, or every page's without one, and tells every client; the displays now in force
-  display({ instance = ALL_INSTANCES, preset, position, align, direction, words, wordEase, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset, replace }: DisplayRequest): Displays {
+  display({ instance = ALL_INSTANCES, preset, position, align, direction, words, wordEase, wordEffects, lyricsArea, nowArea, background, lyricsBackground, style, visible, reset, replace, keep }: DisplayRequest): Displays {
     const change: DisplayChange = { ...(preset ? { preset } : {}), ...(position ? { position } : {}), ...(align ? { align } : {}), ...(direction ? { direction } : {}), ...(words ? { words } : {}), ...(wordEase ? { wordEase } : {}), ...(wordEffects ? { wordEffects } : {}), ...(lyricsArea ? { lyricsArea } : {}), ...(nowArea ? { nowArea } : {}), ...(background ? { background } : {}), ...(lyricsBackground ? { lyricsBackground } : {}), ...(visible === undefined ? {} : { visible }), ...(replace ? { replace: true } : {}) };
     const displays = { ...this.displays };
     // Without an instance, a reset forgets every page's changes
@@ -500,7 +518,16 @@ export class SleeveDaemon {
       displays[instance] = { ...displays[instance], style: merged };
     }
     this.displays = displays;
-    this.broadcast({ type: 'display', displays });
+    // A new look for every page, or a reset of them all, ends the one kept
+    if (instance === ALL_INSTANCES && (reset || keep)) {
+      this.kept = null;
+      try {
+        this.options.keptLook?.save(keep ? displays[instance] : null);
+      } catch (error) {
+        this.log(`cannot keep the look over a restart: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    this.broadcast(this.displayMessage());
     return displays;
   }
 
@@ -522,7 +549,7 @@ export class SleeveDaemon {
 
   private add(label: string, send: (text: string) => void, close: () => void, { trusted = false }: { trusted?: boolean } = {}): Client {
     const client: Client = {
-      id: this.nextId++, label, lines: false, bestOnly: false, lastLine: null,
+      id: this.nextId++, label, lines: false, bestOnly: false, lastLine: null, look: null,
       send: message => send(JSON.stringify(message)),
       close
     };

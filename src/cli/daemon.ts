@@ -4,6 +4,7 @@ import { saveLatency } from '../core/config.ts';
 import { desktopNotify, lastStopFile, readLastStop, startNotice, writeLastStop, type Notify } from '../daemon/notice.ts';
 import { SleeveDaemon } from '../daemon/server.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath } from '../daemon/paths.ts';
+import { keptLookFile, readKeptLook, saveKeptLook } from '../daemon/keptLook.ts';
 import { readOrCreateToken } from '../daemon/token.ts';
 import { type Io, warn } from './output.ts';
 import { openSession, type SessionCliOptions, type SessionDeps } from './session.ts';
@@ -75,6 +76,7 @@ export async function daemonCommand(options: DaemonCommandOptions, io: Io, deps:
     problems: () => hub.problems(),
     latency: hub,
     saveLatency: deps.saveLatency ?? ((player, ms) => saveLatency(player, ms)),
+    keptLook: { look: readKeptLook(keptLookFile(deps.env)), save: look => saveKeptLook(look, keptLookFile(deps.env)) },
     log: text => io.err(text)
   });
   const now = deps.now ?? Date.now;

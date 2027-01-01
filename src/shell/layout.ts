@@ -403,10 +403,12 @@ export function withToken(url: string, token: string | null): string {
 }
 
 // The renderer's URL for a mode (the overlay draws on a transparent page) and the options the page takes
-export function rendererUrl(base: string, mode: ShellMode, estimateWords = false, page: Partial<Pick<ShellOptions, 'instance' | 'now' | 'nowPosition' | 'lyricsAlign' | 'lyricsDirection' | 'lyricsWords' | 'lyricsWordEase' | 'lyricsWordEffects' | 'lyricsArea' | 'nowArea' | 'background' | 'lyricsBackground' | 'style'>> = {}): string {
+export function rendererUrl(base: string, mode: ShellMode, estimateWords = false, page: Partial<Pick<ShellOptions, 'managed' | 'instance' | 'now' | 'nowPosition' | 'lyricsAlign' | 'lyricsDirection' | 'lyricsWords' | 'lyricsWordEase' | 'lyricsWordEffects' | 'lyricsArea' | 'nowArea' | 'background' | 'lyricsBackground' | 'style'>> = {}): string {
   const url = new URL(base);
   if (mode === 'overlay') url.searchParams.set('mode', 'overlay');
   if (estimateWords) url.searchParams.set('words', 'estimate');
+  // A program places and dresses it: it leaves out the look sleeved kept over a restart
+  if (page.managed) url.searchParams.set('managed', '1');
   if (page.instance) url.searchParams.set('instance', page.instance);
   if (page.now) url.searchParams.set('now', page.now);
   if (page.nowPosition) url.searchParams.set('now-position', page.nowPosition);

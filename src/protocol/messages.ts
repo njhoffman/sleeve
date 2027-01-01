@@ -282,6 +282,9 @@ export interface LineMessage {
 export interface DisplayMessage {
   type: 'display';
   displays: Displays;
+  // Since 0.125.0: the look applied to every page before sleeved restarted (a display command's keep), under the changes here.
+  // A page a program places (?managed) leaves it out: that program sends its own
+  kept?: DisplayChange;
 }
 
 // The cover's colors (since 0.58.0): what a page sampled from the cover of the track playing, before any tint, dim
@@ -380,7 +383,13 @@ export interface UnreportCommand extends Command { type: 'unreport' }
 // Plays from ms into the track playing, in the player playing it
 export interface SeekCommand extends Command { type: 'seek'; ms: number }
 // Changes how one instance's page looks, or every page's without one; reset forgets the changes made for it
-export interface DisplayCommand extends Command, DisplayChange { type: 'display'; instance?: string; reset?: boolean }
+export interface DisplayCommand extends Command, DisplayChange { type: 'display'; instance?: string; reset?: boolean; keep?: boolean }
+// How a page looks now (since 0.125.0), which it says when it connects and at each change: its start options, its stylesheet
+// and the changes in force, all told. mode and managed as the shell opened it
+export interface PageLook { instance?: string; mode: 'window' | 'overlay'; managed?: boolean; look: DisplayChange }
+export interface LookCommand extends Command, PageLook { type: 'look' }
+// The looks of the pages open now, as PageLook[]
+export interface LooksCommand extends Command { type: 'looks' }
 export interface RefreshCommand extends Command { type: 'refresh' }
 export interface CandidatesCommand extends Command { type: 'candidates' }
 // Sends the playback, lyrics and players messages again (and the line, to a subscriber)
@@ -424,9 +433,9 @@ export interface DemoCommand extends Command { type: 'demo'; step?: number; paus
 export const DEMO_MAX_STEP = 1000;
 
 export type ClientCommand = NudgeCommand | OffsetCommand | UnoffsetCommand | OffsetsCommand | PickCommand | MarkCommand | UnpickCommand | ReportCommand | UnreportCommand | SeekCommand | DisplayCommand | RefreshCommand | CandidatesCommand
-  | StateCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand | PingCommand | DemoCommand;
+  | StateCommand | LookCommand | LooksCommand | SubscribeCommand | CoverColorsCommand | LatencyCommand | TapCommand | SyncCommand | PingCommand | DemoCommand;
 
-export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync', 'ping', 'demo'];
+export const COMMANDS: ReadonlyArray<ClientCommand['type']> = ['nudge', 'offset', 'unoffset', 'offsets', 'pick', 'mark', 'unpick', 'report', 'unreport', 'seek', 'display', 'refresh', 'candidates', 'state', 'subscribe', 'coverColors', 'latency', 'tap', 'sync', 'ping', 'demo', 'look', 'looks'];
 
 // What a report command replies: the lyrics reported, what shows now (null for nothing), and whether that is their words
 // alone, nothing else having been found
@@ -496,7 +505,17 @@ export function parseCommand(text: string): { command: ClientCommand } | { error
     if (record.visible !== undefined && typeof record.visible !== 'boolean') return failed('display needs visible to be true or false');
     if (record.reset !== undefined && typeof record.reset !== 'boolean') return failed('display needs reset to be true or false');
     if (record.replace !== undefined && typeof record.replace !== 'boolean') return failed('display needs replace to be true or false');
+    if (record.keep !== undefined && typeof record.keep !== 'boolean') return failed('display needs keep to be true or false');
+    if (record.keep && (!record.replace || (record.instance ?? ALL_INSTANCES) !== ALL_INSTANCES)) return failed('display keeps only a look for every page, with replace');
     if (['preset', 'position', 'align', 'direction', 'words', 'wordEase', 'wordEffects', 'lyricsArea', 'nowArea', 'background', 'lyricsBackground', 'style', 'visible', 'reset', 'replace'].every(key => record[key] === undefined)) return failed('display needs something to change');
+  }
+  if (type === 'look') {
+    if (record.instance !== undefined && (typeof record.instance !== 'string' || !record.instance)) return failed('look needs instance to be a name');
+    if (record.mode !== 'window' && record.mode !== 'overlay') return failed('look needs mode, window or overlay');
+    if (record.managed !== undefined && typeof record.managed !== 'boolean') return failed('look needs managed to be true or false');
+    if (!record.look || typeof record.look !== 'object' || Array.isArray(record.look)) return failed('look needs look, as display takes it');
+    const look = parseCommand(JSON.stringify({ ...record.look, type: 'display', replace: true }));
+    if ('error' in look) return failed(look.error);
   }
   if (type === 'subscribe') {
     if (record.lines !== undefined && typeof record.lines !== 'boolean') return failed('subscribe needs lines, true or false');
