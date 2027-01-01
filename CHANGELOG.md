@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.120.0] - 2027-01-01
+
+### Changed
+
+- `sleeve tag` no longer writes another song's lyrics from NetEase when LRCLIB or Musixmatch shows they are: about 2% of NetEase's
+  are filed under the wrong song. It writes the other source's instead, or calls the file doubtful, for `sleeve review`, when
+  those have no times. NetEase's are still written when no other source has the song.
+
 ## [0.119.1] - 2027-01-01
 
 ### Fixed

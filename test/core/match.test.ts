@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { durationScore, gluedLyrics, maskedLyrics, normalizeArtist, normalizeTitle, plainTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
+import { contradicted, durationScore, gluedLyrics, maskedLyrics, normalizeArtist, normalizeTitle, otherWords, plainTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
 import type { Candidate, Lyrics, ScoredCandidate } from '../../src/core/types.ts';
 
 const synced: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'a' }] };
@@ -171,6 +171,33 @@ describe('matching', () => {
       expect(live.score).to.be.above(THRESHOLD).and.below(1);
       // A duration the user gave still vetoes
       expect(scoreCandidate({ ...query, durationMs: 251_000 }, live).score).to.be.below(THRESHOLD);
+    });
+  });
+
+  describe('lyrics with another song\'s words', () => {
+    const lines = (...texts: string[]): Lyrics => ({ synced: true, instrumental: false, lines: texts.map((text, index) => ({ time: index * 1000, text })) });
+    const song = lines('Down by the river where the willows grow', 'I left my heart a long time ago', 'And the water carried it away from me');
+    const other = lines('Turn the engine over, let the headlights burn', 'Every mile of highway is a lesson learned', 'And nobody is waiting at the border');
+    const from = (provider: string, lyrics: Lyrics) => ({ ...candidate({}, { provider, lyrics }), score: 1 }) as ScoredCandidate;
+
+    it('are told from the same words in other lines, spaces and accents, or with a verse missing', () => {
+      expect(otherWords(song, other)).to.equal(true);
+      expect(otherWords(song, lines('DÓWN BY THE RIVER', 'where the willows grow - I left my heart', 'a long time ago! And the water carried it away from me'))).to.equal(false);
+      expect(otherWords(song, lines(...song.lines.slice(0, 2).map(line => line.text.replaceAll(' ', ''))))).to.equal(false);
+    });
+
+    it('are not told when there are too few words, credits not counted', () => {
+      expect(otherWords(song, lines('Oh yeah', 'Come on'))).to.equal(false);
+      expect(otherWords(song, lines('Lyrics by: Somebody With Quite A Long Name And Another One Besides', 'Oh yeah'))).to.equal(false);
+    });
+
+    it('speak against NetEase\'s alone, and only when no other provider has the same', () => {
+      const netease = from('netease', song), lrclib = from('lrclib', other);
+      expect(contradicted(netease, [netease, lrclib])).to.equal(lrclib);
+      expect(contradicted(lrclib, [netease, lrclib])).to.equal(null);
+      expect(contradicted(netease, [netease, lrclib, from('musixmatch', song)])).to.equal(null);
+      expect(contradicted(netease, [netease, from('netease', other)])).to.equal(null);
+      expect(contradicted(netease, [netease, from('lrclib', lines('La la la'))])).to.equal(null);
     });
   });
 

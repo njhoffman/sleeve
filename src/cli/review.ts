@@ -73,7 +73,7 @@ function factsLine(doubt: FileDoubt, candidate: ScoredCandidate, io: Io): string
   const paints = paint(outStyle(io));
   const timed = candidate.lyrics.lines.filter(line => line.time !== null);
   const last = timed.length ? timed[timed.length - 1].time! : null;
-  const reason = doubts(doubt.query, candidate)?.replace(`${formatRef(candidate)} `, '') ?? 'fits';
+  const reason = doubts(doubt.query, candidate, doubt.found)?.replace(`${formatRef(candidate)} `, '') ?? 'fits';
   return [
     paints.cyan(formatRef(candidate)), `file ${clock(doubt.query.durationMs)}`, `lyrics' track ${clock(candidate.track.durationMs)}`,
     `${timed.length} lines`, ...(last === null ? [] : [`last at ${clockTime(last)}`]), paints.yellow(reason)

@@ -7,7 +7,7 @@ import { TrackPrefs } from '../../src/core/prefs.ts';
 import { networkDown, type Provider } from '../../src/core/providers/provider.ts';
 import { FALLBACK_AFTER_MS, FALLBACK_ATTEMPTS, gaveUp, RETRY_BACKOFF_MS, TagFallbacks, TagRetries } from '../../src/core/retries.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';
-import { listMp3s, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS, pruneRetries, reportedFiles, tagFiles, type TagReport } from '../../src/core/tagger.ts';
+import { doubts, listMp3s, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS, pruneRetries, reportedFiles, tagFiles, type TagReport } from '../../src/core/tagger.ts';
 import { parseId3 } from '../../src/core/tags/id3.ts';
 import { FileChangedError, readLyricsTag, writeLyricsTag } from '../../src/core/tags/lyricsTag.ts';
 import { musicMetadataReader } from '../../src/core/tags/musicMetadata.ts';
@@ -235,6 +235,34 @@ describe('sleeve tag', () => {
         const exact = { ...candidate(synced), exact: true, track: { artist: 'Artist', title: 'Song', durationMs: 9000 } };
         const result = await run([file], { providers: [fake([exact])] });
         expect(`${result.status[0]} ${result.reports[0].detail ?? ''}`).to.equal('exact.mp3: doubtful fake:1 is 6 s longer than the file');
+      });
+
+      describe('with another song\'s words, from NetEase', () => {
+        const texts = ['Down by the river where the willows grow', 'I left my heart a long time ago and the water carried it away'];
+        const others = ['Turn the engine over, let the headlights burn', 'Every mile of highway is another lesson learned'];
+        const lyrics = (lines: string[], isSynced = true): Lyrics => ({ synced: isSynced, instrumental: false, lines: lines.map((text, index) => ({ time: isSynced ? 1000 + index * 1500 : null, text })) });
+        // Word times rank NetEase's first
+        const timed: Lyrics = { ...lyrics(others), lines: lyrics(others).lines.map(line => ({ ...line, words: [{ time: line.time!, text: line.text }] })) };
+        const from = (provider: string, found: Lyrics) => online(provider, () => [{ ...candidate(found), provider }]);
+        const netease = from('netease', timed);
+
+        it('give way to another source\'s', async () => {
+          const result = await run([await mp3('a.mp3')], { providers: [from('lrclib', lyrics(texts)), netease] });
+          expect(result.reports[0]).to.include({ status: 'would write', detail: 'lrclib:1, synced, 2 lines' });
+        });
+
+        it('are doubtful when that source\'s have no times, and say why when reviewed', async () => {
+          const result = await run([await mp3('a.mp3')], { providers: [from('lrclib', lyrics(texts, false)), netease] });
+          expect(result.reports[0]).to.include({ status: 'doubtful', detail: 'netease:1 has other words than lrclib:1' });
+          const { query, candidates, found } = result.reports[0].doubt!;
+          expect(candidates.map(each => doubts(query, each, found))).to.deep.equal(['netease:1 has other words than lrclib:1']);
+        });
+
+        it('are written when no other source has the song, or one has the same words', async () => {
+          const alone = await run([await mp3('a.mp3')], { providers: [from('lrclib', lyrics([])), netease] });
+          const agreed = await run([await mp3('b.mp3')], { providers: [from('lrclib', lyrics(texts)), from('musixmatch', lyrics(others, false)), netease] });
+          for (const { reports } of [alone, agreed]) expect(reports[0].detail).to.match(/^netease:1, synced/);
+        });
       });
 
       it('give way to the next lyrics that fit, and to the user\'s pick', async () => {

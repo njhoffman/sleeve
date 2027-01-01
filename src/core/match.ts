@@ -225,6 +225,40 @@ export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[]
     || b.lyrics.lines.length - a.lyrics.lines.length);
 }
 
+// The runs of this many letters two texts are compared by, whatever their spaces, lines and marks; the share of the shorter
+// text's that other words stay under (measured on 2027-01-01 over the stored answers: different songs share 6% at most in 20,000
+// pairs, one song from two sources 29% at least, or next to nothing when one has the wrong song); and the fewest to go by
+const RUN = 8;
+const OTHER_WORDS = 0.15;
+const FEWEST_RUNS = 50;
+
+function letterRuns(lyrics: Lyrics): Set<string> {
+  // Credits ("Lyrics by: ...") are no words of the song
+  const letters = lyrics.lines.filter(line => !/[:：]/.test(line.text)).map(line => line.text).join('').normalize('NFKD').toLowerCase().replace(/[^\p{L}]/gu, '');
+  return new Set(Array.from({ length: Math.max(0, letters.length - RUN + 1) }, (_, at) => letters.slice(at, at + RUN)));
+}
+
+// Whether two lyrics are clearly different songs' words; false too when one has too few to say
+export function otherWords(a: Lyrics, b: Lyrics): boolean {
+  const [fewer, more] = [letterRuns(a), letterRuns(b)].sort((one, two) => one.size - two.size);
+  if (fewer.size < FEWEST_RUNS) return false;
+  let shared = 0;
+  for (const run of fewer) if (more.has(run)) shared++;
+  return shared / fewer.size < OTHER_WORDS;
+}
+
+// The providers that file other songs' lyrics under a track now and then, its name and length matching all the same: about
+// 2% of NetEase's
+const UNSURE_PROVIDERS = ['netease'];
+
+// The lyrics of another provider that speak against these, from one of UNSURE_PROVIDERS: the first with clearly other words, when
+// no other provider has the same. null when none does, or there is none to compare with.
+export function contradicted(candidate: ScoredCandidate, candidates: ScoredCandidate[]): ScoredCandidate | null {
+  if (!UNSURE_PROVIDERS.includes(candidate.provider)) return null;
+  const others = candidates.filter(other => !UNSURE_PROVIDERS.includes(other.provider) && letterRuns(other.lyrics).size >= FEWEST_RUNS);
+  return others.length && others.every(other => otherWords(candidate.lyrics, other.lyrics)) ? others[0] : null;
+}
+
 // For a provider that fetches lyrics song by song (NetEase): of the tracks its search found, the count most likely to
 // be the query's, best first, without those that could not pass whatever their lyrics. Scoring stays here; the
 // provider still returns its candidates unscored.

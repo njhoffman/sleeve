@@ -848,6 +848,9 @@ LRC by unless `--force`):
   file, or whose last line comes before 15% of the way through or after the end, are `doubtful` and not written;
   the next candidate that fits is taken instead. These catch other versions with the same name, and lyrics a
   provider files under the wrong song. A pick you made (`sleeve pick`) is written as it is.
+- **NetEase's words must not be another song's.** About 2% of its lyrics are, under the right name and length. When LRCLIB or
+  Musixmatch has the song with clearly other words, and neither has NetEase's, theirs are written instead, or the file is
+  `doubtful` when theirs have no times. With no other source to compare with, NetEase's are written.
 - **Providers are waited for in order.** When a provider fails, lyrics (or an instrumental) from a provider after
   it in the list are held and the file is deferred until the earlier one answers. A run while LRCLIB is
   overloaded therefore does not fill the library with NetEase's lyrics, which match less well; NetEase's are

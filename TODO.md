@@ -60,7 +60,7 @@ Categories: robustness cleanup security
       its line times does not help (207 ms). So the median wins and the big misses stay, for about 60 h of CPU at the
       earlier 158 s a song. Decided with the user: not
       worth building; LRCLIB, Musixmatch and NetEase are the sources, and `sleeve cache fill` picks up new word times.
-- [~] **Wrong NetEase lyrics saved in files.** (p2) [bug] (added 2026-12-31) Embedded lyrics win over every online answer,
+- [x] **Wrong NetEase lyrics saved in files.** (p2) [bug] (added 2026-12-31) (done 2027-01-01 06:26) Embedded lyrics win over every online answer,
       and some are another song's: Sublime's "Boss D.J." holds Kay One's "Boss", 311's "Prisoner" one by Needtobreathe.
       Of 5370 files with synced embedded lyrics, 145 have online sources that split; in about 9 of the 36 of those read,
       the file matches NetEase alone while LRCLIB (and mostly Musixmatch) has other words. Probably `sleeve tag` wrote
@@ -78,7 +78,9 @@ Categories: robustness cleanup security
       `sleeve check` on the 17 left, 2027-01-01 (`suspects-20270101/` in the kit, with the files as they were): LRCLIB's text is the
       sung one for 4 (Cypress Hill (Rap) Superstar, GZA Beneath The Surface, Nelly "5000", Sublime Steady B Loop Dub), replaced the
       same day; the file's for 2 (Ray LaMontagne Crazy, Tep No Promises); 11 it cannot tell, left as they are.
-      Left: `sleeve tag` still has no guard against writing NetEase's lyrics when another source with other words passes.
+      Done in 0.120.0: `sleeve tag` holds NetEase's words against the other sources' (`contradicted`, src/core/match.ts), by the runs of
+      8 letters they share: under 15% is another song's. Over the stored answers, different songs share 6% at most (20,000
+      pairs) and one song's two texts 29% at least, but for 2% of NetEase's, near 0.
 - [x] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) (done 2027-01-01 05:00) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same

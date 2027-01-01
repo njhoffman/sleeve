@@ -3,7 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions, type ProviderAnswer } from './fetchLyrics.ts';
 import { formatLrc, looksLikeLrc, parseLrc, plainText } from './lrc.ts';
-import { FILE_PROVIDERS } from './match.ts';
+import { contradicted, FILE_PROVIDERS } from './match.ts';
 import { formatRef } from './prefs.ts';
 import { keepsOut, reportFor } from './reports.ts';
 import { gaveUp, lyricsHash, type TagFallbacks, type TagRetries } from './retries.ts';
@@ -78,6 +78,8 @@ export interface TagReport {
 }
 
 export interface FileDoubt {
+  // Everything that matched, unsynced lyrics too: what the synced ones are held against
+  found: ScoredCandidate[];
   query: TrackQuery;
   reason: string;
   // The synced lyrics found, best first: the first is what the reason is about
@@ -253,7 +255,8 @@ export const LYRICS_SPAN: [number, number] = [0.15, 1.05];
 
 // Why these synced lyrics should not go into the file, or null when they may
 
-export function doubts(query: TrackQuery, candidate: ScoredCandidate): string | null {
+// candidates: all that were found, which may say these are another song's words
+export function doubts(query: TrackQuery, candidate: ScoredCandidate, candidates: ScoredCandidate[] = []): string | null {
   // The file's own lyrics belong to it; an online match by identifier (Musixmatch by ISRC) may still be another
   // edition's, so it is checked as any other
   if (candidate.exact && FILE_PROVIDERS.includes(candidate.provider)) return null;
@@ -269,6 +272,8 @@ export function doubts(query: TrackQuery, candidate: ScoredCandidate): string | 
     if (share < LYRICS_SPAN[0]) return `${formatRef(candidate)} ends ${Math.round(share * 100)}% of the way through`;
     if (share > LYRICS_SPAN[1]) return `${formatRef(candidate)} runs past the end of the file`;
   }
+  const against = contradicted(candidate, candidates);
+  if (against) return `${formatRef(candidate)} has other words than ${formatRef(against)}`;
   return null;
 }
 
@@ -404,7 +409,7 @@ async function fixReportedFile(file: string, options: TagOptions & { fetch: type
   });
   if (signal?.aborted) return report('failed', 'interrupted');
   const synced = result.candidates.filter(candidate => candidate.lyrics.synced);
-  const chosen = result.pinned ? (result.best?.lyrics.synced ? result.best : null) : synced.find(candidate => doubts(query, candidate) === null) ?? null;
+  const chosen = result.pinned ? (result.best?.lyrics.synced ? result.best : null) : synced.find(candidate => doubts(query, candidate, result.candidates) === null) ?? null;
   const order = providers!.map(provider => provider.name);
   const failed = result.errors.filter(error => online.has(error.provider));
   const earlier = chosen ? failed.filter(error => order.indexOf(error.provider) < order.indexOf(chosen.provider)) : failed;
@@ -473,8 +478,8 @@ async function tagFile(file: string, options: TagOptions & { fetch: typeof fetch
   const best = result.best;
   // The user's pick goes in as it is; otherwise the best synced lyrics that fit the file
   const synced = result.candidates.filter(candidate => candidate.lyrics.synced);
-  const fitting = result.pinned ? synced.slice(0, best === synced[0] ? 1 : 0) : synced.filter(candidate => doubts(query, candidate) === null);
-  const doubt = !fitting.length && synced.length ? doubts(query, synced[0]) : null;
+  const fitting = result.pinned ? synced.slice(0, best === synced[0] ? 1 : 0) : synced.filter(candidate => doubts(query, candidate, result.candidates) === null);
+  const doubt = !fitting.length && synced.length ? doubts(query, synced[0], result.candidates) : null;
   let chosen: ScoredCandidate | null = fitting[0] ?? null;
   let text: string | null = null;
   if (chosen) {
@@ -501,7 +506,7 @@ async function tagFile(file: string, options: TagOptions & { fetch: typeof fetch
   if (chosen && !chosen.lyrics.synced) text = plainText(chosen.lyrics);
   if (text === null || !chosen) {
     retries?.clear(tag.file);
-    if (doubt) return { ...report('doubtful', doubt), doubt: { query, reason: doubt, candidates: synced } };
+    if (doubt) return { ...report('doubtful', doubt), doubt: { query, reason: doubt, candidates: synced, found: result.candidates } };
     if (keepsExisting) return report('has lyrics', 'unsynced; no synced lyrics found to replace them');
     return report('not found', best ? `only unsynced lyrics (${formatRef(best)}; --unsynced writes them)` : undefined);
   }
