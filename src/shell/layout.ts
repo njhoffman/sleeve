@@ -372,6 +372,24 @@ export function overlayGeometry(monitor: BackdropMonitor, gap = 12): Geometry {
   return { x: monitor.x, y: top, width: monitor.width, height: Math.max(100, bottom - top) };
 }
 
+// A window's saved place, when enough of it still shows on a display to take hold of; else its size alone, for the window
+// manager to place (a monitor unplugged since)
+const SHOWS_PX = 64;
+export function boundsOnScreen(bounds: Geometry, displays: Geometry[]): Geometry | Pick<Geometry, 'width' | 'height'> {
+  const overlap = (from: number, length: number, start: number, size: number) => Math.min(from + length, start + size) - Math.max(from, start);
+  const shows = displays.some(display => overlap(bounds.x, bounds.width, display.x, display.width) >= Math.min(SHOWS_PX, bounds.width)
+    && overlap(bounds.y, bounds.height, display.y, display.height) >= Math.min(SHOWS_PX, bounds.height));
+  return shows ? bounds : { width: bounds.width, height: bounds.height };
+}
+
+// Where the overlay goes now that the monitors or the visualizer may have changed: null to leave it where it is, the same
+// place or the monitor asked for gone (it may come back)
+export function movedOverlay(monitors: BackdropMonitor[], name: string | null, shown: Geometry): Geometry | null {
+  const monitor = name ? monitors.find(each => each.name === name) : chooseMonitor(monitors, null);
+  const next = monitor ? overlayGeometry(monitor) : null;
+  return next && formatGeometry(next) !== formatGeometry(shown) ? next : null;
+}
+
 // The page's address with the token its WebSocket gives sleeved, in the fragment, which is never sent: the page reads
 // it there (src/renderer/view.ts pageToken)
 export function withToken(url: string, token: string | null): string {

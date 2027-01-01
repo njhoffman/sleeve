@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
-  backdropFindsOverlays, backdropRunning, backdropStatePath, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, overlayColors, overlayGeometry, parseMonitors,
+  backdropFindsOverlays, backdropRunning, backdropStatePath, boundsOnScreen, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, movedOverlay, overlayColors, overlayGeometry, parseMonitors,
   parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, withToken, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
@@ -194,6 +194,37 @@ async function overlayWindow(bounds: Geometry, mark: ShellOptions['position'] | 
   return window;
 }
 
+// Moves the overlay as the monitors or the visualizer change, unless --geometry places it. Returned to be called with
+// the monitors as they are now; a display added, removed or changed asks list for them, once the change settles
+const SCREEN_SETTLE_MS = 1000;
+function keepPlaced(window: BrowserWindow, options: ShellOptions, bounds: Geometry, list: () => Promise<BackdropMonitor[]>): (now: BackdropMonitor[]) => void {
+  if (options.geometry) return () => {};
+  let shown = bounds;
+  const place = (now: BackdropMonitor[]) => {
+    const next = window.isDestroyed() ? null : movedOverlay(now, options.monitor, shown);
+    if (!next) return;
+    shown = next;
+    window.setBounds(next);
+    sizeWindow(windowId(window), next.width, next.height).catch(error => log(`cannot size the overlay: ${error instanceof Error ? error.message : String(error)}`));
+    log(`overlay moved to ${formatGeometry(next)}`);
+  };
+  let timer: NodeJS.Timeout | null = null;
+  const changed = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => void list().then(place), SCREEN_SETTLE_MS);
+  };
+  screen.on('display-added', changed);
+  screen.on('display-removed', changed);
+  screen.on('display-metrics-changed', changed);
+  window.on('closed', () => {
+    if (timer) clearTimeout(timer);
+    screen.off('display-added', changed);
+    screen.off('display-removed', changed);
+    screen.off('display-metrics-changed', changed);
+  });
+  return place;
+}
+
 async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
   const statePath = backdropStatePath();
   let state = readBackdropState(statePath);
@@ -219,7 +250,8 @@ async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
 
   const window = await overlayWindow(bounds, options.position);
   const id = windowId(window);
-  const onState = forwardColors(window, id, state!);
+  const onColors = forwardColors(window, id, state!);
+  const place = keepPlaced(window, options, bounds, async () => readBackdropState(statePath)?.monitors ?? []);
   load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options), options.socket);
   // backdrop 3.33.0 and later find the marked window as it maps; an older one is asked
   if (!backdropFindsOverlays(state)) {
@@ -231,7 +263,10 @@ async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
   }
   window.showInactive();
   log(`overlay ${where}, ${options.position} the visualizer`);
-  const watcher = followBackdrop(statePath!, state!.pid, onState);
+  const watcher = followBackdrop(statePath!, state!.pid, next => {
+    onColors(next);
+    place(next.monitors);
+  });
   window.on('closed', () => watcher?.close());
   return window;
 }
@@ -240,6 +275,7 @@ async function openOverlay(options: ShellOptions): Promise<BrowserWindow> {
 // keeps its shadowed text
 async function openSelfOverlay(options: ShellOptions, bounds: Geometry, where: string): Promise<BrowserWindow> {
   const window = await overlayWindow(bounds, null);
+  keepPlaced(window, options, bounds, monitors);
   load(window, rendererUrl(options.url, 'overlay', options.estimateWords, options), options.socket);
   window.once('show', () => {
     stackSelf(windowId(window), options.position, log).then(stacking => {
@@ -310,8 +346,9 @@ function savedBounds(): Rectangle | null {
 }
 
 function openWindow(options: ShellOptions): BrowserWindow {
+  const saved = savedBounds();
   const window = new BrowserWindow({
-    ...(savedBounds() ?? { width: 960, height: 720 }),
+    ...(saved ? boundsOnScreen(saved, screen.getAllDisplays().map(display => display.bounds)) : { width: 960, height: 720 }),
     title: 'sleeve',
     // Borderless: the window manager moves and sizes it
     frame: false,
@@ -320,16 +357,25 @@ function openWindow(options: ShellOptions): BrowserWindow {
     webPreferences
   });
   let timer: NodeJS.Timeout | null = null;
-  const save = () => {
+  const write = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (window.isDestroyed()) return;
+    timer = null;
+    if (window.isDestroyed()) return;
+    try {
       mkdirSync(path.dirname(boundsFile()), { recursive: true });
       writeFileSync(boundsFile(), JSON.stringify(window.getBounds()));
-    }, 500);
+    } catch (error) {
+      log(`cannot save the window's place: ${error instanceof Error ? error.message : String(error)}`);
+    }
   };
-  window.on('moved', save);
-  window.on('resized', save);
+  const save = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(write, 500);
+  };
+  // move and resize: moved and resized come on macOS and Windows only
+  window.on('move', save);
+  window.on('resize', save);
+  window.on('close', () => { if (timer) write(); });
   load(window, rendererUrl(options.url, 'window', options.estimateWords, options), options.socket);
   return window;
 }

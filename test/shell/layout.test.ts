@@ -6,13 +6,29 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   backdropFindsOverlays, backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
-  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, wrapperGone, type BackdropMonitor
-} from '../../src/shell/layout.ts';
+  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, wrapperGone, type BackdropMonitor, boundsOnScreen, movedOverlay } from '../../src/shell/layout.ts';
 
 const dp3: BackdropMonitor = { name: 'DP-3', x: 0, y: 0, width: 1920, height: 1080, primary: true, visualizer: { geometry: '1920x270+0+810', running: true } };
 const hdmi: BackdropMonitor = { name: 'HDMI-1', x: 1920, y: 0, width: 2560, height: 1440 };
 
 describe('the shell\'s managed mode', () => {
+  it('opens at a saved place only while enough of it shows on a display', () => {
+    const displays = [{ x: 0, y: 0, width: 1920, height: 1080 }, { x: 1920, y: 0, width: 1280, height: 720 }];
+    const at = (x: number, y: number) => ({ x, y, width: 960, height: 720 });
+    for (const shown of [at(100, 100), at(2000, 50), at(-800, 0), at(1800, 900)]) expect(boundsOnScreen(shown, displays)).to.deep.equal(shown);
+    for (const gone of [at(4000, 0), at(-950, 0), at(0, 1070)]) expect(boundsOnScreen(gone, displays)).to.deep.equal({ width: 960, height: 720 });
+  });
+
+  it('moves the overlay when its monitor or visualizer changes, and leaves it when its monitor is gone', () => {
+    const one = { name: 'A', x: 0, y: 0, width: 1920, height: 1080, primary: true };
+    const shown = overlayGeometry(one);
+    expect(movedOverlay([one], null, shown)).to.equal(null);
+    expect(movedOverlay([{ ...one, visualizer: { geometry: '1920x300+0+780' } }], null, shown)).to.deep.equal({ x: 0, y: 162, width: 1920, height: 606 });
+    expect(movedOverlay([{ ...one, width: 1280, height: 720 }], 'A', shown)).to.deep.equal({ x: 0, y: 108, width: 1280, height: 504 });
+    expect(movedOverlay([{ ...one, name: 'B', x: 50 }], 'A', shown)).to.equal(null);
+    expect(movedOverlay([], null, shown)).to.equal(null);
+  });
+
   it('needs a geometry, and is not a window', () => {
     expect(() => parseShellArgs(['--managed'])).to.throw('--managed needs --geometry');
     expect(() => parseShellArgs(['--managed', '--geometry', '800x600+0+0', '--window'])).to.throw('not a --window');
