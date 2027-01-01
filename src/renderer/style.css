@@ -917,6 +917,8 @@ html.overlay .line.past, html.art .line.past, html.solid .line.past, html.themed
 html.overlay .line.current, html.art .line.current, html.solid .line.current, html.themed .line.current {
   color: rgb(var(--overlay-current, var(--overlay-text)));
   --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity))), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)));
+/* Unsynced lyrics have no line sung: all of it in the text's color */
+html.overlay .unsynced .line, html.art .unsynced .line, html.solid .unsynced .line, html.themed .unsynced .line { color: rgb(var(--overlay-text)); }
   text-shadow: var(--line-shadow);
 }
 html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded, html.themed .line.current.worded { color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha)); }
