@@ -51,10 +51,19 @@ export function handshakeProblem(request: IncomingMessage): string | null {
   return null;
 }
 
+// Ends the socket, and destroys it after a second when the client keeps its side open: it would stay for good
+const LINGER_MS = 1000;
+function endSocket(socket: Duplex, last?: string): void {
+  if (last === undefined) socket.end();
+  else socket.end(last);
+  const timer = setTimeout(() => socket.destroy(), LINGER_MS).unref();
+  socket.once('close', () => clearTimeout(timer));
+}
+
 // Refuses an upgrade with a plain HTTP status
 export function refuseUpgrade(socket: Duplex, status: number, reason: string): void {
   const body = `${reason}\n`;
-  socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+  endSocket(socket, `HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
 }
 
 // A frame header and payload, unmasked (servers never mask)
@@ -276,7 +285,7 @@ export class WebSocketConnection {
       this.closing = true;
       this.write(OP.close, payload.length >= 2 ? payload.subarray(0, 2) : Buffer.alloc(0));
     }
-    this.socket.end();
+    endSocket(this.socket);
     this.finish(code, reason);
   }
 }

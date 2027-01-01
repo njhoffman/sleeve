@@ -623,8 +623,6 @@ export class SleeveDaemon {
         this.log(`refused a WebSocket${origin ? ` from ${origin}` : ''} without the token`);
         return refuseUpgrade(socket, 401, 'Unauthorized');
       }
-      this.sockets.add(socket);
-      socket.on('close', () => this.sockets.delete(socket));
       const connection = upgrade(request, socket, head, this.options.websocket);
       const client = this.add(`WebSocket${origin ? ` from ${origin}` : ''}`, text => connection.send(text), () => connection.close(CLOSE.goingAway, 'sleeved stopping'));
       connection.onMessage(text => void this.receive(client, text));
@@ -632,6 +630,9 @@ export class SleeveDaemon {
     };
     // As for requests: a throw from an event listener would end sleeved, so it ends the connection instead
     server.on('upgrade', (request: IncomingMessage, socket: Socket, head: Buffer) => {
+      // Kept from here on, a refused one too, so close() can end it
+      this.sockets.add(socket);
+      socket.on('close', () => this.sockets.delete(socket));
       socket.on('error', () => socket.destroy());
       try {
         accept(request, socket, head);
@@ -728,8 +729,8 @@ export class SleeveDaemon {
       http?.closeAllConnections();
     }, 200).unref();
     await Promise.all(closing);
+    // Node removed the Unix socket's file as its server stopped listening; the path may be a successor's by now
     this.http = this.unix = null;
-    if (this.socketPath) rmSync(this.socketPath, { force: true });
   }
 }
 

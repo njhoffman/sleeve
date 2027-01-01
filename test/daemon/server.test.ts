@@ -588,6 +588,40 @@ describe('sleeved', () => {
     await refused.listen().then(() => expect.fail('started'), error => expect(error.message).to.equal(`Not listening on ${path.join(open, 'sub', 'd.sock')}: ${open} can be written by other users`));
   });
 
+  it('leaves the socket of a sleeved started while it stops', async () => {
+    await start();
+    const socketPath = daemon.socketPath!;
+    // A connection that has sent nothing holds the stop up
+    const held = connect(daemon.port!, '127.0.0.1');
+    await new Promise(resolve => held.once('connect', resolve));
+    const closing = daemon.close();
+    const next = new SleeveDaemon(session, { port: null, socketPath });
+    await next.listen();
+    await closing;
+    held.destroy();
+    expect(existsSync(socketPath)).to.equal(true);
+    await next.close();
+    expect(existsSync(socketPath)).to.equal(false);
+  });
+
+  it('waits in parts for a line further off than a timer can wait, never spinning', async () => {
+    const warnings: string[] = [];
+    const warned = (warning: Error) => warnings.push(warning.name);
+    process.on('warning', warned);
+    try {
+      await start();
+      const client = await unixClient();
+      const { result } = session.current();
+      result!.best!.lyrics.lines = [{ time: 3e9, text: 'far' }];
+      client.send({ type: 'subscribe', lines: true, id: 1 });
+      await until(() => client.messages.some(message => message.type === 'reply'));
+      await new Promise(resolve => setTimeout(resolve, 50));
+      expect(warnings).to.deep.equal([]);
+    } finally {
+      process.off('warning', warned);
+    }
+  });
+
   it('takes over a socket left behind, and removes its own on close', async () => {
     await start();
     const socketPath = daemon.socketPath!;

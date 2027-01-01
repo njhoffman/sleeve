@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { createServer, type Server } from 'node:http';
-import type { AddressInfo, Socket } from 'node:net';
+import { connect, type AddressInfo, type Socket } from 'node:net';
 import { acceptKey, CLOSE, MAX_FRAGMENTS, encodeFrame, handshakeProblem, refuseUpgrade, upgrade, type WebSocketConnection, type WebSocketOptions } from '../../src/daemon/websocket.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { rawClient, wsClient } from '../helpers/ws.ts';
@@ -25,7 +25,7 @@ async function echoServer(options: WebSocketOptions = {}) {
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
   return {
-    port, received, closes, connections,
+    server, port, received, closes, connections,
     close: () => new Promise<void>(resolve => {
       server.closeAllConnections();
       server.close(() => resolve());
@@ -187,4 +187,27 @@ describe('WebSocket server', () => {
     expect(raw.frames.filter(item => item.opcode === 9)).to.have.length(1);
     expect(echo.closes).to.have.length(1);
   });
+
+  it('lets go of a client that keeps its side open after a refusal or a close', async () => {
+    echo = await echoServer();
+    const open = () => new Promise<number>(resolve => echo.server.getConnections((_error, count) => resolve(count)));
+    const clients = await Promise.all(['GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+      'GET / HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n'].map(async (request, at) => {
+      const socket = connect({ port: echo.port, host: '127.0.0.1', allowHalfOpen: true });
+      socket.on('error', () => {});
+      const answered = new Promise<void>(resolve => socket.once('data', () => resolve()));
+      socket.write(request);
+      await answered;
+      // A masked close frame with no code, then nothing: this side stays open
+      if (at === 1) socket.write(Buffer.from([0x88, 0x80, 0, 0, 0, 0]));
+      socket.resume();
+      return socket;
+    }));
+    expect(await open()).to.equal(2);
+    let left = 2;
+    const deadline = Date.now() + 5000;
+    while ((left = await open()) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50));
+    for (const socket of clients) socket.destroy();
+    expect(left).to.equal(0);
+  }).timeout(10_000);
 });
