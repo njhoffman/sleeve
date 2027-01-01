@@ -102,6 +102,28 @@ describe('NowPlaying', () => {
     session.close();
   });
 
+  it('looks up again with a length that comes after the title, once', async () => {
+    const bare = { key: 'k', artist: 'A', title: 'T' };
+    const playback = (track: PlayingTrack): Playback => ({ player: 'mpris', state: 'playing', track, positionMs: 0, at: 0, rate: 1, changedAt: 0 });
+    const player = fakePlayer('mpris', { playback: playback(bare) });
+    const hub = new PlayerHub([player]);
+    hub.start();
+    const lengths: Array<number | undefined> = [];
+    const session = new NowPlaying(hub, { lookup: async query => { lengths.push(query.durationMs); return result(); } });
+    session.start();
+    try {
+      await session.settled();
+      player.set(playback({ ...bare, durationMs: 200_000 }));
+      await session.settled();
+      expect(session.current().query?.durationMs).to.equal(200_000);
+      player.set(playback({ ...bare, durationMs: 200_000 }));
+      await session.settled();
+      expect(lengths).to.deep.equal([undefined, 200_000]);
+    } finally {
+      session.close();
+    }
+  });
+
   it('nudges the offset for the track and remembers it', async () => {
     const prefs = new TrackPrefs(':memory:');
     const player = fakePlayer('spotify', { playback: playing(spotifyTrack) });

@@ -166,7 +166,13 @@ export class NowPlaying {
 
   private follow(playback: Playback | null): void {
     const key = playback?.track ? `${playback.player}:${playback.track.key}` : null;
+    const timed = !!this.state.playback?.track?.durationMs;
     this.state = { ...this.state, playback };
+    // A length that came after the title (some MPRIS players) tells versions apart: looked up again with it
+    if (key === this.key && playback?.track?.durationMs && !timed && !this.state.query?.durationMs) {
+      this.loading = this.load(playback.track, { requery: true });
+      return;
+    }
     if (key === this.key) {
       this.prefetchNext();
       this.listeners.emit(this.state);
@@ -195,8 +201,9 @@ export class NowPlaying {
   }
 
   // Looks the track up. A new track (fresh) starts from nothing, from its prefetched lookup when there is one; a
-  // reload of the same track (refresh, a pick) keeps showing what it had until the new answer is in.
-  private async load(track: PlayingTrack, { fresh = false, refresh = false }: { fresh?: boolean; refresh?: boolean } = {}): Promise<void> {
+  // reload of the same track (refresh, a pick, requery: what the player says of it changed) keeps showing what it had
+  // until the new answer is in.
+  private async load(track: PlayingTrack, { fresh = false, refresh = false, requery = false }: { fresh?: boolean; refresh?: boolean; requery?: boolean } = {}): Promise<void> {
     this.abort?.abort();
     this.clearRetry();
     const adopted = fresh && this.prefetched?.key === this.key ? this.prefetched : null;
@@ -217,7 +224,7 @@ export class NowPlaying {
       if (usable) {
         this.state = { ...this.state, query: answer.query, result: answer.result };
       } else {
-        const query = fresh || !this.state.query ? await queryForPlayback(track, this.options) : this.state.query;
+        const query = fresh || requery || !this.state.query ? await queryForPlayback(track, this.options) : this.state.query;
         if (stale()) return;
         this.state = { ...this.state, query };
         if (query) {
