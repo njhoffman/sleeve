@@ -64,10 +64,38 @@ describe('LyricsCache', () => {
     cache.put('other', query, [candidate]);
     // As 0.98.0 stored it: found for having candidates at all
     cache.database.db.prepare("UPDATE answers SET found = 1, candidates = ? WHERE provider = 'other'").run(JSON.stringify([{ ...candidate, track: { artist: 'Someone Else', title: 'Other Song' } }]));
+    expect(cache.stats().byProvider).to.deep.equal({ lrclib: { found: 1, notFound: 0 }, other: { found: 0, notFound: 1 } });
     time += NOT_FOUND_TTL_MS + 1;
-    expect(cache.prune()).to.equal(1);
     expect(cache.get('lrclib', query)).to.not.equal(null);
-    expect(cache.stats().byProvider).to.deep.equal({ lrclib: { found: 1, notFound: 0 } });
+    expect(cache.get('other', query)).to.equal(null);
+  });
+
+  it('never deletes lyrics the scoring refuses: they are passed over, asked for again, and found again when it takes them', () => {
+    cache.put('musixmatch', query, [candidate]);
+    cache.put('lrclib', query, []);
+    // A scoring that refuses them, as a mistake in a new version would: here, by the name they are stored under
+    const named = (title: string) => cache.database.db.prepare("UPDATE answers SET title_key = ? WHERE provider = 'musixmatch'").run(title);
+    named('something else');
+    time += NOT_FOUND_TTL_MS + 1;
+    // Only the answer with no candidate goes
+    expect(cache.prune()).to.equal(1);
+    expect(cache.stats().byProvider).to.deep.equal({ musixmatch: { found: 0, notFound: 1 } });
+    expect(cache.clear({ expiredOnly: true })).to.equal(0);
+    expect(cache.get('musixmatch', { ...query, title: 'something else' }, { anyAge: true })).to.equal(null);
+    // The next version puts it right
+    named('airbag');
+    expect(cache.reassess()).to.equal(1);
+    expect(cache.get('musixmatch', query)?.candidates).to.deep.equal([candidate]);
+  });
+
+  it('gives another answer that matches when the closest is past its time', () => {
+    const wrong = { ...candidate, track: { ...candidate.track, title: 'Other Song' } };
+    cache.put('lrclib', query, [wrong]);
+    time += NOT_FOUND_TTL_MS + 1;
+    // Stored for a length too far from the first to replace it, and near enough to one between them
+    cache.put('lrclib', { ...query, durationMs: query.durationMs + 3000 }, [{ ...candidate, track: { ...candidate.track, durationMs: query.durationMs + 3000 } }]);
+    expect(cache.stats().answers).to.equal(2);
+    expect(cache.get('lrclib', { ...query, durationMs: query.durationMs + 1400 })?.candidates[0].track.title).to.equal(candidate.track.title);
   });
 
   it('reassesses in batches once per sleeve version, as sleeved prunes after listening', async () => {
@@ -77,9 +105,12 @@ describe('LyricsCache', () => {
     // Three of them stored before their candidates were scored
     cache.database.db.prepare("UPDATE answers SET found = 1, candidates = ? WHERE title_key IN ('one', 'three', 'five')").run(JSON.stringify(stale));
     time += NOT_FOUND_TTL_MS + 1;
-    expect(await cache.prunePaced('1.0.0', { batch: 2 })).to.equal(3);
+    // And one that never had any, past its week: all that is deleted
+    cache.put('lrclib', { ...query, title: 'Six' }, []);
+    time += NOT_FOUND_TTL_MS + 1;
+    expect(await cache.prunePaced('1.0.0', { batch: 2 })).to.equal(1);
     expect(cache.assessedBy()).to.equal('1.0.0');
-    expect(stored()).to.deep.equal({ found: 2, notFound: 0 });
+    expect(stored()).to.deep.equal({ found: 2, notFound: 3 });
     // The same version reads no answer again: one made unshowable now stays found
     cache.database.db.prepare("UPDATE answers SET candidates = ? WHERE title_key = 'two'").run(JSON.stringify(stale));
     expect(await cache.prunePaced('1.0.0')).to.equal(0);
@@ -87,9 +118,9 @@ describe('LyricsCache', () => {
     // Stopping as sleeved does leaves the version unrecorded, for the next start
     expect(await cache.prunePaced('1.1.0', { stopped: () => true })).to.equal(0);
     expect(cache.assessedBy()).to.equal('1.0.0');
-    // A new version reads them again: that one is none now, and past its time
-    expect(await cache.prunePaced('1.1.0')).to.equal(1);
-    expect(stored()).to.deep.equal({ found: 1, notFound: 0 });
+    // A new version reads them again: that one is none now, and kept
+    expect(await cache.prunePaced('1.1.0')).to.equal(0);
+    expect(stored()).to.deep.equal({ found: 1, notFound: 4 });
   });
 
   it('sizes the batches it reassesses by how long the last took, from one answer to the most', () => {

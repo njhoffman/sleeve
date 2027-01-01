@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Stored lyrics that a new version's matching refuses are never deleted any more: they are passed over, asked for again, and
+  used again when a later version accepts them. `sleeve cache clear --expired` removes only answers that hold no lyrics.
+
 ## [0.113.0] - 2026-12-31
 
 ### Added

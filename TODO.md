@@ -74,7 +74,7 @@ Categories: robustness cleanup security
       synced online lyrics, Ray LaMontagne's Crazy among them, a Gnarls Barkley cover). No file changed.
       The 11 were replaced on 2026-12-31. Heard whole (item below), the other 20 with lyrics to compare: the online text is
       the sung one for 2 more (Kero One's Princess Diamond, Sublime's Don't Push), the file's for 2
-      (311's Do You Right, Radio Citizen's The Hop), 16 without a verdict. The 2 files are not changed.
+      (311's Do You Right, Radio Citizen's The Hop), 16 without a verdict. Those 2 files were replaced too, 2026-12-31.
 - [~] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same
@@ -89,7 +89,7 @@ Categories: robustness cleanup security
       text beats every other song's and at least 35% of its lines agree on the offset within 400 ms: 8 of the 36 texts.
       For those 8, times moved by 1.5 s either way were found again within 190 ms, 16 of 16; for the rest it was often
       over 1 s off. That line was drawn after seeing the results, so it needs songs of its own to prove it. About half
-      the song's length to listen (5 threads), then 1 s. Plan, waiting for a yes: a command for one song, which says
+      the song's length to listen (5 threads), then 1 s. Agreed 2026-12-31, after the presets: a command for one song, which says
       "cannot tell" unless sure, proposes an offset or the other answer, and applies nothing.
 - [x] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50) Some files hold lines such as
       "Sailingonmyeverystep" (Pearl Jam, Dead Man; several by 2Pac), which also keeps word times from being laid over
@@ -194,10 +194,12 @@ Categories: robustness cleanup security
       `sleeve cache fill --missing` picks every file again (reproduced). Fix: also keep the newest whole run per set
       of paths, or each file's latest status in a table of its own.
       Done in 0.111.3: the newest run per set of paths, and the newest whole one, stay besides the last 20.
-- [ ] **A scoring mistake can delete paid answers for good.** (p3) [robustness] (added 2026-12-31) A new version's
+- [x] **A scoring mistake can delete paid answers for good.** (p3) [robustness] (added 2026-12-31) (done 2026-12-31 22:36) A new version's
       `reassess` turns a found answer its scoring refuses into "none", and `removeExpired` deletes it in the same
       start when it is over 7 days old (src/core/cache.ts; reproduced on an altered row). Musixmatch-only answers
       would be lost with no way to ask again once the plan ends. Fix: keep the row and pass it over instead.
+      Done in 0.114.0: only answers with no candidate expire; the rest are passed over, and found again when a later scoring
+      takes them.
 
 ## 4. Tag writing
 - [ ] **Register sleeve with LRCLIB.** (p2) [chore] (added 2026-11-02) An app in https://lrclib.net/developers gets an `Lrclib-App-Id`
@@ -330,15 +332,15 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [x] **Presets made of styles.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:46) Layout, background, colors, lettering and words as
       named styles a preset picks from, and the near-copies among `sleeve demo`'s 67 presets folded onto them.
       Done in 0.113.0: `src/presets/`, 47 presets and 84 styles; the other 20 names are variants with exactly the look they had.
-- [ ] **A test over every preset and style.** (p2) [test] (added 2026-12-31) As data in the suite, and every
+- [~] **A test over every preset and style.** (p2) [test] (added 2026-12-31) As data in the suite, and every
       combination in Chrome on demand, with pictures.
-- [ ] **A benchmark of every preset and style.** (p2) [feature] (added 2026-12-31) GPU, CPU and memory in the real shell,
+- [~] **A benchmark of every preset and style.** (p2) [feature] (added 2026-12-31) GPU, CPU and memory in the real shell,
       shown in the gallery.
-- [ ] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) The artist's pictures, the panel's own look, the
+- [~] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) The artist's pictures, the panel's own look, the
       whole cover's frame, the flow's shape, and the looks saved in backdrop's config on minerva.
-- [ ] **An fzf gallery.** (p2) [feature] (added 2026-12-31) `sleeve presets`, after `glava-gallery`: run one, step through its
+- [~] **An fzf gallery.** (p2) [feature] (added 2026-12-31) `sleeve presets`, after `glava-gallery`: run one, step through its
       styles, rate, save and delete.
-- [ ] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
+- [~] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
 
 ## 7. Daemon, display and upkeep
 

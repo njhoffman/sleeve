@@ -334,7 +334,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .summary('Forget stored answers, so providers are asked again')
     .option('-p, --provider <name>', 'only this provider\'s answers')
     .option('--not-found', 'only the answers without lyrics')
-    .option('--expired', 'only the answers without lyrics past their week, as sleeved does when it starts (those with lyrics stay)')
+    .option('--expired', 'only the answers without lyrics past their week, as sleeved does when it starts (any with lyrics stay)')
     .action(async (options: ClearCommandOptions, command: Command) => {
       noJson(command, 'clear');
       setExit(await (await import('./cache.ts')).cacheClearCommand(options, io));

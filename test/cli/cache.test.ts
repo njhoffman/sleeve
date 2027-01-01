@@ -12,8 +12,10 @@ describe('sleeve cache clear', () => {
   it('removes only the answers past their time with --expired, by provider too', () => {
     let time = 1_000_000;
     const cache = new LyricsCache(':memory:', { now: () => time });
-    cache.put('lrclib', { artist: 'A', title: 'Old', durationMs: 200_000 }, [candidate]);
-    cache.put('netease', { artist: 'A', title: 'Old', durationMs: 200_000 }, [candidate]);
+    cache.put('lrclib', { artist: 'A', title: 'Old', durationMs: 200_000 }, []);
+    cache.put('netease', { artist: 'A', title: 'Old', durationMs: 200_000 }, []);
+    // Lyrics for another song, which no scoring takes now: kept, as a later one may
+    cache.put('netease', { artist: 'A', title: 'Refused', durationMs: 200_000 }, [candidate]);
     time += FOUND_TTL_MS + 1;
     cache.put('lrclib', { artist: 'A', title: 'New', durationMs: 200_000 }, [candidate]);
     const out: string[] = [];
@@ -23,7 +25,7 @@ describe('sleeve cache clear', () => {
     expect(cacheClearCommand({ expired: true, provider: 'NetEase' }, io, open)).to.equal(0);
     expect(cacheClearCommand({ expired: true }, io, open)).to.equal(0);
     expect(out.map(line => line.replace(/\x1b\[[0-9;]*m/g, ''))).to.deep.equal(['Removed 1 expired answers from netease', 'Removed 1 expired answers']);
-    expect(cache.stats().answers).to.equal(1);
+    expect(cache.stats().answers).to.equal(2);
     cache.close();
   });
 });

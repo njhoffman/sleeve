@@ -75,7 +75,7 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   fetches lyrics song by song picks which with its `likeliestTracks` (NetEase), and scores nothing itself.
 - `sleeve.db` is opened and migrated only by `src/core/db.ts` (`SleeveDatabase`); `LyricsCache` (answers) and
   `TrackPrefs` (picks, offsets) share it. A schema change is a new entry in `MIGRATIONS` and a bump of
-  `SCHEMA_VERSION`. sleeved prunes the cache after listening (`LyricsCache.prunePaced`), reassessing the found
+  `SCHEMA_VERSION`. sleeved prunes the cache after listening (`LyricsCache.prunePaced`), reassessing the
   answers against the scoring only when the sleeve version differs from `cache_state.assessed_by`.
 - Local file tags go through the `TagReader` interface (`src/core/tags/reader.ts`); only
   `src/core/tags/musicMetadata.ts` imports music-metadata. Lyrics are written only by `src/core/tags/lyricsTag.ts`
