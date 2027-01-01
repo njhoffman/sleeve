@@ -249,4 +249,14 @@ describe('Musixmatch provider', () => {
     expect(watched()).to.equal(null);
     await rm(folder, { recursive: true });
   });
+
+  it('counts no call for a lookup that ends while it waits its turn', async () => {
+    const quota = new ProviderQuota(':memory:', { wall: () => 1000 });
+    for (let at = 0; at < 100; at++) quota.pace('musixmatch', 300, 1000);
+    const made = context([{ match: /matcher/, body: matcher }]);
+    await provider.search(query, { ...made.context, quota, signal: AbortSignal.timeout(20) }).then(() => expect.fail('should end'), () => {});
+    expect(made.paths()).to.deep.equal([]);
+    expect(quota.usage()).to.deep.equal([]);
+    quota.close();
+  });
 });

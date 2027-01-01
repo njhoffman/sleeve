@@ -79,4 +79,12 @@ describe('provider quota', () => {
     expect(utcDay(Date.UTC(2026, 11, 31, 23, 59))).to.equal('2026-12-31');
     expect(nextUtcDay(Date.UTC(2026, 11, 31, 5))).to.equal(Date.UTC(2027, 0, 1));
   });
+
+  it('takes a turn left far ahead by a clock since set back as none', () => {
+    const quota = new ProviderQuota(':memory:');
+    quota.pace('m', 300, 3_600_000);
+    expect(quota.pace('m', 300, 1000)).to.equal(0);
+    expect(quota.pace('m', 300, 1000)).to.equal(300);
+    quota.close();
+  });
 });

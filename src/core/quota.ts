@@ -52,6 +52,9 @@ export function nextUtcDay(at: number): number {
   return Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + 1);
 }
 
+// A turn further ahead than this was given by a clock since set back: no queue of calls is that long
+const STALE_TURN_MS = 60_000;
+
 export class ProviderQuota {
   private database: SleeveDatabase;
   private owned: boolean;
@@ -92,7 +95,8 @@ export class ProviderQuota {
   pace(provider: string, gapMs: number, now: number = this.wall()): number {
     return this.database.transaction(() => {
       const row = this.db.prepare('SELECT next_at FROM provider_pace WHERE provider = ?').get(provider) as { next_at: number } | undefined;
-      const at = Math.max(now, row?.next_at ?? 0);
+      const next = row?.next_at ?? 0;
+      const at = next > now + STALE_TURN_MS + gapMs ? now : Math.max(now, next);
       this.db.prepare('INSERT INTO provider_pace (provider, next_at) VALUES (?, ?) ON CONFLICT (provider) DO UPDATE SET next_at = excluded.next_at')
         .run(provider, at + gapMs);
       return at - now;

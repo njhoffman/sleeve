@@ -190,9 +190,11 @@ export function callKind(method: string): 'lyrics' | 'matcher' | 'catalogue' {
 export async function musixmatchCall(method: string, params: Record<string, string>, key: string, context: Pick<ProviderContext, 'fetch' | 'signal' | 'userAgent' | 'quota'>, limits: MusixmatchLimits): Promise<Record<string, unknown> | null> {
   const kind = callKind(method);
   const send = async () => {
-    context.quota?.take('musixmatch', kind, { total: limits.dailyCalls, ...(kind === 'lyrics' ? { kind: limits.dailyLyricsCalls } : {}), ...(limits.keep ? { keep: limits.keep } : {}) });
-    const turn = context.quota?.pace('musixmatch', MUSIXMATCH_RATE_LIMIT.gapMs) ?? 0;
+    // Blocked calls take no turn; the rest are counted once their turn comes, so a lookup that ends while it waits counts none
+    const block = context.quota?.blocked('musixmatch', kind);
+    const turn = block ? 0 : context.quota?.pace('musixmatch', MUSIXMATCH_RATE_LIMIT.gapMs) ?? 0;
     if (turn > 0) await delay(turn, undefined, { signal: context.signal });
+    context.quota?.take('musixmatch', kind, { total: limits.dailyCalls, ...(kind === 'lyrics' ? { kind: limits.dailyLyricsCalls } : {}), ...(limits.keep ? { keep: limits.keep } : {}) });
     return context.fetch(`${BASE}/${method}?${new URLSearchParams({ ...params, apikey: key })}`, {
       headers: { 'User-Agent': context.userAgent, Accept: 'application/json' }, signal: context.signal
     });
