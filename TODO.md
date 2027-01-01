@@ -81,29 +81,34 @@ Categories: robustness cleanup security
       "and"; `artistAsKeyed` does it against stored keys, where reassessing would have dropped the answers again. Stored
       "none" answers that hold such a candidate show at once (`get` gives candidates whatever `found` says); the rest are
       asked again within their week.
-- [ ] **LRCLIB's synced lyrics are dropped when /get has an unsynced record.** (p2) [bug] (added 2026-12-31) After a
+- [x] **LRCLIB's synced lyrics are dropped when /get has an unsynced record.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:23) After a
       `/get` hit without words, `/search` runs but only its word-synced records are kept
       (src/core/providers/lrclib.ts, `worded`), so plain or instrumental `/get` lyrics win over a synced record of the
       same length, and are stored as found for 180 days. `sleeve tag` (`words: false`) does not search at all then,
       and reports "not found" or "instrumental". Reproduced with fake responses; how often LRCLIB answers so is not
       measured. Fix: when `/get`'s record is not synced, search whatever `words` says and keep the synced records; ask
       again about stored LRCLIB answers without `"synced":true`.
-- [ ] **Old stored answers are not used when their provider fails.** (p2) [bug] (added 2026-12-31) 0.109.0 keeps found
+      Done in 0.110.4: as the fix says; schema 20 ages the stored answers without synced lyrics past their time (992 of
+      6857 here), so they are asked for again and still stand in when that fails.
+- [x] **Old stored answers are not used when their provider fails.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:23) 0.109.0 keeps found
       answers past 180 days for a service that cannot be asked, but `storedOnly` (src/core/fetchLyrics.ts, `ask`) runs
       only without a key or under a block already in force. With a 181-day-old Musixmatch answer: no key shows it; a
       refused key (401), a 500, or a 402 during the lookup shows nothing (reproduced). A plan that ends with the key
       file still there is that case; by reading, so are being offline and a failed `--refresh`. Fix: on any failure or
       `QuotaExhausted`, fall back to `storedOnly`, still reporting the error so sleeved retries.
-- [ ] **An offset or pick on the file's own lyrics carries over to what replaces them.** (p2) [bug] (added 2026-12-31)
+      Done in 0.110.4: `ask` falls back to `storedOnly` on any failure and on `QuotaExhausted`; the error is still reported,
+      and `onAnswer` still says the provider failed.
+- [~] **An offset or pick on the file's own lyrics carries over to what replaces them.** (p2) [bug] (added 2026-12-31)
       Local candidates are named by path (`path#USLT`, the sidecar's path; src/core/providers/local.ts) and
       `sameCandidate` (src/core/prefs.ts) compares only that. Reproduced: -500 ms and a pick on embedded lyrics, then
       `sleeve tag --force --write`, and the new text shows with `offsetMs -500 pinned true`. An edited `.lrc` does the
       same, and a file musicman moves loses both (read). Fix: keep a hash of the words and times with a local offset
       or pick, apply it only while it matches, and compare local ids by provider and frame, not path.
-- [ ] **NetEase loses good lyrics when another song's request fails.** (p2) [robustness] (added 2026-12-31)
+- [x] **NetEase loses good lyrics when another song's request fails.** (p2) [robustness] (added 2026-12-31) (done 2026-12-31 18:23)
       `Promise.all` over the picked songs (src/core/providers/netease.ts, `search`): one 502 throws away the synced
       lyrics the other gave (reproduced). Fix: `Promise.allSettled`, returning what came with
       `context.partial(error)`, and throwing only when nothing did.
+      Done in 0.110.4: as the fix says.
 - [ ] **Ask LRCLIB again with a cleaned title.** (p2) [feature] (added 2026-12-31) Queries send the title as it is, so
       Spotify's "Song - 2011 Remaster" may miss a record named "Song". When `/get` and `/search` both find nothing,
       ask once more without the suffixes `normalizeTitle` drops. Measure the gain first on a sample of the stored

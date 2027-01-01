@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.110.4] - 2026-12-31
+
+### Fixed
+
+- LRCLIB's synced lyrics are found when its first answer is plain text or marked instrumental: a synced record of the same
+  song beside it was ignored, by `sleeve tag` too. Stored LRCLIB answers without synced lyrics are asked for again as
+  their songs come up. `sleeve.db` moves to schema 20, which older sleeves refuse.
+- Lyrics a service found before are shown when it fails now (a plan that ended with the key still there, no network, a
+  server error, a failed `--refresh`), however old; before, only when it could not be asked at all.
+- NetEase's lyrics are kept when its request for another version of the song fails.
+
 ## [0.110.3] - 2026-12-31
 
 ### Fixed

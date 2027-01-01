@@ -875,22 +875,24 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     type Animated = { getAnimations(): Array<{ effect: { getTiming(): { easing: string; duration: number }; getComputedTiming(): { progress: number | null } }; playState: string }> };
     type Swept = { document: { querySelectorAll(selector: string): ArrayLike<Animated & { querySelector(selector: string): Animated | null; firstChild: { textContent: string } | null }> } };
     const { page, problems } = await open('?words=estimate&lyrics-word-ease=steps');
-    // A word being sung: its copy slides in and its text back, both running, both as far through
-    await page.waitForFunction(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word'))
-      .some(word => word.querySelector('.fill')?.getAnimations().some(animation => animation.playState === 'running')));
-    const swept = await page.evaluate(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word')).map(word => {
-      const copy = word.querySelector('.fill')!.getAnimations()[0];
-      const text = word.querySelector('.fill > .sweep')!.getAnimations()[0];
-      return {
-        letters: (word.firstChild?.textContent ?? '').trim().length, easing: copy?.effect.getTiming().easing, running: copy?.playState,
-        copy: copy?.effect.getComputedTiming().progress, text: text?.effect.getComputedTiming().progress
-      };
-    }));
+    // A word being sung: its copy slides in and its text back, both running, both as far through. Read in the frame that
+    // has one running: on a busy machine the word is over by the next call
+    const sung = await page.waitForFunction(() => {
+      const words = Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word')).map(word => {
+        const copy = word.querySelector('.fill')?.getAnimations()[0];
+        const text = word.querySelector('.fill > .sweep')?.getAnimations()[0];
+        return {
+          letters: (word.firstChild?.textContent ?? '').trim().length, easing: copy?.effect.getTiming().easing, running: copy?.playState,
+          copy: copy?.effect.getComputedTiming().progress, text: text?.effect.getComputedTiming().progress
+        };
+      });
+      return words.some(word => word.running === 'running') ? words : null;
+    });
+    const swept = (await sung.jsonValue())!;
     for (const word of swept) {
       expect(word.easing, JSON.stringify(word)).to.equal(`steps(${Math.ceil(word.letters / 2)}, jump-start)`);
       expect(Math.abs((word.copy ?? 0) - (word.text ?? 0)), JSON.stringify(word)).to.be.below(0.05);
     }
-    expect(swept.some(word => word.running === 'running')).to.equal(true);
     // Paused part way through a word (5 s in, the third line's third word), the sweeps stop where they are
     player.set({ ...player.current()!, state: 'paused', positionMs: 5100, at: monotonic(), changedAt: monotonic() });
     const progress = () => page.evaluate(() => Array.from((globalThis as unknown as Swept).document.querySelectorAll('#lines .line.current .word'))
