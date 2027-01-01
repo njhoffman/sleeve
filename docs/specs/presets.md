@@ -120,7 +120,7 @@ into `benchmarks/presets.jsonl`: GPU, CPU and memory. The gallery and the page s
 medium or heavy. Measured already on full monitors: a still cover about 15% of a core, CSS drift 34%, flow 38%,
 CSS swirl 50%, flow at full size 99%.
 
-**backdrop.** Proposed, not agreed yet. Counted 2027-01-01 on backdrop 3.134.1: 49 of its built-in presets have a sleeve page, and
+**backdrop.** Agreed 2027-01-01: a style picked stays when the preset changes, until "preset's own" is picked. Counted 2027-01-01 on backdrop 3.134.1: 49 of its built-in presets have a sleeve page, and
 26 of those are three layouts (the panel on the left, a strip along the bottom, the strip with a wave under it) drawn
 with other backgrounds, and in two cases other colors or words. Nearly all those backgrounds are styles here already.
 So a preset there would say the layout and what else is on the screen (GLava, the wallpaper), with a style of each other
