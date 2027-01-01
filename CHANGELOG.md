@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.115.1] - 2026-12-31
+
+### Changed
+
+- Lyrics in a gradient take about half the CPU they did (`blue-show` from 117% to 68% of a core, every line in the sky
+  gradient from 102% to 46%): a line's shadow and the glow of the words sung are drawn once, not at every frame. Looks
+  whose words are outlined, dim or come in as they are sung are drawn as before.
+
 ## [0.115.0] - 2026-12-31
 
 ### Added

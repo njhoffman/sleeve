@@ -342,11 +342,16 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [x] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:10) The artist's pictures, the panel's own look, the
       whole cover's frame, the flow's shape, and the looks saved in backdrop's config on minerva.
       Done in 0.114.0: 11 presets and 19 styles, and pictures of the demo's band.
-- [~] **Lyrics in a gradient cost two to four times the rest.** (p2) [performance] (added 2026-12-31) In the real shell on
+- [x] **Lyrics in a gradient cost two to four times the rest.** (p2) [performance] (added 2026-12-31) (done 2026-12-31 23:39) In the real shell on
       charon (`benchmarks/presets.jsonl`): `blue-show` 130% of a core, every line in a gradient 117%, words sung in a
       glowing one 68 to 101%, against about 31% for the defaults and 29 to 50% for most backgrounds. Each such line casts its
       shadows by CSS filters, drawn again every frame the fill moves. Ideas: filters on the line sung only, its words in
       layers of their own, or the shadow as a blurred copy.
+      Done in 0.115.1: a still copy behind each line casts its shadow and the sung words' glow (`shadeLines`), and a word
+      has a glow filter only while it glows. Not for looks whose words hide, dim or are outlined (`shadeable`).
+- [ ] **A glow is cut off at each word's edges where the rest of the line dims.** (p3) [bug] (added 2026-12-31) With a gradient, a glow on
+      the words sung and `spotlight` (karaoke with `--colors mint`), dark seams stand between the words: the sung copy's
+      clip (`.word .fill`, src/renderer/style.css) cuts its own glow.
 - [~] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or
       so, half an hour) was stopped after 500, when it had found two bugs; look at what the rest says.
 - [x] **An fzf gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:28) `sleeve presets`, after `glava-gallery`: run one, step through its

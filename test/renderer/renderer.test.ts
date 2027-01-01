@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { outlineParts, flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
+import { outlineParts, shadeable, flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -1088,6 +1088,14 @@ describe('part opacities', () => {
 });
 
 describe('outlineParts', () => {
+  it('casts the lines\' shadow from a copy only where no word hides, dims or is outlined', () => {
+    const plain = { outlined: false, effects: ['pulse', 'swell', 'bounce'], aheadOpacity: 1, wordOpacity: 1 };
+    expect(shadeable(plain)).to.equal(true);
+    for (const change of [{ outlined: true }, { effects: ['rise'] }, { effects: ['swell', 'spotlight'] }, { effects: ['type'] }, { aheadOpacity: 0.4 }, { wordOpacity: 0.9 }]) {
+      expect(shadeable({ ...plain, ...change }), JSON.stringify(change)).to.equal(false);
+    }
+  });
+
   it('gives the width and the color, in either order, and null for no outline', () => {
     expect(outlineParts('0.16em #000000')).to.deep.equal({ width: '0.16em', color: '#000000' });
     expect(outlineParts(' rgba(0, 0, 0, 0.5) 3px')).to.deep.equal({ width: '3px', color: 'rgba(0, 0, 0, 0.5)' });

@@ -500,18 +500,53 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     }
   });
 
+  it('casts a gradient line\'s shadow from a copy right behind its words, with no filter but on the word sung', async () => {
+    const { page, problems } = await open();
+    const gradient = '#ff8040 #40a0ff';
+    const style = (extra = '') => encodeURIComponent(`--lyrics-sung-color:${gradient};--lyrics-sung-glow:6px${extra}`);
+    type Box = { left: number; top: number; width: number };
+    type Node = { offsetParent: unknown; className: string; textContent: string; getBoundingClientRect(): Box };
+    type Root = { document: { querySelectorAll(selector: string): Iterable<Node> }; getComputedStyle(node: Node): { filter: string } };
+    const read = () => page.evaluate(() => {
+      const root = globalThis as unknown as Root;
+      const all = (selector: string) => Array.from(root.document.querySelectorAll(selector));
+      const boxes = (selector: string) => all(selector).map(node => { const { left, top, width } = node.getBoundingClientRect(); return [left, top, width].map(Math.round); });
+      return {
+        words: boxes('.line:not(.current) .word'), ghosts: boxes('.line:not(.current) .shade .ghost'),
+        filters: all('.line, .line.current .word:not(.singing) .fill').map(node => root.getComputedStyle(node).filter).filter(filter => filter !== 'none').length
+      };
+    });
+    await page.goto(`${base}/?words=estimate&style=${style()}`);
+    await page.waitForSelector('html.gradients.shaded .line.current .ghost');
+    const shaded = await read();
+    expect(shaded.words.length).to.be.greaterThan(0);
+    expect(shaded.ghosts).to.deep.equal(shaded.words);
+    expect(shaded.filters).to.equal(0);
+    // Words that come in as they are sung have no shadow before they do: the filter's, of what shows
+    await page.goto(`${base}/?words=estimate&style=${style(';--lyrics-ahead-opacity:0.2')}`);
+    await page.waitForSelector('html.gradients:not(.shaded) .line.current .word');
+    const plain = await read();
+    expect(plain.ghosts).to.have.length(0);
+    expect(plain.filters).to.be.greaterThan(0);
+    expect(problems).to.deep.equal([]);
+  });
+
   it('casts no glow from a halo\'s box behind letters in a gradient', async () => {
-    const shadows = async (style: string) => {
+    // By the still copy's text-shadow, and by the line's filter where words dim
+    const shadows = async (style: string, copy: boolean) => {
       const { page } = await open(`?style=${encodeURIComponent(style)}`);
-      await page.waitForSelector('#lines .line.current');
+      await page.waitForSelector(`html${copy ? '.shaded' : ':not(.shaded)'}.gradients #lines .line.current`);
       return page.evaluate(() => {
-        const root = globalThis as unknown as { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { filter: string } };
-        return root.getComputedStyle(root.document.querySelector('#lines .line.current')).filter.split('drop-shadow').length - 1;
+        const root = globalThis as unknown as { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { filter: string; textShadow: string } };
+        const shade = root.document.querySelector('#lines .line.current .shade');
+        return (shade ? root.getComputedStyle(shade).textShadow : root.getComputedStyle(root.document.querySelector('#lines .line.current')).filter).split('rgb').length - 1;
       });
     };
     // The shadow's two and the glow; with a halo, only the shadow's
-    expect(await shadows('--lyrics-color:#89f7fe #66a6ff')).to.equal(3);
-    expect(await shadows('--lyrics-color:#89f7fe #66a6ff;--lyrics-halo:0.6')).to.equal(2);
+    for (const [more, copy] of [['', true], [';--lyrics-ahead-opacity:0.5', false]] as const) {
+      expect(await shadows(`--lyrics-color:#89f7fe #66a6ff${more}`, copy)).to.equal(3);
+      expect(await shadows(`--lyrics-color:#89f7fe #66a6ff;--lyrics-halo:0.6${more}`, copy)).to.equal(2);
+    }
   });
 
   it('draws unsynced lyrics whole over a cover, not half faded', async () => {
@@ -1395,7 +1430,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
         // A worded line: each word paints its part, the box of the words none
         current: look('#lines .line.current .word').backgroundImage, coming: look('#lines .line:not(.current):not(.past) .word').backgroundImage,
         box: look('#lines .line.current > .halo > .text').backgroundImage,
-        textColor: look('#lines .line.current > .halo > .text').color, line: look('#lines .line.current'), words,
+        textColor: look('#lines .line.current > .halo > .text').color, line: look('#lines .line.current'), shade: look('#lines .line.current > .shade').textShadow, words,
         fill: { image: fill.backgroundImage, color: fill.color, size: fill.backgroundSize, position: fill.backgroundPosition }
       };
     });
@@ -1404,7 +1439,9 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(painted.coming).to.equal(painted.current);
     expect(painted.box).to.equal('none');
     expect(painted.textColor).to.equal('rgba(0, 0, 0, 0)');
-    expect(painted.line.filter).to.include('drop-shadow');
+    // The line's shadow is its copy's, behind the letters
+    expect(painted.shade).to.include('rgba');
+    expect(painted.line.filter).to.equal('none');
     expect(painted.line.textShadow).to.equal('none');
     expect(painted.fill).to.deep.include({ image: 'linear-gradient(135deg, rgb(0, 255, 0), rgb(255, 255, 255), rgb(0, 255, 0))', color: 'rgba(0, 0, 0, 0)' });
     // Sized to the row, each word moved by where it sits: the first at 0, the next further in

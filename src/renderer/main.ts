@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, shadeable, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -388,6 +388,7 @@ function applyTheme(): void {
   const wordGlow = parseFloat(setting('--lyrics-word-glow')) > 0;
   document.documentElement.style.setProperty('--word-glow-on', wordGlow ? '1' : '0');
   document.documentElement.classList.toggle('word-glow', wordGlow);
+  document.documentElement.classList.toggle('sung-glow', parseFloat(setting('--lyrics-sung-glow')) > 0);
   document.documentElement.classList.toggle('word-color', !!fixed.word);
   const wanted = Object.values(fixed).some(value => value && parseLyricColor(value)!.angle !== null);
   if (wanted !== gradients) {
@@ -401,6 +402,7 @@ function applyTheme(): void {
     document.documentElement.style.setProperty('--outline-reach', `calc(${outline.width} / 2)`);
     document.documentElement.style.setProperty('--outline-color', outline.color);
   }
+  shadeLines();
   // The effects are built from these: made again when they change
   const effectsLook = `${gradients} ${number('--lyrics-swell-size', 0.2)}`;
   if (effectsLook !== effectsLookShown) {
@@ -1075,6 +1077,37 @@ function alignGradients(): void {
   });
 }
 
+// With gradients, the copy of each line's text that casts its shadow from behind it (style.css, html.shaded), laid out
+// as the text is; none for a look whose words hide, or are outlined, whose shadow is a filter of what shows (shadeable)
+// (each word's copy in it, by line)
+let ghosts: HTMLElement[][] = [];
+function shadeLines(): void {
+  const wanted = gradients && shadeable({
+    outlined: document.documentElement.classList.contains('outlined'), effects: display?.wordEffects ?? [],
+    aheadOpacity: number('--lyrics-ahead-opacity', 1), wordOpacity: number('--lyrics-word-opacity', 1)
+  });
+  document.documentElement.classList.toggle('shaded', wanted);
+  if (!wanted) ghosts = [];
+  lineElements.forEach((line, at) => {
+    const shade = line.querySelector(':scope > .shade');
+    if (!wanted) shade?.remove();
+    const text = line.querySelector(':scope > .halo > .text');
+    if (!wanted || shade || !text) return;
+    const copy = document.createElement('span');
+    copy.className = 'shade';
+    copy.setAttribute('aria-hidden', 'true');
+    copy.append(...Array.from(text.childNodes, node => {
+      if (!(node instanceof HTMLElement)) return node.cloneNode();
+      const ghost = document.createElement('span');
+      ghost.className = `${node.dataset.word === undefined ? '' : 'ghost'}${node.classList.contains('backing') ? ' backing' : ''}`.trim();
+      ghost.textContent = node.dataset.word ?? node.textContent;
+      return ghost;
+    }));
+    line.append(copy);
+    ghosts[at] = Array.from(copy.querySelectorAll<HTMLElement>('.ghost'));
+  });
+}
+
 // The lines for what is shown now; nothing when a message stands in for them
 function rebuild(best: ScoredCandidate | null, text: string | null): void {
   // Other lyrics than those shown (a new song's, or another pick) fade in over half of --song-fade
@@ -1116,6 +1149,7 @@ function rebuild(best: ScoredCandidate | null, text: string | null): void {
     return div;
   });
   linesBox.replaceChildren(...lineElements);
+  shadeLines();
   message.textContent = text ?? '';
   measure();
   if (fresh && songFadeMs > 0) linesBox.animate([{ opacity: 0 }, { opacity: 1 }], { duration: songFadeMs / 2, easing: 'ease-out' });
@@ -1175,6 +1209,8 @@ function fillWords(state: NowState, index: number, positionMs: number): void {
     if (!element) return;
     element.classList.toggle('singing', at === singing);
     element.classList.toggle('ahead', raw === 0 && positionMs < timings[at].start);
+    // Its copy, which glows for it once it is sung
+    ghosts[index]?.[at]?.classList.toggle('sung', raw >= 1 && at !== singing);
     const swept = style === 'fill' || style === 'underline';
     sweep(element, swept ? style : null, timings[at], positionMs, state.playback);
     // A sweep is drawn by its animation: --fill only opens the word as it starts

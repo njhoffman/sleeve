@@ -949,11 +949,38 @@ html.gradients.outlined {
   --outline-shadows: drop-shadow(var(--outline-reach) 0 0 var(--outline-color)) drop-shadow(calc(-1 * var(--outline-reach)) 0 0 var(--outline-color))
     drop-shadow(0 var(--outline-reach) 0 var(--outline-color)) drop-shadow(0 calc(-1 * var(--outline-reach)) 0 var(--outline-color));
 }
-html.gradients .line { text-shadow: none; filter: var(--outline-shadows) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))); }
-html.gradients .line.current { text-shadow: none; filter: var(--outline-shadows) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)))); }
+html.gradients .line {
+  --cast: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity))));
+  --cast-far: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))));
+  text-shadow: none;
+  filter: var(--outline-shadows) var(--cast);
+}
+html.gradients .line.current { --cast: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)))); text-shadow: none; }
 /* With a halo the glow would be cast by the halo's box, in the text's color, and turn it light */
-html.gradients.halo .line.current { filter: var(--outline-shadows) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))); }
-html.gradients.rest-blur :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(var(--lyrics-rest-blur)) var(--outline-shadows) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))); }
+html.gradients.halo .line.current { --cast: drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)))) drop-shadow(0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)))); }
+html.gradients.rest-blur :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(var(--lyrics-rest-blur)) var(--outline-shadows) var(--cast-far); }
+/* A filter is drawn again for the whole line at every frame its words fill, which took most of a core: where nothing of
+   the line hides (main.ts shadeLines, html.shaded) the same shadows are a still copy's, behind the text. text-shadow
+   takes a blur twice as wide for the same softness. A word that moves leaves its shadow where it rests. */
+html.gradients.shaded .line, html.gradients.shaded .line.current { --cast: ; --cast-far: ; }
+.line .shade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: inherit;
+  color: transparent;
+  text-shadow: var(--shade);
+  pointer-events: none;
+  user-select: none;
+}
+.line .shade .ghost { display: inline-block; max-width: 100%; }
+html.gradients.shaded .line {
+  --shade: 0 2px 28px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))), 0 0 4px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity)));
+}
+html.gradients.shaded:not(.halo) .line.current {
+  --shade: 0 2px 28px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))), 0 0 4px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity))), 0 0 calc(2 * var(--lyrics-current-glow)) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)));
+}
+html.gradients.shaded .line .translation { text-shadow: var(--shade); }
 html.gradients .line > .halo > .text {
   --role: var(--overlay-coming-gradient);
   color: transparent;
@@ -979,8 +1006,13 @@ html.gradients .line.worded .word {
 html.gradients .line.current .word .fill {
   color: transparent;
   text-shadow: none;
-  filter: drop-shadow(0 0 var(--lyrics-sung-glow) rgba(var(--overlay-sung), var(--lyrics-glow-opacity)));
 }
+/* Only with a glow to show: one of no width costs as much */
+html.gradients.sung-glow .line.current .word .fill { filter: drop-shadow(0 0 var(--lyrics-sung-glow) rgba(var(--overlay-sung), var(--lyrics-glow-opacity))); }
+/* With the lines' shadows a still copy's (html.shaded below), the words sung have their glow from it too, and only the
+   one being sung a filter */
+html.gradients.shaded.sung-glow .line.current .word:not(.singing) .fill { filter: none; }
+html.gradients.shaded.sung-glow .line.current .ghost.sung { text-shadow: 0 0 calc(2 * var(--lyrics-sung-glow)) rgba(var(--overlay-sung), var(--lyrics-glow-opacity)), var(--shade); }
 /* On the copy's text, which stays put as the copy slides */
 html.gradients .line.current .word .fill > .sweep {
   background-image: var(--overlay-sung-gradient);
@@ -1022,7 +1054,7 @@ html.gradients.word-color .line.current .word.singing .fill > .sweep { backgroun
 html.gradients.word-color[data-lyrics-words="underline"] .line.current .word.singing { color: transparent; --role: var(--overlay-word-gradient); }
 /* Gradients have no text-shadow (above): the word's glow is a drop-shadow of what it draws, its sung part */
 html.gradients .line.current .word { text-shadow: none; }
-html.gradients.word-glow .line.current .word {
+html.gradients.word-glow .line.current .word.singing {
   filter: drop-shadow(0 0 var(--glow-radius) rgba(var(--word-rgb), var(--glow-alpha)));
 }
 
@@ -1078,7 +1110,7 @@ html[data-word-effects~="spotlight"] .line { transition: color 220ms ease, trans
 html[data-word-effects~="spotlight"] .line:not(.current) { opacity: calc(0.4 * var(--lyrics-coming-opacity)); filter: blur(1.5px); }
 html[data-word-effects~="spotlight"] .line.past { opacity: calc(0.4 * var(--lyrics-past-opacity)); }
 html.gradients[data-word-effects~="spotlight"] .line:not(.current) {
-  filter: blur(1.5px) var(--outline-shadows) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))));
+  filter: blur(1.5px) var(--outline-shadows) var(--cast-far);
 }
 /* The other words dim by their glyphs' color, not by opacity: a word under 1, holding its running sweep, would be drawn
    into a surface of its own every frame (about 20% CPU on the overlay). Set on each copy too, since currentColor is
@@ -1101,7 +1133,7 @@ html[data-word-effects~="type"] .line.current .word.singing .fill { -webkit-text
 html[data-word-effects~="focus"] .line { transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 300ms ease, filter 300ms ease; }
 html[data-word-effects~="focus"] :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(calc(var(--away, 0) * 0.9px)); }
 html.gradients[data-word-effects~="focus"] :where(#viewport:not(.unsynced)) .line:not(.current) {
-  filter: blur(calc(var(--away, 0) * 0.9px)) var(--outline-shadows) drop-shadow(0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))));
+  filter: blur(calc(var(--away, 0) * 0.9px)) var(--outline-shadows) var(--cast-far);
 }
 /* bounce: a ball hops over the line, landing on each word as it starts (its place and hops: main.ts, view.ts hopAnimation) */
 .bounce-ball {

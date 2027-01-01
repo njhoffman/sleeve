@@ -660,6 +660,12 @@ export function gradientWash(setting: string, opacity = 1): { kind: 'color'; col
   return { kind: 'color', color, alpha: Math.round(total / stops.length * opacity * 1000) / 1000 };
 }
 
+// Whether the lines' shadow can be a still copy's of their text: not where words are outlined (the outline moves with
+// them), come in or dim as they are sung
+export function shadeable({ outlined, effects, aheadOpacity, wordOpacity }: { outlined: boolean; effects: readonly string[]; aheadOpacity: number; wordOpacity: number }): boolean {
+  return !outlined && aheadOpacity >= 1 && wordOpacity >= 1 && !['type', 'rise', 'spotlight'].some(effect => effects.includes(effect));
+}
+
 // Whether a background's mask is drawn by hand (--lyrics-background-mask, --now-background-mask): a gradient, rather
 // than its shape and edge
 export const customMask = (setting: string) => /gradient\(/i.test(setting);
