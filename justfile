@@ -81,12 +81,22 @@ install-service:
     set -euo pipefail
     unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/sleeved.service"
     mkdir -p "$(dirname "$unit")"
+    # The user manager starts sleeved before a login adds to its PATH: node's directory now, musicman's and notifyd's
+    # (sleeved runs them), then the usual ones. A node that moves, or a moved checkout, needs this run again.
+    found=$(command -v node)
+    dirs=()
+    for dir in "$(dirname "$found")" "$(dirname "$(command -v musicman || echo /usr/bin/-)")" "$(dirname "$(command -v notifyd || echo /usr/bin/-)")" \
+      "$HOME/.local/bin" /usr/local/sbin /usr/local/bin /usr/sbin /usr/bin /sbin /bin; do
+      [[ " ${dirs[*]-} " == *" $dir "* ]] || dirs+=("$dir")
+    done
+    path=$(IFS=:; echo "${dirs[*]}")
     printf '%s\n' \
       '[Unit]' \
       'Description=sleeve lyrics daemon (sleeved)' \
       'After=mpd.service' \
       '' \
       '[Service]' \
+      "Environment=\"PATH=${path//%/%%}\"" \
       "ExecStart=/usr/bin/env node $PWD/src/cli/index.ts daemon" \
       'Restart=on-failure' \
       'RestartSec=5' \
@@ -94,12 +104,7 @@ install-service:
       '[Install]' \
       'WantedBy=default.target' > "$unit"
     systemctl --user daemon-reload
-    # node is looked up in the user manager's PATH at each start, so a new node or node manager needs nothing here;
-    # a moved checkout does: run this again
-    found=none
-    IFS=: read -ra dirs <<< "$(systemctl --user show-environment | sed -n 's/^PATH=//p')"
-    for dir in "${dirs[@]}"; do [ -x "$dir/node" ] && { found="$dir/node"; break; }; done
-    echo "Wrote $unit (node from systemd's PATH: $found)"
+    echo "Wrote $unit (node: $found)"
     echo "Start it now and at login: systemctl --user enable --now sleeved"
 
 # Write docs/sleeve.1 again from the program (a test fails while it differs)
@@ -158,11 +163,12 @@ install-shell-service *args:
     binary="$PWD/shell/node_modules/electron/dist/electron"
     [ -x "$binary" ] || { echo "Run just shell-install first" >&2; exit 1; }
     sandbox="shell/node_modules/electron/dist/chrome-sandbox"
-    if [[ " {{args}} " != *" --no-sandbox "* ]] && [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] \
+    if [[ " $* " != *" --no-sandbox "* ]] && [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] \
       && [ ! -e /etc/apparmor.d/sleeve-electron ] && ! { [ "$(stat -c %u "$sandbox" 2>/dev/null)" = 0 ] && [ -u "$sandbox" ]; }; then
       echo "AppArmor blocks Electron's sandbox here: run 'just shell-sandbox' once (sudo) first, or pass --no-sandbox" >&2
       exit 1
     fi
+    extra=$(node src/shell/systemd.ts "$@")
     unit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/sleeve-shell.service"
     mkdir -p "$(dirname "$unit")"
     printf '%s\n' \
@@ -174,7 +180,7 @@ install-shell-service *args:
       '' \
       '[Service]' \
       "WorkingDirectory=$PWD" \
-      "ExecStart=$binary shell --wait-backdrop 20 {{args}}" \
+      "ExecStart=$binary shell --wait-backdrop 20${extra:+ $extra}" \
       'Restart=on-failure' \
       'RestartSec=5' \
       '' \
