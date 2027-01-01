@@ -1,5 +1,4 @@
 import type { LyricLine, Lyrics, LyricsResult, ScoredCandidate } from '../core/types.ts';
-import type { WordTiming } from '../now/lines.ts';
 import type { DemoSong, WordEffect } from '../protocol/messages.ts';
 import { lyricsTiming, wordSource, wordTimings } from '../now/lines.ts';
 import type { NowState } from '../now/state.ts';

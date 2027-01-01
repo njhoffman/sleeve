@@ -1,4 +1,4 @@
-import type { LyricLine, LyricWord, Lyrics } from './types.ts';
+import type { LyricWord, Lyrics } from './types.ts';
 
 // Word times from one source laid over another's lines: the lines shown keep their own text and times (a pick, an offset
 // and reports are about them), and take the times of the matching words of the source, shifted by the difference in

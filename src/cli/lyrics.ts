@@ -3,11 +3,11 @@ import { formatLrc, plainText } from '../core/lrc.ts';
 import { THRESHOLD } from '../core/match.ts';
 import { formatRef } from '../core/prefs.ts';
 import { shiftLyrics } from '../core/timing.ts';
-import { wordRows, wordSource } from '../now/lines.ts';
-import type { LyricsResult, ScoredCandidate, TrackQuery } from '../core/types.ts';
+import { wordRows } from '../now/lines.ts';
+import type { LyricsResult, TrackQuery } from '../core/types.ts';
 import type { TagReader } from '../core/tags/reader.ts';
 import { openStores } from './stores.ts';
-import { gradientBar, paint, PLAIN, table, type Cell, type Paint, type StreamStyle } from './style.ts';
+import { paint } from './style.ts';
 import { UsageError } from './usage.ts';
 import { candidateRows, describeCandidate, errStyle, formatOffset, FORMATS, type Io, outStyle, parseDuration, problem, warn } from './output.ts';
 

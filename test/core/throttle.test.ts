@@ -46,7 +46,7 @@ describe('throttledFetch', () => {
   });
 
   it('does not send a request whose signal ended', async () => {
-    const { fetch, slept, sent } = setup();
+    const { fetch, sent } = setup();
     const signal = AbortSignal.abort(new Error('stop'));
     let error: Error | null = null;
     await fetch('https://lrclib.net/a', { signal }).catch(caught => { error = caught; });
