@@ -9,7 +9,7 @@ Categories: robustness cleanup security
 
 ## 3. Lyrics fetching
 
-- [ ] **A source of word timings.** (p2) [feature] (added 2026-11-02) Word-by-word highlight (0.12.0) needs `words`, and almost no
+- [~] **A source of word timings.** (p2) [feature] (added 2026-11-02) Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`
       sidecar gives them; the rest falls back to `?words=estimate`. Candidates, best first:
@@ -52,6 +52,23 @@ Categories: robustness cleanup security
       Some 1561 of charon's files have lines but no words (the fill of 2026-12-08): about 68 h of CPU at 158 s each.
       Done in 0.89.0: word-timed lyrics rank above a higher score, and `sleeve cache fill` stores the library's answers
       ahead of playback (run on charon's 8349 files, 2026-12-08).
+      2026-12-31: of 7466 library files 4581 have word times, 1340 only line times (4215 and 1609 in the fill of
+      2026-12-08). Trial on 30 s excerpts of 45 songs by different artists (1787 words, each line's first left out;
+      stored LRCLIB word times as truth; kit, `excerpts-20261231/`): estimate median 246 ms, p90 1078, 51% within 250 ms;
+      CTC on the mix 160 ms, p90 1068, 62%; better by over 50 ms in 29 songs, worse in 9. Aligned only above a line score
+      (cutoff from half the songs, tested on the other half): 174 ms, p90 966, against 240 and 1039. Moving each song to
+      its line times does not help (207 ms). So the median wins and the big misses stay, for about 60 h of CPU at the
+      earlier 158 s a song. Recommended: drop it, and let `sleeve cache fill` pick up new word times; to be decided.
+- [ ] **Wrong NetEase lyrics saved in files.** (p2) [bug] (added 2026-12-31) Embedded lyrics win over every online answer,
+      and some are another song's: Sublime's "Boss D.J." holds Kay One's "Boss", 311's "Prisoner" one by Needtobreathe.
+      Of 5370 files with synced embedded lyrics, 145 have online sources that split; in about 9 of the 36 of those read,
+      the file matches NetEase alone while LRCLIB (and mostly Musixmatch) has other words. Probably `sleeve tag` wrote
+      them from NetEase (not checked). 6 more differ from two or more online sources that agree. Ideas: do not tag from
+      NetEase when another source with other words passes; list such files for `sleeve review`; rewrite none unasked.
+- [ ] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) Some files hold lines such as
+      "Sailingonmyeverystep" (Pearl Jam, Dead Man; several by 2Pac), which also keeps word times from being laid over
+      them. Find where the spaces went (NetEase's text, or sleeve's tagging), and prefer an online answer with the same
+      letters and its spaces.
 - [ ] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
       and wants timed lyrics for its scenes. It has just started, and its real separation waits on AWS GPU quota (noted
       2026-11-04), so nothing here is decided. Ideas, to settle with it: sleeve as its source of lyrics, instead of its
