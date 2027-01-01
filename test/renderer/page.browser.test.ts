@@ -424,6 +424,88 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     expect(asked).to.equal(2);
   });
 
+  it('shows the cover while the artist\'s background is late, and the artist once it comes', async () => {
+    const { page } = await open();
+    let answerArtist = () => {};
+    await page.route('**/art/artist?*', async route => {
+      await new Promise<void>(resolve => { answerArtist = resolve; });
+      await route.fulfill({ contentType: 'image/png', body: png(64, 64, [200, 60, 40]) });
+    });
+    await page.goto(`${base}/?style=${encodeURIComponent('--art-fade:0ms')}&background=artist`);
+    type Drawn = { document: { querySelector(selector: string): { width: number; height: number; getContext(kind: string): { getImageData(x: number, y: number, w: number, h: number): { data: ArrayLike<number> } } } | null } };
+    const redder = (red: boolean) => page.waitForFunction(red => {
+      const canvas = (globalThis as unknown as Drawn).document.querySelector('#art canvas.shown:last-of-type');
+      if (!canvas?.width) return false;
+      const { data } = canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1);
+      return (data[0] > data[2]) === red;
+    }, red);
+    await redder(false);
+    answerArtist();
+    await redder(true);
+  });
+
+  it('keeps still when the system asks for less motion, and moves all the same with --motion full', async () => {
+    type Still = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { animationName: string; transitionProperty: string } };
+    const looks = (page: Page) => page.evaluate(() => {
+      const root = globalThis as unknown as Still;
+      return { art: root.getComputedStyle(root.document.querySelector('#art canvas')).animationName, line: root.getComputedStyle(root.document.querySelector('#lines .line')).transitionProperty };
+    });
+    const openWith = async (motion: string) => {
+      const { page, problems } = await open();
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(`${base}/?style=${encodeURIComponent(`--art-animation:sleeve-art-drift;--motion:${motion}`)}`);
+      await page.waitForSelector('#art canvas.shown');
+      await page.waitForSelector('#lines .line.current');
+      expect(problems).to.deep.equal([]);
+      return looks(page);
+    };
+    const still = await openWith('auto');
+    expect(still.art).to.equal('none');
+    expect(still.line).to.not.include('transform');
+    const moving = await openWith('full');
+    expect(moving.art).to.equal('sleeve-art-drift');
+    expect(moving.line).to.include('transform');
+  });
+
+  it('draws unsynced lyrics whole over a cover, not half faded', async () => {
+    answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: false, instrumental: false, lines: [{ time: null, text: 'one' }, { time: null, text: 'two' }] } } };
+    await session.refresh();
+    const { page, problems } = await open(`?style=${encodeURIComponent('--song-fade:0')}`);
+    await classes(page, ['art'], problems);
+    type Colored = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { color: string } };
+    await page.waitForSelector('#viewport.unsynced .line');
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as Colored;
+      return root.getComputedStyle(root.document.querySelector('#lines .line')).color.startsWith('rgb(');
+    });
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('leaves Ctrl+wheel to the browser, for its zoom', async () => {
+    const { page } = await open();
+    await page.waitForSelector('#lines .line.current');
+    type Wheeled = { document: { getElementById(id: string): { dispatchEvent(event: unknown): boolean } }; WheelEvent: new (type: string, options: object) => { defaultPrevented: boolean } };
+    const prevented = await page.evaluate(() => [true, false].map(ctrlKey => {
+      const root = globalThis as unknown as Wheeled;
+      const event = new root.WheelEvent('wheel', { deltaY: -50, ctrlKey, cancelable: true, bubbles: true });
+      root.document.getElementById('viewport').dispatchEvent(event);
+      return event.defaultPrevented;
+    }));
+    expect(prevented).to.deep.equal([false, true]);
+  });
+
+  it('changes how far a line is from the one sung without restyling its words', async () => {
+    const { page } = await open('?words=estimate');
+    await page.waitForSelector('#lines .line.current .word');
+    type Away = { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { getPropertyValue(name: string): string } };
+    const away = await page.evaluate(() => ['#lines .line:last-child', '#lines .line:last-child .word'].map(selector => {
+      const root = globalThis as unknown as Away;
+      return Number(root.getComputedStyle(root.document.querySelector(selector)).getPropertyValue('--away'));
+    }));
+    expect(away[0]).to.be.greaterThan(0);
+    expect(away[1]).to.equal(0);
+  });
+
   it('applies every setting an edit to style.css makes to an open page', async () => {
     const { page, problems } = await open('?now=full');
     await page.waitForSelector('#lines .line.current');

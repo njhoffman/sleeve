@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, SWEEP_DRIFT_MS, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, wheel, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -260,7 +260,7 @@ class CoverLayer {
   }
 
   readFlow(now: number): void {
-    const look = this.setting('--art-animation').split(',')[0].trim();
+    const look = still ? 'none' : this.setting('--art-animation').split(',')[0].trim();
     const wanted = this.wanted();
     const mode = wanted ? SHADER_LOOKS[look] : undefined;
     if (mode) this.flow ??= new CoverFlow(this.box);
@@ -565,7 +565,7 @@ function updateArt(state: NowState): void {
     const wanted = key && layer.wanted() ? key : null;
     const artistWanted = !!wanted && layerArtist(layer);
     if (artistWanted && artistPicture?.key !== wanted) {
-      // The artist's picture is asked for first; what the layer shows stays until it answers
+      // The artist's picture is asked for first; what the layer shows stays until it answers, or is late
       loadArtist(wanted!);
       if (artistLate !== wanted) continue;
     }
@@ -677,6 +677,15 @@ let panelDip: Animation | null = null;
 // Whether the page's root says it plays (html.playing, for --now-cover-spin)
 let playingShown = false;
 let shownTimes = '';
+
+// The page keeps still (view.ts reducedMotion, html.still): no cover animations nor moving word effects, and the lyrics
+// cut from line to line. Read with the settings.
+const systemStill = matchMedia('(prefers-reduced-motion: reduce)');
+let still = false;
+function readMotion(): void {
+  still = reducedMotion(setting('--motion'), systemStill.matches);
+  document.documentElement.classList.toggle('still', still);
+}
 
 // The display's stylesheet variables, in a rule of their own after the stylesheets
 const styleElement = document.createElement('style');
@@ -1190,17 +1199,6 @@ function sweep(element: HTMLElement, style: 'fill' | 'underline' | null, timing:
   for (const animation of entry.animations) keepInStep(animation, at, running, playback?.rate || 1);
 }
 
-// An animation moved to `at` (ms into it) where it has drifted, running or paused as asked, at the player's speed
-function keepInStep(animation: Animation, at: number, running: boolean, rate: number): void {
-  if (animation.playbackRate !== rate) animation.playbackRate = rate;
-  if (Math.abs(Number(animation.currentTime ?? 0) - at) > SWEEP_DRIFT_MS) animation.currentTime = at;
-  if (running && animation.playState !== 'running') animation.play();
-  if (!running && animation.playState === 'running') {
-    animation.pause();
-    animation.currentTime = at;
-  }
-}
-
 // The word effects that move (view.ts: pulse, ripple, swell, trail, wave, bounce, flicker and jitter; the others are classes) as
 // Web Animations over the current line, made when the line, its word times, the effects or the page's look or layout
 // change (effectsVersion), and kept in step with the playback each frame as the sweeps are. All of a line's are anchored
@@ -1208,6 +1206,8 @@ function keepInStep(animation: Animation, at: number, running: boolean, rate: nu
 // after it it is done. (An animation can not wait at a time before its start: play() takes it back to its start.)
 const EFFECTS_LEAD_MS = 60_000;
 const MOVING_EFFECTS = ['flicker', 'jitter', 'pulse', 'ripple', 'swell', 'trail', 'wave', 'bounce'];
+// Those left while the page keeps still: they only fade
+const STILL_EFFECTS = ['pulse', 'trail'];
 // A word's animations are made this long before it starts, and dropped once its last is over (trail's afterglow the
 // longest), so only the few words about the one being sung have any: a line's worth waiting cost more than they ran
 const EFFECTS_AHEAD_MS = 1000;
@@ -1229,7 +1229,7 @@ function stopEffects(): void {
 }
 
 function runEffects(index: number, timings: WordTiming[], positionMs: number, playback: Playback | null | undefined): void {
-  const effects = (display?.wordEffects ?? []).filter(effect => MOVING_EFFECTS.includes(effect));
+  const effects = (display?.wordEffects ?? []).filter(effect => (still ? STILL_EFFECTS : MOVING_EFFECTS).includes(effect));
   const key = effects.length && timings.length
     ? [index, effects.join(), timings[0].start, timings[timings.length - 1].end, timings.length, effectsVersion].join('|')
     : '';
@@ -1415,6 +1415,7 @@ function frame(now: number): void {
     settingsReadAt = now;
     displaysSeen = connection.mirror.displaysSeen;
     readDisplay();
+    readMotion();
     countInMs = parseCountIn(setting('--lyrics-count-in'));
     applyLyricsLook();
     windowArt.readFlow(now);
@@ -1506,11 +1507,11 @@ function frame(now: number): void {
   target += scrollBackOffset(back, now);
   if (horizontal) {
     // The row runs on with the song: followed exactly, only a jump eased (followMoving)
-    scroll = snap ? target : followMoving(scroll, rowLastTarget, target, dt, SCROLL_TAU_MS);
+    scroll = snap || still ? target : followMoving(scroll, rowLastTarget, target, dt, SCROLL_TAU_MS);
     rowLastTarget = target;
     linesBox.style.transform = `translate3d(${scroll.toFixed(2)}px, ${(anchor - rowHeight / 2).toFixed(2)}px, 0)`;
   } else {
-    scroll = snap ? target : follow(scroll, target, dt, SCROLL_TAU_MS);
+    scroll = snap || still ? target : follow(scroll, target, dt, SCROLL_TAU_MS);
     linesBox.style.transform = `translate3d(0, ${scroll.toFixed(2)}px, 0)`;
   }
   snap = false;
@@ -1684,7 +1685,8 @@ linesBox.addEventListener('click', event => {
 
 // The wheel scrolls back (or on) through the lyrics, as far as the first and last line
 viewport.addEventListener('wheel', event => {
-  if (overlay || !centers.length || !picker.hidden) return;
+  // Ctrl+wheel and a pinch zoom the page
+  if (overlay || event.ctrlKey || !centers.length || !picker.hidden) return;
   event.preventDefault();
   const synced = !shownMessage && shownLyrics?.lyrics.synced;
   // Synced: a line at the anchor at either end; unsynced: the text's top and bottom within the view. The row: its start
@@ -1694,7 +1696,7 @@ viewport.addEventListener('wheel', event => {
     : synced ? anchorY - centers.at(-1)! - playbackTarget : -linesBox.offsetHeight - playbackTarget + viewport.clientHeight * 0.6;
   const max = horizontal ? anchorX - (rowLines[0]?.left ?? 0) - playbackTarget
     : synced ? anchorY - centers[0] - playbackTarget : viewport.clientHeight * 0.2 - playbackTarget;
-  back = wheel(back, event.deltaY, event.deltaMode, performance.now(), Math.min(min, 0), Math.max(max, 0));
+  back = wheel(back, wheelDelta(event, horizontal), event.deltaMode, performance.now(), Math.min(min, 0), Math.max(max, 0));
 }, { passive: false });
 
 const resized = new ResizeObserver(() => {

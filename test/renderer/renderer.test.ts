@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, wheel, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
+import { flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -629,6 +629,44 @@ describe('renderer view', () => {
     expect(tintPixels([10, 20, 30, 255], 'none')).to.deep.equal([10, 20, 30, 255]);
     const white = Array.from({ length: 16 }, () => [255, 255, 255, 255]).flat();
     expect(coverColors(tintPixels(white, '#0086ff'), { opacity: 1, dim: 0, base: [0, 0, 0] }).background).to.equal('#0086ff');
+  });
+
+  it('marks backing vocals by the text\'s own indexes, an emoji before them or within', () => {
+    expect(backingParts('\u{1F3B5} oh (ooh) yes')).to.deep.equal([{ text: '\u{1F3B5} oh ', backing: false }, { text: '(ooh)', backing: true }, { text: ' yes', backing: false }]);
+    expect(backingParts('(\u{1F3B5}) a')).to.deep.equal([{ text: '(\u{1F3B5})', backing: true }, { text: ' a', backing: false }]);
+    expect(backingWords(['\u{1F3B5} ', 'a ', '(b) ', 'c'])).to.deep.equal([false, false, true, false]);
+  });
+
+  it('takes a finished animation up again where it should be, never from its start', () => {
+    // As Web Animations do it: play() takes one at its end back to 0
+    const fake = (currentTime: number, playState: string) => {
+      return {
+        playState, playbackRate: 1, time: currentTime,
+        get currentTime() { return this.time; },
+        set currentTime(value: unknown) { this.time = Number(value); },
+        play() { if (this.playState === 'finished') this.time = 0; this.playState = 'running'; },
+        pause() { this.playState = 'paused'; }
+      };
+    };
+    const finished = fake(500, 'finished');
+    keepInStep(finished, 470, true, 1);
+    expect([finished.playState, finished.time]).to.deep.equal(['running', 470]);
+    const paused = fake(300, 'paused');
+    keepInStep(paused, 310, true, 1);
+    expect([paused.playState, paused.time]).to.deep.equal(['running', 300]);
+    keepInStep(paused, 320, false, 1);
+    expect([paused.playState, paused.time]).to.deep.equal(['paused', 320]);
+  });
+
+  it('turns the row by a sideways swipe, and lines under each other by up and down only', () => {
+    expect(wheelDelta({ deltaX: 80, deltaY: 3 }, true)).to.equal(80);
+    expect(wheelDelta({ deltaX: 0, deltaY: 100 }, true)).to.equal(100);
+    expect(wheelDelta({ deltaX: 80, deltaY: 3 }, false)).to.equal(3);
+  });
+
+  it('keeps still as the system asks, unless --motion says otherwise', () => {
+    expect(['auto', '', ' full', 'reduced'].map(setting => reducedMotion(setting, true))).to.deep.equal([true, true, false, true]);
+    expect(['auto', '', ' full', 'reduced'].map(setting => reducedMotion(setting, false))).to.deep.equal([false, false, false, true]);
   });
 
   it('takes a line\'s balanced parts in parentheses as backing vocals, by runs and by word', () => {

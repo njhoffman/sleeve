@@ -111,17 +111,17 @@ export function parseLyricsBackground(text: string): PageBackground | null {
 // (--art-*, --flow-*, --swirl-*), the lyrics (--lyrics-*: their scrim, and since 0.56.0 their size, colors, weight, glow
 // and edge fades), the now-playing panel's size and distance from the edge (--now-scale, --now-margin, since 0.49.0),
 // since 0.78.0 the parts' opacities (--now-opacity, --now-cover-opacity, --now-text-opacity, --background-opacity), and
-// since 0.80.0 the panel's look (NOW_LOOK), since 0.81.0 --song-fade,
+// since 0.80.0 the panel's look (NOW_LOOK), since 0.81.0 --song-fade, since 0.112.0 --motion,
 // all but those the page works out itself. Values keep to a set of characters that cannot leave a declaration or load anything (no quotes, semicolons,
 // braces, slashes or url()), so a page can write them into a stylesheet as they are. An empty value removes the name.
 export type StyleVariables = Record<string, string>;
 const NOW_BACKGROUND = ['opacity', 'mask', 'falloff', 'gradient', 'shadow', 'inner-shadow', 'border', 'blur', 'saturate', 'brightness'].map(name => `background-${name}`);
 const NOW_PARTS = ['title', 'artist', 'album', 'source', 'seek', 'track', 'times', 'badge', 'shadow'].map(name => `${name}-opacity`);
 const NOW_LOOK = [...NOW_BACKGROUND, ...NOW_PARTS, 'font', 'letter-spacing', 'art', 'cover-radius', 'cover-shadow', 'cover-spin', 'text-scale', 'cover-scale', 'color', 'color-dim', 'glow', 'weight', 'title-weight', 'background', 'background-padding', 'background-radius', 'background-edge', 'background-shape', 'halo', 'halo-size'];
-const STYLE_NAME = new RegExp(`^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin|opacity|cover-opacity|text-opacity|${NOW_LOOK.join('|')})$|^--background-opacity$|^--song-fade$`);
+const STYLE_NAME = new RegExp(`^--(?:art|flow|swirl|lyrics)-[a-z][a-z0-9-]*$|^--now-(?:scale|margin|opacity|cover-opacity|text-opacity|${NOW_LOOK.join('|')})$|^--background-opacity$|^--song-fade$|^--motion$`);
 const STYLE_COMPUTED = ['--lyrics-mask-edge-used', '--art-layer-opacity', '--lyrics-scrim-alpha', '--lyrics-veil', '--swirl-tint-color'];
 const STYLE_VALUE = /^[a-z0-9 .,%()#+-]{0,100}$/i;
-export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity, --now-text-scale, --now-cover-scale, --now-color, --now-color-dim, --now-glow, --now-weight, --now-title-weight, --now-background(-padding, -radius, -edge, -shape, -opacity, -mask, -falloff, -gradient, -shadow, -inner-shadow, -border, -blur, -saturate, -brightness), --now-(title, artist, album, source, seek, track, times, badge, shadow)-opacity, --now-font, --now-letter-spacing, --now-art, --now-cover-radius, --now-cover-shadow, --now-cover-spin, --now-halo(-size), --background-opacity or --song-fade names, with values of letters, digits, spaces and . , % ( ) # + -';
+export const STYLE_HELP = '--art-*, --flow-*, --swirl-*, --lyrics-*, --now-scale, --now-margin, --now-opacity, --now-cover-opacity, --now-text-opacity, --now-text-scale, --now-cover-scale, --now-color, --now-color-dim, --now-glow, --now-weight, --now-title-weight, --now-background(-padding, -radius, -edge, -shape, -opacity, -mask, -falloff, -gradient, -shadow, -inner-shadow, -border, -blur, -saturate, -brightness), --now-(title, artist, album, source, seek, track, times, badge, shadow)-opacity, --now-font, --now-letter-spacing, --now-art, --now-cover-radius, --now-cover-shadow, --now-cover-spin, --now-halo(-size), --background-opacity, --song-fade or --motion names, with values of letters, digits, spaces and . , % ( ) # + -';
 
 // The page's own options, which it also reads from its stylesheet: set through their options (lyricsArea, align,
 // lyricsBackground), which check them, never through style

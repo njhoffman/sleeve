@@ -575,6 +575,17 @@ export function coverRetryDelay(tries: number): number | null {
   return COVER_RETRY_MS[tries] ?? null;
 }
 
+// How far a wheel event turns the lyrics: a sideways swipe moves the row (horizontal) as an up or down one does
+export function wheelDelta(event: { deltaX: number; deltaY: number }, horizontal: boolean): number {
+  return horizontal && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+}
+
+// Whether the page keeps still: --motion reduced or full, else (auto) as the system asks (prefers-reduced-motion)
+export function reducedMotion(setting: string, system: boolean): boolean {
+  const value = setting.trim();
+  return value === 'reduced' || (value !== 'full' && system);
+}
+
 // After a wheel turn of deltaY (positive: down, toward later lines; deltaMode 1: in lines), with the offset kept
 // within [min, max]
 export function wheel(back: ScrollBack, deltaY: number, deltaMode: number, now: number, min: number, max: number): ScrollBack {
@@ -853,6 +864,31 @@ export function sweepAt(timing: { start: number; end: number }, positionMs: numb
   return { length, at, running: playing && at > 0 && at < length };
 }
 
+// What of an Animation keepInStep works with
+export interface Steppable {
+  readonly playState: string;
+  playbackRate: number;
+  currentTime: unknown;
+  play(): void;
+  pause(): void;
+}
+
+// An animation moved to `at` (ms into it) where it has drifted, running or paused as asked, at the player's speed
+export function keepInStep(animation: Steppable, at: number, running: boolean, rate: number): void {
+  if (animation.playbackRate !== rate) animation.playbackRate = rate;
+  if (Math.abs(Number(animation.currentTime ?? 0) - at) > SWEEP_DRIFT_MS) animation.currentTime = at;
+  if (running && animation.playState !== 'running') {
+    // play() takes a finished animation back to its start, where a frame would show it empty
+    const finished = animation.playState === 'finished';
+    animation.play();
+    if (finished) animation.currentTime = at;
+  }
+  if (!running && animation.playState === 'running') {
+    animation.pause();
+    animation.currentTime = at;
+  }
+}
+
 export function styledFill(style: WordStyle, fill: number, ease: WordEase = 'linear', letters = 1): number {
   return style === 'word' || style === 'pop' ? (fill > 0 ? 1 : 0) : easedFill(ease, fill, letters);
 }
@@ -868,8 +904,9 @@ export function singingWord(fills: number[]): number {
 // Backing vocals: neither LRCLIB's lyricsfile nor Musixmatch's richsync marks them, so a line's parenthesized parts
 // ("(Come up to meet you)", a whole line in parentheses, an echo "(mine)") are taken as backing, parentheses included.
 // Only balanced pairs count; an unclosed "(" is left as it is. Outermost parts only, nested ones inside them.
+// By UTF-16 index, as the text's own indexes are (an emoji is two)
 function backingMask(text: string): boolean[] {
-  const mask = Array.from(text, () => false);
+  const mask = new Array<boolean>(text.length).fill(false);
   const open: number[] = [];
   for (let at = 0; at < text.length; at++) {
     if (text[at] === '(') open.push(at);
@@ -885,11 +922,13 @@ function backingMask(text: string): boolean[] {
 export function backingParts(text: string): Array<{ text: string; backing: boolean }> {
   const mask = backingMask(text);
   const parts: Array<{ text: string; backing: boolean }> = [];
-  Array.from(text).forEach((char, at) => {
+  let at = 0;
+  for (const char of text) {
     const last = parts.at(-1);
     if (last && last.backing === mask[at]) last.text += char;
     else parts.push({ text: char, backing: mask[at] });
-  });
+    at += char.length;
+  }
   return parts;
 }
 
@@ -904,7 +943,6 @@ export function backingWords(texts: string[]): boolean[] {
     return backing;
   });
 }
-// By UTF-16 index, as the text's own indexes are (an emoji is two)
 
 // Word effects (WORD_EFFECTS) as Web Animations, which the compositor runs on opacity and transforms without the page's
 // script each frame (main.ts keeps them in step with the playback, as the sweeps). Each is timed from the word's own

@@ -126,6 +126,7 @@ describe('parseCommand', () => {
     } }))).to.have.property('command');
     // The song fade, since 0.81.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--song-fade': '1.2s' } }))).to.have.property('command');
+    expect(parseCommand(JSON.stringify({ type: 'display', style: { '--motion': 'reduced' } }))).to.have.property('command');
     // The lyric text, since 0.56.0
     expect(parseCommand(JSON.stringify({ type: 'display', style: { '--lyrics-scale': '1.5', '--lyrics-color': '#ffd000', '--lyrics-color-coming': 'auto', '--lyrics-weight': '500', '--lyrics-current-weight': '800', '--lyrics-current-glow': '12px', '--lyrics-fade-top': '10%', '--lyrics-clear-bottom': '4%' } }))).to.have.property('command');
     for (const [style, wrong] of [

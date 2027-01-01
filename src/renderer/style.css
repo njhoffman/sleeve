@@ -204,6 +204,9 @@
   --song-fade: 800ms;            /* on a change of song: the panel dips out and back over this, its text and cover swapped
                                     at the bottom, its colors ease over it, and the new lyrics fade in over half; 0 for the
                                     cut (since 0.81.0; the window's cover crossfades over --art-fade) */
+  --motion: auto;                /* auto keeps still when the system asks for less motion (prefers-reduced-motion): no cover
+                                    animations or spin, only the word effects that fade, and the lyrics cut from line to
+                                    line; full moves whatever the system says, reduced never (since 0.112.0) */
   --now-margin: 24px;            /* its distance from the window's edge */
 
   /* With sleeve-art-flow (the opacity, dim, saturation, blur and fade above apply too; --art-duration and the like do not) */
@@ -658,12 +661,12 @@ html.whole-cover.art #art-whole { display: block; }
   transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 220ms ease;
 }
 
-#viewport:not(.unsynced) .line { cursor: pointer; }
-html.overlay #viewport .line { cursor: default; }
-.line.past { color: var(--past); opacity: var(--lyrics-past-opacity); }
 /* main.ts sets it on every line as the song moves on, for the focus effect: registered as not inherited, so that does
    not restyle every word of the song */
 @property --away { syntax: '<number>'; inherits: false; initial-value: 0; }
+#viewport:not(.unsynced) .line { cursor: pointer; }
+html.overlay #viewport .line { cursor: default; }
+.line.past { color: var(--past); opacity: var(--lyrics-past-opacity); }
 .line.current { color: var(--text); opacity: var(--lyrics-current-opacity); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent); text-shadow: var(--line-shadow); }
 .line.current:not(.blank) { background: var(--lyrics-current-background); border-radius: 0.3em; }
 html.rest-blur :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(var(--lyrics-rest-blur)); }
@@ -914,11 +917,11 @@ html.overlay .line, html.art .line, html.solid .line, html.themed .line {
   transition: color 220ms ease, transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1), text-shadow 600ms ease, opacity 220ms ease;
 }
 html.overlay .line.past, html.art .line.past, html.solid .line.past, html.themed .line.past { color: rgba(var(--overlay-text), var(--overlay-past-alpha)); }
+/* Unsynced lyrics have no line sung: all of it in the text's color */
+html.overlay .unsynced .line, html.art .unsynced .line, html.solid .unsynced .line, html.themed .unsynced .line { color: rgb(var(--overlay-text)); }
 html.overlay .line.current, html.art .line.current, html.solid .line.current, html.themed .line.current {
   color: rgb(var(--overlay-current, var(--overlay-text)));
   --line-shadow: 0 2px 14px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity))), 0 0 2px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * 0.7 * var(--lyrics-shadow-opacity))), 0 0 var(--lyrics-current-glow) rgba(var(--overlay-current, var(--overlay-text)), calc(0.6 * var(--lyrics-glow-opacity)));
-/* Unsynced lyrics have no line sung: all of it in the text's color */
-html.overlay .unsynced .line, html.art .unsynced .line, html.solid .unsynced .line, html.themed .unsynced .line { color: rgb(var(--overlay-text)); }
   text-shadow: var(--line-shadow);
 }
 html.overlay .line.current.worded, html.art .line.current.worded, html.solid .line.current.worded, html.themed .line.current.worded { color: rgba(var(--overlay-coming, var(--overlay-text)), var(--overlay-upcoming-alpha)); }
@@ -1100,3 +1103,7 @@ html.gradients[data-word-effects~="focus"] :where(#viewport:not(.unsynced)) .lin
   background: rgba(var(--word-rgb), var(--lyrics-effects-opacity));
   box-shadow: 0 0 0.3em rgba(var(--word-rgb), calc(0.8 * var(--lyrics-effects-opacity)));
 }
+
+/* The page keeps still (main.ts readMotion: --motion, or the system's prefers-reduced-motion): colors and fades stay */
+html.still .art-layer canvas, html.still .art-layer .swirl > div, html.still #now-art { animation: none; }
+html.still .line, html.still .line .word { transition-property: color, opacity, filter !important; }
