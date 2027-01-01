@@ -61,20 +61,26 @@ Categories: robustness cleanup security
       by artist, title and length, in milliseconds. In the other direction, aligning lyrics to its vocal stem could give
       the word timings no provider has (see "A source of word timings"); untried. A contract goes in writing first, as
       with musicman.
-- [ ] **Lookups by ISRC or Spotify id read a provider's whole table.** (p1) [perf] (added 2026-12-31) `trackMatch`
+- [x] **Lookups by ISRC or Spotify id read a provider's whole table.** (p1) [perf] (added 2026-12-31) (done 2026-12-31 18:12) `trackMatch`
       with `sameLength` (src/core/db.ts, since 0.84.0) nests its ORs, so SQLite uses only `provider = ?` of an index.
       Measured on the real sleeve.db (22,932 answers): 184 ms by ISRC, 36 ms by Spotify id, under 0.1 ms by names;
       `node:sqlite` is synchronous, so sleeved stands still for it once per online provider on every lookup and
       prefetch, and a library fill pays it per file. Fix: a flat OR with `provider = ?` and the length test inside
       each arm, which gives MULTI-INDEX OR over the present indexes (0.4 ms on a synthetic database, no migration).
       Test the plan with EXPLAIN QUERY PLAN.
-- [ ] **"X & Y" and "X and Y" are taken for different artists.** (p1) [bug] (added 2026-12-31) `normalizeArtist`
+      Done in 0.110.3: `trackMatch(key, { provider })` names the provider in every arm (`eitherArm`, src/core/db.ts),
+      `knownId` too, which had the same flaw; a test reads the query plans.
+- [x] **"X & Y" and "X and Y" are taken for different artists.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 18:12) `normalizeArtist`
       (src/core/match.ts) splits at `&` but not at "and", so "simon" is compared with "simon and garfunkel" and the
       artist veto caps the score at 0.59 (threshold 0.6) with title and length perfect. Reproduced for Simon &
       Garfunkel, Echo & the Bunnymen and Kool & the Gang; any such band is hit, in NetEase's `likeliestTracks` too.
       Fix in the scoring only: the higher of today's similarity and one over the full credit with `&` and `+` read as
       "and". Leave `normalizeArtist` alone: it makes the stored `artist_key`, and changing it would orphan picks,
       offsets and answers. Stored answers need reassessing (a version bump does it) and "none" ones asking again.
+      Done in 0.110.3: `artistSimilarity` (src/core/match.ts) compares whole credits when one has "&" or "+" and the other
+      "and"; `artistAsKeyed` does it against stored keys, where reassessing would have dropped the answers again. Stored
+      "none" answers that hold such a candidate show at once (`get` gives candidates whatever `found` says); the rest are
+      asked again within their week.
 - [ ] **LRCLIB's synced lyrics are dropped when /get has an unsynced record.** (p2) [bug] (added 2026-12-31) After a
       `/get` hit without words, `/search` runs but only its word-synced records are kept
       (src/core/providers/lrclib.ts, `worded`), so plain or instrumental `/get` lyrics win over a synced record of the
@@ -229,13 +235,15 @@ Categories: robustness cleanup security
 
 ## 7. Daemon, display and upkeep
 
-- [ ] **An artist's portrait and background asked for together: one is lost.** (p1) [bug] (added 2026-12-31) For an
+- [x] **An artist's portrait and background asked for together: one is lost.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 18:12) For an
       artist musicman has not looked up, `ArtistArt.find` (src/daemon/artist.ts) marks the name looked up as it
       starts, so the other kind's request, arriving during the lookup, gets nothing at once and `picked` keeps that
       null for the track; a failed lookup is kept too. In the page the panel then goes to the cover for good, only the
       background asking again (`nowArt`'s error handler, `loadArtist` in src/renderer/main.ts). Happens with
       `background: artist` plus `--now-art: artist`; reproduced in sleeved and in the page, by two reviews. Fix both:
       share the lookup under way per name, keep no null in `picked`, and give the panel the same retry.
+      Done in 0.110.3: `ArtistArt.lookUp` shares the lookup under way, no null is kept in `picked`, and the panel asks for
+      the portrait once more after 10 s (`retryPortrait`), the cover staying until it is in.
 - [ ] **A player's latency is lost on the wire at a song's start.** (p2) [bug] (added 2026-12-31) The hub moves the
       position back by the latency, below 0 at a song's start, and `wirePlayback` (src/daemon/server.ts) sends it
       clamped to 0, so pages, `sleeve now` and `sleeve line --word` run ahead by up to the latency until the next
@@ -400,10 +408,11 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       a change of song" (a wall-clock 450 to 1500 ms, line 329; took 1943 and 2300) failed again run apart; "fades each
       part by its own opacity", "sweeps each word by animations" and "paints gradients across each line" passed then, and
       "migrates once when several processes open a new file together" (test/core/db.test.ts: eight Node starts within
-      mocha's 2 s) passed 2 of 3. Give the last a longer timeout, and measure the dip by the page's animation clock.
-- [ ] **package-lock.json was left at 0.110.1.** (p3) [chore] (added 2026-12-30) The 0.110.2 bump (ef7dc57) changed
+      mocha's 2 s) passed 2 of 3. Give the last a longer timeout. The dip is measured by the page's clock since 0.110.3.
+- [x] **package-lock.json was left at 0.110.1.** (p3) [chore] (added 2026-12-30) (done 2026-12-31 18:12) The 0.110.2 bump (ef7dc57) changed
       package.json only, so the next `npm install` leaves the tree dirty. Bump with
       `npm version --no-git-tag-version X.Y.Z`, which writes both files, and add a test that their versions agree.
+      Done in 0.110.3: both files at the same version, and test/version.test.ts holds them to it.
 - [x] **History reads a --missing run fairly.** (p3) [feature] (added 2026-12-28) (done 2026-12-28 20:34) `sleeve cache history` sets a
       run that left files out (`--missing`, `--limit`) against the whole run before, so 2026-12-28's 2633 files read
       `words 4421 -> 157`. Compare such a run with the run before over its own files only, and add a `now` column:

@@ -6,6 +6,17 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.110.3] - 2026-12-31
+
+### Fixed
+
+- Bands written with "&" in one place and "and" in another ("Simon & Garfunkel", "Echo & the Bunnymen") get their lyrics:
+  the two were taken for different artists, and the right lyrics refused.
+- Looking up stored answers by ISRC or Spotify id no longer reads all of a provider's answers: on a cache of 23,000 it
+  took up to 180 ms for each provider, and sleeved stood still meanwhile.
+- A new artist's portrait and background both show when a page wants the two: one was lost for the whole track. The now
+  panel asks for a portrait once more after 10 s, as the background did, and shows the cover until it is there.
+
 ## [0.110.2] - 2026-12-30
 
 ### Fixed
