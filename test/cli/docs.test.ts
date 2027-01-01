@@ -1,11 +1,12 @@
 import { expect } from 'chai';
 import { spawnSync } from 'node:child_process';
+import { deletePreset, savePreset } from '../../src/presets/own.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bashCompletion, describeProgram, manPage, zshCompletion } from '../../src/cli/docs.ts';
+import { bashCompletion, describeProgram, helpPage, manPage, zshCompletion } from '../../src/cli/docs.ts';
 import { buildProgram } from '../../src/cli/program.ts';
 import { CTL_ACTIONS } from '../../src/cli/ctl.ts';
 import { NOW_PRESETS, WORD_EFFECTS } from '../../src/protocol/messages.ts';
@@ -59,6 +60,25 @@ describe('the manpage and the completions', () => {
     expect(script).to.include('[with nudge or offset: the offset shared by every player without its...]');
     if (!has('zsh')) this.skip();
     expect(spawnSync('zsh', ['-n'], { input: script }).status).to.equal(0);
+  });
+
+  it('complete the user\'s own presets, read as they complete, each with its description, and help explains one', async function () {
+    if (!has('zsh') || !has('bash')) this.skip();
+    savePreset('my-blue', { description: 'Blue, as I like "it"', styles: { colors: 'blue' } });
+    try {
+      const { XDG_CONFIG_HOME, PATH } = process.env;
+      const env = { XDG_CONFIG_HOME, PATH, HISTFILE: '' };
+      const zsh = `${zshCompletion(program()).replace(/^if \[\[.*$/m, '')}\n_describe() { print -l -- \${(P)@[-1]} }\n_sleeve_own_presets; print --; _sleeve_kind_look`;
+      const [own, every] = spawnSync('zsh', ['-f', '-c', zsh], { encoding: 'utf8', env }).stdout.split('\n\n');
+      expect(own).to.match(/^my-blue:Blue, as I like /);
+      expect(every).to.include('my-blue:').and.to.include('karaoke:');
+      const bash = `${bashCompletion(program())}\nCOMP_WORDS=(sleeve presets delete my); COMP_CWORD=3; _sleeve; echo "\${COMPREPLY[@]}"; COMP_WORDS=(sleeve presets show ka); _sleeve; echo "\${COMPREPLY[@]}"; COMP_WORDS=(sleeve presets show my); _sleeve; echo "\${COMPREPLY[@]}"`;
+      expect(spawnSync('bash', ['--norc', '-c', bash], { encoding: 'utf8', env }).stdout).to.equal('my-blue\nkaraoke\nmy-blue\n');
+      const page = helpPage(program(), ['my-blue'], { strict: true });
+      expect(page).to.deep.include({ title: 'sleeve my-blue', passing: true, arguments: [['colors', 'blue']] });
+    } finally {
+      deletePreset('my-blue');
+    }
   });
 
   describe('bash', () => {

@@ -21,6 +21,7 @@ export interface CommandHelp {
 // A directory of the library, for examples that run as they are (SONG, a file of it, is in helpValues.ts)
 const ALBUMS = '~/Music/Sorted/Rated/Rock';
 const SOCKET_FILE: Row = ['$XDG_RUNTIME_DIR/sleeve/sleeved.sock', 'sleeved\'s Unix socket'];
+const OWN_PRESETS: Row = ['$XDG_CONFIG_HOME/sleeve/presets/NAME.json', 'your own presets'];
 const DB_FILE: Row = ['$XDG_DATA_HOME/sleeve/sleeve.db', 'stored answers, picks, offsets and reports'];
 const MPD_ENV: Row[] = [
   ['MPD_HOST, MPD_PORT', 'where MPD is, when --mpd is not given; before musicman\'s paths.json'],
@@ -131,9 +132,10 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   presets: {
     usage: ['', 'COMMAND [switches]'],
     examples: [
-      ['sleeve presets', 'Every preset, with what it looks like'],
+      ['sleeve presets', 'The gallery: browse, show, restyle, rate and save presets'],
       ['sleeve presets apply sunamu --colors blue', 'Every open page takes a preset, with other colors']
     ],
+    files: [OWN_PRESETS, [DB_FILE[0], 'their ratings']],
     seeAlso: ['sleeve demo', 'sleeve ctl display', 'sleeve styles']
   },
   'presets list': {
@@ -156,6 +158,22 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     ],
     files: [SOCKET_FILE],
     seeAlso: ['sleeve ctl display']
+  },
+  'presets save': {
+    examples: [
+      ['sleeve presets save karaoke my-karaoke --colors blue', 'Karaoke in blue, as a preset of your own'],
+      ['sleeve presets save karaoke my-karaoke --colors rose --force', 'The same in rose, in place of it']
+    ],
+    files: [OWN_PRESETS],
+    seeAlso: ['sleeve presets styles', 'sleeve presets delete']
+  },
+  'presets delete': {
+    examples: [
+      ['sleeve presets delete my-karaoke', 'Delete it, its ratings too'],
+      ['sleeve presets delete karaoke', 'Delete yours of that name: sleeve\'s own karaoke is back']
+    ],
+    files: [OWN_PRESETS],
+    seeAlso: ['sleeve presets save']
   },
   'presets styles': {
     examples: [

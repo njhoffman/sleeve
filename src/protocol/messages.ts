@@ -342,6 +342,8 @@ export interface DemoMessage {
   intervalMs: number;
   paused: boolean;
   song: DemoSong;
+  // Whether the page shows the card naming the look, until its i key is pressed; shown when absent
+  card?: boolean;
 }
 
 export type ServerMessage = HelloMessage | PlaybackMessage | LyricsMessage | OffsetMessage | PlayersMessage | LineMessage | DisplayMessage | CoverMessage | DemoMessage | ReplyMessage;

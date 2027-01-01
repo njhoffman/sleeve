@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { costOf, costsTable, loadCosts, newestCosts, saveCosts, type PresetMeasurement } from '../../src/bench/presetCosts.ts';
+import { costOf, costsTable, loadCosts, newestCosts, saveCosts, type PresetMeasurement } from '../../src/presets/costs.ts';
 import { presetLooks, styleLooks } from '../../src/bench/looks.ts';
 
 const measured = (look: string, gpuPercent: number, cpuPercent: number, extra: Partial<PresetMeasurement> = {}): PresetMeasurement =>

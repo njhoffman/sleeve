@@ -19,14 +19,15 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `reports`, `review`,
-  `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `presets` (with `list`, `show`, `apply` and `styles`), `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
+  `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `presets` (the gallery, `gallery.ts`; with `list`, `show`, `apply`, `save`, `delete` and `styles`), `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
   defined in `program.ts` (`index.ts` is the entry: cached help first, then the program). The help (help-format v1, `helpFormat.ts`),
   manpage, completions and README usage are all made from that program plus `helpSpec.ts` (usage forms, argument rows, examples, the
   pages of ctl's actions) and `helpValues.ts` (the values switches take, each described) in
   `docs.ts`; `helpCache.ts` keeps rendered help in `~/.cache/sleeve/help/` for fzf-tab's previews.
 - `src/presets/`: the looks the page can take: the kinds of style and which kind each setting is (`kinds.ts`), the styles
-  (`styles.ts`), and the presets made of them with the variants (`catalogue.ts`; `docs/specs/presets.md`).
-- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets,
+  (`styles.ts`), and the presets made of them with the variants (`catalogue.ts`; `docs/specs/presets.md`);
+  the user's own (`own.ts`), their ratings (`ratings.ts`), what each costs (`costs.ts`), and the gallery's state, which knows of no fzf or window (`gallery.ts`).
+- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets (`stage.ts` is its server, the gallery's too),
   served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
 - `src/bench/`: measures (`just bench-words`: the word estimate against real word times; `just bench-gpu`: the backgrounds;
   `just bench-presets`: what every preset and style costs, in `benchmarks/presets.jsonl`), and the looks tried in Chrome

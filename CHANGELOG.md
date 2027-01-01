@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.115.0] - 2026-12-31
+
+### Added
+
+- A gallery of presets: `sleeve presets` in a terminal. Show any of them in a window over the demo's song, step through the
+  styles of each kind, rate and hide them, save your own, put one on the overlay, or tour them. The preview says what makes
+  each look and what it costs in GPU and CPU. Needs fzf 0.77 and curl; without a terminal the command still prints the list.
+- `sleeve presets save` and `delete`: presets of your own, as files in `~/.config/sleeve/presets`. `sleeve demo`, the other
+  presets commands, completion and `sleeve help NAME` know them too.
+
 ## [0.114.0] - 2026-12-31
 
 ### Added

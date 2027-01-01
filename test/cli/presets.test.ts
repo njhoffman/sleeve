@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import type { Io } from '../../src/cli/output.ts';
-import { presetsApplyCommand, presetsListCommand, presetsShowCommand, presetsStylesCommand } from '../../src/cli/presets.ts';
+import { presetsApplyCommand, presetsCommand, presetsDeleteCommand, presetsListCommand, presetsSaveCommand, presetsShowCommand, presetsStylesCommand } from '../../src/cli/presets.ts';
 import { PRESETS, presetNamed } from '../../src/presets/catalogue.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
 import { STYLES } from '../../src/presets/styles.ts';
@@ -41,6 +41,32 @@ describe('sleeve presets', () => {
     expect(shown.display.style).to.have.property('--flow-speed').and.to.not.equal(undefined);
     expect(shown.display.style).to.not.have.property('--lyrics-halo');
     expect(presetNamed('karaoke')!.change.style).to.have.property('--lyrics-halo');
+  });
+
+  it('saves a preset of the user\'s own, which the other commands then have, and deletes it', () => {
+    presetsSaveCommand('karaoke', 'my-karaoke', { colors: 'blue' }, io);
+    expect(out[0]).to.match(/^Saved my-karaoke in .*my-karaoke\.json$/);
+    expect(() => presetsSaveCommand('pop', 'my-karaoke', {}, io)).to.throw('--force');
+    expect(() => presetsSaveCommand('pop', 'karaoke', {}, io)).to.throw('--force');
+    expect(() => presetsSaveCommand('pop', 'No', {}, io)).to.throw('Not a name');
+    out.length = 0;
+    presetsListCommand({}, io);
+    expect(out.at(-1)).to.match(/^my-karaoke /);
+    out.length = 0;
+    presetsShowCommand('my-karaoke', {}, io);
+    expect(out).to.include('  colors      blue');
+    presetsSaveCommand('pop', 'my-karaoke', { force: true, description: 'Other' }, io);
+    out.length = 0;
+    presetsShowCommand('my-karaoke', {}, io);
+    expect(out[0]).to.equal('my-karaoke: Other');
+    presetsDeleteCommand('my-karaoke', io);
+    expect(() => presetsDeleteCommand('my-karaoke', io)).to.throw('You have no preset');
+    expect(() => presetsDeleteCommand('karaoke', io)).to.throw('not yours');
+  });
+
+  it('lists the presets when there is no terminal for the gallery', async () => {
+    expect(await presetsCommand(io, false)).to.equal(0);
+    expect(out).to.have.length(PRESETS.filter(preset => preset.of === null).length);
   });
 
   it('lists the styles by kind, or of one kind', () => {

@@ -98,7 +98,7 @@ Categories: robustness cleanup security
       Done in 0.111.3: NetEase joins words with no-break spaces, which something dropped before they were saved (sleeve makes them
       plain ones now). `gluedLyrics` (src/core/match.ts) tells such lyrics; the online sources are asked despite them and
       rank above them. The files keep their text.
-- [ ] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
+- [~] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
       and wants timed lyrics for its scenes. It has just started, and its real separation waits on AWS GPU quota (noted
       2026-11-04), so nothing here is decided. Ideas, to settle with it: sleeve as its source of lyrics, instead of its
       planned "import line-timed lyrics" and `lyric_tracks` fetching a second time (`sleeve lyrics FILE --json` may be
@@ -342,15 +342,16 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [x] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:10) The artist's pictures, the panel's own look, the
       whole cover's frame, the flow's shape, and the looks saved in backdrop's config on minerva.
       Done in 0.114.0: 11 presets and 19 styles, and pictures of the demo's band.
-- [ ] **Lyrics in a gradient cost two to four times the rest.** (p2) [performance] (added 2026-12-31) In the real shell on
+- [~] **Lyrics in a gradient cost two to four times the rest.** (p2) [performance] (added 2026-12-31) In the real shell on
       charon (`benchmarks/presets.jsonl`): `blue-show` 130% of a core, every line in a gradient 117%, words sung in a
       glowing one 68 to 101%, against about 31% for the defaults and 29 to 50% for most backgrounds. Each such line casts its
       shadows by CSS filters, drawn again every frame the fill moves. Ideas: filters on the line sung only, its words in
       layers of their own, or the shadow as a blurred copy.
-- [ ] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or
+- [~] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or
       so, half an hour) was stopped after 500, when it had found two bugs; look at what the rest says.
-- [~] **An fzf gallery.** (p2) [feature] (added 2026-12-31) `sleeve presets`, after `glava-gallery`: run one, step through its
+- [x] **An fzf gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:28) `sleeve presets`, after `glava-gallery`: run one, step through its
       styles, rate, save and delete.
+      Done in 0.115.0: `sleeve presets` in a terminal (`src/cli/gallery.ts`), and `sleeve presets save` and `delete`.
 - [~] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
 
 ## 7. Daemon, display and upkeep
@@ -423,7 +424,7 @@ out of the words once they are there.
 
 ### Measuring
 
-- [ ] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
+- [~] **Word times for harmonic.** (p3) [feature] (added 2026-12-04) harmonic will want words with start and end for its effects. Check
       that `sleeve lyrics --json` gives them in a form it can use (the line ends above, `wordsFrom`) before changing its
       shape; note what it needs in harmonic's docs first.
 

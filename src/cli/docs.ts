@@ -3,7 +3,9 @@
 // takes (below) and helpSpec.ts (usage forms, argument rows, examples). docs/sleeve.1 is this manpage, checked in (a
 // test keeps it current: just man writes it again); `sleeve completion zsh|bash` prints the completions, which just
 // install-docs puts in place; just readme writes the README's usage again (a test keeps it current too).
+import type { Preset } from '../presets/catalogue.ts';
 import { STYLE_KINDS } from '../presets/kinds.ts';
+import { ownPresets } from '../presets/own.ts';
 import type { Argument, Command, Option } from 'commander';
 import type { HelpPage, Row } from './helpFormat.ts';
 import { COMMAND_HELP, CTL_ACTION_PAGES, HELP_COMMAND, MUSIXMATCH_METHOD_PAGES, PROGRAM_HELP, type ActionHelp, type CommandHelp } from './helpSpec.ts';
@@ -16,12 +18,13 @@ import { MUSIXMATCH_METHOD_HELP, MUSIXMATCH_METHODS } from './musixmatch.ts';
 
 // What a value completes to: the values of a kind (helpValues.ts; only some of them, or several with commas between),
 // the words a command takes first (ctl's actions, each with a page of its own), files, directories, or nothing; after:
-// a kind by the command's first argument (ctl's action), for an argument that follows it
+// a kind by the command's first argument (ctl's action), for an argument that follows it. A preset's are the user's own
+// too, which the shell reads from their directory as it completes (own-presets: only those)
 export type Completion =
   | { kind: string; only?: readonly string[]; commas?: boolean }
   | { actions: readonly Row[] }
   | { after: Record<string, string> }
-  | 'files' | 'directories' | null;
+  | 'files' | 'directories' | 'own-presets' | null;
 
 // Only these have stored answers: the file's own lyrics are read each time
 const ONLINE_PROVIDERS = DEFAULT_PROVIDERS.filter(provider => !provider.local).map(provider => provider.name);
@@ -63,7 +66,7 @@ const actionRows = (command: string): Row[] => Object.entries(ACTIONS[command].p
 // An option's values in one command, where they differ from OPTION_VALUES', by command and long name
 const COMMAND_OPTION_VALUES: Record<string, Completion> = {
   'demo --start': { kind: 'look' },
-  ...Object.fromEntries(['show', 'apply'].flatMap(command => STYLE_KINDS.map(kind => [`presets ${command} --${kind}`, { kind: `style-${kind}` }]))),
+  ...Object.fromEntries(['show', 'apply', 'save'].flatMap(command => STYLE_KINDS.map(kind => [`presets ${command} --${kind}`, { kind: `style-${kind}` }]))),
   'cache clear --provider': { kind: 'provider', only: ONLINE_PROVIDERS }
 };
 
@@ -111,6 +114,8 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'offset args': 'files',
   'presets show preset': { kind: 'look' },
   'presets apply preset': { kind: 'look' },
+  'presets save preset': { kind: 'look' },
+  'presets delete name': 'own-presets',
   'presets styles kind': { kind: 'style-kind' },
   'completion shell': { kind: 'completion-shell' }
 };
@@ -368,6 +373,18 @@ function valuePage(value: string, kinds: ValueKind[], uses: ValueUseDoc[], title
   };
 }
 
+// Not for the help cache: the file may change or go
+const ownPresetPage = ({ name, description, styles }: Preset, title: string): HelpPage => ({
+  title,
+  summary: 'A preset of your own',
+  usage: [`sleeve presets apply ${name} [switches]`, `sleeve presets show ${name} [switches]`, `sleeve presets delete ${name}`],
+  description: [sentence(description)],
+  arguments: Object.entries(styles).map(([kind, style]) => [kind, style] as const),
+  examples: [[`sleeve presets apply ${name}`, 'Every open page takes the look']],
+  seeAlso: ['sleeve presets show', 'sleeve help look'],
+  passing: true
+});
+
 // sleeve help TOPIC: a kind of value (sleeve help preset), a value (sleeve help card), or a kind's value (sleeve help
 // preset lyrics, for a value that is also a command's name)
 function topicPage(words: string[], commands: CommandDoc[]): HelpPage {
@@ -376,6 +393,9 @@ function topicPage(words: string[], commands: CommandDoc[]): HelpPage {
   const kind = kindNamed(first);
   if (kind && words.length === 1) return kindPage(kind, uses);
   if (kind && words.length === 2 && kind.values.some(([value]) => value === second)) return valuePage(second, [kind], uses, `sleeve ${first} ${second}`);
+  // One of the user's own, by its name or as sleeve help look NAME
+  const own = (words.length === 1 || (words.length === 2 && first === 'look')) && ownPresets().presets.find(preset => preset.name === words.at(-1));
+  if (own) return ownPresetPage(own, `sleeve ${words.join(' ')}`);
   const kinds = VALUE_KINDS.filter(each => each.values.some(([value]) => value === first));
   if (kinds.length && words.length === 1) return valuePage(first, kinds, uses, `sleeve ${first}`);
   throw new UsageError(`Unknown command or topic: sleeve ${words.join(' ')} (sleeve help --help lists them)`);
@@ -578,6 +598,7 @@ function zshKindFunctions(): string[] {
       `${kindFunction(kind.name)}() {`,
       `  local -a values=(${items.join(' ')})`,
       '  (( $# )) && values=(${(M)values:#(${(j:|:)~@}):*})',
+      ...(kind.name === 'look' ? ['  _sleeve_own_presets'] : []),
       `  _describe -V -t ${kind.name} ${quoted(label)} values`,
       '}',
       `${kindFunction(kind.name, true)}() {`,
@@ -586,6 +607,20 @@ function zshKindFunctions(): string[] {
     ];
   });
 }
+
+// The user's own presets (src/presets/own.ts), each with its file's description line
+const ZSH_OWN_PRESETS = [
+  '# The presets in your config directory, a group of their own',
+  '_sleeve_own_presets() {',
+  '  local file line; local -a own',
+  '  for file in ${XDG_CONFIG_HOME:-$HOME/.config}/sleeve/presets/*.json(N); do',
+  '    line=${${(M)${(f)"$(<$file)"}:#*\\"description\\":*}[1]}',
+  '    line=${${line#*\\"description\\": \\"}%\\"*}',
+  '    own+=("${file:t:r}:${${line:-A preset of your own}[1,70]}")',
+  '  done',
+  "  (( $#own )) && _describe -V -t own-presets 'your own presets' own",
+  '}'
+];
 
 function zshActionFunctions(): string[] {
   return Object.keys(ACTIONS).flatMap(command => [
@@ -600,6 +635,7 @@ function zshActionFunctions(): string[] {
 function zshAction(completion: Completion): string {
   if (completion === 'files') return '_files';
   if (completion === 'directories') return '_files -/';
+  if (completion === 'own-presets') return ' _sleeve_own_presets';
   if (!completion) return '';
   if ('after' in completion) {
     const cases = Object.entries(completion.after).map(([first, kind]) => `(${first}) ${kindFunction(kind)} ;;`);
@@ -657,6 +693,7 @@ export function zshCompletion(program: Command): string {
     '# Made by src/cli/docs.ts from the program (sleeve completion zsh)',
     '',
     ...commands.flatMap(zshFunction),
+    ...ZSH_OWN_PRESETS,
     ...zshKindFunctions(),
     ...zshActionFunctions(),
     '',
@@ -697,12 +734,14 @@ const bashWords = (words: readonly string[]) => words.join(' ');
 function bashValue(completion: Completion): string {
   if (completion === 'files') return '_sleeve_files';
   if (completion === 'directories') return '_sleeve_directories';
+  if (completion === 'own-presets') return '_sleeve_words "$(_sleeve_own_presets)"';
   if (!completion) return 'return 0';
   if ('after' in completion) {
     const cases = Object.entries(completion.after).map(([first, kind]) => `${first}) _sleeve_words '${bashWords(completionWords({ kind }))}' ;;`);
     return `case $first in ${cases.join(' ')} esac`;
   }
   const words = completionWords(completion);
+  if ('kind' in completion && completion.kind === 'look') return `_sleeve_words '${bashWords(words)}'" $(_sleeve_own_presets)"`;
   return 'commas' in completion && completion.commas ? `_sleeve_list '${bashWords(words)}'` : `_sleeve_words '${bashWords(words)}'`;
 }
 
@@ -748,6 +787,14 @@ export function bashCompletion(program: Command): string {
     '}',
     '_sleeve_files() { local IFS=$\'\\n\'; COMPREPLY=($(compgen -f -- "$cur")); compopt -o filenames 2>/dev/null; }',
     '_sleeve_directories() { local IFS=$\'\\n\'; COMPREPLY=($(compgen -d -- "$cur")); compopt -o filenames 2>/dev/null; }',
+    '',
+    '# The presets in your config directory',
+    '_sleeve_own_presets() {',
+    '  local file',
+    '  for file in "${XDG_CONFIG_HOME:-$HOME/.config}"/sleeve/presets/*.json; do',
+    '    [[ -e $file ]] && file=${file##*/} && echo "${file%.json}"',
+    '  done',
+    '}',
     '',
     '_sleeve() {',
     '  local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}',

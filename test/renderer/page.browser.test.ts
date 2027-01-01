@@ -7,7 +7,8 @@ import { crc32, deflateSync } from 'node:zlib';
 import type { Browser, Page } from 'playwright-core';
 import type { LyricsResult, ScoredCandidate } from '../../src/core/types.ts';
 import { CoverArt } from '../../src/daemon/art.ts';
-import { SleeveDaemon } from '../../src/daemon/server.ts';
+import { SleeveDaemon, type DemoControl } from '../../src/daemon/server.ts';
+import { DemoStage } from '../../src/demo/stage.ts';
 import { SOURCE_ROOT, StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { demoCommand } from '../../src/cli/demo.ts';
@@ -469,6 +470,34 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     };
     expect(await drawn('none')).to.deep.equal([320, 180, 1280, 720]);
     expect(await drawn('sleeve-art-drift')).to.deep.equal([320, 320, 1280, 1280]);
+  });
+
+  it('keeps the gallery\'s card away until its tour, or i, asks for it', async () => {
+    let card = false, tell: (state: ReturnType<DemoControl['current']>) => void = () => {};
+    const current = () => ({ index: 0, count: 2, name: 'pop', description: '', options: [], intervalMs: 1000, paused: !card, song: 'demo' as const, card });
+    const demo: DemoControl = { current, onChange: listener => { tell = listener; return () => {}; }, step: () => {}, pause: () => {}, song: async () => {}, quit: () => {} };
+    const stage = new DemoStage({ demo });
+    await stage.open();
+    const mine = base;
+    base = new URL(stage.address).origin;
+    try {
+      const { page } = await open(new URL(stage.address).hash);
+      await page.waitForFunction(() => (globalThis as unknown as { document: { getElementById(id: string): { textContent: string } } }).document.getElementById('demo-name').textContent === 'pop');
+      expect(await page.locator('#demo').isHidden()).to.equal(true);
+      card = true;
+      tell(current());
+      await page.waitForSelector('#demo:not([hidden])');
+      card = false;
+      tell(current());
+      await page.waitForSelector('#demo', { state: 'hidden' });
+      await page.keyboard.press('i');
+      await page.waitForSelector('#demo:not([hidden])');
+      await page.close();
+      pages = pages.filter(each => each !== page);
+    } finally {
+      base = mine;
+      await stage.close();
+    }
   });
 
   it('casts no glow from a halo\'s box behind letters in a gradient', async () => {

@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts). Schema 18: provider_blocks by kind, provider_pace.
 
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -292,7 +292,17 @@ const MIGRATIONS: Record<number, string> = {
   `,
   // The line times a shared offset on a file's own lyrics was set against (prefs.ts, offsetApplies); a player's own are
   // in player_offsets
-  21: 'ALTER TABLE track_prefs ADD COLUMN offset_times TEXT;'
+  21: 'ALTER TABLE track_prefs ADD COLUMN offset_times TEXT;',
+  // What the user thinks of a preset with the styles chosen for it ('' for its own; src/presets/ratings.ts)
+  22: `
+    CREATE TABLE IF NOT EXISTS preset_ratings (
+      preset TEXT NOT NULL,
+      styles TEXT NOT NULL DEFAULT '',
+      rating INTEGER NOT NULL,
+      rated_at INTEGER NOT NULL,
+      PRIMARY KEY (preset, styles)
+    );
+  `
 };
 
 export class SleeveDatabase {

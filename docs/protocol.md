@@ -113,7 +113,7 @@ On connecting, a client is sent `hello`, then `playback`, `lyrics`, `display` an
 | `line`     | `key`, `trackKey`, `line`: `{ index, text, timeMs }` (`index` -1 before the first line)   | to subscribers, as the line changes    |
 | `display`  | `displays`: every display change in force, by instance                                    | when one is made                       |
 | `cover`    | `key` (`playback.track.key`), `colors`: `{ background, main, darkVibrant }` (since 0.58.0) | once a page has sampled the cover of the track playing |
-| `demo`     | `index`, `count`, `name`, `description`, `options`, `intervalMs`, `paused` (since 0.94.0), `song` (since 0.96.0) | only from `sleeve demo`'s server: after `display` on connecting, and at each step of its tour |
+| `demo`     | `index`, `count`, `name`, `description`, `options`, `intervalMs`, `paused` (since 0.94.0), `song` (since 0.96.0), `card`? (since 0.115.0) | only from the servers of `sleeve demo` and `sleeve presets`: after `display` on connecting, and at each step of its tour |
 | `reply`    | `id` (the command's), `ok`, `error` or `data`                                             | once per command                       |
 
 `key` names the track as `player:track key` (`null` when nothing plays), and `trackKey` (since 0.59.1) is the track
@@ -144,11 +144,12 @@ page's for the track, so a client gets one `cover` per track at most, and none f
 page is open: keep a way of your own for those. It is dropped on the next track; a `playback` for a new track means
 the colors are not known yet.
 
-`demo` comes only from the server `sleeve demo` runs, never from sleeved: the look of its tour showing now (`index` of
+`demo` comes only from the servers `sleeve demo` and the gallery (`sleeve presets`) run, never from sleeved: the look showing now (`index` of
 `count`, from 0), its `name` and `description`, `options` (the look's settings that differ from a window's defaults,
 as `sleeve shell` options, e.g. `--lyrics-words pop` or `--style --lyrics-sung-glow=8px`), how long each look shows
 (`intervalMs`), whether the tour is `paused`, and the `song` the looks show over: `demo`, its own, or `playing`, what
-the system's players play. The look itself comes as a `display` change for every page, sent
+the system's players play. `card` false keeps the card naming the look away until the page's `i` key asks for it (the
+gallery, but for its tour). The look itself comes as a `display` change for every page, sent
 before it.
 
 ## Client to daemon

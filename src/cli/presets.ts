@@ -1,16 +1,20 @@
 import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
-import { everywhere, lookOf, presetNamed, presetOptions, PRESETS, type Preset, type Styles } from '../presets/catalogue.ts';
-import { partOf, STYLE_KINDS, type StyleKind } from '../presets/kinds.ts';
+import { everywhere, lookOf, presetNamed, presetOptions, type Preset, type Styles } from '../presets/catalogue.ts';
+import { partOf, STYLE_KINDS, type Look, type StyleKind } from '../presets/kinds.ts';
+import { allPresets, deletePreset, ownPresets, PRESET_NAME, savePreset } from '../presets/own.ts';
+import { PresetRatings } from '../presets/ratings.ts';
+import { presetMadeOf } from '../presets/gallery.ts';
 import { DEFAULT_STYLES, STYLES, styleNamed } from '../presets/styles.ts';
 import type { DisplayCommand } from '../protocol/messages.ts';
 import { presetSummary } from './helpValues.ts';
-import { done, outStyle, problem, type Io } from './output.ts';
+import { done, outStyle, warn, type Io } from './output.ts';
 import { paint } from './style.ts';
 import { UsageError } from './usage.ts';
 
 // `sleeve presets`: the looks the page can take (src/presets/), listed, shown with what makes them, and applied to the
-// pages open now through sleeved. show and apply take a style for any kind in place of the preset's own.
+// pages open now through sleeved, the user's own among them (own.ts), saved and deleted here. show, apply and save take a
+// style for any kind in place of the preset's own. With no subcommand in a terminal it is the gallery (gallery.ts).
 
 export interface PresetListOptions {
   all?: boolean;
@@ -28,8 +32,13 @@ export interface PresetApplyOptions extends PresetStyleOptions {
   socket?: string;
 }
 
+export interface PresetSaveOptions extends PresetStyleOptions {
+  description?: string;
+  force?: boolean;
+}
+
 function named(name: string): Preset {
-  const preset = presetNamed(name);
+  const preset = allPresets().find(each => each.name === name);
   if (!preset) throw new UsageError(`No preset ${name} (sleeve presets list --all)`);
   return preset;
 }
@@ -46,7 +55,7 @@ export function chosenStyles(options: PresetStyleOptions): Styles {
 }
 
 // What a look has of a kind, in words: its style, its own settings over one, or its own alone
-function kindText(preset: Preset, chosen: Styles, kind: StyleKind): string {
+export function kindText(preset: Preset, chosen: Styles, kind: StyleKind): string {
   if (chosen[kind] !== undefined) return chosen[kind];
   const own = Object.keys(partOf(preset.own, kind)).length > 0;
   const style = preset.styles[kind];
@@ -60,7 +69,9 @@ const columns = (rows: ReadonlyArray<readonly [string, string]>, accent: (text: 
 };
 
 export function presetsListCommand(options: PresetListOptions, io: Io): number {
-  const list = PRESETS.filter(preset => options.all || preset.of === null);
+  const { presets: own, problems } = ownPresets();
+  for (const text of problems) warn(io, `left out: ${text}`);
+  const list = allPresets(own).filter(preset => options.all || preset.of === null);
   if (options.json) {
     io.out(JSON.stringify(list.map(({ name, description, of, styles, change }) => ({ name, description, of, styles, display: change })), null, 2));
     return 0;
@@ -89,25 +100,62 @@ export function presetsShowCommand(name: string, options: PresetShowOptions, io:
   return 0;
 }
 
-export async function presetsApplyCommand(name: string, options: PresetApplyOptions, io: Io): Promise<number> {
-  const preset = named(name);
-  const look = lookOf(preset, chosenStyles(options));
-  const socketPath = options.socket ?? defaultSocketPath();
+// Gives the pages sleeved serves a look; throws when sleeved does not run or refuses it
+export async function applyLook(look: Look, { instance, socket: socketPath = defaultSocketPath() }: { instance?: string; socket?: string } = {}): Promise<void> {
   const client = await DaemonClient.connect(socketPath);
   if (!client) throw new SleevedNotRunning(socketPath);
   try {
     // In place of the page's start options, so the look is the same whatever they were
-    const command: Omit<DisplayCommand, 'id'> = { type: 'display', replace: true, ...(options.instance ? { instance: options.instance } : {}), ...everywhere(look) };
+    const command: Omit<DisplayCommand, 'id'> = { type: 'display', replace: true, ...(instance ? { instance } : {}), ...everywhere(look) };
     const reply = await client.send(command, 30_000);
-    if (!reply.ok) {
-      problem(io, reply.error ?? 'Failed');
-      return 1;
-    }
-    done(io, `${preset.name} on ${options.instance ?? 'every page'}; sleeve ctl display${options.instance ? ` --instance ${options.instance}` : ''} --reset goes back`);
-    return 0;
+    if (!reply.ok) throw new Error(reply.error ?? 'Failed');
   } finally {
     client.close();
   }
+}
+
+export async function presetsApplyCommand(name: string, options: PresetApplyOptions, io: Io): Promise<number> {
+  const preset = named(name);
+  const { instance, socket } = options;
+  await applyLook(lookOf(preset, chosenStyles(options)), { instance, socket });
+  done(io, `${preset.name} on ${instance ?? 'every page'}; sleeve ctl display${instance ? ` --instance ${instance}` : ''} --reset goes back`);
+  return 0;
+}
+
+export function presetsSaveCommand(from: string, name: string, options: PresetSaveOptions, io: Io): number {
+  const made = presetMadeOf(named(from), chosenStyles(options));
+  if (!PRESET_NAME.test(name)) throw new UsageError(`Not a name for a preset: ${name} (small letters, digits and hyphens, at most 40)`);
+  if (!options.force) {
+    if (ownPresets().presets.some(preset => preset.name === name)) throw new UsageError(`You have a preset ${name} already: --force replaces it`);
+    if (presetNamed(name)) throw new UsageError(`${name} is one of sleeve's presets: --force has yours take its place`);
+  }
+  done(io, `Saved ${name} in ${savePreset(name, { ...made, ...(options.description ? { description: options.description } : {}) })}`);
+  return 0;
+}
+
+export function presetsDeleteCommand(name: string, io: Io): number {
+  if (!deletePreset(name)) throw new UsageError(presetNamed(name) ? `${name} is one of sleeve's presets, not yours (the gallery can hide it)` : `You have no preset ${name}`);
+  // Its ratings go with it, but for a preset of sleeve's it stood in for
+  if (!presetNamed(name)) {
+    const ratings = new PresetRatings();
+    try {
+      ratings.forget(name);
+    } finally {
+      ratings.close();
+    }
+  }
+  done(io, `Deleted ${name}${presetNamed(name) ? '; sleeve\'s own is back' : ''}`);
+  return 0;
+}
+
+// sleeve presets alone: the gallery in a terminal, the list anywhere else
+export async function presetsCommand(io: Io, terminal = Boolean(process.stdin.isTTY && process.stderr.isTTY && outStyle(io).tty)): Promise<number> {
+  if (!terminal) return presetsListCommand({}, io);
+  const { galleryCommand, galleryLacks } = await import('./gallery.ts');
+  const lacks = galleryLacks();
+  if (lacks === null) return galleryCommand(io);
+  warn(io, `the gallery needs ${lacks}; here is the list`);
+  return presetsListCommand({}, io);
 }
 
 export function presetsStylesCommand(kind: string | undefined, options: { json?: boolean }, io: Io): number {

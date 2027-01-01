@@ -14,7 +14,7 @@ import { DEMO_LINES, DEMO_TRACK, demoResult } from '../demo/song.ts';
 import { NowPlaying } from '../now/session.ts';
 import { everywhere } from '../presets/catalogue.ts';
 import { presetLooks, styleLooks } from './looks.ts';
-import { costsTable, loadCosts, newestCosts, saveCosts, type PresetMeasurement } from './presetCosts.ts';
+import { costsTable, loadCosts, newestCosts, saveCosts, type PresetMeasurement } from '../presets/costs.ts';
 import { command, gpuName, NVIDIA, pidsOf, primaryMonitor, sample, sleep } from './system.ts';
 
 // `just bench-presets`: what every preset and every style costs in the real shell, one overlay over the whole monitor taking

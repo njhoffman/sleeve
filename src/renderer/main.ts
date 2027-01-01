@@ -1404,12 +1404,13 @@ function render(now: number): void {
 
 // sleeve demo's card, drawn again when its server sends the next step; the timer bar runs over the interval, empty while paused
 let shownDemo: DemoMessage | null = null;
-let demoCardHidden = false;
+// As its i key left it; null until then, when the server says
+let demoCardHidden: boolean | null = null;
 function updateDemo(): void {
   const demo = connection.mirror.demo;
   if (demo === shownDemo) return;
   shownDemo = demo;
-  demoCard.hidden = !demo || demoCardHidden;
+  demoCard.hidden = !demo || (demoCardHidden ?? demo.card === false);
   if (!demo) return;
   element<HTMLElement>('demo-count').textContent = demoCount(demo.index, demo.count, demo.paused, demo.song);
   element<HTMLElement>('demo-name').textContent = demo.name;
@@ -1638,7 +1639,7 @@ document.addEventListener('keydown', event => {
   if (demoAction) {
     event.preventDefault();
     if ('card' in demoAction) {
-      demoCardHidden = !demoCardHidden;
+      demoCardHidden = !demoCard.hidden;
       demoCard.hidden = demoCardHidden;
     } else {
       void connection.send({ type: 'demo', ...demoAction }).then(reply => {

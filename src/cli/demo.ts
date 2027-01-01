@@ -1,20 +1,8 @@
-import path from 'node:path';
 import type { Readable } from 'node:stream';
-import { CoverArt } from '../daemon/art.ts';
-import { DEFAULT_HOST, defaultSocketPath } from '../daemon/paths.ts';
-import { pageAddress, SleeveDaemon } from '../daemon/server.ts';
-import { readOrCreateToken } from '../daemon/token.ts';
-import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
-import { DemoArtist } from '../demo/artist.ts';
-import { demoCoverPng } from '../demo/cover.ts';
-import { DemoPlayer } from '../demo/player.ts';
-import { PRESETS, findPreset, presetOptions, stylesheetDefaults } from '../presets/catalogue.ts';
-import { DEMO_TRACK, demoResult } from '../demo/song.ts';
+import { DemoStage } from '../demo/stage.ts';
 import { DemoTour, type DemoState } from '../demo/tour.ts';
-import { NowPlaying } from '../now/session.ts';
-import type { Picture } from '../core/tags/reader.ts';
-import type { DemoSong } from '../protocol/messages.ts';
-import type { PlayingTrack } from '../players/types.ts';
+import { findPreset, presetOptions, stylesheetDefaults } from '../presets/catalogue.ts';
+import { allPresets } from '../presets/own.ts';
 import type { Io } from './output.ts';
 import { openSession, type OpenSession } from './session.ts';
 import { shellCommand } from './shell.ts';
@@ -57,15 +45,6 @@ export interface DemoDeps {
   openPlaying?: (io: Io) => Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>>;
 }
 
-// The cover the demo draws for its song; any other track's as sleeved finds it
-class DemoCover extends CoverArt {
-  private picture: Picture = { format: 'image/png', data: demoCoverPng() };
-
-  override cover(track: PlayingTrack): Promise<Picture | null> {
-    return track.key === DEMO_TRACK.key ? Promise.resolve(this.picture) : super.cover(track);
-  }
-}
-
 export function parseInterval(text: string | undefined): number {
   if (text === undefined) return DEFAULT_INTERVAL_S * 1000;
   const seconds = Number(text);
@@ -83,7 +62,7 @@ function parsePort(text: string | undefined): number {
 // The catalogue, for --list: each preset numbered, then the options that make it
 export function listPresets(): string {
   const defaults = stylesheetDefaults();
-  return PRESETS.map((preset, index) => {
+  return allPresets().map((preset, index) => {
     const options = presetOptions(preset, defaults);
     return [`${index + 1}. ${preset.name}: ${preset.description}`, ...(options.length ? options : ['(the defaults)']).map(option => `     ${option}`)].join('\n');
   }).join('\n');
@@ -107,7 +86,7 @@ export function terminalKey(data: string): { step: number } | { pause: true } | 
 }
 
 // What the system plays, as sleeved follows it: its players, stored answers, picks and offsets
-async function systemSession(io: Io): Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>> {
+export async function systemSession(io: Io): Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>> {
   return openSession({}, io);
 }
 
@@ -130,34 +109,15 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   }
   const intervalMs = parseInterval(options.interval);
   const port = parsePort(options.port);
-  const start = options.start === undefined ? 0 : findPreset(options.start);
-  if (start === null) throw new UsageError(`No demo preset ${options.start}: give a name or a number from 1 to ${PRESETS.length} (sleeve demo --list)`);
+  const presets = allPresets();
+  const start = options.start === undefined ? 0 : findPreset(options.start, presets);
+  if (start === null) throw new UsageError(`No demo preset ${options.start}: give a name or a number from 1 to ${presets.length} (sleeve demo --list)`);
 
-  const player = new DemoPlayer(DEMO_TRACK);
-  const session = new NowPlaying(player, { lookup: async () => demoResult(), prefetch: false, retryDelaysMs: [] });
-  let daemon: SleeveDaemon | null = null;
   let quit: () => void = () => {};
   const quitting = new Promise<void>(resolve => { quit = resolve; });
-  // Opened the first time s asks for it, then kept for the next switch
-  const system: { opening: Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>> | null } = { opening: null };
-  const useSong = async (song: DemoSong) => {
-    if (song === 'demo') {
-      daemon?.useSession(session);
-      return;
-    }
-    system.opening ??= (deps.openPlaying ?? systemSession)(io).catch(error => {
-      system.opening = null;
-      throw error;
-    });
-    daemon?.useSession((await system.opening).session);
-  };
-  const tour = new DemoTour(PRESETS, { intervalMs, start, apply: request => daemon?.display(request), useSong, onQuit: () => quit() });
-  // Without the user's stylesheet unless asked: the defaults each preset is set against are sleeve's own
-  const renderer = new StaticFiles(SOURCE_ROOT, options.userCss ? userStylesheet(deps.env) : null);
-  // sleeved's own token (the file beside its socket): the shell, which asks sleeved's socket or that file, opens the
-  // demo's page with it
-  const token = readOrCreateToken(path.dirname(defaultSocketPath(deps.env)));
-  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), artist: new DemoArtist(), demo: tour, token });
+  let stage: DemoStage | null = null;
+  const tour = new DemoTour(presets, { intervalMs, start, apply: request => stage?.daemon.display(request), useSong: song => stage!.useSong(song), onQuit: () => quit() });
+  stage = new DemoStage({ port, userCss: options.userCss, env: deps.env, demo: tour, openPlaying: () => (deps.openPlaying ?? systemSession)(io) });
   const input = deps.input ?? process.stdin;
   const keys = input.isTTY && input.setRawMode;
   const onKey = (chunk: Buffer | string) => {
@@ -170,12 +130,10 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   };
   const unsubscribe = tour.onChange(state => io.out(describeStep(state)));
   try {
-    session.start();
-    player.start();
-    await daemon.listen();
+    await stage.open();
     tour.start();
-    const url = `http://${DEFAULT_HOST}:${daemon.port}/`;
-    deps.listening?.(pageAddress(DEFAULT_HOST, daemon.port!, token), tour);
+    const { url } = stage;
+    deps.listening?.(stage.address, tour);
     if (keys) {
       input.setRawMode!(true);
       input.on('data', onKey);
@@ -183,7 +141,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
     }
     io.err(`sleeve demo at ${url}: Left and Right step through the presets, Space pauses, s switches to what plays and back, q quits`);
     if (options.browser) {
-      io.out(pageAddress(DEFAULT_HOST, daemon.port!, token));
+      io.out(stage.address);
       await Promise.race([deps.stop ?? signalled(), quitting]);
       return 0;
     }
@@ -199,9 +157,6 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
       input.pause();
     }
     tour.close();
-    player.close();
-    session.close();
-    await daemon.close();
-    if (system.opening) await system.opening.then(opened => opened.close(), () => {});
+    await stage.close();
   }
 }

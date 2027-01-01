@@ -23,6 +23,8 @@ export interface HelpPage {
   seeAlso?: string[];
   // A line after the sections (the top-level help's `Run sleeve COMMAND --help for details.`)
   footer?: string;
+  // Made of something that may change or go (a preset of the user's own), so never kept in the help cache
+  passing?: boolean;
 }
 
 export interface HelpLook {

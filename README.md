@@ -89,7 +89,7 @@ sleeve demo
 sleeve demo --interval 4 --start pop
 # The presets and the options that make each
 sleeve demo --list
-# Every preset, with what it looks like
+# The gallery: browse, show, restyle, rate and save presets
 sleeve presets
 # Every open page takes a preset, with other colors
 sleeve presets apply sunamu --colors blue
@@ -107,6 +107,14 @@ sleeve presets apply sharp-turning
 sleeve presets apply sharp-turning --layout strip --background turning-blue
 # On the overlay, over the wallpaper itself
 sleeve presets apply karaoke --background clear
+# Karaoke in blue, as a preset of your own
+sleeve presets save karaoke my-karaoke --colors blue
+# The same in rose, in place of it
+sleeve presets save karaoke my-karaoke --colors rose --force
+# Delete it, its ratings too
+sleeve presets delete my-karaoke
+# Delete yours of that name: sleeve's own karaoke is back
+sleeve presets delete karaoke
 # Every style, by kind
 sleeve presets styles
 # The backgrounds alone
@@ -643,8 +651,14 @@ shows them over what your players play instead and back (the players, stored ans
 uses, opened the first time; the demo's song stays when none can be reached), `i` hides the card and `q` quits. `--list` prints the presets, `--start` picks the first by name or number,
 `--browser` prints the page's address instead of opening the window, and `--user-css` loads your own stylesheet too.
 
-`sleeve presets` lists those looks, and gives one to the overlay or window you have open: `sleeve presets apply
-sharp-turning`, until `sleeve ctl display --reset`. Each is made of a style of five kinds, and any of them can be swapped:
+`sleeve presets` in a terminal is a gallery of those looks (it needs fzf 0.77 and curl; piped, it prints the list). Enter
+shows the preset under the cursor in a window, over the demo's song, and the next one takes its place there. Tab picks a
+kind of style and Shift-Left and Shift-Right step through its styles; Alt-1 to Alt-3 rate the look, Alt-0 hides it, Alt-s
+saves it as a preset of your own (Alt-d deletes one), Ctrl-o puts it on the overlay and Ctrl-d starts a tour. The preview
+has every key, what makes the look, and what it costs in GPU and CPU. Your presets are JSON files in
+`~/.config/sleeve/presets`, which `sleeve presets save` and `delete` write and remove too; the ratings are in `sleeve.db`.
+
+`sleeve presets apply` gives a look to the overlay or window you have open: `sleeve presets apply sharp-turning`, until `sleeve ctl display --reset`. Each is made of a style of five kinds, and any of them can be swapped:
 `--layout` (where the lyrics and the song stand), `--background`, `--colors`, `--lettering` and `--words` (how the words
 move). `sleeve presets styles` lists the styles, and `sleeve presets show NAME` what a preset is made of, with the
 `sleeve shell` options that give the look. Most looks cover the wallpaper; `--background clear` lets it show.

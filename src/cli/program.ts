@@ -7,7 +7,7 @@ import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
 import type { CtlOptions } from './ctl.ts';
 import type { LineOptions } from './line.ts';
 import type { DemoCommandOptions } from './demo.ts';
-import type { PresetApplyOptions, PresetListOptions, PresetShowOptions } from './presets.ts';
+import type { PresetApplyOptions, PresetListOptions, PresetSaveOptions, PresetShowOptions } from './presets.ts';
 import type { MusixmatchOptions } from './musixmatch.ts';
 import type { DaemonCommandOptions } from './daemon.ts';
 import { helpColor, helpRequest, helpWidth } from './helpCache.ts';
@@ -172,10 +172,10 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   const presets = program.command('presets')
-    .summary('The looks the page can take: list, show and apply them')
-    .description('Lists the presets: whole looks the page can take, each made of a layout, a background, colors, lettering and a way the words move. Each of those is a style, and any of them can be swapped for another.')
+    .summary('Browse the looks the page can take, and apply, rate and save them')
+    .description('Opens the preset gallery in a terminal: an fzf list, with a window that shows the look chosen over the demo\'s song (needs fzf 0.77 and curl). Anywhere else it lists the presets: whole looks the page can take, each made of a layout, a background, colors, lettering and a way the words move. Each of those is a style, and any of them can be swapped for another.')
     .action(async () => {
-      setExit((await import('./presets.ts')).presetsListCommand({}, io));
+      setExit(await (await import('./presets.ts')).presetsCommand(io));
     });
   const withStyles = (command: Command): Command => command
     .option('--layout <style>', 'where the lyrics and the panel stand, in place of the preset\'s')
@@ -209,6 +209,24 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .action(async (preset: string, options: PresetApplyOptions) => {
       setExit(await (await import('./presets.ts')).presetsApplyCommand(preset, options, io));
+    });
+
+  withStyles(presets.command('save')
+    .summary('Save a preset, with styles of your choice, as one of your own')
+    .description('Saves a preset under a name of your own, with the styles given in place of its own. The gallery, sleeve demo and the other presets commands then have it too.')
+    .argument('<preset>', 'the preset to start from')
+    .argument('<name>', 'the name to save it under: small letters, digits and hyphens'))
+    .option('--description <text>', 'what it looks like (default: the preset\'s, and the styles changed)')
+    .option('--force', 'replace your preset of that name, or stand in for sleeve\'s')
+    .action(async (preset: string, name: string, options: PresetSaveOptions) => {
+      setExit((await import('./presets.ts')).presetsSaveCommand(preset, name, options, io));
+    });
+
+  presets.command('delete')
+    .summary('Delete a preset of your own')
+    .argument('<name>', 'your preset')
+    .action(async (name: string) => {
+      setExit((await import('./presets.ts')).presetsDeleteCommand(name, io));
     });
 
   presets.command('styles')
@@ -428,9 +446,10 @@ export async function main(argv: string[], io: Io = stdio, { help, env = process
     const look = help ?? { width: helpWidth(env, outStyle(io).columns), color: helpColor(env, outStyle(io).depth > 1) };
     const [{ helpPage }, { renderHelp }] = await Promise.all([import('./docs.ts'), import('./helpFormat.ts')]);
     try {
-      const text = renderHelp(helpPage(program, request.words, { strict: argv[0] === 'help' }), look);
+      const page = helpPage(program, request.words, { strict: argv[0] === 'help' });
+      const text = renderHelp(page, look);
       io.out(text);
-      onHelp?.(`${text}\n`);
+      if (!page.passing) onHelp?.(`${text}\n`);
       return 0;
     } catch (error) {
       if (!(error instanceof UsageError)) throw error;

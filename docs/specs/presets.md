@@ -1,7 +1,7 @@
 # Presets and styles
 
 Status: **agreed** (2026-12-31): D1 A, five kinds of style; D2 A, the demo's server; D3 A, near-copies folded, old names kept.
-Steps 1 to 3 of the order of work are built (0.113.0, 0.114.0), with 58 presets, 103 styles and 20 variants.
+Steps 1 to 4 of the order of work are built (0.113.0 to 0.115.0), with 58 presets, 103 styles and 20 variants.
 
 What was asked for: new presets for the features none shows, presets whose styles (coloring, font and so on) can be
 swapped so that near-copies fold together, an fzf gallery to run and manage them as `glava-gallery` does, a web page to
@@ -130,6 +130,6 @@ Each step is a release of its own.
 1. Done (0.113.0): the kinds, the shipped styles, and the presets folded onto them; `sleeve presets list`, `show` and `apply`.
 2. Done (0.114.0): the tests over every preset and style, and the benchmark.
 3. Done (0.114.0): new presets and styles, checked with step 2.
-4. Saving, ratings and the fzf gallery.
-5. The web page.
+4. Done (0.115.0): saving, ratings and the fzf gallery. `alt-d` deletes a preset of the user's own, and `alt-h` lists the hidden.
+5. The web page, `alt-e` in the gallery, and the user's own styles (`styles/KIND/NAME.json`), which the page is the way to make.
 6. backdrop's contract.
