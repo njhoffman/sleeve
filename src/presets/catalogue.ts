@@ -105,7 +105,18 @@ const ENTRIES: readonly Entry[] = [
   { name: 'current-plate', description: 'A plate fading out at both sides behind the line sung, the words still to come fainter', styles: { layout: 'centered', background: 'line-plate' }, own: { style: { '--lyrics-ahead-opacity': '0.6', '--lyrics-past-opacity': '0.5' } } },
   { name: 'ghost', description: 'Everything faint: the lyrics, the panel and the effects at a fraction of their strength, over a dark vignette', styles: { colors: 'faint' }, own: { preset: 'full', position: 'bottom-right', wordEffects: 'pulse ripple', style: { '--art-vignette': '0.9', '--lyrics-effects-opacity': '0.4' } } },
   { name: 'breathe-strip-top', description: 'The cover breathing slowly, the song on a strip along the top, a ring and an afterglow on each word', styles: { layout: 'strip-top', background: 'breathe', words: 'echo' } },
-  { name: 'halo', description: 'A soft dark halo behind each line, so it reads over a bright cover', styles: { background: 'halo' } }
+  { name: 'halo', description: 'A soft dark halo behind each line, so it reads over a bright cover', styles: { background: 'halo' } },
+  { name: 'artist-wall', description: 'The artist across the window, the song at the bottom right on a soft dark backing and the lyrics large on the left', styles: { layout: 'panel-corner', background: 'artist' }, own: { lyricsArea: '60%x86%+0+0', style: { '--now-halo': '0.55', '--lyrics-scale': '1.2', '--lyrics-halo': '0.35' } } },
+  { name: 'artist-card', description: 'The artist\'s portrait, round, over the song on the left, sharp turning covers in the cover\'s dark accent behind', styles: { layout: 'artist-card', background: 'turning-tinted' } },
+  { name: 'blue-show', description: 'Everything in blue over sharp turning covers, heavy letters, every word with a flash, a swell and a bounce', styles: { layout: 'panel-left', background: 'turning-blue', colors: 'sky', lettering: 'heavy', words: 'show' } },
+  { name: 'mint-strip', description: 'Sharp turning covers in blue, the words sung popping in mint, the song on a strip below', styles: { layout: 'strip', background: 'turning-blue', colors: 'mint', words: 'popping-smooth' } },
+  { name: 'framed-cover', description: 'The whole cover like a print on a wall, rounded with a deep shadow, the lyrics beside it', styles: { background: 'framed', lettering: 'spaced' }, own: { lyricsArea: '52%x90%+48%+5%' } },
+  { name: 'slow-ink', description: 'Large soft shapes in the cover\'s colors, hardly moving, a few light wide-set lines in the middle', styles: { layout: 'inset', background: 'flow-slow', lettering: 'spaced', words: 'smooth' } },
+  { name: 'busy-ink', description: 'Fine folds of richer color racing behind capitals that pop', styles: { layout: 'strip', background: 'flow-busy', lettering: 'capitals', words: 'popping' } },
+  { name: 'duet', description: 'Backing vocals small and faint beside the lead, in rose, the song on the right glowing too', styles: { layout: 'panel-right', colors: 'rose', words: 'duet' } },
+  { name: 'paper', description: 'A page of a book: dark serif on warm paper, the words turning red as they are sung', styles: { layout: 'centered', background: 'paper', colors: 'ink', lettering: 'book' } },
+  { name: 'tall', description: 'For a monitor on its side: the card in the upper half and the lyrics below it, over the cover in soft turning shapes', styles: { layout: 'tall', background: 'soft' } },
+  { name: 'subtitles', description: 'A few outlined lines low on the screen, nothing else, the desktop showing through on the overlay', styles: { layout: 'low-band', background: 'clear', lettering: 'outlined' } }
 ];
 
 // The look of a preset with some of its styles replaced. A style chosen takes the place of all the preset has of its

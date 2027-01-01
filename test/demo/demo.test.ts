@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { inflateSync } from 'node:zlib';
 import { rasterFormat } from '../../src/daemon/art.ts';
+import { DemoArtist } from '../../src/demo/artist.ts';
 import { DEMO_COVER_SIZE, demoCoverPng } from '../../src/demo/cover.ts';
 import { DemoPlayer } from '../../src/demo/player.ts';
 import { DEMO_DURATION_MS, DEMO_LINES, DEMO_TRACK, demoResult, timedLine } from '../../src/demo/song.ts';
@@ -42,6 +43,21 @@ describe('the demo song', () => {
     expect(result.candidates).to.deep.equal([result.best]);
     expect(result.errors).to.deep.equal([]);
     expect(DEMO_TRACK.durationMs).to.equal(DEMO_DURATION_MS);
+  });
+});
+
+describe('the demo artist', () => {
+  it('has a wide picture and a portrait for the demo\'s song, and sleeved\'s own for any other', async function () {
+    this.timeout(10_000);
+    const artist = new DemoArtist({ pictures: () => [], lookup: async () => [] });
+    for (const [kind, width, height] of [['background', 960, 540], ['portrait', 360, 360]] as const) {
+      const picture = (await artist.picture(DEMO_TRACK, kind))!;
+      expect(rasterFormat(picture.data)).to.equal('image/png');
+      const data = Buffer.from(picture.data);
+      expect([data.readUInt32BE(16), data.readUInt32BE(20)]).to.deep.equal([width, height]);
+      expect(await artist.picture(DEMO_TRACK, kind)).to.equal(picture);
+      expect(await artist.picture({ key: 'other', artist: 'Someone', title: 'Song' }, kind)).to.equal(null);
+    }
   });
 });
 

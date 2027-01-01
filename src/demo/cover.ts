@@ -5,9 +5,9 @@ import { crc32, deflateSync } from 'node:zlib';
 
 export const DEMO_COVER_SIZE = 512;
 
-type Rgb = [number, number, number];
+export type Rgb = [number, number, number];
 
-const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map(at => Math.round(a[at] + (b[at] - a[at]) * t)) as Rgb;
+export const mix = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map(at => Math.round(a[at] + (b[at] - a[at]) * t)) as Rgb;
 
 const SLEEVE_FROM: Rgb = [24, 26, 82];
 const SLEEVE_TO: Rgb = [232, 92, 104];
@@ -38,16 +38,16 @@ function chunk(type: string, data: Buffer): Buffer {
   return Buffer.concat([length, body, crc]);
 }
 
-// The cover as PNG bytes: 8-bit RGB, every row unfiltered
-export function demoCoverPng(size = DEMO_COVER_SIZE): Buffer {
-  const rows = Buffer.alloc(size * (size * 3 + 1));
-  for (let y = 0; y < size; y++) {
-    const row = y * (size * 3 + 1);
-    for (let x = 0; x < size; x++) rows.set(demoCoverPixel(x, y, size), row + 1 + x * 3);
+// A picture as PNG bytes, 8-bit RGB, every row unfiltered
+export function drawPng(width: number, height: number, pixel: (x: number, y: number) => Rgb): Buffer {
+  const rows = Buffer.alloc(height * (width * 3 + 1));
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1);
+    for (let x = 0; x < width; x++) rows.set(pixel(x, y), row + 1 + x * 3);
   }
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
   header.set([8, 2, 0, 0, 0], 8);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -56,3 +56,5 @@ export function demoCoverPng(size = DEMO_COVER_SIZE): Buffer {
     chunk('IEND', Buffer.alloc(0))
   ]);
 }
+
+export const demoCoverPng = (size = DEMO_COVER_SIZE): Buffer => drawPng(size, size, (x, y) => demoCoverPixel(x, y, size));

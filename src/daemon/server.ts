@@ -50,7 +50,7 @@ export interface DaemonOptions {
   renderer?: StaticFiles | null;
   // The cover of the track playing, at /art/current (src/daemon/art.ts); left out with the renderer
   art?: CoverArt;
-  // The playing artist's pictures, at /art/artist (src/daemon/artist.ts); null leaves them out (the demo)
+  // The playing artist's pictures, at /art/artist (src/daemon/artist.ts); null leaves them out
   artist?: ArtistArt | null;
   // Where player problems are read from, checked on every change and every few seconds
   problems?: () => PlayerProblem[];

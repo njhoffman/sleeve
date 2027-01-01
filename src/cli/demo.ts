@@ -5,6 +5,7 @@ import { DEFAULT_HOST, defaultSocketPath } from '../daemon/paths.ts';
 import { pageAddress, SleeveDaemon } from '../daemon/server.ts';
 import { readOrCreateToken } from '../daemon/token.ts';
 import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
+import { DemoArtist } from '../demo/artist.ts';
 import { demoCoverPng } from '../demo/cover.ts';
 import { DemoPlayer } from '../demo/player.ts';
 import { PRESETS, findPreset, presetOptions, stylesheetDefaults } from '../presets/catalogue.ts';
@@ -156,7 +157,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   // sleeved's own token (the file beside its socket): the shell, which asks sleeved's socket or that file, opens the
   // demo's page with it
   const token = readOrCreateToken(path.dirname(defaultSocketPath(deps.env)));
-  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), artist: null, demo: tour, token });
+  daemon = new SleeveDaemon(session, { host: DEFAULT_HOST, port, socketPath: null, renderer, art: new DemoCover(), artist: new DemoArtist(), demo: tour, token });
   const input = deps.input ?? process.stdin;
   const keys = input.isTTY && input.setRawMode;
   const onKey = (chunk: Buffer | string) => {

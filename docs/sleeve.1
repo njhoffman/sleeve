@@ -526,7 +526,7 @@ Shows what the page can look like: a tour of presets over a song of its own with
 how long each preset shows before the next (default: 20)
 .TP
 .B \-\-start \fIpreset\fR
-the preset to start with, by name or number (defaults, word, pop, underline\-steps, gradient\-glow, no\-word\-times, pulse\-ripple, wave, swell\-spotlight, bounce, rise\-trail, ticker, ticker\-bounce, ticker\-band, karaoke, word\-look, card\-left, full\-bottom\-right, strip, lyrics\-only, swirl, flow, drift, whole\-cover, lyrics\-panel, big\-and\-bold, faded\-edges, minimal\-right, panel\-backed, cover\-ellipse, spotlit\-oval, side\-fade, frosted\-card, sunken\-panel, panel\-glass, panel\-melt, sharp, sharp\-stage, sharp\-lyrics, sharp\-turning, sharp\-tinted, sharp\-bright, sharp\-bright\-tinted, sharp\-duotone, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, swirl\-lively, veil, blend, cover\-only, depth, crawl, book, outlined, neon, jitter, typed, focus, blend\-screen, current\-plate, ghost, breathe\-strip\-top, halo)
+the preset to start with, by name or number (defaults, word, pop, underline\-steps, gradient\-glow, no\-word\-times, pulse\-ripple, wave, swell\-spotlight, bounce, rise\-trail, ticker, ticker\-bounce, ticker\-band, karaoke, word\-look, card\-left, full\-bottom\-right, strip, lyrics\-only, swirl, flow, drift, whole\-cover, lyrics\-panel, big\-and\-bold, faded\-edges, minimal\-right, panel\-backed, cover\-ellipse, spotlit\-oval, side\-fade, frosted\-card, sunken\-panel, panel\-glass, panel\-melt, sharp, sharp\-stage, sharp\-lyrics, sharp\-turning, sharp\-tinted, sharp\-bright, sharp\-bright\-tinted, sharp\-duotone, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, swirl\-lively, veil, blend, cover\-only, depth, crawl, book, outlined, neon, jitter, typed, focus, blend\-screen, current\-plate, ghost, breathe\-strip\-top, halo, artist\-wall, artist\-card, blue\-show, mint\-strip, framed\-cover, slow\-ink, busy\-ink, duet, paper, tall, subtitles)
 .TP
 .B \-\-list
 print the presets and the options that make each, and exit
@@ -612,19 +612,19 @@ Shows what a preset is made of: its style of each kind, and the sleeve shell opt
 the preset
 .TP
 .B \-\-layout \fIstyle\fR
-where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-corner, card\-left, column, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low)
+where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-right, panel\-corner, card\-left, artist\-card, column, tall, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low, low\-band)
 .TP
 .B \-\-background \fIstyle\fR
-what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, sharp, sharp\-dark, whole\-cover, drift, breathe, flow, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
+what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, paper, sharp, sharp\-dark, whole\-cover, framed, artist, artist\-blurred, drift, breathe, flow, flow\-slow, flow\-busy, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
 .TP
 .B \-\-colors \fIstyle\fR
-the text's colors, in place of the preset's (auto, glow, faded, faint, blue, ember, gold, film\-gold, slate, neon, ice)
+the text's colors, in place of the preset's (auto, glow, faded, faint, blue, sky, pale\-blue, mint, ember, gold, film\-gold, slate, neon, ice, rose, ink)
 .TP
 .B \-\-lettering \fIstyle\fR
-the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, depth)
+the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, spaced, depth)
 .TP
 .B \-\-words \fIstyle\fR
-how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, rising, flickering, typing, focusing)
+how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, popping\-smooth, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, show, rising, flickering, typing, focusing, duet)
 .TP
 .B \-\-json
 as JSON, with the display settings
@@ -651,19 +651,19 @@ Gives every page sleeved serves, the overlay too, the look of a preset in place 
 the preset
 .TP
 .B \-\-layout \fIstyle\fR
-where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-corner, card\-left, column, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low)
+where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-right, panel\-corner, card\-left, artist\-card, column, tall, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low, low\-band)
 .TP
 .B \-\-background \fIstyle\fR
-what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, sharp, sharp\-dark, whole\-cover, drift, breathe, flow, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
+what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, paper, sharp, sharp\-dark, whole\-cover, framed, artist, artist\-blurred, drift, breathe, flow, flow\-slow, flow\-busy, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
 .TP
 .B \-\-colors \fIstyle\fR
-the text's colors, in place of the preset's (auto, glow, faded, faint, blue, ember, gold, film\-gold, slate, neon, ice)
+the text's colors, in place of the preset's (auto, glow, faded, faint, blue, sky, pale\-blue, mint, ember, gold, film\-gold, slate, neon, ice, rose, ink)
 .TP
 .B \-\-lettering \fIstyle\fR
-the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, depth)
+the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, spaced, depth)
 .TP
 .B \-\-words \fIstyle\fR
-how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, rising, flickering, typing, focusing)
+how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, popping\-smooth, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, show, rising, flickering, typing, focusing, duet)
 .TP
 .B \-\-instance \fIname\fR
 only the page of this instance (the shell's \-\-instance)
@@ -1684,6 +1684,39 @@ The cover breathing slowly
 .TP
 .B halo
 A soft dark halo behind each line
+.TP
+.B artist\-wall
+The artist across the window
+.TP
+.B artist\-card
+The artist's portrait
+.TP
+.B blue\-show
+Everything in blue over sharp turning covers
+.TP
+.B mint\-strip
+Sharp turning covers in blue
+.TP
+.B framed\-cover
+The whole cover like a print on a wall
+.TP
+.B slow\-ink
+Large soft shapes in the cover's colors
+.TP
+.B busy\-ink
+Fine folds of richer color racing behind capitals that pop
+.TP
+.B duet
+Backing vocals small and faint beside the lead
+.TP
+.B paper
+A page of a book
+.TP
+.B tall
+For a monitor on its side
+.TP
+.B subtitles
+A few outlined lines low on the screen
 .SS "style\-kind"
 The kinds of style a preset is made of. A preset takes one style of each kind, and any of them can be swapped for another: sleeve presets styles lists them.
 .TP
@@ -1716,14 +1749,23 @@ Centered lyrics in the middle of the window, room all around
 .B panel\-left
 The full panel on the left, the lyrics on the right
 .TP
+.B panel\-right
+The full panel on the right, the lyrics on the left
+.TP
 .B panel\-corner
 The full panel at the bottom right, the lyrics on the left
 .TP
 .B card\-left
 A card with a large cover on the left, the lyrics on the right
 .TP
+.B artist\-card
+The artist's round portrait over the song, left of the lyrics
+.TP
 .B column
 The full panel above the lyrics, down the left side
+.TP
+.B tall
+A card above centered lyrics, for a monitor on its side
 .TP
 .B strip
 The song on a strip along the bottom, centered lyrics above it
@@ -1745,6 +1787,9 @@ The whole song in one row, the word sung held in the middle
 .TP
 .B ticker\-low
 The row along the bottom, the song on a strip along the top
+.TP
+.B low\-band
+Nothing but a few centered lines, low in the window as subtitles are
 .SS "style\-background"
 The background styles a preset can take. What is behind them: the cover, a color, a panel of their own. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
 .TP
@@ -1766,6 +1811,9 @@ One dark blue
 .B black
 Nearly black
 .TP
+.B paper
+Warm paper white, which turns the text dark
+.TP
 .B sharp
 The cover itself, sharp across the window
 .TP
@@ -1775,6 +1823,15 @@ The sharp cover, darkened into its corners
 .B whole\-cover
 The whole cover, sharp, where the lyrics leave room
 .TP
+.B framed
+The whole cover smaller, rounded, with a deep shadow under it
+.TP
+.B artist
+A wide picture of the artist, the cover when there is none
+.TP
+.B artist\-blurred
+The artist's picture, blurred and dimmed as the cover is
+.TP
 .B drift
 The cover drifting and zooming slowly
 .TP
@@ -1783,6 +1840,12 @@ The cover growing and shrinking slowly
 .TP
 .B flow
 The cover's colors flowing like ink in water
+.TP
+.B flow\-slow
+Large soft shapes of the cover's colors, hardly moving
+.TP
+.B flow\-busy
+Many fine folds of the cover's colors, moving fast
 .TP
 .B swirl
 The cover turning slowly, tinted by its own colors
@@ -1858,6 +1921,15 @@ The lyrics and the panel at part strength
 .B blue
 Words sung in a glowing gradient of light blue
 .TP
+.B sky
+Every line in a gradient of light blue, the one sung glowing
+.TP
+.B pale\-blue
+Every line in one pale blue, the one sung glowing
+.TP
+.B mint
+Words sung in a glowing gradient from green through mint to blue
+.TP
 .B ember
 Words sung in a gradient from yellow to orange
 .TP
@@ -1875,6 +1947,12 @@ Words sung in glowing pink, the one being sung in cyan
 .TP
 .B ice
 The word being sung in glowing pale blue
+.TP
+.B rose
+Words sung in rose, and the panel too, glowing
+.TP
+.B ink
+Dark ink with the words sung in red, for a light background
 .SS "style\-lettering"
 The lettering styles a preset can take. The font, its weight, outline and case. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
 .TP
@@ -1899,6 +1977,9 @@ A fixed\-width font
 .B capitals
 Capitals, slightly spaced
 .TP
+.B spaced
+Light letters set wide apart, the panel too
+.TP
 .B depth
 Every line but the one sung small and out of focus
 .SS "style\-words"
@@ -1918,6 +1999,9 @@ Each word lights up whole, larger and raised while sung
 .TP
 .B popping
 The word sung grows a little and drops back
+.TP
+.B popping\-smooth
+The word sung grows a little as the color eases through it
 .TP
 .B pop\-flash
 The word sung grows a little, with a flash as it starts
@@ -1952,6 +2036,9 @@ A ball bounces from word to word
 .B ball\-spotlight
 A ball bounces over the sweep, the rest of the line dimmed
 .TP
+.B show
+Everything at once: a flash and a swell on each word, and a ball
+.TP
 .B rising
 Words rise into place as they are sung, leaving a glow
 .TP
@@ -1963,6 +2050,9 @@ Words come in letter by letter, as if typed
 .TP
 .B focusing
 Lines blur the further they are from the one sung
+.TP
+.B duet
+Backing vocals small and faint, and a long count\-in after a break
 .SS "mode"
 How sleeve shell shows the page: an overlay or a window. The overlay is the default; \-\-window is the same as \-\-mode window.
 .TP
