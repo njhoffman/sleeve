@@ -92,6 +92,16 @@ describe('LyricsCache', () => {
     expect(stored()).to.deep.equal({ found: 1, notFound: 0 });
   });
 
+  it('keeps an answer for a band joined by "&" whose lyrics say "and", and the other way round, when it is reassessed', () => {
+    const named = (artist: string) => ({ ...candidate, track: { ...candidate.track, artist } });
+    cache.put('lrclib', { ...query, artist: 'Echo & the Bunnymen' }, [named('Echo and the Bunnymen')]);
+    cache.put('other', { ...query, artist: 'Echo and the Bunnymen' }, [named('Echo & the Bunnymen')]);
+    cache.put('netease', { ...query, artist: 'Simon & Garfunkel' }, [named('Mumford and Sons')]);
+    expect(cache.reassess()).to.equal(0);
+    expect(cache.stats().byProvider).to.deep.equal({ lrclib: { found: 1, notFound: 0 }, netease: { found: 0, notFound: 1 }, other: { found: 1, notFound: 0 } });
+    expect(cache.knownId('lrclib', { artist: 'Echo & the Bunnymen', title: 'Airbag' })).to.equal('1');
+  });
+
   it('finds a track by an index for each way it can match, never reading all of a provider\'s answers', () => {
     const key = { artist: 'radiohead', title: 'airbag', duration: 284_000, isrc: 'GBAYE0000351', spotifyId: '7ujL8Is7FyIE8uoe4O3807' };
     const db = cache.database.db;

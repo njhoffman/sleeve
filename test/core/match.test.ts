@@ -55,6 +55,18 @@ describe('matching', () => {
     expect(scoreCandidate(query, candidate({ artist: 'The Postal Service', durationMs: 220000 })).score).to.be.below(THRESHOLD);
   });
 
+  it('takes a band joined by "&" and by "and" for the same, and other bands with one for others', () => {
+    const score = (wanted: string, found: string) => scoreCandidate({ artist: wanted, title: 'Title and Registration', durationMs: 220000 }, candidate({ artist: found, durationMs: 220000 })).score;
+    for (const [a, b] of [['Simon & Garfunkel', 'Simon and Garfunkel'], ['Echo & the Bunnymen', 'Echo And The Bunnymen'], ['The Mamas + the Papas', 'The Mamas and the Papas']]) {
+      expect(score(a, b), a).to.equal(1);
+      expect(score(b, a), b).to.equal(1);
+    }
+    expect(score('Simon & Garfunkel', 'Mumford and Sons')).to.be.below(THRESHOLD);
+    expect(score('Mumford and Sons', 'Echo & the Bunnymen')).to.be.below(THRESHOLD);
+    // The first of several still counts
+    expect(score('Nick Cave & the Bad Seeds', 'Nick Cave')).to.equal(1);
+  });
+
   it('keeps another version of the song (a remix, live, stripped) under the threshold, whatever its length', () => {
     const query = { artist: 'London Grammar', title: 'Hey Now (SBMRGE Remix)', durationMs: 220000 };
     expect(scoreCandidate(query, candidate({ artist: 'London Grammar', title: 'Hey Now', durationMs: 220000 })).score).to.be.below(THRESHOLD);

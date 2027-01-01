@@ -1,5 +1,5 @@
 import { DURATION_WINDOW_MS, defaultDatabasePath, eitherArm, normalizeIsrc, normalizeSpotifyId, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
-import { normalizeArtist, normalizeTitle, scoreCandidate, THRESHOLD } from './match.ts';
+import { artistAsKeyed, normalizeArtist, normalizeTitle, scoreCandidate, THRESHOLD } from './match.ts';
 import { keepsOut, reportFor, type LyricsReport } from './reports.ts';
 import { latinCandidates } from './script.ts';
 import type { Candidate, ScoredCandidate, TrackQuery } from './types.ts';
@@ -74,7 +74,7 @@ function keyQuery(row: KeyRow): TrackQuery {
 // way, so the comparison is like for like (a version in brackets is a word of the title on both sides)
 function usableForKeys(row: KeyRow): ScoredCandidate[] {
   const candidates = JSON.parse(row.candidates) as Candidate[];
-  const keyed = candidates.map(candidate => ({ ...candidate, track: { ...candidate.track, artist: normalizeArtist(candidate.track.artist), title: normalizeTitle(candidate.track.title) } }));
+  const keyed = candidates.map(candidate => ({ ...candidate, track: { ...candidate.track, artist: artistAsKeyed(candidate.track.artist, row.artist_key), title: normalizeTitle(candidate.track.title) } }));
   return usableCandidates(keyQuery(row), keyed);
 }
 

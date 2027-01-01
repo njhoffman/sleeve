@@ -26,6 +26,28 @@ export function normalizeArtist(artist: string): string {
   return normalizeTitle(first).replace(/^the /, '');
 }
 
+// The whole credit, "&" and "+" read as "and": "Simon & Garfunkel" and "Simon and Garfunkel" alike
+const wholeCredit = (artist: string): string => normalizeTitle(artist.replace(/\s\+\s/g, ' & ')).replace(/^the /, '');
+const JOINED = /\s[&+]\s/;
+const AND = /\sand\s/i;
+
+// How alike two artists are: by the first one credited, and, when one is joined by "&" and the other by "and" (a band's
+// name, which normalizeArtist cuts at "&" only), by the whole credit too. normalizeArtist itself stays as it is: it makes
+// the artist_key of every stored answer, pick and offset.
+export function artistSimilarity(a: string, b: string): number {
+  const first = similarity(normalizeArtist(a), normalizeArtist(b));
+  const mixed = (JOINED.test(a) && AND.test(b)) || (AND.test(a) && JOINED.test(b));
+  return mixed ? Math.max(first, similarity(wholeCredit(a), wholeCredit(b))) : first;
+}
+
+// A candidate's artist normalized to compare with a stored artist_key, which keeps no "&" to tell a band by: the form of
+// it that is the key ("Echo and the Bunnymen" for the key "echo", "Echo & the Bunnymen" for "echo and the bunnymen"),
+// else the usual one
+export function artistAsKeyed(artist: string, key: string): string {
+  const forms = [normalizeArtist(artist), wholeCredit(artist), normalizeArtist(artist.replace(AND, ' & '))];
+  return forms.includes(key) ? key : forms[0];
+}
+
 // Words in a title's bracketed or dashed suffix that mark another version of the song: a remix, a live take, an
 // acoustic or stripped one, an edit. Synced lyrics from one do not fit the other, so titles must agree on them.
 // Only suffixes count, so a song named "Live Forever" is not taken for a live version; "original mix" is the original.
@@ -106,7 +128,7 @@ const WEIGHTS = { title: 0.4, artist: 0.3, album: 0.05, duration: 0.25 };
 export function scoreCandidate(query: TrackQuery, candidate: Candidate, typical?: number): ScoredCandidate {
   const detail: ScoreDetail = {
     title: similarity(normalizeTitle(query.title), normalizeTitle(candidate.track.title)),
-    artist: similarity(normalizeArtist(query.artist), normalizeArtist(candidate.track.artist)),
+    artist: artistSimilarity(query.artist, candidate.track.artist),
     album: query.album && candidate.track.album ? similarity(normalizeTitle(query.album), normalizeTitle(candidate.track.album)) : null,
     duration: durationScore(query.durationMs ?? typical, candidate.track.durationMs)
   };
