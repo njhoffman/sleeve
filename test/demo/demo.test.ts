@@ -7,6 +7,7 @@ import { DemoPlayer } from '../../src/demo/player.ts';
 import { DEMO_DURATION_MS, DEMO_LINES, DEMO_TRACK, demoResult, timedLine } from '../../src/demo/song.ts';
 import { DemoTour, type DemoState, type TourPreset } from '../../src/demo/tour.ts';
 import type { DisplayRequest } from '../../src/daemon/server.ts';
+import { positionAt } from '../../src/players/clock.ts';
 import type { Playback } from '../../src/players/types.ts';
 
 describe('the demo song', () => {
@@ -102,6 +103,14 @@ describe('the demo player', () => {
     timers.at(-1)!.run();
     expect(seen.at(-1)!.positionMs).to.equal(0);
     expect(player.active()).to.equal(seen.at(-1));
+    // Held: still playing, but hardly moving, and it does not start again until the next seek
+    const before = timers.length;
+    player.hold(20_000);
+    expect(seen.at(-1)).to.include({ state: 'playing', positionMs: 20_000 });
+    expect(positionAt(seen.at(-1)!, now + 10_000)).to.be.closeTo(20_000, 20);
+    expect(timers).to.have.length(before);
+    await player.seek(0);
+    expect(seen.at(-1)!.rate).to.equal(1);
   });
 });
 

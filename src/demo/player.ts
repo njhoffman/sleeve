@@ -6,6 +6,9 @@ import { Listeners, type Playback, type PlayingTrack } from '../players/types.ts
 
 export const DEMO_PLAYER = 'demo';
 
+// How fast a held song goes: still playing to everyone that shows it, and a minute of it is 60 ms of the song
+const HELD_RATE = 0.001;
+
 export interface DemoPlayerOptions {
   monotonic?: () => number;
   setTimer?: (run: () => void, ms: number) => unknown;
@@ -30,9 +33,9 @@ export class DemoPlayer implements PlaybackSource {
     this.playback = this.at(0);
   }
 
-  private at(positionMs: number): Playback {
+  private at(positionMs: number, rate = 1): Playback {
     const now = this.monotonic();
-    return { player: DEMO_PLAYER, state: 'playing', track: this.track, positionMs, at: now, rate: 1, changedAt: now };
+    return { player: DEMO_PLAYER, state: 'playing', track: this.track, positionMs, at: now, rate, changedAt: now };
   }
 
   // Plays from the start, and again each time the song ends
@@ -50,6 +53,14 @@ export class DemoPlayer implements PlaybackSource {
 
   async seek(positionMs: number): Promise<void> {
     this.play(Math.max(0, Math.min(positionMs, this.track.durationMs! - 1)));
+  }
+
+  // All but still at positionMs until the next seek, for pictures of one moment however long they take. Not paused, which
+  // looks can show in their own way
+  hold(positionMs: number): void {
+    this.close();
+    this.playback = this.at(Math.max(0, Math.min(positionMs, this.track.durationMs! - 1)), HELD_RATE);
+    this.listeners.emit(this.playback);
   }
 
   close(): void {

@@ -195,6 +195,14 @@ function within(box: Box, size: { width: number; height: number }): Box | null {
   return width > 0 && height > 0 ? { x, y, width, height } : null;
 }
 
+// How long a held song is given to reach the page, and how often the close-ups are taken again for a word that moved
+const HOLD_MS = 60;
+const TAKES = 4;
+const drawn = (page: Page) => page.evaluate(() => new Promise<void>(resolve => {
+  const { requestAnimationFrame: next } = globalThis as unknown as { requestAnimationFrame(run: () => void): void };
+  next(() => next(() => resolve()));
+}));
+
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 // Tries every look, several at once, each worker with a sleeved and a Chrome of its own: a display change reaches every page
@@ -227,17 +235,30 @@ export async function tryLooks(looks: readonly NamedLook[], { pages = 3, picture
         daemon.display({ reset: true, ...look, style: { '--art-fade': '0ms', ...look.style } });
         await player.seek(sungAt - settleMs + 150);
         await sleep(settleMs);
+        // A busy machine takes its pictures late: the song waits for them, or the lines would have moved on
+        player.hold(sungAt + 150);
+        await sleep(HOLD_MS);
+        await drawn(page);
         const seen = await see(page);
         const wrong = placementProblems(seen);
         if (!pictures) return { problems: wrong, contrast: null, picture: null };
         const hide = (hidden: boolean) => page.evaluate(hidden => { (globalThis as unknown as PageWorld).document.querySelector('#lines')!.style.visibility = hidden ? 'hidden' : ''; }, hidden);
         const picture = await page.screenshot();
-        const clip = seen.read && within(seen.read, size);
-        if (!clip) return { problems: wrong, contrast: null, picture };
-        const withText = await page.screenshot({ clip });
-        await hide(true);
-        const contrast = pictureContrast(readPng(withText), readPng(await page.screenshot({ clip })));
-        await hide(false);
+        let read = seen.read, contrast: number | null = null;
+        for (let take = 0; take < TAKES; take++) {
+          const clip = read && within(read, size);
+          if (!clip) return { problems: wrong, contrast: null, picture };
+          const withText = await page.screenshot({ clip });
+          await hide(true);
+          const without = await page.screenshot({ clip });
+          await hide(false);
+          contrast = pictureContrast(readPng(withText), readPng(without));
+          // A word still gliding into place was not where both were taken
+          const now = (await see(page)).read;
+          if (now && read && Math.abs(now.x - read.x) + Math.abs(now.y - read.y) < 2) break;
+          read = now;
+        }
+        if (contrast === null) return { problems: wrong, contrast, picture };
         if (contrast < readable) wrong.push(`hard to read: contrast ${contrast.toFixed(1)}`);
         return { problems: wrong, contrast, picture };
       };
