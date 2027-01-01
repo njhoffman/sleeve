@@ -8,6 +8,7 @@ import type { Candidate, LyricLine, Lyrics } from './types.ts';
 //   Latin letters too ("hеre" with a Cyrillic е), becomes the Latin letter. Full-width punctuation becomes ASCII,
 //   and every other kind of space a plain one: NetEase joins words with no-break spaces, and a line of them never
 //   wraps, so it runs past a narrow lyrics area.
+// - Marks for characters the source lost (U+FFFD) are taken out (mended).
 // - A line with any other non-Latin letter is dropped: on NetEase these are uploaders' credits ("钢琴 : ..."),
 //   album notes and translated titles, and what would be left of the line is no lyric.
 // - Lyrics with more than MAX_FOREIGN_SHARE of their lines dropped are in another language (or a translation
@@ -51,12 +52,22 @@ export function isLatin(text: string): boolean {
   return !FOREIGN.test(normalizeLatin(text));
 }
 
+// Without the marks a source left where it lost a character (U+FFFD, the question mark in a diamond; NetEase sends some):
+// an apostrophe before the end of a contraction ("DJ\ufffds"), nothing elsewhere, as what was there cannot be known
+function mended(text: string): string {
+  return text.replace(/(?<=\p{L})\ufffd(?=(?:s|t|d|m|re|ll|ve)(?!\p{L}))/giu, '\'').replaceAll('\ufffd', '');
+}
+
 function latinLine(line: LyricLine): LyricLine | null {
-  const text = normalizeLatin(line.text);
+  const damaged = line.text.includes('\ufffd');
+  const clean = (text: string) => normalizeLatin(damaged ? mended(text) : text);
+  const text = damaged ? clean(line.text).replace(/ {2,}/g, ' ').trim() : clean(line.text);
   if (FOREIGN.test(text)) return null;
-  const { translation, ...rest } = line;
+  const { translation, words: timed, ...rest } = line;
+  // Of a line of nothing but lost characters an empty one is left, a pause
   const kept: LyricLine = { ...rest, text };
-  if (line.words) kept.words = line.words.map(word => ({ ...word, text: normalizeLatin(word.text) }));
+  const words = timed?.map(word => ({ ...word, text: clean(word.text) })).filter(word => !damaged || word.text.trim());
+  if (words && (words.length || !damaged)) kept.words = words;
   if (translation !== undefined && isLatin(translation)) kept.translation = normalizeLatin(translation);
   return kept;
 }

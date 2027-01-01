@@ -91,6 +91,10 @@ Categories: robustness cleanup security
       over 1 s off. That line was drawn after seeing the results, so it needs songs of its own to prove it. About half
       the song's length to listen (5 threads), then 1 s. Agreed 2026-12-31, after the presets: a command for one song, which says
       "cannot tell" unless sure, proposes an offset or the other answer, and applies nothing.
+- [x] **Question marks in a diamond in NetEase lyrics.** (p2) [bug] (added 2027-01-01) (done 2027-01-01 04:26) NetEase sends U+FFFD where
+      it lost a character: about ten of the stored songs, some lines nothing else (Naughty By Nature, O.P.P).
+      Done in 0.118.1: taken out as lyrics are read (`mended`, src/core/script.ts), stored ones too; a contraction gets its
+      apostrophe back, and a line of nothing else is a pause.
 - [x] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 20:50) Some files hold lines such as
       "Sailingonmyeverystep" (Pearl Jam, Dead Man; several by 2Pac), which also keeps word times from being laid over
       them. Find where the spaces went (NetEase's text, or sleeve's tagging), and prefer an online answer with the same

@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.118.1] - 2027-01-01
+
+### Fixed
+
+- Lyrics no longer show the question mark in a diamond where NetEase lost a character (O.P.P. by Naughty By Nature). The
+  apostrophe of a contraction is put back ("DJ's"), other marks are left out, and a line of nothing else is a pause.
+
 ## [0.118.0] - 2027-01-01
 
 ### Added

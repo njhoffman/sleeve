@@ -53,6 +53,14 @@ describe('Latin script only', () => {
     expect(read.track.title).to.equal('The Resistance');
   });
 
+  it('takes out the marks a source left for characters it lost, from the lines and their words', () => {
+    const { lines } = latinLyrics(lyrics('My DJ\ufffds name', 'Getting\ufffd on', 'a \ufffd b', '\ufffd', 'In a s\ufffdnce', 'WE\ufffdRE here', 'As  typed'))!;
+    expect(lines.map(line => line.text)).to.deep.equal(['My DJ\'s name', 'Getting on', 'a b', '', 'In a snce', 'WE\'RE here', 'As  typed']);
+    const timed = (...words: string[]) => latinLyrics({ synced: true, instrumental: false, lines: [{ time: 0, text: words.join(''), words: words.map((text, time) => ({ time, text })) }] })!.lines[0];
+    expect(timed('\ufffd')).to.deep.equal({ time: 0, text: '' });
+    expect(timed('My ', 'DJ\ufffds ', '\ufffd ', 'name').words).to.deep.equal([{ time: 0, text: 'My ' }, { time: 1, text: 'DJ\'s ' }, { time: 3, text: 'name' }]);
+  });
+
   it('leaves out a track named in another alphabet, and only drops such an album', () => {
     const words = lyrics('Did I drive you away');
     expect(latinCandidate(candidate(words, { artist: '酷玩乐队' }))).to.equal(null);
