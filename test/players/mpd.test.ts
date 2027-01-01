@@ -71,6 +71,8 @@ describe('MpdPlayer', () => {
     server.change();
     await until(() => player.current()?.track?.title === 'Two');
     expect(player.current()).to.deep.include({ positionMs: 0 });
+    // A change told before the player listens again is lost
+    await server.idling();
     server.state.status.elapsed = '430.5';
     server.change();
     await until(() => player.current()?.positionMs === 10_000);

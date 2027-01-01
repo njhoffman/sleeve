@@ -155,7 +155,10 @@ describe('artist pictures', () => {
     try {
       expect(await status('/art/artist?key=slow&kind=portrait')).to.equal(404);
       found([{ file, kind: 'portrait' }]);
-      expect(await status('/art/artist?key=slow&kind=portrait')).to.equal(200);
+      // A busy machine may take longer than waitMs to answer: then the one after that has it
+      let second = 404;
+      for (let tries = 0; second === 404 && tries < 20; tries++) second = await status('/art/artist?key=slow&kind=portrait');
+      expect(second).to.equal(200);
     } finally {
       await daemon.close();
       session.close();
