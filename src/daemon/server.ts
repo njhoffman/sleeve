@@ -62,6 +62,8 @@ export interface DaemonOptions {
   monotonic?: () => number;
   // sleeve demo's tour of looks (src/demo/tour.ts): sent to clients as demo messages, moved by the demo command
   demo?: DemoControl;
+  // More that the server answers, before the renderer's files (the preset page, src/presets/web.ts); false for what is not its
+  pages?: { serve(request: IncomingMessage, response: ServerResponse): Promise<boolean> };
 }
 
 // A tour of looks the daemon reports and lets clients move; it changes the look itself through display()
@@ -589,6 +591,7 @@ export class SleeveDaemon {
         response.writeHead(400, { 'Content-Type': 'text/plain' }).end('not a request target sleeved can read\n');
         return;
       }
+      if (this.options.pages && await this.options.pages.serve(request, response)) return;
       if (files && await files.serve(request, response)) return;
       // The cover and its colors tell what plays: only to a client with the token, as the WebSocket
       if (this.refusedArt(request, response)) return;

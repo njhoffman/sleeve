@@ -48,6 +48,11 @@ describe('presets of the user\'s own', () => {
     expect(problems.join('\n')).to.include('no colors style nope').and.to.include('no kind of style size').and.to.include('display has no visible');
   });
 
+  it('are refused with a setting sleeve has not, rather than saved without it', () => {
+    expect(() => savePreset('x', { description: '', styles: {}, display: { style: { '--lyrics-nope': '1' } } }, dir)).to.throw('--lyrics-nope');
+    expect(() => savePreset('x', { description: '', styles: {}, display: { colour: 'red' } as never }, dir)).to.throw('no colour');
+  });
+
   it('are refused when saved under a name no file should have, or with a style there is none of', () => {
     expect(() => savePreset('../x', { description: '', styles: {} }, dir)).to.throw('Not a name');
     expect(() => savePreset('x', { description: '', styles: { words: 'nope' } }, dir)).to.throw('no words style nope');

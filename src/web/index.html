@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>sleeve presets</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/web/page.css">
+  <script type="module" src="/src/web/main.ts"></script>
+</head>
+<body>
+  <nav id="list-side" aria-label="Presets">
+    <h1>sleeve presets</h1>
+    <input id="filter" type="search" placeholder="Filter: a word, or background=flow" aria-label="Filter the presets" autocomplete="off" spellcheck="false">
+    <div class="filters">
+      <label>Show <select id="rating-filter"></select></label>
+      <label><input id="variants" type="checkbox" checked> variants</label>
+      <span id="count"></span>
+    </div>
+    <ul id="presets"></ul>
+  </nav>
+  <main>
+    <header>
+      <div id="title"><h2 id="name"></h2><p id="description"></p></div>
+      <div class="actions">
+        <button id="undo" type="button" title="Ctrl+Z">Undo</button>
+        <button id="redo" type="button" title="Ctrl+Shift+Z">Redo</button>
+        <button id="clear" type="button">Discard changes</button>
+        <button id="copy" type="button">Copy options</button>
+        <button id="apply" type="button">Apply to open pages</button>
+        <button id="save" type="button" class="primary">Save as</button>
+        <button id="delete" type="button">Delete</button>
+      </div>
+    </header>
+    <div id="stage"><div id="screen"><iframe id="frame" title="The look, as sleeve draws it" tabindex="-1"></iframe></div></div>
+    <div id="under">
+      <div id="rating" role="group" aria-label="Your rating"></div>
+      <span id="cost"></span>
+      <label>Screen <select id="size"></select></label>
+      <label><input id="overlay" type="checkbox"> as the overlay</label>
+    </div>
+    <div id="styles"></div>
+  </main>
+  <aside aria-label="Settings">
+    <div id="kinds" role="tablist" aria-label="Kinds of setting"></div>
+    <div class="filters">
+      <input id="find" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false">
+      <label><input id="differs" type="checkbox"> only what is set</label>
+    </div>
+    <div id="properties" role="tabpanel"></div>
+  </aside>
+  <dialog id="save-dialog">
+    <form method="dialog">
+      <h2>Save as a preset of your own</h2>
+      <label>Name <input id="save-name" autocomplete="off" spellcheck="false" maxlength="40"></label>
+      <label>Description <input id="save-description" autocomplete="off"></label>
+      <p id="save-problem" role="alert"></p>
+      <div class="actions"><button id="save-cancel" type="button">Cancel</button><button id="save-go" type="submit" class="primary">Save</button></div>
+    </form>
+  </dialog>
+  <div id="notice" role="status"></div>
+</body>
+</html>

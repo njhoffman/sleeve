@@ -52,7 +52,7 @@ export function parseInterval(text: string | undefined): number {
   return Math.round(seconds * 1000);
 }
 
-function parsePort(text: string | undefined): number {
+export function parsePort(text: string | undefined): number {
   if (text === undefined) return 0;
   const port = Number(text);
   if (!/^\d+$/.test(text) || port > 65_535) throw new UsageError(`Invalid port: ${text}`);
@@ -90,7 +90,7 @@ export async function systemSession(io: Io): Promise<Pick<OpenSession, 'session'
   return openSession({}, io);
 }
 
-function signalled(): Promise<void> {
+export function signalled(): Promise<void> {
   return new Promise(resolve => {
     const stop = () => {
       process.off('SIGINT', stop);

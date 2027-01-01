@@ -780,6 +780,30 @@ Every style, by kind
 .br
 The backgrounds alone
 .RE
+.SS "sleeve presets web"
+.B sleeve presets web [switches]
+.PP
+Serves the preset page until Ctrl\-C and prints an address that opens it once, within a minute: every preset drawn as sleeve draws it over the demo's song, a picker for each kind of style, and a control for every setting. What you make of one can be saved as a preset of your own, put on the pages open now, or copied as sleeve shell options. Leaves sleeved alone until you apply a look.
+.TP
+.B \-o, \-\-open
+open it in your browser (xdg\-open)
+.TP
+.B \-\-port \fIport\fR
+port for its server (default: a free one)
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets web \-\-open
+.br
+The page, in your browser
+.RE
+.PP
+.RS 4
+.B sleeve presets web \-\-port 8790
+.br
+On a port of your choice, its address printed
+.RE
 .SS "sleeve styles"
 .B sleeve styles [switches]
 .PP

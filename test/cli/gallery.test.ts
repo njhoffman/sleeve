@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { costsHere, fzfAction, galleryLacks, GalleryRun } from '../../src/cli/gallery.ts';
+import { fzfAction, galleryLacks, GalleryRun } from '../../src/cli/gallery.ts';
+import { costsHere } from '../../src/cli/costsHere.ts';
 import type { PresetMeasurement } from '../../src/presets/costs.ts';
 import { lookOf, presetNamed } from '../../src/presets/catalogue.ts';
 import { ownPresets, ownPresetsDir } from '../../src/presets/own.ts';
@@ -49,6 +50,22 @@ describe('the preset gallery\'s fzf list', () => {
     await key('rate-none');
     await key('drop');
     expect(run.list()).to.not.match(/colors=blue|\*/);
+  });
+
+  it('opens the web page at the preset with its styles, and lists what is saved there', async () => {
+    const opened: string[] = [];
+    await run.close();
+    run = new GalleryRun(io, { apply: async () => {}, costs: costsHere([], 'here'), openBrowser: async address => { opened.push(address); } });
+    while (run.gallery.kind !== 'colors') await key('kind-next');
+    await key('style-next');
+    const { colors } = run.gallery.entry('pop')!.chosen;
+    expect(await key('web')).to.include('pop is opening in your browser');
+    const response = await fetch(opened[0], { redirect: 'manual' });
+    const location = new URL(response.headers.get('location')!, opened[0]);
+    expect(location.search).to.equal(`?preset=pop&colors=${colors}`);
+    const saved = await fetch(new URL('/presets/api/save', location), { method: 'POST', headers: { 'x-sleeve-token': location.hash.slice('#token='.length) }, body: JSON.stringify({ name: 'pop', as: 'from-the-page' }) });
+    expect(saved.status).to.equal(200);
+    expect(run.list()).to.match(/^from-the-page\t/m);
   });
 
   it('saves under a name typed in the prompt, asking again before it replaces one, and the cursor goes there', async () => {

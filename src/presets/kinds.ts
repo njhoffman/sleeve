@@ -45,3 +45,15 @@ export function over(base: Look, top: Look): Look {
   const style: StyleVariables = { ...base.style, ...top.style };
   return { ...base, ...top, ...(Object.keys(style).length ? { style } : {}) };
 }
+
+// A style of some kinds, by name: those a preset is made of, or those chosen over them
+export type Styles = Partial<Record<StyleKind, string>>;
+
+// The styles chosen over a preset's own, as one text; '' for none
+export const stylesKey = (chosen: Styles): string => STYLE_KINDS.filter(kind => chosen[kind]).map(kind => `${kind}=${chosen[kind]}`).join(' ');
+
+// What the user thinks of a preset with the styles chosen for it: 1 to 3, or 0 to hide it
+export type Rating = 0 | 1 | 2 | 3;
+
+// How heavy a look is to draw (src/presets/costs.ts)
+export type Cost = 'light' | 'medium' | 'heavy';

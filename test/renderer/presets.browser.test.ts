@@ -10,7 +10,9 @@ import { STYLES } from '../../src/presets/styles.ts';
 describe('the presets and styles in a browser', () => {
   const styles = styleLooks();
 
-  it('are all among the looks tried, and every preset with every style when asked', () => {
+  it('are all among the looks tried, and every preset with every style when asked', function () {
+    // Thousands of looks
+    this.timeout(20_000);
     expect(presetLooks().map(({ name }) => name)).to.deep.equal(PRESETS.map(({ name }) => name));
     expect(styles).to.have.length(STYLE_KINDS.reduce((sum, kind) => sum + STYLES[kind].length, 0));
     const all = everyCombination();

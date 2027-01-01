@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { parseCommand } from '../protocol/messages.ts';
 import { lookOf, PRESETS, type Preset, type Styles } from './catalogue.ts';
-import { STYLE_KINDS, type Look } from './kinds.ts';
+import { kindOfVariable, SETTING_KINDS, STYLE_KINDS, type Look } from './kinds.ts';
 import { styleNamed } from './styles.ts';
 
 // The user's own presets, a JSON file each in ~/.config/sleeve/presets (docs/specs/presets.md): a description, the styles,
@@ -34,6 +34,9 @@ export function readOwnPreset(name: string, text: string): Preset {
   }
   for (const name of ['type', 'id', 'instance', 'visible', 'reset', 'replace']) if (name in display) throw new Error(`display has no ${name} in a preset`);
   const own = display as Look;
+  // lookOf passes over what is of no kind
+  for (const setting of Object.keys(own)) if (setting !== 'style' && !(setting in SETTING_KINDS)) throw new Error(`display has no ${setting}`);
+  for (const variable of Object.keys(isObject(own.style) ? own.style : {})) if (kindOfVariable(variable) === null) throw new Error(`${variable} is not a stylesheet variable a page takes`);
   const change = lookOf({ styles: styles as Styles, own });
   const parsed = parseCommand(JSON.stringify({ type: 'display', reset: true, ...change }));
   if (!('command' in parsed)) throw new Error(parsed.error);

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { StyleVariables } from '../protocol/messages.ts';
 import { displaySettings, type DisplaySettings } from '../renderer/view.ts';
-import { over, partOf, STYLE_KINDS, type Look, type StyleKind } from './kinds.ts';
+import { over, partOf, STYLE_KINDS, type Look, type Styles } from './kinds.ts';
 import { STYLES, styleNamed } from './styles.ts';
 
 // The presets: whole looks the page can take, each made of a style of each kind it cares about (styles.ts) and settings
@@ -16,7 +16,7 @@ import { STYLES, styleNamed } from './styles.ts';
 // A variant (`of`) is a preset with other styles, under a name of its own: what was a preset before styles were (0.113.0)
 // keeps its name and its exact look (a test holds them to test/fixtures/presets/looks-0.112.1.json).
 
-export type Styles = Partial<Record<StyleKind, string>>;
+export type { Styles };
 
 interface Entry {
   name: string;

@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { Picture } from '../core/tags/reader.ts';
 import { CoverArt } from '../daemon/art.ts';
 import { DEFAULT_HOST, defaultSocketPath } from '../daemon/paths.ts';
-import { pageAddress, SleeveDaemon, type DemoControl } from '../daemon/server.ts';
+import { pageAddress, SleeveDaemon, type DemoControl, type DaemonOptions } from '../daemon/server.ts';
 import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
 import { readOrCreateToken } from '../daemon/token.ts';
 import { NowPlaying } from '../now/session.ts';
@@ -38,6 +38,8 @@ export interface DemoStageOptions {
   env?: NodeJS.ProcessEnv;
   demo?: DemoControl;
   openPlaying?: () => Promise<PlayingSession>;
+  // The preset page, given what of the server it stands on
+  pages?: (stage: { files: StaticFiles; token: string; display: SleeveDaemon['display'] }) => NonNullable<DaemonOptions['pages']>;
 }
 
 export class DemoStage {
@@ -49,14 +51,15 @@ export class DemoStage {
   // Kept once opened, for the next switch
   private playing: Promise<PlayingSession> | null = null;
 
-  constructor({ port = 0, userCss = false, env, demo, openPlaying }: DemoStageOptions = {}) {
+  constructor({ port = 0, userCss = false, env, demo, openPlaying, pages }: DemoStageOptions = {}) {
     this.session = new NowPlaying(this.player, { lookup: async () => demoResult(), prefetch: false, retryDelaysMs: [] });
     // sleeved's own token (the file beside its socket): the shell, which asks sleeved's socket or that file, opens the
     // page with it
     this.token = readOrCreateToken(path.dirname(defaultSocketPath(env)));
     this.openPlaying = openPlaying ?? (() => Promise.reject(new Error('Only the demo\'s song plays here')));
+    const files = new StaticFiles(SOURCE_ROOT, userCss ? userStylesheet(env) : null);
     this.daemon = new SleeveDaemon(this.session, {
-      host: DEFAULT_HOST, port, socketPath: null, renderer: new StaticFiles(SOURCE_ROOT, userCss ? userStylesheet(env) : null), art: new DemoCover(), artist: new DemoArtist(), ...(demo ? { demo } : {}), token: this.token
+      host: DEFAULT_HOST, port, socketPath: null, renderer: files, art: new DemoCover(), artist: new DemoArtist(), ...(demo ? { demo } : {}), ...(pages ? { pages: pages({ files, token: this.token, display: request => this.daemon.display(request) }) } : {}), token: this.token
     });
   }
 

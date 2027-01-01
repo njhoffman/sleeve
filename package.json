@@ -1,6 +1,6 @@
 {
   "name": "sleeve",
-  "version": "0.116.0",
+  "version": "0.117.0",
   "description": "Synced lyrics from several sources for what MPD or Spotify plays, shown in a window or as a desktop overlay",
   "type": "module",
   "license": "MPL-2.0",
@@ -11,7 +11,7 @@
   "scripts": {
     "test": "mocha",
     "test:brief": "mocha --reporter dot",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/renderer",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/renderer && tsc --noEmit -p src/web",
     "start": "node src/cli/index.ts"
   },
   "engines": {

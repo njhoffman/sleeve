@@ -21,7 +21,7 @@ export function requestUrl(request: IncomingMessage): URL | null {
 
 export const SOURCE_ROOT = path.resolve(import.meta.dirname, '..');
 
-const SERVED = ['renderer/', 'protocol/', 'now/lines.ts', 'now/state.ts', 'players/clock.ts', 'players/types.ts', 'core/types.ts'];
+const SERVED = ['renderer/', 'web/', 'presets/kinds.ts', 'presets/properties.ts', 'protocol/', 'now/lines.ts', 'now/state.ts', 'players/clock.ts', 'players/types.ts', 'core/types.ts'];
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -112,7 +112,12 @@ export class StaticFiles {
     if (urlPath === undefined) return false;
     const user = urlPath === USER_CSS_PATH;
     const file = user ? this.userCss : sourceFor(urlPath, this.root);
-    if (!file && !user) return false;
+    return file || user ? this.send(file, request, response, user) : false;
+  }
+
+  // Answers with a file whatever the request's path; with `user`, the user's stylesheet, empty when there is none
+  async send(file: string | null, request: IncomingMessage, response: ServerResponse, user = false): Promise<boolean> {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return false;
     let body: Buffer | null;
     try {
       body = (file ? await this.body(file) : null) ?? (user ? Buffer.alloc(0) : null);

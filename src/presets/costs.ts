@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { Cost } from './kinds.ts';
 
 // What `just bench-presets` keeps (benchmarks/presets.jsonl, in the repo) and works out: what each preset and each style
 // costs in the real shell over the whole monitor, per machine. The newest measurement of a look counts, as a change to the
@@ -36,7 +37,7 @@ export function newestCosts(measurements: PresetMeasurement[], host: string): Ma
   return newest;
 }
 
-export type Cost = 'light' | 'medium' | 'heavy';
+export type { Cost };
 
 // How heavy a look is beside the lightest: by the more strained of the GPU and one core. What a still page costs is light
 export function costOf({ gpuPercent, cpuPercent }: Pick<PresetMeasurement, 'gpuPercent' | 'cpuPercent'>): Cost {

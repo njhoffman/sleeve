@@ -6,6 +6,23 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.117.0] - 2027-01-01
+
+### Added
+
+- `sleeve presets web` (`--open` for your browser): the presets on a web page. The chosen one is drawn by sleeve itself over the demo's
+  song, at the size of a monitor of your choice or as the overlay, with a picker for each kind of style and a control for every
+  setting a look has, each with a line of help: 172 of them, as sliders, colors, gradients and choices. Undo and redo; filter
+  by word, style (`background=flow`) and rating; rate, hide, save as a preset of your own, delete, put it on the pages open now, or copy
+  it as `sleeve shell` options.
+- `Alt-e` in the gallery (`sleeve presets`) opens the preset there, with the styles chosen; what you save on the page shows in the
+  gallery.
+
+### Changed
+
+- A preset file of yours with a setting sleeve does not have is named and left out; the setting was passed over without a word
+  before.
+
 ## [0.116.0] - 2027-01-01
 
 ### Added

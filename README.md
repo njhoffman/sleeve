@@ -119,6 +119,10 @@ sleeve presets delete karaoke
 sleeve presets styles
 # The backgrounds alone
 sleeve presets styles background
+# The page, in your browser
+sleeve presets web --open
+# On a port of your choice, its address printed
+sleeve presets web --port 8790
 # Every stylesheet variable with its default
 sleeve styles
 # The same as one JSON object, for programs such as backdrop
@@ -664,6 +668,11 @@ kind of style and Shift-Left and Shift-Right step through its styles; Alt-1 to A
 saves it as a preset of your own (Alt-d deletes one), Ctrl-o puts it on the overlay and Ctrl-d starts a tour. The preview
 has every key, what makes the look, and what it costs in GPU and CPU. Your presets are JSON files in
 `~/.config/sleeve/presets`, which `sleeve presets save` and `delete` write and remove too; the ratings are in `sleeve.db`.
+
+`sleeve presets web --open` (or `Alt-e` in the gallery) is the same on a web page, with a control for every setting a look has:
+change the preset until it is yours, see it drawn as you do, then save it, put it on the overlay with Apply to open pages, or copy
+it as `sleeve shell` options. Changes not saved stay with their preset while you look at others. The address it prints opens the
+page once, within a minute; run it until Ctrl-C.
 
 `sleeve presets apply` gives a look to the overlay or window you have open: `sleeve presets apply sharp-turning`, until `sleeve ctl display --reset`. Each is made of a style of five kinds, and any of them can be swapped:
 `--layout` (where the lyrics and the song stand), `--background`, `--colors`, `--lettering` and `--words` (how the words

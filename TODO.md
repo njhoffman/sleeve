@@ -364,7 +364,13 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [x] **An fzf gallery.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:28) `sleeve presets`, after `glava-gallery`: run one, step through its
       styles, rate, save and delete.
       Done in 0.115.0: `sleeve presets` in a terminal (`src/cli/gallery.ts`), and `sleeve presets save` and `delete`.
-- [~] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
+- [x] **A web page for presets.** (p2) [feature] (added 2026-12-31) (done 2027-01-01 01:48) Browse, adjust live and save, over the demo's server.
+      Done in 0.117.0: `sleeve presets web` and `Alt-e` in the gallery (`src/web/`, `src/presets/web.ts`).
+- [ ] **Pictures on the preset page, and styles of your own.** (p2) [feature] (added 2027-01-01) The rest of step 5 of `docs/specs/presets.md`: a
+      picture on each preset of the list, made by the test script and kept in `~/.cache/sleeve`, and `styles/KIND/NAME.json`, saved from
+      the page.
+- [ ] **Say where a style is hard to read on a preset.** (p3) [feature] (added 2027-01-01) Dark ink on a dark background, pale blue on paper: a mark
+      beside such a pair in the gallery and on the page, from what `just test-presets --all` finds.
 - [ ] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) 26 of its 49 presets
       with lyrics are three layouts in other styles. Presets there keep the layout, GLava and the wallpaper; sleeve's styles
       are picked over them, a kind at a time; the layouts it lacks are added. Agreed 2027-01-01

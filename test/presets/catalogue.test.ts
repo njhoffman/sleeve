@@ -48,7 +48,9 @@ describe('the styles', () => {
     });
   }
 
-  it('go on every preset, each taking the place of all it has of that kind and nothing else', () => {
+  it('go on every preset, each taking the place of all it has of that kind and nothing else', function () {
+    // Thousands of looks
+    this.timeout(20_000);
     for (const preset of PRESETS) {
       for (const kind of STYLE_KINDS) {
         for (const style of STYLES[kind]) {

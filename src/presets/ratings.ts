@@ -1,13 +1,9 @@
 import { defaultDatabasePath, openShared, type SleeveDatabase } from '../core/db.ts';
-import type { Styles } from './catalogue.ts';
-import { STYLE_KINDS } from './kinds.ts';
+import { stylesKey, type Rating, type Styles } from './kinds.ts';
 
-// What the user thinks of the presets: 1 to 3, or 0 to hide one, for a preset with the styles chosen for it
+// What the user thinks of the presets, kept in sleeve.db
 
-export type Rating = 0 | 1 | 2 | 3;
-
-// The styles chosen over a preset's own, as one text; '' for none
-export const stylesKey = (chosen: Styles): string => STYLE_KINDS.filter(kind => chosen[kind]).map(kind => `${kind}=${chosen[kind]}`).join(' ');
+export { stylesKey, type Rating };
 
 export class PresetRatings {
   private database: SleeveDatabase;

@@ -175,6 +175,14 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     files: [OWN_PRESETS],
     seeAlso: ['sleeve presets save']
   },
+  'presets web': {
+    examples: [
+      ['sleeve presets web --open', 'The page, in your browser'],
+      ['sleeve presets web --port 8790', 'On a port of your choice, its address printed']
+    ],
+    files: [OWN_PRESETS, [DB_FILE[0], 'their ratings']],
+    seeAlso: ['sleeve presets', 'sleeve styles']
+  },
   'presets styles': {
     examples: [
       ['sleeve presets styles', 'Every style, by kind'],

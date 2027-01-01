@@ -277,6 +277,12 @@ export class Gallery implements DemoControl {
     if (this.shown === name) this.show(name);
   }
 
+  // What another hand saved, rated or deleted (the web page); one shown that is gone closes its window
+  refresh(): void {
+    this.reload();
+    if (this.shown !== null && !this.entry(this.shown)) this.close();
+  }
+
   private reload(): void {
     this.presets = this.deps.presets();
     this.owned = this.deps.own();

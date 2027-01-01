@@ -7,6 +7,7 @@ import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
 import type { CtlOptions } from './ctl.ts';
 import type { LineOptions } from './line.ts';
 import type { DemoCommandOptions } from './demo.ts';
+import type { PresetsWebOptions } from './presetsWeb.ts';
 import type { PresetApplyOptions, PresetListOptions, PresetSaveOptions, PresetShowOptions } from './presets.ts';
 import type { MusixmatchOptions } from './musixmatch.ts';
 import type { DaemonCommandOptions } from './daemon.ts';
@@ -235,6 +236,15 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--json', 'as JSON, with the display settings of each')
     .action(async (kind: string | undefined, options: { json?: boolean }) => {
       setExit((await import('./presets.ts')).presetsStylesCommand(kind, options, io));
+    });
+
+  presets.command('web')
+    .summary('Browse the presets on a web page, with a control for every setting')
+    .description('Serves the preset page until Ctrl-C and prints an address that opens it once, within a minute: every preset drawn as sleeve draws it over the demo\'s song, a picker for each kind of style, and a control for every setting. What you make of one can be saved as a preset of your own, put on the pages open now, or copied as sleeve shell options. Leaves sleeved alone until you apply a look.')
+    .option('-o, --open', 'open it in your browser (xdg-open)')
+    .option('--port <port>', 'port for its server (default: a free one)')
+    .action(async (options: PresetsWebOptions) => {
+      setExit(await (await import('./presetsWeb.ts')).presetsWebCommand(options, io));
     });
 
   program.command('styles')

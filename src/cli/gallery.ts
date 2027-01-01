@@ -7,17 +7,19 @@ import { DEFAULT_INTERVAL_S } from '../core/defaults.ts';
 import { DemoStage } from '../demo/stage.ts';
 import type { DisplayRequest } from '../daemon/server.ts';
 import type { Styles } from '../presets/catalogue.ts';
-import { costOf, loadCosts, newestCosts, type PresetMeasurement } from '../presets/costs.ts';
+import { costOf, type PresetMeasurement } from '../presets/costs.ts';
 import { Gallery, type GalleryEntry } from '../presets/gallery.ts';
 import { STYLE_KINDS } from '../presets/kinds.ts';
 import { allPresets, deletePreset, ownPresets, savePreset } from '../presets/own.ts';
 import { PresetRatings, type Rating } from '../presets/ratings.ts';
 import { STYLES, styleNamed } from '../presets/styles.ts';
+import { costsHere, type Costs } from './costsHere.ts';
 import { systemSession } from './demo.ts';
 import { wrap } from './helpFormat.ts';
 import { presetSummary } from './helpValues.ts';
 import { errStyle, outStyle, problem, type Io } from './output.ts';
 import { applyLook, kindText } from './presets.ts';
+import { openInBrowser, openPresetsPage, type OpenedPage } from './presetsWeb.ts';
 import { shellCommand } from './shell.ts';
 import { pad, paint, type Paint } from './style.ts';
 
@@ -40,6 +42,7 @@ const KEYS: ReadonlyArray<readonly [key: string, action: string, shown: string, 
   ['alt-h', 'hidden', 'Alt-h', 'list the hidden ones too, or not'],
   ['alt-s', 'save', 'Alt-s', 'save it as a preset of your own'],
   ['alt-d', 'delete', 'Alt-d', 'delete one of your own (asks once)'],
+  ['alt-e', 'web', 'Alt-e', 'open it on the web page, every setting with a control'],
   ['ctrl-o', 'apply', 'Ctrl-o', 'put it on the overlay and windows open now'],
   ['ctrl-d', 'tour', 'Ctrl-d', `tour from here, ${DEFAULT_INTERVAL_S} s each; again: stop`],
   ['esc', 'escape', 'Esc', 'quit, the window too']
@@ -82,17 +85,6 @@ export function galleryRows(entries: GalleryEntry[], paints: Paint): string[] {
   });
 }
 
-export interface Costs {
-  host: string;
-  looks: Map<string, PresetMeasurement>;
-}
-
-// What the looks cost on this machine, or else on the one measured last
-export function costsHere(measurements: PresetMeasurement[] = loadCosts(), host = os.hostname()): Costs {
-  const at = measurements.some(each => each.host === host) ? host : measurements.at(-1)?.host ?? host;
-  return { host: at, looks: newestCosts(measurements, at) };
-}
-
 export function galleryPreview(gallery: Gallery, name: string, costs: Costs, paints: Paint, width = 80): string[] {
   const entry = gallery.entry(name);
   if (!entry) return ['No preset matches'];
@@ -133,6 +125,7 @@ export interface GalleryCommandDeps {
   // Applies a look to the pages sleeved serves (ctrl-o); throws when it cannot
   apply?: typeof applyLook;
   costs?: Costs;
+  openBrowser?: typeof openInBrowser;
 }
 
 // A run of the gallery: the state, the server behind it and the window
@@ -146,6 +139,8 @@ export class GalleryRun {
   private paints: Paint;
   private stage: DemoStage | null = null;
   private opening: Promise<void> | null = null;
+  // The web page (Alt-e), on a server of its own: what its frame shows leaves the window alone
+  private page: Promise<OpenedPage> | null = null;
   private look: DisplayRequest = {};
   private window: ChildProcess | null = null;
   private server: http.Server;
@@ -246,6 +241,9 @@ export class GalleryRun {
         this.deleting = name;
         this.notice = `Alt-d again deletes ${name}`;
       } else if (this.gallery.remove(name)) this.notice = `Deleted ${name}`;
+    } else if (what === 'web') {
+      await this.openPage(name, entry.chosen);
+      this.notice = `${name} is opening in your browser; what you save there shows here`;
     } else if (what === 'apply') {
       await (this.deps.apply ?? applyLook)(this.gallery.look(name)!);
       this.notice = `${name} is on every open page; sleeve ctl display --reset goes back`;
@@ -264,10 +262,25 @@ export class GalleryRun {
     await this.opening?.catch(() => {});
     this.closeWindow();
     await this.stage?.close();
+    await this.page?.then(page => page.close(), () => {});
     this.ratings.close();
     this.server.close();
     this.server.closeAllConnections();
     rmSync(this.directory, { recursive: true, force: true });
+  }
+
+  private async openPage(name: string, chosen: Styles): Promise<void> {
+    this.page ??= openPresetsPage({
+      ratings: this.ratings, costs: this.costs, ...(this.deps.apply ? { apply: this.deps.apply } : {}),
+      onChange: () => {
+        this.gallery.refresh();
+        if (!this.naming) void this.tell(this.redraw());
+      }
+    }).catch(error => {
+      this.page = null;
+      throw error;
+    });
+    await (this.deps.openBrowser ?? openInBrowser)((await this.page).address({ name, chosen }));
   }
 
   // A key while a name is typed: only Enter and Esc do anything
