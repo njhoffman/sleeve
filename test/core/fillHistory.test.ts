@@ -187,4 +187,21 @@ describe('sleeve cache history', () => {
     expect(out[0]).to.equal('No fill runs kept yet: sleeve cache fill keeps each one');
     expect(JSON.parse(out.slice(1).join('\n'))).to.deep.equal({ from: null, to: null, changes: [] });
   });
+
+  it('keeps the library\'s runs however many small ones follow', () => {
+    const run = (paths: string[], file: string, limited = false) => {
+      const id = history.start({ version: '0.92.0', providers: ['lrclib'], paths, planned: 1, limited });
+      history.record(id, report(file, 'words', { lrclib: 'words' }, { provider: 'lrclib' }));
+      history.finish(id, 'done');
+      return id;
+    };
+    const replaced = run(['/m'], '/m/a.mp3');
+    const whole = run(['/m'], '/m/a.mp3');
+    const missing = run(['/m'], '/m/b.mp3', true);
+    for (let at = 0; at < KEEP_RUNS + 5; at++) run(['/m/album'], '/m/album/c.mp3');
+    const kept = history.runs(100).map(each => each.id);
+    expect(kept).to.include.members([whole, missing]);
+    expect(kept).to.not.include(replaced);
+    expect([...history.latestStatus().keys()]).to.have.members(['/m/a.mp3', '/m/b.mp3', '/m/album/c.mp3']);
+  });
 });

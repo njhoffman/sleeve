@@ -60,7 +60,9 @@ type ResultRow = { path: string; status: string; provider: string | null; words_
 const ordered = <K extends string>(record: Partial<Record<K, number>>, order: K[]) =>
   Object.fromEntries(order.filter(key => record[key]).map(key => [key, record[key]])) as Partial<Record<K, number>>;
 
-// The runs kept: a new one past this many takes the oldest's place (a library run is a few MB)
+// The runs kept: a new one past this many takes the oldest's place (a library run is a few MB). Besides them, the newest
+// run over each set of paths and the newest that went through them whole stay, so many small runs (an album each) never
+// drop the library's, which --missing and the history go by
 export const KEEP_RUNS = 20;
 
 const sameResult = (a: FillResult, b: FillResult) => a.status === b.status && a.provider === b.provider && a.wordsFrom === b.wordsFrom;
@@ -82,7 +84,9 @@ export class FillHistory {
     const row = this.db.prepare('INSERT INTO fill_runs (started_at, version, providers, paths, planned, limited) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
       .get(at, version, JSON.stringify(providers), JSON.stringify(paths), planned, limited ? 1 : 0) as { id: number };
     this.database.transaction(() => {
-      const kept = 'SELECT id FROM fill_runs ORDER BY id DESC LIMIT ?';
+      const kept = `SELECT id FROM (SELECT id FROM fill_runs ORDER BY id DESC LIMIT ?)
+        UNION SELECT max(id) FROM fill_runs GROUP BY paths
+        UNION SELECT max(id) FROM fill_runs WHERE ended = 'done' AND limited = 0 GROUP BY paths`;
       this.db.prepare(`DELETE FROM fill_results WHERE run_id NOT IN (${kept})`).run(KEEP_RUNS);
       this.db.prepare(`DELETE FROM fill_runs WHERE id NOT IN (${kept})`).run(KEEP_RUNS);
     });
