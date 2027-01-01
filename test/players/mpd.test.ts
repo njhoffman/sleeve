@@ -41,6 +41,25 @@ describe('MpdPlayer', () => {
     expect(player.current()).to.include({ positionMs: 12_345, at: 1000 });
   });
 
+  it('stamps the middle of status\'s round trip, and asks again when that took long, taking the quickest answer', async () => {
+    await server.close();
+    // sleeve too busy to read the first answer for 1.7 s, then 20 ms
+    const took = [1700, 20];
+    server = await fakeMpd(structuredClone(playing), { onCommand: command => { if (command === 'status') time += took.shift() ?? 0; } });
+    await open();
+    expect(server.commands.slice(0, 3)).to.deep.equal(['status', 'status', 'currentsong']);
+    expect(player.current()).to.include({ positionMs: 12_345, at: 1000 + 1700 + 10 });
+    await player.close();
+    await server.close();
+    // Slow every time: three tries, no more
+    time = 1000;
+    const slow = [400, 200, 300];
+    server = await fakeMpd(structuredClone(playing), { onCommand: command => { if (command === 'status') time += slow.shift() ?? 0; } });
+    await open();
+    expect(server.commands.filter(command => command === 'status')).to.have.length(3);
+    expect(player.current()).to.include({ positionMs: 12_345, at: 1000 + 400 + 100 });
+  });
+
   it('tells a stream\'s songs apart by their title, each timed from where it started', async () => {
     await server.close();
     server = await fakeMpd({ status: { state: 'play', elapsed: '300' }, song: { file: 'https://radio/stream', Title: 'A - One', Id: '1' } });

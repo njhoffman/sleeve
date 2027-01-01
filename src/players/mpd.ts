@@ -33,6 +33,9 @@ export interface MpdPlayerOptions extends MpdAddress {
 export const RETRY_MS = [1000, 2000, 5000, 10_000, 30_000];
 export const ANSWER_MS = 10_000;
 export const IDLE_CHECK_MS = 30_000;
+// A status answered within this tells where the song is well enough; a slower one is asked again, STATUS_TRIES in all
+export const STATUS_MS = 50;
+const STATUS_TRIES = 3;
 
 type Fields = Map<string, string>;
 
@@ -298,10 +301,23 @@ export class MpdPlayer implements Player {
     });
   }
 
+  // status, and when its elapsed time was so: the middle of the round trip, not after the requests that follow it (2 more
+  // to a remote MPD). MPD is not asked again while the song plays, so a reply handled late (sleeve busy, a slow link)
+  // would put the whole song off: it is asked again, and the quickest answer counts.
+  private async timedStatus(connection: MpdConnection): Promise<{ status: Fields; at: number }> {
+    let best: { status: Fields; at: number; tookMs: number } | null = null;
+    for (let tries = 0; tries < STATUS_TRIES; tries++) {
+      const asked = this.now();
+      const status = await connection.fields('status');
+      const tookMs = this.now() - asked;
+      if (!best || tookMs < best.tookMs) best = { status, at: asked + tookMs / 2, tookMs };
+      if (tookMs <= STATUS_MS || status.get('state') !== 'play') break;
+    }
+    return best!;
+  }
+
   private async refresh(connection: MpdConnection): Promise<void> {
-    const status = await connection.fields('status');
-    // elapsed is as of status's reply: stamped now, not after the requests below (2 more round trips to a remote MPD)
-    const now = this.now();
+    const { status, at: now } = await this.timedStatus(connection);
     const state = STATES[status.get('state') ?? ''] ?? 'stopped';
     const song = state === 'stopped' ? new Map<string, string>() : await connection.fields('currentsong');
     const track = trackOf(song, this.options.musicDirectory);

@@ -78,8 +78,17 @@ function usableForKeys(row: KeyRow): ScoredCandidate[] {
   return usableCandidates(keyQuery(row), keyed);
 }
 
-// The found answers prunePaced reads between two turns of the event loop
+// The most found answers prunePaced reads between two turns of the event loop, the first time and at all, and how long
+// that may take: lyrics, clocks and clients wait meanwhile
+const PRUNE_FIRST = 5;
 const PRUNE_BATCH = 200;
+const PRUNE_TURN_MS = 15;
+
+// The next batch, from how long the last one took: as many as fit PRUNE_TURN_MS, at most twice as many, at least one
+export function nextBatch(size: number, tookMs: number, most = PRUNE_BATCH): number {
+  const fits = tookMs > 0 ? Math.floor(size * PRUNE_TURN_MS / tookMs) : Infinity;
+  return Math.max(1, Math.min(fits, size * 2, most));
+}
 
 export class LyricsCache {
   readonly file: string;
@@ -185,13 +194,16 @@ export class LyricsCache {
 
   // prune for sleeved, which listens first: the found answers are reassessed only when the scoring may have changed (a
   // sleeve version other than the one that did it last; every answer's candidates are read, hundreds of megabytes
-  // on a large cache), batch rows at a time with the event loop given back between batches. Stops, pruning nothing,
+  // on a large cache), a few rows at a time, batch at most, with the event loop given back between batches. Stops, pruning nothing,
   // once stopped() says so (sleeved stopping). Resolves to how many were pruned.
   async prunePaced(version: string, { batch = PRUNE_BATCH, stopped = () => false }: { batch?: number; stopped?: () => boolean } = {}): Promise<number> {
     if (this.assessedBy() !== version) {
+      let size = Math.min(PRUNE_FIRST, batch);
       for (let after: number | null = 0, count = 0; after !== null;) {
         if (stopped()) return 0;
-        ({ after, count } = this.reassessBatch(after, batch, count));
+        const began = performance.now();
+        ({ after, count } = this.reassessBatch(after, size, count));
+        size = nextBatch(size, performance.now() - began, batch);
         await new Promise(resolve => setImmediate(resolve));
       }
       if (stopped()) return 0;

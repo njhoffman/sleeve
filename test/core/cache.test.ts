@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { defaultDatabasePath, FOUND_TTL_MS, LyricsCache, NOT_FOUND_TTL_MS } from '../../src/core/cache.ts';
+import { defaultDatabasePath, FOUND_TTL_MS, LyricsCache, nextBatch, NOT_FOUND_TTL_MS } from '../../src/core/cache.ts';
 import { trackMatch } from '../../src/core/db.ts';
 import type { Candidate } from '../../src/core/types.ts';
 
@@ -90,6 +90,14 @@ describe('LyricsCache', () => {
     // A new version reads them again: that one is none now, and past its time
     expect(await cache.prunePaced('1.1.0')).to.equal(1);
     expect(stored()).to.deep.equal({ found: 1, notFound: 0 });
+  });
+
+  it('sizes the batches it reassesses by how long the last took, from one answer to the most', () => {
+    expect(nextBatch(5, 1)).to.equal(10);
+    expect(nextBatch(100, 30)).to.equal(50);
+    expect(nextBatch(10, 1000)).to.equal(1);
+    expect(nextBatch(150, 0)).to.equal(200);
+    expect(nextBatch(2, 0, 2)).to.equal(2);
   });
 
   it('keeps an answer for a band joined by "&" whose lyrics say "and", and the other way round, when it is reassessed', () => {
