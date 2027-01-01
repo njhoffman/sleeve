@@ -133,12 +133,25 @@ shell-install:
     # shell-sandbox and install-shell-service need that binary before anything has run it
     cd shell && node node_modules/electron/install.js
 
+# Every preset and every style in headless Chrome (about a minute): page errors, the word sung in sight and readable, the
+# panel not over it, with a picture of each in ~/.cache/sleeve/presets. --all tries every preset with every style (about
+# half an hour); --kind colors only that kind's styles, --look NAME only looks with that in their name, --no-pictures
+# neither pictures nor contrast
+test-presets *args:
+    node src/bench/tryPresets.ts "$@"
+
 # What each background costs the GPU, the CPU and memory in the real shell (overlays, and a floated 1280x720 --window), kept in
 # benchmarks/gpu.jsonl, with the average of every run so far. NVIDIA's driver is sampled with nvidia-smi pmon.
 # Placeholder lyrics show on the desktop while it runs, ignoring clicks. E.g. just bench-gpu --rounds 3; --show only prints
 # the averages; --no-save tries it without keeping the result; --scene flow runs only the scenes with that in their name
 bench-gpu *args:
     node src/bench/run.ts "$@"
+
+# What every preset and every style costs in the real shell, over the whole monitor: GPU, CPU and memory, kept in
+# benchmarks/presets.jsonl (about 11 minutes; leave the machine alone meanwhile, as other work raises the numbers). --look NAME
+# only looks with that in their name, --no-save keeps nothing, --show only prints this machine's numbers
+bench-presets *args:
+    node src/bench/presetsRun.ts "$@"
 
 # The lyrics window: an overlay (stacked by backdrop, else by sleeve), or --window; e.g. just shell --position above
 shell *args:

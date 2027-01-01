@@ -28,7 +28,9 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
   (`styles.ts`), and the presets made of them with the variants (`catalogue.ts`; `docs/specs/presets.md`).
 - `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets,
   served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
-- `src/bench/`: measures (`just bench-words`: the word estimate against real word times; the GPU).
+- `src/bench/`: measures (`just bench-words`: the word estimate against real word times; `just bench-gpu`: the backgrounds;
+  `just bench-presets`: what every preset and style costs, in `benchmarks/presets.jsonl`), and the looks tried in Chrome
+  (`looks.ts`, for `just test-presets` and the suite).
 
 What is still to do, and the open design questions, are in `TODO.md`; `OUTLINE.md` is the original brief.
 
@@ -106,6 +108,8 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   `helpSpec.ts` (CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES). `test/cli/completionData.test.ts` holds them to it.
 - A new stylesheet variable needs a kind of style in `src/presets/kinds.ts`. A style sets what is of its kind only, and a
   preset's name keeps its look (`test/presets/catalogue.test.ts` holds both).
+- A new preset or style is tried by the suite in Chrome (`test/renderer/presets.browser.test.ts`) and measured with
+  `just bench-presets --look NAME`; look at its picture with `just test-presets --look NAME`.
 - `program.ts` imports no command's module at the top: each action imports its own, so `sleeve ctl` from a key starts
   fast. What commands share to read and print is in `output.ts`, the defaults the help names in `src/core/defaults.ts`,
   refs in `src/core/refs.ts`; none of them, nor `ctl.ts` and `line.ts`, may import the lookup or the database
@@ -114,7 +118,7 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
 - Tests stay offline: inject `fetch` (`test/helpers/fetch.ts`) and replay recorded responses from
   `test/fixtures/<provider>/`; build tagged mp3s with `test/helpers/id3.ts`.
 - The page itself (`main.ts`, `flow.ts`) is tested in headless Chrome by `test/renderer/page.browser.test.ts`
-  (playwright-core, SwiftShader for the shaders; skipped without Chrome): a new look or setting the page draws gets a
+  (playwright-core, on the GPU or else SwiftShader; skipped without Chrome): a new look or setting the page draws gets a
   case there. Functions run in the page are typed by hand (`PageRoot`), never passed as strings, which its CSP refuses.
 - A test that blocks Node (a loop, a call that never returns) is killed after 60 s and named (`test/helpers/watchdog.ts`;
   `SLEEVE_TEST_BLOCKED_S`). When limiting a run yourself, use `timeout -k 10 SECONDS`, so one that ignores the signal

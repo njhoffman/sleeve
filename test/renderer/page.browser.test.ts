@@ -1,5 +1,5 @@
+import { chromeHere, launchChrome } from '../../src/bench/looks.ts';
 import { expect } from 'chai';
-import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -22,17 +22,7 @@ import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
 // cover, so a script error, a request the content security policy blocks, a failed request, or a shader that does not
 // compile fails here (main.ts and flow.ts are DOM and WebGL code, which the Node tests cannot load). Skipped when no
 // Chrome or Chromium is installed or playwright-core is missing (a devDependency that downloads no browser).
-const BROWSERS = ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser'];
-const executablePath = BROWSERS.find(file => existsSync(file));
-let chromium: typeof import('playwright-core').chromium | null = null;
-try {
-  ({ chromium } = await import('playwright-core'));
-} catch {
-  chromium = null;
-}
-
-// Chrome asks the session and system buses even headless and waits on a slow one; a missing socket is refused at once
-const NO_BUS = 'unix:path=/nonexistent/sleeve-test-bus';
+const here = await chromeHere();
 const STEP_MS = 15000;
 
 // The page's root, for a function run in it: typed by hand, since the Node tests' TypeScript has no DOM (and a string
@@ -68,7 +58,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
 }
 
-(executablePath && chromium ? describe : describe.skip)('the page in a browser', function () {
+(here ? describe : describe.skip)('the page in a browser', function () {
   this.timeout(60000);
   let browser: Browser;
   let dir: string;
@@ -85,11 +75,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   let pages: Page[];
 
   before(async () => {
-    // SwiftShader stands in for a GPU, so the cover's shaders compile and run here as on a desktop
-    browser = await chromium!.launch({
-      executablePath, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-      env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: NO_BUS, DBUS_SYSTEM_BUS_ADDRESS: NO_BUS }
-    });
+    // On the GPU where there is one, else SwiftShader stands in, so the cover's shaders compile and run as on a desktop
+    browser = (await launchChrome())!;
   });
 
   after(async () => {
@@ -147,7 +134,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     page.on('response', response => {
       if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
     });
-    page.on('requestfailed', request => problems.push(`failed: ${request.url()}`));
+    // A request the next page load cut off is aborted by the browser itself, and no failure of the page's
+    page.on('requestfailed', request => { if (request.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`failed: ${request.url()}`); });
     await page.goto(`${base}/${query}`);
     return { page, problems };
   }
@@ -456,8 +444,7 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
       await page.goto(`${base}/?style=${encodeURIComponent(`--art-animation:sleeve-art-drift;--motion:${motion}`)}`);
       await page.waitForSelector('#art canvas.shown');
       await page.waitForSelector('#lines .line.current');
-      // Going on from the page opened first can cut its stylesheet check off, which counts as a failed request
-      expect(problems.filter(problem => !/^failed: .*\/user\.css$/.test(problem))).to.deep.equal([]);
+      expect(problems).to.deep.equal([]);
       return looks(page);
     };
     const still = await openWith('auto');
@@ -466,6 +453,36 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     const moving = await openWith('full');
     expect(moving.art).to.equal('sleeve-art-drift');
     expect(moving.line).to.include('transform');
+  });
+
+  it('keeps the artist\'s wide picture wide, and square where it turns', async () => {
+    const { page } = await open();
+    await page.route('**/art/artist?*', route => route.fulfill({ contentType: 'image/png', body: png(160, 90, [200, 60, 40]) }));
+    type Drawn = { document: { querySelector(selector: string): { width: number; height: number; clientWidth: number; clientHeight: number } } };
+    const drawn = async (animation: string) => {
+      await page.goto(`${base}/?background=artist&style=${encodeURIComponent(`--art-fade:0ms;--art-scale:1;--art-size:320;--art-animation:${animation}`)}`);
+      await page.waitForSelector('#art canvas.shown');
+      return page.evaluate(() => {
+        const { width, height, clientWidth, clientHeight } = (globalThis as unknown as Drawn).document.querySelector('#art canvas.shown');
+        return [width, height, clientWidth, clientHeight];
+      });
+    };
+    expect(await drawn('none')).to.deep.equal([320, 180, 1280, 720]);
+    expect(await drawn('sleeve-art-drift')).to.deep.equal([320, 320, 1280, 1280]);
+  });
+
+  it('casts no glow from a halo\'s box behind letters in a gradient', async () => {
+    const shadows = async (style: string) => {
+      const { page } = await open(`?style=${encodeURIComponent(style)}`);
+      await page.waitForSelector('#lines .line.current');
+      return page.evaluate(() => {
+        const root = globalThis as unknown as { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { filter: string } };
+        return root.getComputedStyle(root.document.querySelector('#lines .line.current')).filter.split('drop-shadow').length - 1;
+      });
+    };
+    // The shadow's two and the glow; with a halo, only the shadow's
+    expect(await shadows('--lyrics-color:#89f7fe #66a6ff')).to.equal(3);
+    expect(await shadows('--lyrics-color:#89f7fe #66a6ff;--lyrics-halo:0.6')).to.equal(2);
   });
 
   it('draws unsynced lyrics whole over a cover, not half faded', async () => {
