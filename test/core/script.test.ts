@@ -61,4 +61,12 @@ describe('Latin script only', () => {
     expect(latinCandidate(candidate(words, { album: '降落伞' }))!.track).to.deep.equal({ artist: 'Coldplay', title: 'Sparks' });
     expect(latinCandidate(candidate(lyrics('三', '四')))).to.equal(null);
   });
+
+  it('takes letters every script shares, and reads the okina and the modifier apostrophe as an apostrophe', () => {
+    expect(['µ-Ziq', 'Don\u02bct Stop', 'Hawai\u02bbi'].map(isLatin)).to.deep.equal([true, true, true]);
+    expect(normalizeLatin('Don\u02bct go to Hawai\u02bbi')).to.equal('Don\'t go to Hawai\'i');
+    // The kana length mark is shared by two scripts only, neither of them Latin
+    expect(['ー', 'ラーメン', 'Привет'].map(isLatin)).to.deep.equal([false, false, false]);
+    expect(latinCandidate(candidate(lyrics('Don\u02bct stop'), { artist: 'µ-Ziq' }))?.lyrics.lines[0].text).to.equal('Don\'t stop');
+  });
 });

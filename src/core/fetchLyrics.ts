@@ -1,7 +1,7 @@
 import pkg from '../../package.json' with { type: 'json' };
 import type { LyricsCache } from './cache.ts';
 import { ProviderQuota, QuotaExhausted } from './quota.ts';
-import { rankCandidates, scoreCandidate, THRESHOLD, typicalDuration } from './match.ts';
+import { gluedLyrics, rankCandidates, scoreCandidate, THRESHOLD, typicalDuration } from './match.ts';
 import { lrclib } from './providers/lrclib.ts';
 import { embedded, sidecar } from './providers/local.ts';
 import { musixmatch } from './providers/musixmatch.ts';
@@ -402,7 +402,8 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
   }
 
   const local = await run(providers.filter(provider => provider.local), query, settings);
-  const haveSynced = local.candidates.map(flagged).some(candidate => passes(candidate) && candidate.lyrics.synced);
+  // Words run together in the file are worth asking for better ones; offline they are still shown
+  const haveSynced = local.candidates.map(flagged).some(candidate => passes(candidate) && candidate.lyrics.synced && !gluedLyrics(candidate.lyrics));
   const partial: Progress | undefined = options.onPartial && !options.all
     ? (answered, answeredErrors) => {
       const known = byTypicalDuration(query, [...local.candidates, ...answered]).map(flagged);

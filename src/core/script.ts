@@ -24,7 +24,11 @@ const LOOKALIKES: Record<string, string> = {
 };
 
 const LATIN = /\p{Script=Latin}/u;
-const FOREIGN = /(?=\p{L})\P{Script=Latin}/u;
+// A letter of another script. Letters every script shares (the micro sign of "µ-Ziq") pass; the kana length mark, shared
+// by two, does not (Script_Extensions tells them apart)
+const FOREIGN = /(?=\p{L})[^\p{Script=Latin}\p{Script_Extensions=Common}\p{Script_Extensions=Latin}]/u;
+// The ʻokina and the modifier apostrophe ("Hawaiʻi", "Donʼt"), letters to Unicode, read as the apostrophe others type
+const APOSTROPHES = /[\u02bb\u02bc]/g;
 
 // Look-alikes inside Latin words put right, full-width punctuation and spaces made ASCII
 // No-break (U+00A0, U+202F), typographic (U+2000 to U+200A), mathematical (U+205F) and ideographic (U+3000) spaces
@@ -33,7 +37,8 @@ const SPACES = /[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g;
 export function normalizeLatin(text: string): string {
   const narrowed = text
     .replace(/[！-～]/gu, char => /\p{L}/u.test(char) ? char : String.fromCharCode(char.charCodeAt(0) - 0xFEE0))
-    .replace(SPACES, ' ');
+    .replace(SPACES, ' ')
+    .replace(APOSTROPHES, '\'');
   return narrowed.replace(/\p{L}+/gu, word => {
     if (!LATIN.test(word) || !FOREIGN.test(word)) return word;
     const fixed = [...word].map(char => LOOKALIKES[char] ?? char).join('');

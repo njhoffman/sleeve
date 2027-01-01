@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { durationScore, maskedLyrics, normalizeArtist, normalizeTitle, plainTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
+import { durationScore, gluedLyrics, maskedLyrics, normalizeArtist, normalizeTitle, plainTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
 import type { Candidate, Lyrics, ScoredCandidate } from '../../src/core/types.ts';
 
 const synced: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'a' }] };
@@ -172,5 +172,16 @@ describe('matching', () => {
       // A duration the user gave still vetoes
       expect(scoreCandidate({ ...query, durationMs: 251_000 }, live).score).to.be.below(THRESHOLD);
     });
+  });
+
+  it('ranks lyrics with their words run together behind ones with spaces, and takes no long word for one', () => {
+    const lines = (...texts: string[]): Lyrics => ({ synced: true, instrumental: false, lines: texts.map((text, at) => ({ time: at * 1000, text })) });
+    const spaced = lines('Sailing on my every step', 'Dead man walking on the water', 'I have seen it all before', 'Nothing left to hold me here');
+    const glued = lines(...spaced.lines.map(line => line.text.replace(/ /g, '')));
+    expect([gluedLyrics(glued), gluedLyrics(spaced)]).to.deep.equal([true, false]);
+    expect(gluedLyrics(lines(...Array<string>(6).fill('Ooooooooooooooohhhhhh'), 'And then we sang along again'))).to.equal(false);
+    expect(gluedLyrics(lines('Supercalifragilistic', ...spaced.lines.map(line => line.text)))).to.equal(false);
+    const ranked = rankCandidates([scoreCandidate({ artist: 'A', title: 'T' }, candidate({}, { lyrics: glued, exact: true })), { ...scoreCandidate({ artist: 'A', title: 'T' }, candidate({}, { lyrics: spaced })), score: 0.8 }]);
+    expect(ranked[0].lyrics).to.equal(spaced);
   });
 });

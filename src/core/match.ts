@@ -11,7 +11,8 @@ const SAME_RECORDING = /\b(remaster(ed)?|\d{4} remaster(ed)?|remaster(ed)? \d{4}
 
 // Removes accents, case, punctuation and bracketed or dashed suffixes that do not change the recording
 export function normalizeTitle(title: string): string {
-  let text = title.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // U+02BB and U+02BC are letters to Unicode, but apostrophes here ("Donʼt")
+  let text = title.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[\u02bb\u02bc]/g, '\'').toLowerCase();
   // "(feat. X)", "[feat. X]", "feat. X" at the end
   text = text.replace(/[([]\s*(feat|ft|featuring|with)\.?\s[^)\]]*[)\]]/g, ' ').replace(/\s(feat|ft|featuring)\.?\s.*$/, ' ');
   // "(Remastered 2011)" and "- 2011 Remaster" style suffixes
@@ -194,8 +195,20 @@ export function maskedLyrics(lyrics: Lyrics): boolean {
   return lyrics.lines.some(line => MASKED_WORD.test(line.text));
 }
 
+// Lyrics whose words were run together ("Sailingonmyeverystep"), as some files hold them: NetEase joins words with
+// no-break spaces, and whatever saved them left those out. Told by half the longer lines having no space in them, at least
+// GLUED_LINES: a single long word ("Supersymmetry") or a held note is a line of its own in plenty of songs.
+const GLUED_LETTERS = 16;
+const GLUED_LINES = 4;
+
+export function gluedLyrics(lyrics: Lyrics): boolean {
+  const long = lyrics.lines.map(line => line.text.trim()).filter(text => text.replace(/[^\p{L}\p{N}]/gu, '').length >= GLUED_LETTERS);
+  const glued = long.filter(text => !/[\s-]/.test(text) && !/(.)\1{4}/u.test(text));
+  return glued.length >= GLUED_LINES && glued.length * 2 >= long.length;
+}
+
 // Best first among accepted candidates: synced over unsynced (the threshold already keeps out wrong songs, and
-// unsynced lyrics are no use to the display), then unmasked over masked (since 0.95.0: a source that censors words
+// unsynced lyrics are no use to the display), then lyrics with spaces over ones without (gluedLyrics), then unmasked over masked (since 0.95.0: a source that censors words
 // with asterisks loses to one that has them whole; its word times can still be laid over the winner's lines), then
 // word timing over a higher score (since 0.89.0: every candidate
 // here passed the threshold, and word times are rare and closer to the singing; their sources' lines are timed better
@@ -205,6 +218,7 @@ export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[]
   const words = (candidate: ScoredCandidate) => wordTimed(candidate.lyrics);
   return [...candidates].sort((a, b) =>
     Number(b.lyrics.synced) - Number(a.lyrics.synced)
+    || Number(gluedLyrics(a.lyrics)) - Number(gluedLyrics(b.lyrics))
     || Number(maskedLyrics(a.lyrics)) - Number(maskedLyrics(b.lyrics))
     || Number(words(b)) - Number(words(a))
     || b.score - a.score

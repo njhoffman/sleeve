@@ -558,4 +558,18 @@ describe('queryForFile', () => {
     const error = await queryForFile('/m/a.mp3', {}, reader({ title: 'T' })).catch(caught => caught);
     expect(error.message).to.equal('/m/a.mp3 has no artist or title tag; pass --artist and --title');
   });
+
+describe('lyrics in the file with their words run together', () => {
+  const texts = ['Sailing on my every step', 'Dead man walking on the water', 'I have seen it all before', 'Nothing left to hold me here'];
+  const spaced: Lyrics = { synced: true, instrumental: false, lines: texts.map((text, at) => ({ time: at * 1000, text })) };
+  const glued: Lyrics = { ...spaced, lines: spaced.lines.map(line => ({ ...line, text: line.text.replace(/ /g, '') })) };
+  const file = provider('embedded', true, async () => [answer('embedded', glued, { id: 'f', exact: true })]);
+
+  it('give way to an online answer with spaces, and are shown when there is none', async () => {
+    const shown = await fetchLyrics(query, { providers: [file, provider('web', false, async () => [answer('web', spaced, { id: 'w' })])] });
+    expect(shown.best?.provider).to.equal('web');
+    const offline = await fetchLyrics(query, { providers: [file, provider('web', false, async () => { throw new Error('offline'); })] });
+    expect(offline.best?.provider).to.equal('embedded');
+  });
+});
 });
