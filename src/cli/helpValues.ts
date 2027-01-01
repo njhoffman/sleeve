@@ -7,7 +7,9 @@
 import type { Row } from './helpFormat.ts';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
-import { DEMO_PRESETS } from '../demo/presets.ts';
+import { PRESETS } from '../presets/catalogue.ts';
+import { STYLE_KINDS, type StyleKind } from '../presets/kinds.ts';
+import { STYLES } from '../presets/styles.ts';
 import { FORMATS } from './output.ts';
 
 export interface ValueKind {
@@ -32,11 +34,33 @@ export interface ValueKind {
 // The first clause of a sentence, for a summary of at most 70 characters (a test holds every summary to 70)
 export const firstClause = (text: string): string => text.split(/[,;:](?= )| \(/)[0].trim();
 
-// The demo presets whose first clause is longer than a summary
-const DEMO_SUMMARIES: Record<string, string> = {
+// The presets whose first clause is longer than a summary
+const PRESET_SUMMARIES: Record<string, string> = {
   'side-fade': 'A dark panel from the left edge, thinning out along a gradient',
   'sharp-turning': 'Sharp copies of the cover turning evenly through each other'
 };
+
+export const presetSummary = ({ name, description }: { name: string; description: string }): string => PRESET_SUMMARIES[name] ?? firstClause(description);
+
+// A kind of value for each kind of preset style: style-layout and so on
+const STYLE_KIND_SUMMARIES: Record<StyleKind, string> = {
+  layout: 'Where the lyrics and the song\'s panel stand',
+  background: 'What is behind them: the cover, a color, a panel of their own',
+  colors: 'The text\'s colors, glows and strengths',
+  lettering: 'The font, its weight, outline and case',
+  words: 'How words show and move as they are sung'
+};
+const STYLE_NOUNS: Record<StyleKind, string> = { layout: 'layout', background: 'background', colors: 'color', lettering: 'lettering', words: 'word movement' };
+const STYLE_SAMPLES: Record<StyleKind, string> = { layout: 'panel-left', background: 'turning-blue', colors: 'blue', lettering: 'book', words: 'popping' };
+const styleKinds: ValueKind[] = STYLE_KINDS.map(kind => ({
+  name: `style-${kind}`,
+  summary: `The ${STYLE_NOUNS[kind]} styles a preset can take`,
+  noun: `a ${STYLE_NOUNS[kind]} style`,
+  description: `${STYLE_KIND_SUMMARIES[kind]}. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style-kind).`,
+  placeholder: 'STYLE',
+  values: STYLES[kind].map(style => [style.name, style.summary] as const),
+  sample: STYLE_SAMPLES[kind]
+}));
 
 const rows = <T extends string>(order: readonly T[], summaries: Record<T, string>): Row[] => order.map(value => [value, summaries[value]] as const);
 
@@ -180,15 +204,25 @@ export const VALUE_KINDS: readonly ValueKind[] = [
     sample: 'bounce'
   },
   {
-    name: 'demo-preset',
-    summary: 'A look of sleeve demo\'s tour, to start it from',
-    noun: 'a demo preset',
-    description: 'sleeve demo shows its presets in turn over its own song: the panels and their places, every word style, ease and effect, the backgrounds and the cover\'s animations. sleeve demo --list gives the options that make each, to copy to sleeve shell.',
+    name: 'look',
+    summary: 'The presets: whole looks the page can take',
+    noun: 'a preset',
+    description: 'A preset is a whole look: a layout, a background, colors, lettering and a way the words move, each a style that can be swapped (sleeve help style-kind). sleeve presets lists, shows and applies them, and sleeve demo shows them in turn over its own song.',
     placeholder: 'PRESET',
-    values: DEMO_PRESETS.map(preset => [preset.name, DEMO_SUMMARIES[preset.name] ?? firstClause(preset.description)] as const),
-    details: Object.fromEntries(DEMO_PRESETS.map(preset => [preset.name, preset.description])),
+    values: PRESETS.map(preset => [preset.name, presetSummary(preset)] as const),
+    details: Object.fromEntries(PRESETS.map(preset => [preset.name, preset.description])),
     sample: 'karaoke'
   },
+  {
+    name: 'style-kind',
+    summary: 'The kinds of style a preset is made of',
+    noun: 'a kind of style',
+    description: 'A preset takes one style of each kind, and any of them can be swapped for another: sleeve presets styles lists them.',
+    placeholder: 'KIND',
+    values: rows(STYLE_KINDS, STYLE_KIND_SUMMARIES),
+    sample: 'colors'
+  },
+  ...styleKinds,
   {
     name: 'mode',
     summary: 'How sleeve shell shows the page: an overlay or a window',
@@ -307,5 +341,12 @@ export const VALUE_USES: Record<string, ValueUse> = {
   'shell --lyrics-word-ease': { usage: 'sleeve shell --lyrics-word-ease=VALUE', example: 'sleeve shell --lyrics-word-ease VALUE', text: 'The overlay with the VALUE word ease' },
   'shell --lyrics-word-effects': { usage: 'sleeve shell --lyrics-word-effects=VALUE', example: 'sleeve shell --lyrics-word-effects VALUE', text: 'The overlay with the word effects: VALUE' },
   'demo --start': { usage: 'sleeve demo --start=VALUE', example: 'sleeve demo --start VALUE', text: 'The demo\'s tour, from the VALUE preset' },
+  'presets show preset': { usage: 'sleeve presets show VALUE [switches]', example: 'sleeve presets show VALUE', text: 'The styles and options that make VALUE' },
+  'presets apply preset': { usage: 'sleeve presets apply VALUE [switches]', example: 'sleeve presets apply VALUE', text: 'Every open page takes the VALUE look' },
+  'presets styles kind': { usage: 'sleeve presets styles VALUE', example: 'sleeve presets styles VALUE', text: 'Every VALUE style' },
+  ...Object.fromEntries(STYLE_KINDS.flatMap(kind => [
+    [`presets show --${kind}`, { usage: `sleeve presets show PRESET --${kind}=VALUE`, example: `sleeve presets show sunamu --${kind} VALUE`, text: `What makes sunamu with the VALUE ${kind}` }],
+    [`presets apply --${kind}`, { usage: `sleeve presets apply PRESET --${kind}=VALUE`, example: `sleeve presets apply sunamu --${kind} VALUE`, text: `Every open page takes sunamu with the VALUE ${kind}` }]
+  ])),
   'completion shell': { usage: 'sleeve completion VALUE', example: 'sleeve completion VALUE', text: 'Print the VALUE completion' }
 };

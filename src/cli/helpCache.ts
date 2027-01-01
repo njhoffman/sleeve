@@ -15,7 +15,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 
 // What the help is made of besides src/cli/: the values its switches take, the shell's options, the version
-const SOURCES = ['package.json', 'src/shell/layout.ts', 'src/protocol/messages.ts', 'src/demo/presets.ts', 'src/core/fetchLyrics.ts',
+const SOURCES = ['package.json', 'src/shell/layout.ts', 'src/protocol/messages.ts', 'src/presets/catalogue.ts', 'src/presets/styles.ts', 'src/presets/kinds.ts', 'src/core/fetchLyrics.ts',
   'src/core/defaults.ts', 'src/daemon/paths.ts'];
 
 export interface HelpRequest {

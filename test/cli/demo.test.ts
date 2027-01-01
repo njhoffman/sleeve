@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream';
 import { demoCommand, describeStep, listPresets, parseInterval, terminalKey, type KeyInput } from '../../src/cli/demo.ts';
 import { UsageError } from '../../src/cli/usage.ts';
 import { SleeveDaemon } from '../../src/daemon/server.ts';
-import { DEMO_PRESETS } from '../../src/demo/presets.ts';
+import { PRESETS } from '../../src/presets/catalogue.ts';
 import { demoResult } from '../../src/demo/song.ts';
 import type { DemoTour } from '../../src/demo/tour.ts';
 import { NowPlaying } from '../../src/now/session.ts';
@@ -71,7 +71,7 @@ describe('sleeve demo', () => {
       const types = greeting.map(message => message.type);
       expect(types.indexOf('display')).to.be.lessThan(types.indexOf('demo'));
       const demo = greeting.find(message => message.type === 'demo') as DemoMessage;
-      expect(demo).to.include({ name: 'pop', intervalMs: 30_000, paused: false, count: DEMO_PRESETS.length });
+      expect(demo).to.include({ name: 'pop', intervalMs: 30_000, paused: false, count: PRESETS.length });
       expect(demo.options).to.deep.equal(['--lyrics-words pop']);
       const display = greeting.find(message => message.type === 'display') as Extract<ServerMessage, { type: 'display' }>;
       expect(display.displays).to.deep.equal({ '*': { words: 'pop' } });
@@ -90,7 +90,7 @@ describe('sleeve demo', () => {
       client.send({ type: 'demo', paused: true, id: 2 });
       expect(((await client.next(message => message.type === 'reply')) as Extract<ServerMessage, { type: 'reply' }>).data).to.include({ paused: true });
       expect(tour!.current().paused).to.equal(true);
-      expect(out.some(line => line.startsWith(`2/${DEMO_PRESETS.length} word (paused): `))).to.equal(true);
+      expect(out.some(line => line.startsWith(`2/${PRESETS.length} word (paused): `))).to.equal(true);
       client.close();
 
       // The cover wants the page's token too (0.108.0)

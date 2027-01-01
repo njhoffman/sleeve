@@ -315,10 +315,11 @@ Categories: robustness cleanup security
 
 ## Presets, gallery and styles
 
-Design: `docs/specs/presets.md` (proposed 2026-12-31; its decisions D1 to D3 wait for an answer).
+Design: `docs/specs/presets.md` (agreed 2026-12-31).
 
-- [ ] **Presets made of styles.** (p2) [feature] (added 2026-12-31) Layout, background, colors, lettering and words as
+- [x] **Presets made of styles.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:46) Layout, background, colors, lettering and words as
       named styles a preset picks from, and the near-copies among `sleeve demo`'s 67 presets folded onto them.
+      Done in 0.113.0: `src/presets/`, 47 presets and 84 styles; the other 20 names are variants with exactly the look they had.
 - [ ] **A test over every preset and style.** (p2) [test] (added 2026-12-31) As data in the suite, and every
       combination in Chrome on demand, with pictures.
 - [ ] **A benchmark of every preset and style.** (p2) [feature] (added 2026-12-31) GPU, CPU and memory in the real shell,

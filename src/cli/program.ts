@@ -7,6 +7,7 @@ import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
 import type { CtlOptions } from './ctl.ts';
 import type { LineOptions } from './line.ts';
 import type { DemoCommandOptions } from './demo.ts';
+import type { PresetApplyOptions, PresetListOptions, PresetShowOptions } from './presets.ts';
 import type { MusixmatchOptions } from './musixmatch.ts';
 import type { DaemonCommandOptions } from './daemon.ts';
 import { helpColor, helpRequest, helpWidth } from './helpCache.ts';
@@ -168,6 +169,54 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--user-css', 'load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve\'s defaults')
     .action(async (options: DemoCommandOptions) => {
       setExit(await (await import('./demo.ts')).demoCommand(options, io));
+    });
+
+  const presets = program.command('presets')
+    .summary('The looks the page can take: list, show and apply them')
+    .description('Lists the presets: whole looks the page can take, each made of a layout, a background, colors, lettering and a way the words move. Each of those is a style, and any of them can be swapped for another.')
+    .action(async () => {
+      setExit((await import('./presets.ts')).presetsListCommand({}, io));
+    });
+  const withStyles = (command: Command): Command => command
+    .option('--layout <style>', 'where the lyrics and the panel stand, in place of the preset\'s')
+    .option('--background <style>', 'what is behind them, in place of the preset\'s')
+    .option('--colors <style>', 'the text\'s colors, in place of the preset\'s')
+    .option('--lettering <style>', 'the font and its weight, in place of the preset\'s')
+    .option('--words <style>', 'how the words move, in place of the preset\'s');
+
+  presets.command('list')
+    .summary('List the presets, each with what it looks like')
+    .option('-a, --all', 'the variants too: presets with other styles under names of their own')
+    .option('--json', 'as JSON, with the styles and the display settings of each')
+    .action(async (options: PresetListOptions) => {
+      setExit((await import('./presets.ts')).presetsListCommand(options, io));
+    });
+
+  withStyles(presets.command('show')
+    .summary('Show the styles and the options that make a preset')
+    .description('Shows what a preset is made of: its style of each kind, and the sleeve shell options that give the look.')
+    .argument('<preset>', 'the preset'))
+    .option('--json', 'as JSON, with the display settings')
+    .action(async (preset: string, options: PresetShowOptions) => {
+      setExit((await import('./presets.ts')).presetsShowCommand(preset, options, io));
+    });
+
+  withStyles(presets.command('apply')
+    .summary('Give the open pages the look of a preset')
+    .description('Gives every page sleeved serves, the overlay too, the look of a preset in place of the one it started with, until sleeve ctl display --reset or sleeved restarts. A page with a change of its own (--instance) keeps that. Most looks cover the wallpaper: --background clear lets it show. Exits 3 when sleeved is not running.')
+    .argument('<preset>', 'the preset'))
+    .option('--instance <name>', 'only the page of this instance (the shell\'s --instance)')
+    .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
+    .action(async (preset: string, options: PresetApplyOptions) => {
+      setExit(await (await import('./presets.ts')).presetsApplyCommand(preset, options, io));
+    });
+
+  presets.command('styles')
+    .summary('List the styles presets are made of, by kind')
+    .argument('[kind]', 'only the styles of this kind')
+    .option('--json', 'as JSON, with the display settings of each')
+    .action(async (kind: string | undefined, options: { json?: boolean }) => {
+      setExit((await import('./presets.ts')).presetsStylesCommand(kind, options, io));
     });
 
   program.command('styles')

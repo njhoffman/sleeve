@@ -6,6 +6,21 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.113.0] - 2026-12-31
+
+### Added
+
+- `sleeve presets`: the looks the page can take, without the demo. `list` names them, `show` says what makes one, and `apply`
+  gives the overlay or window you have open that look, until `sleeve ctl display --reset`.
+- Presets are made of styles of five kinds: layout, background, colors, lettering and words. Any of them can be swapped,
+  as in `sleeve presets apply sharp-turning --layout strip --colors blue`; `sleeve presets styles` lists all 84.
+
+### Changed
+
+- The presets that differed from another only in a style are variants of it now: `sleeve presets` lists 47, and `--all`
+  the 20 variants too. Every name still gives the look it did, and `sleeve demo` still shows all 67.
+- `sleeve help demo-preset` is `sleeve help look`.
+
 ## [0.112.1] - 2026-12-31
 
 ### Changed

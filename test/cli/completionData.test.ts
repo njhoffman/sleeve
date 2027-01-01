@@ -10,7 +10,7 @@ import { VALUE_KINDS, VALUE_USES, kindNamed } from '../../src/cli/helpValues.ts'
 import { buildProgram } from '../../src/cli/program.ts';
 import { FORMATS } from '../../src/cli/output.ts';
 import { DEFAULT_PROVIDERS } from '../../src/core/fetchLyrics.ts';
-import { DEMO_PRESETS } from '../../src/demo/presets.ts';
+import { PRESETS } from '../../src/presets/catalogue.ts';
 import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../../src/protocol/messages.ts';
 import { SHELL_HELP } from '../../src/shell/layout.ts';
 
@@ -45,7 +45,7 @@ describe('completion data', () => {
       expect(values('word-style')).to.deep.equal(WORD_STYLES);
       expect(values('word-ease')).to.deep.equal(WORD_EASES);
       expect(values('word-effect')).to.deep.equal(['none', ...WORD_EFFECTS]);
-      expect(values('demo-preset')).to.deep.equal(DEMO_PRESETS.map(preset => preset.name));
+      expect(values('look')).to.deep.equal(PRESETS.map(preset => preset.name));
       // The shell's options take what their kinds have
       for (const [name, help] of Object.entries(SHELL_HELP)) {
         if (help.choices) expect(completionRows(SHELL_KINDS[name]).map(([value]) => value), `--${name}`).to.deep.equal([...help.choices]);
@@ -137,8 +137,9 @@ describe('completion data', () => {
     it('describes each command, action and value as its page\'s line 1 says', () => {
       // By the kind of list: commands (and subcommands), actions, topics
       const described = (name: string) => new Map(arrays.filter(array => array.name === name).flatMap(({ items }) => items.map(item => [item.slice(0, item.indexOf(':')), item.slice(item.indexOf(':') + 1).replace(/\\:/g, ':')] as const)));
-      const listed = new Map([...described('commands'), ...described('subs')]);
-      for (const command of commands) expect(listed.get(command.path.at(-1)!), command.path.join(' ')).to.equal(command.summary);
+      // A command and another's subcommand can share a name (sleeve styles, sleeve presets styles)
+      const listed = { commands: described('commands'), subs: described('subs') };
+      for (const command of commands) expect(listed[command.path.length > 1 ? 'subs' : 'commands'].get(command.path.at(-1)!), command.path.join(' ')).to.equal(command.summary);
       for (const [command, actions] of Object.entries(ACTIONS)) {
         const fn = script.slice(script.indexOf(`_sleeve_actions_${command}() {`));
         for (const action of actions) expect(fn.slice(0, fn.indexOf('\n}')), action).to.include(`'${action}:${helpPage(program(), [command, action]).summary.replace(/'/g, '\'\\\'\'')}'`);

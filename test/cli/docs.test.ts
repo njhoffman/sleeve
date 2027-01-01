@@ -87,7 +87,7 @@ describe('the manpage and the completions', () => {
     });
 
     it('completes sleeve help\'s commands and topics, then subcommands, actions and values', () => {
-      expect(complete('sleeve', 'help', 'pr')).to.deep.equal(['provider', 'preset']);
+      expect(complete('sleeve', 'help', 'pr')).to.deep.equal(['presets', 'provider', 'preset']);
       expect(complete('sleeve', 'help', 'preset', '')).to.deep.equal([...NOW_PRESETS]);
       expect(complete('sleeve', 'help', 'ctl', 'n')).to.deep.equal(['nudge']);
       expect(complete('sleeve', 'help', 'cache', '')).to.deep.equal(['clear', 'history', 'fill']);

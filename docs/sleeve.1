@@ -559,6 +559,161 @@ A tour of the page's looks, in a window of its own
 .br
 The presets and the options that make each
 .RE
+.SS "sleeve presets"
+.B sleeve presets 
+.br
+.B sleeve presets COMMAND [switches]
+.PP
+Lists the presets: whole looks the page can take, each made of a layout, a background, colors, lettering and a way the words move. Each of those is a style, and any of them can be swapped for another.
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets
+.br
+Every preset, with what it looks like
+.RE
+.PP
+.RS 4
+.B sleeve presets apply sunamu \-\-colors blue
+.br
+Every open page takes a preset, with other colors
+.RE
+.SS "sleeve presets list"
+.B sleeve presets list [switches]
+.PP
+List the presets, each with what it looks like
+.TP
+.B \-a, \-\-all
+the variants too: presets with other styles under names of their own
+.TP
+.B \-\-json
+as JSON, with the styles and the display settings of each
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets list
+.br
+Every preset, with what it looks like
+.RE
+.PP
+.RS 4
+.B sleeve presets list \-\-all
+.br
+With the variants: presets with other styles under names of their own
+.RE
+.SS "sleeve presets show"
+.B sleeve presets show PRESET [switches]
+.PP
+Shows what a preset is made of: its style of each kind, and the sleeve shell options that give the look.
+.TP
+.I PRESET
+the preset
+.TP
+.B \-\-layout \fIstyle\fR
+where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-corner, card\-left, column, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low)
+.TP
+.B \-\-background \fIstyle\fR
+what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, sharp, sharp\-dark, whole\-cover, drift, breathe, flow, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
+.TP
+.B \-\-colors \fIstyle\fR
+the text's colors, in place of the preset's (auto, glow, faded, faint, blue, ember, gold, film\-gold, slate, neon, ice)
+.TP
+.B \-\-lettering \fIstyle\fR
+the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, depth)
+.TP
+.B \-\-words \fIstyle\fR
+how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, rising, flickering, typing, focusing)
+.TP
+.B \-\-json
+as JSON, with the display settings
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets show karaoke
+.br
+The styles karaoke is made of, and the options that give its look
+.RE
+.PP
+.RS 4
+.B sleeve presets show karaoke \-\-background flow \-\-json
+.br
+The same over flowing colors, as JSON
+.RE
+.SS "sleeve presets apply"
+.B sleeve presets apply PRESET [switches]
+.PP
+Gives every page sleeved serves, the overlay too, the look of a preset in place of the one it started with, until sleeve ctl display \-\-reset or sleeved restarts. A page with a change of its own (\-\-instance) keeps that. Most looks cover the wallpaper: \-\-background clear lets it show. Exits 3 when sleeved is not running.
+.TP
+.I PRESET
+the preset
+.TP
+.B \-\-layout \fIstyle\fR
+where the lyrics and the panel stand, in place of the preset's (corner, centered, inset, panel\-left, panel\-corner, card\-left, column, strip, strip\-wide, strip\-top, lyrics\-right, cover\-card, ticker, ticker\-low)
+.TP
+.B \-\-background \fIstyle\fR
+what is behind them, in place of the preset's (blurred, clear, veil, blend, navy, black, sharp, sharp\-dark, whole\-cover, drift, breathe, flow, swirl, swirl\-lively, sunamu, sunamu\-tinted, sunamu\-offset, sunamu\-vivid, soft, soft\-tinted, turning, turning\-tinted, turning\-blue, turning\-bright, turning\-bright\-tinted, panel, frosted, cover\-oval, side\-fade, halo, line\-plate)
+.TP
+.B \-\-colors \fIstyle\fR
+the text's colors, in place of the preset's (auto, glow, faded, faint, blue, ember, gold, film\-gold, slate, neon, ice)
+.TP
+.B \-\-lettering \fIstyle\fR
+the font and its weight, in place of the preset's (plain, bold, heavy, outlined, book, mono, capitals, depth)
+.TP
+.B \-\-words \fIstyle\fR
+how the words move, in place of the preset's (sweep, smooth, whole, lift, popping, pop\-flash, shaking, bar, bar\-steps, lines, rings, echo, waving, swelling, ball, ball\-spotlight, rising, flickering, typing, focusing)
+.TP
+.B \-\-instance \fIname\fR
+only the page of this instance (the shell's \-\-instance)
+.TP
+.B \-\-socket \fIpath\fR
+sleeved's Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets apply sharp\-turning
+.br
+Every open page takes the look
+.RE
+.PP
+.RS 4
+.B sleeve presets apply sharp\-turning \-\-layout strip \-\-background turning\-blue
+.br
+With the song on a strip, and the covers in blue
+.RE
+.PP
+.RS 4
+.B sleeve presets apply karaoke \-\-background clear
+.br
+On the overlay, over the wallpaper itself
+.RE
+.SS "sleeve presets styles"
+.B sleeve presets styles [KIND] [switches]
+.PP
+List the styles presets are made of, by kind
+.TP
+.I KIND
+only the styles of this kind
+.TP
+.B \-\-json
+as JSON, with the display settings of each
+.PP
+Examples:
+.PP
+.RS 4
+.B sleeve presets styles
+.br
+Every style, by kind
+.RE
+.PP
+.RS 4
+.B sleeve presets styles background
+.br
+The backgrounds alone
+.RE
 .SS "sleeve styles"
 .B sleeve styles [switches]
 .PP
@@ -1160,7 +1315,7 @@ Every word effect, and the switches that take them
 .RS 4
 .B sleeve help bounce
 .br
-What bounce is, as a word effect and as a demo preset
+What bounce is, as a word effect and as a preset
 .RE
 .SH VALUES
 The values switches and arguments take, by kind; sleeve help KIND and sleeve help VALUE say more of each.
@@ -1326,8 +1481,8 @@ Words come in only as they are sung
 .TP
 .B focus
 The other lines blur by how far they are
-.SS "demo\-preset"
-A look of sleeve demo's tour, to start it from. sleeve demo shows its presets in turn over its own song: the panels and their places, every word style, ease and effect, the backgrounds and the cover's animations. sleeve demo \-\-list gives the options that make each, to copy to sleeve shell.
+.SS "look"
+The presets: whole looks the page can take. A preset is a whole look: a layout, a background, colors, lettering and a way the words move, each a style that can be swapped (sleeve help style\-kind). sleeve presets lists, shows and applies them, and sleeve demo shows them in turn over its own song.
 .TP
 .B defaults
 A window as it starts
@@ -1529,6 +1684,285 @@ The cover breathing slowly
 .TP
 .B halo
 A soft dark halo behind each line
+.SS "style\-kind"
+The kinds of style a preset is made of. A preset takes one style of each kind, and any of them can be swapped for another: sleeve presets styles lists them.
+.TP
+.B layout
+Where the lyrics and the song's panel stand
+.TP
+.B background
+What is behind them: the cover, a color, a panel of their own
+.TP
+.B colors
+The text's colors, glows and strengths
+.TP
+.B lettering
+The font, its weight, outline and case
+.TP
+.B words
+How words show and move as they are sung
+.SS "style\-layout"
+The layout styles a preset can take. Where the lyrics and the song's panel stand. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
+.TP
+.B corner
+The song on one line at the top left, the lyrics on the left
+.TP
+.B centered
+Centered lyrics, the song on one line at the top left
+.TP
+.B inset
+Centered lyrics in the middle of the window, room all around
+.TP
+.B panel\-left
+The full panel on the left, the lyrics on the right
+.TP
+.B panel\-corner
+The full panel at the bottom right, the lyrics on the left
+.TP
+.B card\-left
+A card with a large cover on the left, the lyrics on the right
+.TP
+.B column
+The full panel above the lyrics, down the left side
+.TP
+.B strip
+The song on a strip along the bottom, centered lyrics above it
+.TP
+.B strip\-wide
+The strip along the bottom, the lyrics as wide as the window
+.TP
+.B strip\-top
+The song on a strip along the top, centered lyrics below it
+.TP
+.B lyrics\-right
+Nothing but the lyrics, on the right
+.TP
+.B cover\-card
+No lyrics: a large card with the cover in the middle
+.TP
+.B ticker
+The whole song in one row, the word sung held in the middle
+.TP
+.B ticker\-low
+The row along the bottom, the song on a strip along the top
+.SS "style\-background"
+The background styles a preset can take. What is behind them: the cover, a color, a panel of their own. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
+.TP
+.B blurred
+The cover, blurred and dimmed, as a window starts
+.TP
+.B clear
+Nothing: on the overlay, the desktop shows through
+.TP
+.B veil
+A dark veil, the wallpaper showing through it on the overlay
+.TP
+.B blend
+The cover at part strength over the wallpaper
+.TP
+.B navy
+One dark blue
+.TP
+.B black
+Nearly black
+.TP
+.B sharp
+The cover itself, sharp across the window
+.TP
+.B sharp\-dark
+The sharp cover, darkened into its corners
+.TP
+.B whole\-cover
+The whole cover, sharp, where the lyrics leave room
+.TP
+.B drift
+The cover drifting and zooming slowly
+.TP
+.B breathe
+The cover growing and shrinking slowly
+.TP
+.B flow
+The cover's colors flowing like ink in water
+.TP
+.B swirl
+The cover turning slowly, tinted by its own colors
+.TP
+.B swirl\-lively
+Smaller, sharper turning copies, faster
+.TP
+.B sunamu
+Two blurred copies of the cover turning, as Sunamu draws it
+.TP
+.B sunamu\-tinted
+Two blurred turning copies in the cover's dark accent
+.TP
+.B sunamu\-offset
+Two blurred turning copies, half a turn apart
+.TP
+.B sunamu\-vivid
+Two blurred turning copies in much richer colors
+.TP
+.B soft
+Turning copies less blurred and brighter, in soft shapes
+.TP
+.B soft\-tinted
+Soft turning shapes in the cover's dark accent
+.TP
+.B turning
+Sharp copies of the cover turning evenly through each other
+.TP
+.B turning\-tinted
+Sharp turning copies in the cover's dark accent
+.TP
+.B turning\-blue
+Sharp turning copies in one blue, whatever the cover
+.TP
+.B turning\-bright
+Sharp turning copies brightened into a collage
+.TP
+.B turning\-bright\-tinted
+The bright collage in the cover's dark accent
+.TP
+.B panel
+The lyrics on a dark rounded panel
+.TP
+.B frosted
+The lyrics on frosted glass over the sharp cover
+.TP
+.B cover\-oval
+The lyrics on a soft oval of the cover, darker around it
+.TP
+.B side\-fade
+A dark panel from the left edge that thins out
+.TP
+.B halo
+A soft dark halo behind each line, over the brighter cover
+.TP
+.B line\-plate
+A plate fading out at both sides behind the line sung
+.SS "style\-colors"
+The color styles a preset can take. The text's colors, glows and strengths. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
+.TP
+.B auto
+Light or dark, by what is behind the text
+.TP
+.B glow
+Light or dark by what is behind, the line sung glowing
+.TP
+.B faded
+Lines sung and lines to come fainter than the one sung
+.TP
+.B faint
+The lyrics and the panel at part strength
+.TP
+.B blue
+Words sung in a glowing gradient of light blue
+.TP
+.B ember
+Words sung in a gradient from yellow to orange
+.TP
+.B gold
+Words sung in gold
+.TP
+.B film\-gold
+Every line in strong gold
+.TP
+.B slate
+Blue\-gray lines, the one sung white turning gold
+.TP
+.B neon
+Words sung in glowing pink, the one being sung in cyan
+.TP
+.B ice
+The word being sung in glowing pale blue
+.SS "style\-lettering"
+The lettering styles a preset can take. The font, its weight, outline and case. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
+.TP
+.B plain
+The system's own font, in bold
+.TP
+.B bold
+Medium weight, the line sung much bolder
+.TP
+.B heavy
+The heaviest weight for every line
+.TP
+.B outlined
+Heavy letters outlined in black, with no shadow
+.TP
+.B book
+An italic serif with room between the lines, the panel too
+.TP
+.B mono
+A fixed\-width font
+.TP
+.B capitals
+Capitals, slightly spaced
+.TP
+.B depth
+Every line but the one sung small and out of focus
+.SS "style\-words"
+The word movement styles a preset can take. How words show and move as they are sung. A style given to sleeve presets show or apply takes the place of all the preset has of its kind and leaves the rest (sleeve help style\-kind).
+.TP
+.B sweep
+A color sweeps through each word as it is sung
+.TP
+.B smooth
+The sweep eases in and out of each word
+.TP
+.B whole
+Each word lights up whole as it starts
+.TP
+.B lift
+Each word lights up whole, larger and raised while sung
+.TP
+.B popping
+The word sung grows a little and drops back
+.TP
+.B pop\-flash
+The word sung grows a little, with a flash as it starts
+.TP
+.B shaking
+The word sung grows and shakes as it lands
+.TP
+.B bar
+A bar slides out under the words
+.TP
+.B bar\-steps
+A bar moves under the words in steps of two letters
+.TP
+.B lines
+Whole lines, without following the words
+.TP
+.B rings
+A flash as each word starts, and a ring going out from it
+.TP
+.B echo
+A ring from each word, and a glow left behind
+.TP
+.B waving
+The letters of the word sung rise and fall
+.TP
+.B swelling
+The word sung swells, and the rest of the line dims
+.TP
+.B ball
+A ball bounces from word to word
+.TP
+.B ball\-spotlight
+A ball bounces over the sweep, the rest of the line dimmed
+.TP
+.B rising
+Words rise into place as they are sung, leaving a glow
+.TP
+.B flickering
+Each word flickers on like a neon tube
+.TP
+.B typing
+Words come in letter by letter, as if typed
+.TP
+.B focusing
+Lines blur the further they are from the one sung
 .SS "mode"
 How sleeve shell shows the page: an overlay or a window. The overlay is the default; \-\-window is the same as \-\-mode window.
 .TP

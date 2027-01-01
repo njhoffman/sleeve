@@ -1,12 +1,14 @@
 import type { DemoMessage, DemoSong } from '../protocol/messages.ts';
 import type { DemoControl, DisplayRequest } from '../daemon/server.ts';
 import { Listeners } from '../players/types.ts';
-import { presetOptions, stylesheetDefaults, type DemoPreset } from './presets.ts';
+import { presetOptions, stylesheetDefaults, type Preset } from '../presets/catalogue.ts';
 
 // sleeve demo's tour: one preset after another, each for intervalMs, moved on or back by hand (the page's arrow keys,
 // the terminal's) and paused. Each preset is applied whole, over nothing left from the one before (display's reset).
 // The song it is shown over, the demo's own or what the system plays, is switched by useSong; quit ends the demo.
 
+// What the tour needs of a preset
+export type TourPreset = Pick<Preset, 'name' | 'description' | 'change'>;
 export type DemoState = Omit<DemoMessage, 'type'>;
 
 export interface TourOptions {
@@ -22,7 +24,7 @@ export interface TourOptions {
 }
 
 export class DemoTour implements DemoControl {
-  private presets: readonly DemoPreset[];
+  private presets: readonly TourPreset[];
   private options: string[][];
   private index: number;
   private paused = false;
@@ -38,7 +40,7 @@ export class DemoTour implements DemoControl {
   private setTimer: NonNullable<TourOptions['setTimer']>;
   private clearTimer: NonNullable<TourOptions['clearTimer']>;
 
-  constructor(presets: readonly DemoPreset[], { intervalMs, start = 0, apply, useSong, onQuit, setTimer, clearTimer }: TourOptions) {
+  constructor(presets: readonly TourPreset[], { intervalMs, start = 0, apply, useSong, onQuit, setTimer, clearTimer }: TourOptions) {
     if (!presets.length) throw new Error('A tour needs a preset');
     this.presets = presets;
     const defaults = stylesheetDefaults();

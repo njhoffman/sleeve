@@ -3,6 +3,7 @@
 // takes (below) and helpSpec.ts (usage forms, argument rows, examples). docs/sleeve.1 is this manpage, checked in (a
 // test keeps it current: just man writes it again); `sleeve completion zsh|bash` prints the completions, which just
 // install-docs puts in place; just readme writes the README's usage again (a test keeps it current too).
+import { STYLE_KINDS } from '../presets/kinds.ts';
 import type { Argument, Command, Option } from 'commander';
 import type { HelpPage, Row } from './helpFormat.ts';
 import { COMMAND_HELP, CTL_ACTION_PAGES, HELP_COMMAND, MUSIXMATCH_METHOD_PAGES, PROGRAM_HELP, type ActionHelp, type CommandHelp } from './helpSpec.ts';
@@ -61,7 +62,8 @@ const actionRows = (command: string): Row[] => Object.entries(ACTIONS[command].p
 // checks both, command by command).
 // An option's values in one command, where they differ from OPTION_VALUES', by command and long name
 const COMMAND_OPTION_VALUES: Record<string, Completion> = {
-  'demo --start': { kind: 'demo-preset' },
+  'demo --start': { kind: 'look' },
+  ...Object.fromEntries(['show', 'apply'].flatMap(command => STYLE_KINDS.map(kind => [`presets ${command} --${kind}`, { kind: `style-${kind}` }]))),
   'cache clear --provider': { kind: 'provider', only: ONLINE_PROVIDERS }
 };
 
@@ -107,6 +109,9 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'cache fill paths': 'files',
   'pick args': 'files',
   'offset args': 'files',
+  'presets show preset': { kind: 'look' },
+  'presets apply preset': { kind: 'look' },
+  'presets styles kind': { kind: 'style-kind' },
   'completion shell': { kind: 'completion-shell' }
 };
 

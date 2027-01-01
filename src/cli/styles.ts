@@ -1,4 +1,4 @@
-import { stylesheetDefaults } from '../demo/presets.ts';
+import { stylesheetDefaults } from '../presets/catalogue.ts';
 import { styleNameError, type StyleVariables } from '../protocol/messages.ts';
 import type { Io } from './output.ts';
 

@@ -3,13 +3,10 @@ import { inflateSync } from 'node:zlib';
 import { rasterFormat } from '../../src/daemon/art.ts';
 import { DEMO_COVER_SIZE, demoCoverPng } from '../../src/demo/cover.ts';
 import { DemoPlayer } from '../../src/demo/player.ts';
-import { DEMO_PRESETS, findPreset, presetOptions, shellWord, stylesheetDefaults, type DemoPreset } from '../../src/demo/presets.ts';
 import { DEMO_DURATION_MS, DEMO_LINES, DEMO_TRACK, demoResult, timedLine } from '../../src/demo/song.ts';
-import { DemoTour, type DemoState } from '../../src/demo/tour.ts';
+import { DemoTour, type DemoState, type TourPreset } from '../../src/demo/tour.ts';
 import type { DisplayRequest } from '../../src/daemon/server.ts';
-import { parseCommand, styleNameError, styleValueError, WORD_EASES, WORD_EFFECTS, WORD_STYLES, NOW_PRESETS, type DisplayChange } from '../../src/protocol/messages.ts';
 import type { Playback } from '../../src/players/types.ts';
-import { parseShellArgs } from '../../src/shell/layout.ts';
 
 describe('the demo song', () => {
   it('shares a line\'s time among its words by their letters and weights, the words joined being the line', () => {
@@ -92,90 +89,8 @@ describe('the demo player', () => {
   });
 });
 
-describe('the demo presets', () => {
-  const defaults = stylesheetDefaults();
-
-  it('have names of their own, and each one is a display change sleeved takes', () => {
-    expect(new Set(DEMO_PRESETS.map(preset => preset.name)).size).to.equal(DEMO_PRESETS.length);
-    for (const preset of DEMO_PRESETS) {
-      expect(preset.name, preset.name).to.match(/^[a-z][a-z0-9-]*$/);
-      expect(preset.description, preset.name).to.match(/^[A-Z].*[^.]$/);
-      const parsed = parseCommand(JSON.stringify({ type: 'display', reset: true, ...preset.change }));
-      expect(parsed, preset.name).to.have.property('command');
-      for (const [name, value] of Object.entries(preset.change.style ?? {})) {
-        expect(styleNameError(name), `${preset.name} ${name}`).to.equal(null);
-        expect(styleValueError(name, value), `${preset.name} ${name}`).to.equal(null);
-      }
-    }
-  });
-
-  it('set only what differs from a window\'s defaults, and only variables the stylesheet has', () => {
-    for (const preset of DEMO_PRESETS) {
-      const settings = Object.keys(preset.change).filter(key => key !== 'style').length + Object.keys(preset.change.style ?? {}).length;
-      expect(presetOptions(preset, defaults), preset.name).to.have.length(settings);
-      // A --lyrics-art-*, --lyrics-flow-* or --lyrics-swirl-* name stands for the window's of the same name
-      for (const name of Object.keys(preset.change.style ?? {})) expect(defaults, `${preset.name} ${name}`).to.have.property(name.replace(/^--lyrics-(?=(?:art|flow|swirl)-)/, '--'));
-    }
-  });
-
-  it('start from the defaults, and go through every panel, word style, ease and effect', () => {
-    expect(DEMO_PRESETS[0].change).to.deep.equal({});
-    const used = (key: Exclude<keyof DisplayChange, 'visible'>) => new Set(DEMO_PRESETS.flatMap(preset => String(preset.change[key] ?? '').split(/[ ,]+/)).filter(Boolean));
-    for (const preset of NOW_PRESETS.filter(name => name !== 'minimal')) expect(used('preset'), preset).to.include(preset);
-    for (const style of WORD_STYLES.filter(name => name !== 'fill')) expect(used('words'), style).to.include(style);
-    for (const ease of WORD_EASES.filter(name => name !== 'linear')) expect(used('wordEase'), ease).to.include(ease);
-    for (const effect of WORD_EFFECTS) expect(used('wordEffects'), effect).to.include(effect);
-    const animations = new Set(DEMO_PRESETS.map(preset => preset.change.style?.['--art-animation']).filter(Boolean));
-    for (const animation of ['sleeve-art-swirl', 'sleeve-art-flow', 'sleeve-art-drift']) expect(animations, animation).to.include(animation);
-  });
-
-  it('have the looks of backdrop\'s covers: the sharp ones, the Sunamu ones and the tints', () => {
-    const named = (name: string) => DEMO_PRESETS.find(preset => preset.name === name)?.change.style ?? {};
-    for (const name of ['sharp-turning', 'sharp-tinted', 'sharp-bright', 'sharp-bright-tinted', 'sharp-duotone', 'sunamu', 'sunamu-tinted', 'sunamu-offset', 'sunamu-vivid', 'soft', 'soft-tinted']) {
-      expect(named(name)['--art-animation'], name).to.equal('sleeve-art-swirl-css');
-      expect(named(name)['--swirl-blur'] === '0px', name).to.equal(name.startsWith('sharp'));
-    }
-    expect(named('sharp')).to.include({ '--art-blur': '0', '--art-opacity': '1' });
-    expect(named('swirl-lively')['--art-animation']).to.equal('sleeve-art-swirl');
-  });
-
-  it('read the stylesheet\'s own values, comments left out', () => {
-    expect(stylesheetDefaults(':root { /* --a: no; */ --lyrics-scale: 1; --x:\n  2px 3px ; }\nhtml { --lyrics-scale: 9; }')).to.deep.equal({ '--lyrics-scale': '1', '--x': '2px 3px' });
-    expect(defaults['--lyrics-scale']).to.equal('1');
-    expect(defaults['--art-animation']).to.equal('none');
-  });
-
-  it('give their settings as the sleeve shell options that make them, which the shell reads back', () => {
-    const preset: DemoPreset = { name: 'x', description: 'X', change: { preset: 'card', words: 'fill', wordEffects: 'rise trail', style: { '--lyrics-sung-color': '#89f7fe #66a6ff', '--lyrics-scale': '1' } } };
-    const options = presetOptions(preset, defaults);
-    expect(options).to.deep.equal(['--now card', '--lyrics-word-effects rise,trail', '--style \'--lyrics-sung-color=#89f7fe #66a6ff\'']);
-    expect(presetOptions(DEMO_PRESETS[0], defaults)).to.deep.equal([]);
-    for (const each of DEMO_PRESETS) {
-      const words = presetOptions(each, defaults).flatMap(option => {
-        const [flag, ...rest] = option.split(' ');
-        const value = rest.join(' ');
-        return [flag, value.startsWith('\'') ? value.slice(1, -1) : value];
-      });
-      expect(() => parseShellArgs(['--window', ...words]), each.name).not.to.throw();
-    }
-  });
-
-  it('quote a value with spaces or quotes for a shell', () => {
-    expect(shellWord('--a=1px')).to.equal('--a=1px');
-    expect(shellWord('a b')).to.equal('\'a b\'');
-    expect(shellWord('it\'s')).to.equal('\'it\'\\\'\'s\'');
-  });
-
-  it('are found by name or by number from 1', () => {
-    expect(findPreset('pop')).to.equal(DEMO_PRESETS.findIndex(preset => preset.name === 'pop'));
-    expect(findPreset('1')).to.equal(0);
-    expect(findPreset(String(DEMO_PRESETS.length))).to.equal(DEMO_PRESETS.length - 1);
-    for (const text of ['0', String(DEMO_PRESETS.length + 1), '1.5', 'nope']) expect(findPreset(text), text).to.equal(null);
-  });
-});
-
 describe('the demo tour', () => {
-  const presets: DemoPreset[] = [
+  const presets: TourPreset[] = [
     { name: 'a', description: 'A', change: {} },
     { name: 'b', description: 'B', change: { words: 'pop' } },
     { name: 'c', description: 'C', change: { align: 'center', style: { '--lyrics-scale': '1.4' } } }

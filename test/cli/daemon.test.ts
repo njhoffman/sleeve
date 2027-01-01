@@ -8,6 +8,7 @@ import { daemonCommand } from '../../src/cli/daemon.ts';
 import { main } from '../../src/cli/program.ts';
 import type { Io } from '../../src/cli/output.ts';
 import { ctlCommand, parseLatencyArgs } from '../../src/cli/ctl.ts';
+import { presetsApplyCommand } from '../../src/cli/presets.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';
 import { nowCommand } from '../../src/cli/now.ts';
 import { shapesSession } from '../../src/cli/session.ts';
@@ -344,6 +345,21 @@ describe('sleeve daemon', () => {
       expect(daemon!.display({})).to.deep.equal({ one: { words: 'pop', replace: true } });
       expect(await ctlCommand('display', [], { socket, instance: 'one', replace: true }, io)).to.equal(0);
       expect(daemon!.display({})).to.deep.equal({ one: { replace: true } });
+    });
+
+    it('gives the pages a preset\'s look in place of their start options, with other styles when asked', async () => {
+      await startDaemon();
+      expect(await presetsApplyCommand('sunamu-tinted', { socket, instance: 'one', layout: 'strip-wide', colors: 'gold' }, io)).to.equal(0);
+      expect(out.at(-1)).to.equal('sunamu-tinted on one; sleeve ctl display --instance one --reset goes back');
+      expect(daemon!.display({}).one).to.deep.equal({
+        replace: true, preset: 'strip', position: 'bottom-center', align: 'center', background: 'cover',
+        style: { '--art-animation': 'sleeve-art-swirl-css', '--art-dim': '0', '--art-saturation': '1.5', '--art-opacity': '1', '--swirl-tint': 'cover', '--lyrics-sung-color': '#ffd479' }
+      });
+      // What a window shows by default is said, for the overlay, which would show neither the song nor the cover
+      expect(await presetsApplyCommand('defaults', { socket }, io)).to.equal(0);
+      expect(daemon!.display({})['*']).to.deep.equal({ replace: true, preset: 'minimal', background: 'cover' });
+      expect(await presetsApplyCommand('defaults', { socket, background: 'clear' }, io)).to.equal(0);
+      expect(daemon!.display({})['*']).to.include({ background: 'transparent' });
     });
 
     it('sends how the lyrics run, and sleeved refuses a direction it does not know', async () => {

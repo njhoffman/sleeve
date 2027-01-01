@@ -1,6 +1,7 @@
 # Presets and styles
 
-Status: **proposed** (2026-12-31), nothing built. Three decisions are open (D1 to D3); the rest follows from them.
+Status: **agreed** (2026-12-31): D1 A, five kinds of style; D2 A, the demo's server; D3 A, near-copies folded, old names kept.
+Step 1 of the order of work is built (0.113.0), with 47 presets, 84 styles and 20 variants.
 
 What was asked for: new presets for the features none shows, presets whose styles (coloring, font and so on) can be
 swapped so that near-copies fold together, an fzf gallery to run and manage them as `glava-gallery` does, a web page to
@@ -47,9 +48,8 @@ own in backdrop's config on minerva. Split into parts (layout, background, and s
 `display` is the protocol's own `display` message, so a look is applied as any display change is and needs nothing new on
 the page.
 
-Every property belongs to exactly one kind. That is kept in one table with each property's type, range, default and a
-line of help (`src/presets/properties.ts`), which the checks, the web page's controls and the completions all read. A test fails when
-the stylesheet has a variable the table lacks.
+Every property belongs to exactly one kind (`src/presets/kinds.ts`; a test fails when the stylesheet has a variable without
+one). The web page's controls will need each property's type, range and a line of help too: that table comes with step 5.
 
 ## D1. The kinds of style
 
@@ -73,7 +73,7 @@ The page shows the real renderer in a frame, so what is adjusted is what will sh
 
 | Option | For | Against |
 |---|---|---|
-| **A. Fold near-copies, and keep every old name working** (recommended) | About 40 presets and 50 styles in place of 67. `sleeve demo --start sharp-tinted` still shows the same look. | A table of old names to keep. |
+| **A. Fold near-copies, and keep every old name working** (recommended) | About 40 presets and 50 styles in place of 67. `sleeve demo --start sharp-tinted` still shows the same look. | The old names to keep, as variants: a preset and its styles. |
 | B. Fold them and drop the old names | Nothing to keep. | Breaks what anyone has typed or saved. |
 | C. Keep all 67 and add styles beside them | No look moves. | A longer list, with the repeats still in it. |
 
@@ -84,7 +84,7 @@ The page shows the real renderer in a frame, so what is adjusted is what will sh
 Ratings go in `sleeve.db`.
 
 **Commands.** `sleeve presets` opens the gallery; `list`, `show`, `apply`, `save`, `delete` and `web` work without it.
-`apply` sends the look to the running overlay or window through sleeved. `sleeve demo` tours the same presets.
+`apply` sends the look to the running overlay or window through sleeved. `sleeve demo` tours the presets and the variants.
 
 **The gallery.** An fzf list whose preview has the description, the styles, the options that make the look, and its measured cost.
 One window, which takes each look in place, so switching is immediate.
@@ -127,7 +127,7 @@ its contract (`docs/specs/sleeve.md` there), so it goes there first and comes la
 
 Each step is a release of its own.
 
-1. The property table, the kinds, the shipped styles, and the presets folded onto them; `sleeve presets list`, `show` and `apply`.
+1. Done (0.113.0): the kinds, the shipped styles, and the presets folded onto them; `sleeve presets list`, `show` and `apply`.
 2. The tests over every preset and style, and the benchmark.
 3. New presets and styles, checked with step 2.
 4. Saving, ratings and the fzf gallery.

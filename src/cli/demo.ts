@@ -7,7 +7,7 @@ import { readOrCreateToken } from '../daemon/token.ts';
 import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
 import { demoCoverPng } from '../demo/cover.ts';
 import { DemoPlayer } from '../demo/player.ts';
-import { DEMO_PRESETS, findPreset, presetOptions, stylesheetDefaults } from '../demo/presets.ts';
+import { PRESETS, findPreset, presetOptions, stylesheetDefaults } from '../presets/catalogue.ts';
 import { DEMO_TRACK, demoResult } from '../demo/song.ts';
 import { DemoTour, type DemoState } from '../demo/tour.ts';
 import { NowPlaying } from '../now/session.ts';
@@ -82,7 +82,7 @@ function parsePort(text: string | undefined): number {
 // The catalogue, for --list: each preset numbered, then the options that make it
 export function listPresets(): string {
   const defaults = stylesheetDefaults();
-  return DEMO_PRESETS.map((preset, index) => {
+  return PRESETS.map((preset, index) => {
     const options = presetOptions(preset, defaults);
     return [`${index + 1}. ${preset.name}: ${preset.description}`, ...(options.length ? options : ['(the defaults)']).map(option => `     ${option}`)].join('\n');
   }).join('\n');
@@ -130,7 +130,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   const intervalMs = parseInterval(options.interval);
   const port = parsePort(options.port);
   const start = options.start === undefined ? 0 : findPreset(options.start);
-  if (start === null) throw new UsageError(`No demo preset ${options.start}: give a name or a number from 1 to ${DEMO_PRESETS.length} (sleeve demo --list)`);
+  if (start === null) throw new UsageError(`No demo preset ${options.start}: give a name or a number from 1 to ${PRESETS.length} (sleeve demo --list)`);
 
   const player = new DemoPlayer(DEMO_TRACK);
   const session = new NowPlaying(player, { lookup: async () => demoResult(), prefetch: false, retryDelaysMs: [] });
@@ -150,7 +150,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
     });
     daemon?.useSession((await system.opening).session);
   };
-  const tour = new DemoTour(DEMO_PRESETS, { intervalMs, start, apply: request => daemon?.display(request), useSong, onQuit: () => quit() });
+  const tour = new DemoTour(PRESETS, { intervalMs, start, apply: request => daemon?.display(request), useSong, onQuit: () => quit() });
   // Without the user's stylesheet unless asked: the defaults each preset is set against are sleeve's own
   const renderer = new StaticFiles(SOURCE_ROOT, options.userCss ? userStylesheet(deps.env) : null);
   // sleeved's own token (the file beside its socket): the shell, which asks sleeved's socket or that file, opens the

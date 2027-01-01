@@ -89,6 +89,28 @@ sleeve demo
 sleeve demo --interval 4 --start pop
 # The presets and the options that make each
 sleeve demo --list
+# Every preset, with what it looks like
+sleeve presets
+# Every open page takes a preset, with other colors
+sleeve presets apply sunamu --colors blue
+# Every preset, with what it looks like
+sleeve presets list
+# With the variants: presets with other styles under names of their own
+sleeve presets list --all
+# The styles karaoke is made of, and the options that give its look
+sleeve presets show karaoke
+# The same over flowing colors, as JSON
+sleeve presets show karaoke --background flow --json
+# Every open page takes the look
+sleeve presets apply sharp-turning
+# With the song on a strip, and the covers in blue
+sleeve presets apply sharp-turning --layout strip --background turning-blue
+# On the overlay, over the wallpaper itself
+sleeve presets apply karaoke --background clear
+# Every style, by kind
+sleeve presets styles
+# The backgrounds alone
+sleeve presets styles background
 # Every stylesheet variable with its default
 sleeve styles
 # The same as one JSON object, for programs such as backdrop
@@ -620,6 +642,12 @@ to copy. Left and Right step through the presets, in the window or in the termin
 shows them over what your players play instead and back (the players, stored answers, picks and offsets sleeved
 uses, opened the first time; the demo's song stays when none can be reached), `i` hides the card and `q` quits. `--list` prints the presets, `--start` picks the first by name or number,
 `--browser` prints the page's address instead of opening the window, and `--user-css` loads your own stylesheet too.
+
+`sleeve presets` lists those looks, and gives one to the overlay or window you have open: `sleeve presets apply
+sharp-turning`, until `sleeve ctl display --reset`. Each is made of a style of five kinds, and any of them can be swapped:
+`--layout` (where the lyrics and the song stand), `--background`, `--colors`, `--lettering` and `--words` (how the words
+move). `sleeve presets styles` lists the styles, and `sleeve presets show NAME` what a preset is made of, with the
+`sleeve shell` options that give the look. Most looks cover the wallpaper; `--background clear` lets it show.
 
 The overlay takes no keys, since clicks and keys go to the windows under it. `sleeve ctl` sends sleeved one
 command and prints the outcome, for i3 bindings. It exits 0 when done, 1 when sleeved could not do it or takes the

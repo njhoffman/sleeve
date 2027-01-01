@@ -57,7 +57,7 @@ export const HELP_COMMAND = {
     ['sleeve help cache fill', 'The help of sleeve cache fill'],
     ['sleeve help ctl nudge', 'What sleeve ctl nudge does, the same as sleeve ctl nudge --help'],
     ['sleeve help word-effect', 'Every word effect, and the switches that take them'],
-    ['sleeve help bounce', 'What bounce is, as a word effect and as a demo preset']
+    ['sleeve help bounce', 'What bounce is, as a word effect and as a preset']
   ] as Row[]
 };
 
@@ -126,7 +126,42 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
       ['sleeve demo --list', 'The presets and the options that make each']
     ],
     files: [['$XDG_CONFIG_HOME/sleeve/style.css', 'your stylesheet, with --user-css']],
-    seeAlso: ['sleeve shell', 'sleeve styles']
+    seeAlso: ['sleeve presets', 'sleeve shell', 'sleeve styles']
+  },
+  presets: {
+    usage: ['', 'COMMAND [switches]'],
+    examples: [
+      ['sleeve presets', 'Every preset, with what it looks like'],
+      ['sleeve presets apply sunamu --colors blue', 'Every open page takes a preset, with other colors']
+    ],
+    seeAlso: ['sleeve demo', 'sleeve ctl display', 'sleeve styles']
+  },
+  'presets list': {
+    examples: [
+      ['sleeve presets list', 'Every preset, with what it looks like'],
+      ['sleeve presets list --all', 'With the variants: presets with other styles under names of their own']
+    ]
+  },
+  'presets show': {
+    examples: [
+      ['sleeve presets show karaoke', 'The styles karaoke is made of, and the options that give its look'],
+      ['sleeve presets show karaoke --background flow --json', 'The same over flowing colors, as JSON']
+    ]
+  },
+  'presets apply': {
+    examples: [
+      ['sleeve presets apply sharp-turning', 'Every open page takes the look'],
+      ['sleeve presets apply sharp-turning --layout strip --background turning-blue', 'With the song on a strip, and the covers in blue'],
+      ['sleeve presets apply karaoke --background clear', 'On the overlay, over the wallpaper itself']
+    ],
+    files: [SOCKET_FILE],
+    seeAlso: ['sleeve ctl display']
+  },
+  'presets styles': {
+    examples: [
+      ['sleeve presets styles', 'Every style, by kind'],
+      ['sleeve presets styles background', 'The backgrounds alone']
+    ]
   },
   styles: {
     examples: [

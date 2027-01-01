@@ -19,12 +19,14 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `reports`, `review`,
-  `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
+  `tag`, `cache` (with `clear`, `fill` and `history`), `demo`, `presets` (with `list`, `show`, `apply` and `styles`), `musixmatch` (catalogue calls for musicman), `completion` and `manpage`,
   defined in `program.ts` (`index.ts` is the entry: cached help first, then the program). The help (help-format v1, `helpFormat.ts`),
   manpage, completions and README usage are all made from that program plus `helpSpec.ts` (usage forms, argument rows, examples, the
   pages of ctl's actions) and `helpValues.ts` (the values switches take, each described) in
   `docs.ts`; `helpCache.ts` keeps rendered help in `~/.cache/sleeve/help/` for fzf-tab's previews.
-- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws, its presets and the tour through them,
+- `src/presets/`: the looks the page can take: the kinds of style and which kind each setting is (`kinds.ts`), the styles
+  (`styles.ts`), and the presets made of them with the variants (`catalogue.ts`; `docs/specs/presets.md`).
+- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets,
   served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
 - `src/bench/`: measures (`just bench-words`: the word estimate against real word times; the GPU).
 
@@ -102,6 +104,8 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   (OPTION_VALUES, COMMAND_OPTION_VALUES or SHELL_KINDS): the help lists them, the completions offer them described, and
   `sleeve help KIND` and `sleeve help VALUE` explain them. A new `sleeve ctl` action or Musixmatch method needs its page in
   `helpSpec.ts` (CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES). `test/cli/completionData.test.ts` holds them to it.
+- A new stylesheet variable needs a kind of style in `src/presets/kinds.ts`. A style sets what is of its kind only, and a
+  preset's name keeps its look (`test/presets/catalogue.test.ts` holds both).
 - `program.ts` imports no command's module at the top: each action imports its own, so `sleeve ctl` from a key starts
   fast. What commands share to read and print is in `output.ts`, the defaults the help names in `src/core/defaults.ts`,
   refs in `src/core/refs.ts`; none of them, nor `ctl.ts` and `line.ts`, may import the lookup or the database
