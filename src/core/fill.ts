@@ -5,6 +5,7 @@ import { networkDown, OFFLINE_STOP_AFTER, OFFLINE_WINDOW_MS } from './tagger.ts'
 import { throttledFetch } from './throttle.ts';
 import type { LyricsResult, ScoredCandidate } from './types.ts';
 import { wordTimed } from './words.ts';
+import { DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS } from './defaults.ts';
 
 // `sleeve cache fill`: every file looked up as playback would look it up (word times wanted, the file's own lyrics
 // first, picks and marks honored), so that the answers are in sleeve.db before the song plays and it shows at once,
@@ -74,8 +75,6 @@ export interface FillOptions extends Pick<FetchOptions, 'providers' | 'timeoutMs
   onFile?: (report: FillReport) => void;
 }
 
-export const DEFAULT_FILL_DELAY_MS = 300;
-export const DEFAULT_FILL_JOBS = 2;
 
 export async function fillFiles(files: string[], options: FillOptions = {}): Promise<Record<FillStatus, number>> {
   const counts = Object.fromEntries(FILL_STATUSES.map(status => [status, 0])) as Record<FillStatus, number>;

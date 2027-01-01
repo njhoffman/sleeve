@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { LivePrinter, nowCommand } from '../../src/cli/now.ts';
 import { lineAt } from '../../src/now/lines.ts';
-import type { Io } from '../../src/cli/lyrics.ts';
+import type { Io } from '../../src/cli/output.ts';
 import type { NowState } from '../../src/now/session.ts';
 import type { Playback } from '../../src/players/types.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';

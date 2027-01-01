@@ -5,9 +5,10 @@ import path from 'node:path';
 import { main } from '../../src/cli/program.ts';
 import { defaultDatabasePath } from '../../src/core/db.ts';
 import { ProviderQuota } from '../../src/core/quota.ts';
-import { describeCandidate, lyricsCommand, parseDuration, type Io } from '../../src/cli/lyrics.ts';
+import { lyricsCommand } from '../../src/cli/lyrics.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { writeTaggedMp3 } from '../helpers/id3.ts';
+import { describeCandidate, type Io, parseDuration } from '../../src/cli/output.ts';
 
 describe('sleeve lyrics', () => {
   let out: string[], err: string[], io: Io, dir: string, savedData: string | undefined;

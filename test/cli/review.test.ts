@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { Io } from '../../src/cli/lyrics.ts';
+import type { Io } from '../../src/cli/output.ts';
 import { reviewCommand, type Ask, type ReviewDeps } from '../../src/cli/review.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';

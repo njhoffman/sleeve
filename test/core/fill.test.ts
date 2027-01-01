@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { cacheFillCommand } from '../../src/cli/cache.ts';
 import { main } from '../../src/cli/program.ts';
-import type { Io } from '../../src/cli/lyrics.ts';
+import type { Io } from '../../src/cli/output.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
 import { queryForFile } from '../../src/core/fetchLyrics.ts';
 import { answerKind, fillFiles, type FillReport } from '../../src/core/fill.ts';

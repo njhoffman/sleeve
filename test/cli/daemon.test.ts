@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { daemonCommand } from '../../src/cli/daemon.ts';
 import { main } from '../../src/cli/program.ts';
-import type { Io } from '../../src/cli/lyrics.ts';
+import type { Io } from '../../src/cli/output.ts';
 import { ctlCommand, parseLatencyArgs } from '../../src/cli/ctl.ts';
 import { DaemonClient } from '../../src/daemon/client.ts';
 import { nowCommand } from '../../src/cli/now.ts';

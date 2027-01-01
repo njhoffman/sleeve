@@ -1,6 +1,7 @@
 import { defaultDatabasePath, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
 import { FILE_PROVIDERS } from './match.ts';
 import { lineTimes, sameTimes, withoutPicked, wordsHash, type LyricsReport } from './reports.ts';
+import type { CandidateRef } from './refs.ts';
 import type { Candidate, ReportKind, TrackMark, TrackQuery } from './types.ts';
 
 // What the user decided for a track: a pick (the candidate to show, whatever the ranking says) or a mark (no
@@ -27,10 +28,7 @@ import type { Candidate, ReportKind, TrackMark, TrackQuery } from './types.ts';
 // Offsets are in milliseconds, positive to show lyrics later. (LRC's own [offset:] tag runs the other way.)
 // Tracks match as db.ts defines: by ISRC or Spotify id first, else by names, the closest duration winning.
 
-export interface CandidateRef {
-  provider: string;
-  id: string;
-}
+export { formatRef, parseRef, type CandidateRef } from './refs.ts';
 
 export interface TrackOffset extends CandidateRef {
   ms: number;
@@ -68,18 +66,6 @@ export function offsetFor(record: TrackPrefsRecord | null | undefined, player: s
   const own = player ? record?.players?.[player] : undefined;
   if (own) return { ...own, shared: false };
   return record?.offset ? { ...record.offset, shared: true } : null;
-}
-
-// "provider:id", the form `sleeve pick` takes and `sleeve lyrics --all` prints
-export function formatRef(ref: { provider: string; id?: string }): string {
-  return `${ref.provider}:${ref.id ?? ''}`;
-}
-
-// Splits at the first colon, since ids may hold colons of their own
-export function parseRef(text: string): CandidateRef | null {
-  const colon = text.indexOf(':');
-  if (colon <= 0 || colon === text.length - 1) return null;
-  return { provider: text.slice(0, colon).toLowerCase(), id: text.slice(colon + 1) };
 }
 
 export function sameCandidate(candidate: { provider: string; id?: string }, ref: CandidateRef): boolean {

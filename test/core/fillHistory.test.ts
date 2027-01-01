@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { cacheHistoryCommand } from '../../src/cli/cache.ts';
 import { main } from '../../src/cli/program.ts';
-import type { Io } from '../../src/cli/lyrics.ts';
+import type { Io } from '../../src/cli/output.ts';
 import { SleeveDatabase } from '../../src/core/db.ts';
 import type { FillReport } from '../../src/core/fill.ts';
 import { FillHistory, KEEP_RUNS } from '../../src/core/fillHistory.ts';

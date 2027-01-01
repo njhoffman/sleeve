@@ -5,7 +5,7 @@ import { desktopNotify, lastStopFile, readLastStop, startNotice, writeLastStop, 
 import { SleeveDaemon } from '../daemon/server.ts';
 import { DEFAULT_HOST, DEFAULT_PORT, defaultSocketPath } from '../daemon/paths.ts';
 import { readOrCreateToken } from '../daemon/token.ts';
-import { warn, type Io } from './lyrics.ts';
+import { type Io, warn } from './output.ts';
 import { openSession, type SessionCliOptions, type SessionDeps } from './session.ts';
 import { UsageError } from './usage.ts';
 

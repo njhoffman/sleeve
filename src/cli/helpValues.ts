@@ -8,7 +8,7 @@ import type { Row } from './helpFormat.ts';
 import { DEFAULT_PROVIDERS } from '../core/fetchLyrics.ts';
 import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../protocol/messages.ts';
 import { DEMO_PRESETS } from '../demo/presets.ts';
-import { FORMATS } from './lyrics.ts';
+import { FORMATS } from './output.ts';
 
 export interface ValueKind {
   // Its topic, sleeve help NAME: never a command's name or a value's

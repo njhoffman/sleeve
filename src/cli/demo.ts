@@ -14,10 +14,11 @@ import { NowPlaying } from '../now/session.ts';
 import type { Picture } from '../core/tags/reader.ts';
 import type { DemoSong } from '../protocol/messages.ts';
 import type { PlayingTrack } from '../players/types.ts';
-import type { Io } from './lyrics.ts';
+import type { Io } from './output.ts';
 import { openSession, type OpenSession } from './session.ts';
 import { shellCommand } from './shell.ts';
 import { UsageError } from './usage.ts';
+import { DEFAULT_INTERVAL_S } from '../core/defaults.ts';
 
 // `sleeve demo`: a tour of the looks the page can take, over a song of its own with a time for every word. It runs a
 // server of its own (never sleeved, whose players and lyrics it leaves alone) on a free port, with no control socket,
@@ -26,7 +27,6 @@ import { UsageError } from './usage.ts';
 // system's players play instead (a session of its own over them, opened the first time, as sleeved's: the same players,
 // stored answers, picks and offsets), and back.
 
-export const DEFAULT_INTERVAL_S = 20;
 export const MIN_INTERVAL_S = 1;
 
 export interface DemoCommandOptions {

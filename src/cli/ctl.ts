@@ -1,10 +1,9 @@
-import { formatRef, parseRef } from '../core/prefs.ts';
+import { formatRef, parseRef } from '../core/refs.ts';
 import type { LyricsResult, ScoredCandidate, TrackMark } from '../core/types.ts';
 import { DaemonClient, SleevedNotRunning } from '../daemon/client.ts';
 import { defaultSocketPath } from '../daemon/paths.ts';
 import { describeReport, describeSync, parseStylePairs, type ClientCommand, type SyncReply, type DisplayCommand, type LyricsAlign, type LyricsDirection, type WordEase, type WordStyle, type NowPosition, type NowPreset, type LatencyReply, type OffsetReply, type OffsetsReply, type ReportReply, type TapReply } from '../protocol/messages.ts';
-import { candidateRows, describeCandidate, done, formatOffset, outStyle, problem, type Io } from './lyrics.ts';
-import { parseOffset } from './prefs.ts';
+import { candidateRows, describeCandidate, done, formatOffset, type Io, outStyle, parseOffset, problem } from './output.ts';
 import { UsageError } from './usage.ts';
 import pkg from '../../package.json' with { type: 'json' };
 

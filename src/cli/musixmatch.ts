@@ -6,7 +6,7 @@ import { configuredLimits, LOOKUPS_SHARE, matchIsrc, MUSIXMATCH_RATE_LIMIT, musi
 import { ProviderHttpError } from '../core/providers/provider.ts';
 import { QuotaExhausted } from '../core/quota.ts';
 import { throttledFetch } from '../core/throttle.ts';
-import { parseDuration, type Io } from './lyrics.ts';
+import { type Io, parseDuration } from './output.ts';
 import { UsageError } from './usage.ts';
 
 // `sleeve musixmatch METHOD key=value...`: one of Musixmatch's catalogue methods (tracks, artists, albums, charts) or

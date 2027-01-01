@@ -8,7 +8,7 @@ import type { HelpPage, Row } from '../../src/cli/helpFormat.ts';
 import { CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES } from '../../src/cli/helpSpec.ts';
 import { VALUE_KINDS, VALUE_USES, kindNamed } from '../../src/cli/helpValues.ts';
 import { buildProgram } from '../../src/cli/program.ts';
-import { FORMATS } from '../../src/cli/lyrics.ts';
+import { FORMATS } from '../../src/cli/output.ts';
 import { DEFAULT_PROVIDERS } from '../../src/core/fetchLyrics.ts';
 import { DEMO_PRESETS } from '../../src/demo/presets.ts';
 import { LYRICS_ALIGNS, LYRICS_DIRECTIONS, NOW_POSITIONS, NOW_PRESETS, WORD_EASES, WORD_EFFECTS, WORD_STYLES } from '../../src/protocol/messages.ts';

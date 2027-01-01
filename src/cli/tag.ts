@@ -3,11 +3,13 @@ import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
 import type { Provider } from '../core/providers/provider.ts';
 import { createLrclib } from '../core/providers/lrclib.ts';
 import type { TagFallbacks, TagRetries } from '../core/retries.ts';
-import { DEFAULT_DELAY_MS, DEFAULT_JOBS, listMp3s, pruneRetries, reportedFiles, TAG_STATUSES, tagFiles, type TagReport, type TagStatus } from '../core/tagger.ts';
-import { errStyle, outStyle, parseDuration, warn, pickProviders, type Io } from './lyrics.ts';
+import { listMp3s, pruneRetries, reportedFiles, TAG_STATUSES, tagFiles, type TagReport, type TagStatus } from '../core/tagger.ts';
+import { pickProviders } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { elapsed, gradientBar, LiveLine, pad, paint, percent, shortenPath, stylePath, table, truncate, visibleWidth, type Cell, type Paint, type Painter, type StreamStyle } from './style.ts';
 import { UsageError } from './usage.ts';
+import { errStyle, type Io, outStyle, parseDuration, warn } from './output.ts';
+import { DEFAULT_DELAY_MS, DEFAULT_JOBS } from '../core/defaults.ts';
 
 // `sleeve tag <paths...>`: synced lyrics into the USLT frame of mp3 files (see src/core/tagger.ts). Only says what it
 // would write unless --write; one line per file that needs attention (all of them with --verbose), then the counts.

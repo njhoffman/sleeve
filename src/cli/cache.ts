@@ -3,14 +3,16 @@ import pkg from '../../package.json' with { type: 'json' };
 import { LyricsCache } from '../core/cache.ts';
 import { FillHistory, type FillChange, type FillCounts, type FillEnd, type FillResult, type FillRun } from '../core/fillHistory.ts';
 import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
-import { ANSWER_KINDS, DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
+import { ANSWER_KINDS, FILL_STATUSES, fillFiles, type FillReport, type FillStatus } from '../core/fill.ts';
 import { listMp3s } from '../core/tagger.ts';
 import { configuredLimits } from '../core/providers/musixmatch.ts';
 import { ProviderQuota, utcDay, type QuotaBlock } from '../core/quota.ts';
-import { done, errStyle, outStyle, parseDuration, pickProviders, problem, warn, type Io } from './lyrics.ts';
+import { pickProviders } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { elapsed, gradientBar, LiveLine, paint, percent, shortenPath, stylePath, table, truncate, visibleWidth, type Cell, type Paint, type Painter, type StreamStyle } from './style.ts';
 import { forBatch, whole } from './tag.ts';
+import { done, errStyle, type Io, outStyle, parseDuration, problem, warn } from './output.ts';
+import { DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS } from '../core/defaults.ts';
 
 // `sleeve cache` (what is stored) and `sleeve cache clear` (forget answers so providers are asked again)
 

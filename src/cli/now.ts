@@ -6,7 +6,7 @@ import type { NowState } from '../now/state.ts';
 import { clockTime } from '../players/clock.ts';
 import type { SyncReading } from '../players/types.ts';
 import type { PlayerProblem } from '../protocol/messages.ts';
-import { describeCandidate, errStyle, formatOffset, outStyle, warn, type Io } from './lyrics.ts';
+import { describeCandidate, errStyle, formatOffset, type Io, outStyle, warn } from './output.ts';
 import { openSession, shapesSession, type SessionCliOptions, type SessionDeps } from './session.ts';
 import { gradientBar, paint, type Paint } from './style.ts';
 import { UsageError } from './usage.ts';

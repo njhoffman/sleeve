@@ -1,6 +1,6 @@
 import { stylesheetDefaults } from '../demo/presets.ts';
 import { styleNameError, type StyleVariables } from '../protocol/messages.ts';
-import type { Io } from './lyrics.ts';
+import type { Io } from './output.ts';
 
 // `sleeve styles`: every stylesheet variable a page takes (--style, display's style), with the stylesheet's default for
 // it, so a client such as backdrop can restore one, or list them, without copying sleeve's stylesheet. The page's own

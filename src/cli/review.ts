@@ -5,11 +5,12 @@ import type { TagFallbacks, TagRetries } from '../core/retries.ts';
 import { doubtDistance, doubts, listMp3s, TAG_STATUSES, tagFiles, type FileDoubt, type TagReport, type TagStatus } from '../core/tagger.ts';
 import { clockTime } from '../players/clock.ts';
 import type { ScoredCandidate } from '../core/types.ts';
-import { candidateRows, clock, done, errStyle, outStyle, pickProviders, warn, type Io } from './lyrics.ts';
+import { pickProviders } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { LiveLine, paint, shortenPath, stylePath } from './style.ts';
 import { forBatch, progressLine } from './tag.ts';
 import path from 'node:path';
+import { candidateRows, clock, done, errStyle, type Io, outStyle, warn } from './output.ts';
 
 // `sleeve review <paths>`: the files sleeve tag held lyrics back from as not fitting, for someone to decide, closest match first so
 // the likely ones come early and stopping partway leaves the likely wrong. Accepting pins those lyrics, as sleeve pick does, and writes

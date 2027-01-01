@@ -7,9 +7,10 @@ import { MusicmanLibrary, readMusicmanPaths, spotifyNext, type MusicmanPaths } f
 import { mpdSettings } from '../players/settings.ts';
 import type { Player, PlayingTrack } from '../players/types.ts';
 import { NowPlaying } from '../now/session.ts';
-import { parseDuration, pickProviders, warn, type Io } from './lyrics.ts';
+import { pickProviders } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { UsageError } from './usage.ts';
+import { type Io, parseDuration, warn } from './output.ts';
 
 // The players, the musicman library, the stores and the NowPlaying session over them, as `sleeve now` and
 // `sleeve daemon` both set them up from the same options.

@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { Io } from '../../src/cli/lyrics.ts';
+import type { Io } from '../../src/cli/output.ts';
 import { forBatch, tagCommand } from '../../src/cli/tag.ts';
 import { SleeveDatabase } from '../../src/core/db.ts';
 import { DEFAULT_PROVIDERS } from '../../src/core/fetchLyrics.ts';

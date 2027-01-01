@@ -3,7 +3,7 @@ import { defaultSocketPath } from '../daemon/paths.ts';
 import { lineAt, lyricsTiming, splitAt, wordAt } from '../now/lines.ts';
 import type { LyricsResult } from '../core/types.ts';
 import { positionAt } from '../players/clock.ts';
-import type { Io } from './lyrics.ts';
+import type { Io } from './output.ts';
 import { UsageError } from './usage.ts';
 
 // `sleeve line`: the line playing, printed each time it changes, for status bars. An empty line stands for no line

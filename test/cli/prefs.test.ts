@@ -3,8 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { main, negativeOffsets } from '../../src/cli/program.ts';
-import { offsetCommand, parseOffset, pickCommand } from '../../src/cli/prefs.ts';
-import type { Io } from '../../src/cli/lyrics.ts';
+import { offsetCommand, pickCommand } from '../../src/cli/prefs.ts';
+import { type Io, parseOffset } from '../../src/cli/output.ts';
 import { fakeFetch, fixture } from '../helpers/fetch.ts';
 import { writeTaggedMp3 } from '../helpers/id3.ts';
 

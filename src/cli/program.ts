@@ -1,28 +1,25 @@
 import { SleevedNotRunning } from '../daemon/client.ts';
 import { Command, CommanderError } from 'commander';
 import pkg from '../../package.json' with { type: 'json' };
-import { cacheClearCommand, cacheFillCommand, cacheHistoryCommand, cacheStatsCommand, type CacheOptions, type ClearCommandOptions, type FillCommandOptions, type HistoryCommandOptions } from './cache.ts';
-import { DEFAULT_DELAY_MS, DEFAULT_JOBS } from '../core/tagger.ts';
+import type { CacheOptions, ClearCommandOptions, FillCommandOptions, HistoryCommandOptions } from './cache.ts';
+import { DEFAULT_DELAY_MS, DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS, DEFAULT_INTERVAL_S, DEFAULT_JOBS } from '../core/defaults.ts';
 import { DEFAULT_HOST, DEFAULT_PORT } from '../daemon/paths.ts';
-import { ctlCommand, type CtlOptions } from './ctl.ts';
-import { lineCommand, type LineOptions } from './line.ts';
-import { shellCommand } from './shell.ts';
-import { DEFAULT_INTERVAL_S, demoCommand, type DemoCommandOptions } from './demo.ts';
-import { musixmatchCommand, type MusixmatchOptions } from './musixmatch.ts';
-import { daemonCommand, type DaemonCommandOptions } from './daemon.ts';
-import { bashCompletion, helpPage, manPage, zshCompletion } from './docs.ts';
+import type { CtlOptions } from './ctl.ts';
+import type { LineOptions } from './line.ts';
+import type { DemoCommandOptions } from './demo.ts';
+import type { MusixmatchOptions } from './musixmatch.ts';
+import type { DaemonCommandOptions } from './daemon.ts';
 import { helpColor, helpRequest, helpWidth } from './helpCache.ts';
-import { renderHelp } from './helpFormat.ts';
-import { errStyle, lyricsCommand, outStyle, type Io, type LyricsOptions } from './lyrics.ts';
-import { nowCommand, type NowOptions } from './now.ts';
-import { offsetCommand, pickCommand, type TrackCommandOptions } from './prefs.ts';
-import { reportsCommand, type ReportsOptions } from './reports.ts';
-import { reviewCommand, type ReviewOptions } from './review.ts';
-import { stylesCommand, type StylesOptions } from './styles.ts';
-import { tagCommand, type TagCommandOptions } from './tag.ts';
+import type { LyricsOptions } from './lyrics.ts';
+import type { NowOptions } from './now.ts';
+import type { TrackCommandOptions } from './prefs.ts';
+import type { ReportsOptions } from './reports.ts';
+import type { ReviewOptions } from './review.ts';
+import type { StylesOptions } from './styles.ts';
+import type { TagCommandOptions } from './tag.ts';
 import { paint, streamStyle } from './style.ts';
 import { UsageError } from './usage.ts';
-import { DEFAULT_FILL_DELAY_MS, DEFAULT_FILL_JOBS } from '../core/fill.ts';
+import { errStyle, type Io, outStyle } from './output.ts';
 
 const stdio: Io = {
   out: text => process.stdout.write(`${text}\n`),
@@ -58,7 +55,7 @@ function sessionOptions(command: Command): Command {
     .option('--no-prefetch', 'do not look up the song MPD has queued next ahead of time');
 }
 
-// The program: every command, its arguments and switches, its line-1 summary (.summary) and longer text (.description).
+// The program: every command, each loading its module only when it runs (`sleeve ctl` from a key starts fast), its arguments and switches, its line-1 summary (.summary) and longer text (.description).
 // The help, the manpage, the completions and the README's usage are all made from it (docs.ts, with helpSpec.ts).
 export function buildProgram(io: Io, setExit: (code: number) => void): Command {
   const program = new Command('sleeve')
@@ -90,7 +87,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--refresh', 'ask online providers again even when their answer is stored, and store the new one')
     .option('--no-prefs', 'ignore your picks and offsets, as sleeve pick and sleeve offset set them')
     .action(async (file: string | undefined, options: LyricsOptions) => {
-      setExit(await lyricsCommand(file, options, io));
+      setExit(await (await import('./lyrics.ts')).lyricsCommand(file, options, io));
     });
 
   sessionOptions(program.command('now'))
@@ -103,7 +100,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--socket <path>', 'sleeved\'s Unix socket (default: $XDG_RUNTIME_DIR/sleeve/sleeved.sock)')
     .option('--estimate-words', 'in a terminal, fill every line word by word, timed by word length, not only lines with word times')
     .action(async (options: NowOptions) => {
-      setExit(await nowCommand(options, io));
+      setExit(await (await import('./now.ts')).nowCommand(options, io));
     });
 
   sessionOptions(program.command('daemon'))
@@ -118,7 +115,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--no-token', 'let WebSocket and cover clients in without the token, so every user of this machine can send commands')
     .option('--no-notify', 'send no desktop notification when it starts or restarts')
     .action(async (options: DaemonCommandOptions) => {
-      setExit(await daemonCommand(options, io));
+      setExit(await (await import('./daemon.ts')).daemonCommand(options, io));
     });
 
   program.command('ctl')
@@ -147,7 +144,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--reset', 'with display: forget the changes made, for this instance or for every page')
     .option('--replace', 'with display: this change instead of the page\'s start options, not over them: what it leaves out goes back to the defaults; it drops the earlier change, and --reset brings the start options back')
     .action(async (action: string, args: string[], options: CtlOptions) => {
-      setExit(await ctlCommand(action, args, options, io));
+      setExit(await (await import('./ctl.ts')).ctlCommand(action, args, options, io));
     });
 
   program.command('shell')
@@ -157,7 +154,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .allowExcessArguments()
     .helpOption(false)
     .action(async (_options: unknown, command: Command) => {
-      setExit(await shellCommand(command.args, io));
+      setExit(await (await import('./shell.ts')).shellCommand(command.args, io));
     });
 
   program.command('demo')
@@ -170,15 +167,15 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--port <port>', 'port for the demo\'s own server (default: a free one)')
     .option('--user-css', 'load your own stylesheet ($XDG_CONFIG_HOME/sleeve/style.css) too; without it, each preset is set against sleeve\'s defaults')
     .action(async (options: DemoCommandOptions) => {
-      setExit(await demoCommand(options, io));
+      setExit(await (await import('./demo.ts')).demoCommand(options, io));
     });
 
   program.command('styles')
     .summary('Print every stylesheet variable a page takes, with its default')
     .description('Prints every stylesheet variable a page takes (--style, sleeve ctl display --style) with its default, as sleeve\'s stylesheet gives it.')
     .option('--json', 'as one JSON object, name to default')
-    .action((options: StylesOptions) => {
-      setExit(stylesCommand(options, io));
+    .action(async (options: StylesOptions) => {
+      setExit(await (await import('./styles.ts')).stylesCommand(options, io));
     });
 
   program.command('musixmatch')
@@ -191,7 +188,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--title <name>', 'with --artist: the track by its names instead')
     .option('--timeout <seconds>', 'give up after this long (default: 20)')
     .action(async (method: string, params: string[], options: MusixmatchOptions) => {
-      setExit(await musixmatchCommand(method, params, options, io));
+      setExit(await (await import('./musixmatch.ts')).musixmatchCommand(method, params, options, io));
     });
 
   program.command('line')
@@ -202,7 +199,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--word', 'print the word being sung, for lyrics with word times; the line for the rest')
     .option('--split', 'for a bar that draws the line itself: KIND<TAB>SUNG<TAB>REST on every change, KIND words or lines, SUNG the words already sung, by word times only')
     .action(async (options: LineOptions) => {
-      setExit(await lineCommand(options, io));
+      setExit(await (await import('./line.ts')).lineCommand(options, io));
     });
 
   trackOptions(program.command('pick'))
@@ -213,7 +210,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--instrumental', 'the track has no words: show and write none, whatever is found')
     .option('--reset', 'forget the pick or mark, so the ranking decides again')
     .action(async (args: string[], options: TrackCommandOptions) => {
-      setExit(await pickCommand(args, options, io));
+      setExit(await (await import('./prefs.ts')).pickCommand(args, options, io));
     });
 
   trackOptions(program.command('offset'))
@@ -223,7 +220,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--player <name>', 'the offset of this player alone (mpd, spotify), which wins over the shared one; without it, the offset shared by every player without its own')
     .option('--reset', 'remove the offset')
     .action(async (args: string[], options: TrackCommandOptions) => {
-      setExit(await offsetCommand(args, options, io));
+      setExit(await (await import('./prefs.ts')).offsetCommand(args, options, io));
     });
 
   program.command('reports')
@@ -237,7 +234,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--all', 'with --reset: about every track')
     .option('--json', 'print them as JSON')
     .action(async (file: string | undefined, options: ReportsOptions) => {
-      setExit(await reportsCommand(file, options, io));
+      setExit(await (await import('./reports.ts')).reportsCommand(file, options, io));
     });
 
   program.command('review')
@@ -247,7 +244,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--list', 'only list them, closest first, without asking; also when not at a terminal')
     .option('-p, --providers <names>', 'comma-separated providers to ask, as for sleeve lyrics; the file\'s own lyrics never count')
     .action(async (paths: string[], options: ReviewOptions) => {
-      setExit(await reviewCommand(paths, options, io));
+      setExit(await (await import('./review.ts')).reviewCommand(paths, options, io));
     });
 
   program.command('tag')
@@ -269,7 +266,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--no-prefs', 'ignore your picks and offsets')
     .option('-v, --verbose', 'a line for every file, also those passed by')
     .action(async (paths: string[], options: TagCommandOptions) => {
-      setExit(await tagCommand(paths, options, io));
+      setExit(await (await import('./tag.ts')).tagCommand(paths, options, io));
     });
 
   // cache's own --json, which commander gives to cache wherever it stands: refused where nothing prints JSON
@@ -280,8 +277,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .summary('Show the stored answers of online providers, by provider')
     .description('Shows how many answers of online providers are stored, by provider; its commands clear them, fill them ahead of playback, and show what the last fills found.')
     .option('--json', 'print the counts as JSON')
-    .action((options: CacheOptions) => {
-      setExit(cacheStatsCommand(options, io));
+    .action(async (options: CacheOptions) => {
+      setExit(await (await import('./cache.ts')).cacheStatsCommand(options, io));
     });
 
   cache.command('clear')
@@ -289,9 +286,9 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('-p, --provider <name>', 'only this provider\'s answers')
     .option('--not-found', 'only the answers without lyrics')
     .option('--expired', 'only the answers without lyrics past their week, as sleeved does when it starts (those with lyrics stay)')
-    .action((options: ClearCommandOptions, command: Command) => {
+    .action(async (options: ClearCommandOptions, command: Command) => {
       noJson(command, 'clear');
-      setExit(cacheClearCommand(options, io));
+      setExit(await (await import('./cache.ts')).cacheClearCommand(options, io));
     });
 
   cache.command('history')
@@ -301,8 +298,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('--changes [run]', 'the files whose result changed from the last run before over the same paths: the latest run\'s, or RUN\'s')
     .option('--json', 'print it as JSON')
     // --json is cache's own option too, and commander gives it to cache wherever it stands: read it from both
-    .action((options: HistoryCommandOptions, command: Command) => {
-      setExit(cacheHistoryCommand({ ...options, json: Boolean(command.optsWithGlobals().json) }, io));
+    .action(async (options: HistoryCommandOptions, command: Command) => {
+      setExit(await (await import('./cache.ts')).cacheHistoryCommand({ ...options, json: Boolean(command.optsWithGlobals().json) }, io));
     });
 
   cache.command('fill')
@@ -319,26 +316,28 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .option('-v, --verbose', 'a line for every file, not only those that failed')
     .action(async (paths: string[], options: FillCommandOptions, command: Command) => {
       noJson(command, 'fill');
-      setExit(await cacheFillCommand(paths, options, io));
+      setExit(await (await import('./cache.ts')).cacheFillCommand(paths, options, io));
     });
 
   program.command('completion')
     .summary('Print the shell completion script for zsh or bash')
     .description('Prints the completion script for zsh or bash; just install-docs puts both where the shells load them.')
     .argument('<shell>', 'the shell')
-    .action((shell: string) => {
+    .action(async (shell: string) => {
       if (shell !== 'zsh' && shell !== 'bash') {
         io.err(`Unknown shell: ${shell} (zsh or bash)`);
         setExit(2);
         return;
       }
+      const { bashCompletion, zshCompletion } = await import('./docs.ts');
       io.out((shell === 'zsh' ? zshCompletion(program) : bashCompletion(program)).trimEnd());
     });
 
   program.command('manpage')
     .summary('Print the manual page, in roff')
     .description('Prints the manual page, in roff; just man writes it to docs/sleeve.1 and just install-docs to ~/.local/share/man/man1.')
-    .action(() => {
+    .action(async () => {
+      const { manPage } = await import('./docs.ts');
       io.out(manPage(program).trimEnd());
     });
 
@@ -378,6 +377,7 @@ export async function main(argv: string[], io: Io = stdio, { help, env = process
   const request = helpRequest(argv);
   if (request && !argv.includes('--version') && !argv.includes('-V')) {
     const look = help ?? { width: helpWidth(env, outStyle(io).columns), color: helpColor(env, outStyle(io).depth > 1) };
+    const [{ helpPage }, { renderHelp }] = await Promise.all([import('./docs.ts'), import('./helpFormat.ts')]);
     try {
       const text = renderHelp(helpPage(program, request.words, { strict: argv[0] === 'help' }), look);
       io.out(text);

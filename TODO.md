@@ -340,12 +340,15 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 
 ## 10. Players, daemon and CLI upkeep
 
-- [ ] **Every sleeve command costs 1.4 s of CPU to start.** (p2) [perf] (added 2026-12-31) `program.ts` imports every
+- [x] **Every sleeve command costs 1.4 s of CPU to start.** (p2) [perf] (added 2026-12-31) (done 2026-12-31 18:46) `program.ts` imports every
       command's module, so `sleeve --version` takes 1.4 s of CPU (1.2 to 2.6 s of wall time at load 24; bare node 0.05
       s), and each `sleeve ctl nudge` from a key binding pays it. Alone, src/daemon/client.ts loads in 0.27 s of CPU,
       src/core/fetchLyrics.ts in 0.7 s. Fix: import each command's module in its action, with the constants the help
       needs in light modules, and `module.enableCompileCache()` in src/cli/index.ts (alone it brought 1.4 s down to
       0.55 s). Then hold `ctl` to a time in a test, as the help is.
+      Done in 0.111.2: each action imports its module, what the commands share to print is in src/cli/output.ts, and
+      compiled code is kept; `sleeve ctl version` went from 447 to 177 ms (median of 8 each, load about 5).
+      test/cli/startup.test.ts checks which modules `ctl` and `--version` load, and holds `ctl` to a time.
 - [ ] **A closed pipe ends a command with a stack trace.** (p3) [bug] (added 2026-12-31) `sleeve manpage` into a
       reader that has gone exits 1 with an unhandled `write EPIPE` (reproduced); `sleeve lyrics ... | head` and a bar
       closing `sleeve line` can too. Fix: in src/cli/index.ts and sleeved.ts, end quietly on EPIPE from stdout.

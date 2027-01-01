@@ -1,10 +1,11 @@
 import { DEFAULT_TIMEOUT_MS, fetchLyrics, type FetchOptions } from '../core/fetchLyrics.ts';
 import { formatRef, offsetApplies, parseRef, sameCandidate, samePick, type TrackOffset, type TrackPrefs, type TrackPrefsRecord } from '../core/prefs.ts';
 import type { Candidate, LyricsResult, TrackQuery } from '../core/types.ts';
-import { buildQuery, describeCandidate, done, errStyle, formatOffset, parseDuration, pickProviders, problem, type Io } from './lyrics.ts';
+import { buildQuery, pickProviders } from './lyrics.ts';
 import { paint } from './style.ts';
 import { openStores } from './stores.ts';
 import { UsageError } from './usage.ts';
+import { describeCandidate, done, errStyle, formatOffset, type Io, looksLikeOffset, parseDuration, parseOffset, problem } from './output.ts';
 
 // `sleeve pick` (show these lyrics for a track from now on) and `sleeve offset` (shift them in time). The track
 // comes from a file or --artist and --title, as for `sleeve lyrics`; candidates are looked up the same way,
@@ -78,22 +79,6 @@ export async function pickCommand(args: string[], options: TrackCommandOptions, 
     return 0;
   });
 }
-
-// "250", "+250", "-1200", "250ms" to milliseconds
-// Milliseconds (250, -1200, 250ms) or seconds (2.5s, -1.2s, +2 s), as whole milliseconds
-const OFFSET = /^([+-]?)(\d+(?:\.\d+)?)\s*(ms|s)?$/;
-
-export function parseOffset(text: string): number {
-  const match = OFFSET.exec(text.trim());
-  const invalid = () => new UsageError(`Invalid offset: ${text} (milliseconds like 250 or -1200, or seconds like 2.5s)`);
-  if (!match) throw invalid();
-  const [, sign, number, unit] = match;
-  const ms = unit === 's' ? Math.round(Number(number) * 1000) : Number(number);
-  if (!Number.isInteger(ms)) throw invalid();
-  return sign === '-' ? -ms : ms;
-}
-
-const looksLikeOffset = (text: string) => OFFSET.test(text.trim());
 
 // Every offset stored for the track, a line each: the shared one, then each player's own
 function describeOffsets(record: TrackPrefsRecord | null, best: Candidate, track: string): string[] {

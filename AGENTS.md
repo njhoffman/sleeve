@@ -102,7 +102,11 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   (OPTION_VALUES, COMMAND_OPTION_VALUES or SHELL_KINDS): the help lists them, the completions offer them described, and
   `sleeve help KIND` and `sleeve help VALUE` explain them. A new `sleeve ctl` action or Musixmatch method needs its page in
   `helpSpec.ts` (CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES). `test/cli/completionData.test.ts` holds them to it.
-- Command output goes through `Io`; how it looks in a terminal is `src/cli/style.ts`. Keep the plain form exactly as it was when a stream is not a terminal, since scripts read it, and leave `--json`, `sleeve line` and `--version` unstyled.
+- `program.ts` imports no command's module at the top: each action imports its own, so `sleeve ctl` from a key starts
+  fast. What commands share to read and print is in `output.ts`, the defaults the help names in `src/core/defaults.ts`,
+  refs in `src/core/refs.ts`; none of them, nor `ctl.ts` and `line.ts`, may import the lookup or the database
+  (`test/cli/startup.test.ts`).
+- Command output goes through `Io` (`src/cli/output.ts`); how it looks in a terminal is `src/cli/style.ts`. Keep the plain form exactly as it was when a stream is not a terminal, since scripts read it, and leave `--json`, `sleeve line` and `--version` unstyled.
 - Tests stay offline: inject `fetch` (`test/helpers/fetch.ts`) and replay recorded responses from
   `test/fixtures/<provider>/`; build tagged mp3s with `test/helpers/id3.ts`.
 - The page itself (`main.ts`, `flow.ts`) is tested in headless Chrome by `test/renderer/page.browser.test.ts`

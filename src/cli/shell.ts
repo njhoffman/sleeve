@@ -3,7 +3,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WRAPPER_PID_ENV } from '../shell/layout.ts';
-import { problem, type Io } from './lyrics.ts';
+import { type Io, problem } from './output.ts';
 
 // `sleeve shell`: the Electron window, a stable command for what starts it (a key binding, backdrop's sleeve engine).
 // Everything after it goes to the shell as it is (src/shell/layout.ts reads it); the exit status is the shell's. Its

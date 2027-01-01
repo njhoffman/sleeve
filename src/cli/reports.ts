@@ -1,9 +1,10 @@
-import { buildQuery, done, errStyle, outStyle, type Io } from './lyrics.ts';
+import { buildQuery } from './lyrics.ts';
 import type { FetchOptions } from '../core/fetchLyrics.ts';
 import { formatRef } from '../core/prefs.ts';
 import { openStores } from './stores.ts';
 import { paint, table, type Cell } from './style.ts';
 import { UsageError } from './usage.ts';
+import { done, errStyle, type Io, outStyle } from './output.ts';
 
 // `sleeve reports`: the lyrics the user said were wrong or mistimed, the latest first. Files keep theirs until
 // `sleeve tag --fix-reported`. --reset forgets a track's, or everyone's with --all; lyrics a running sleeved already passed

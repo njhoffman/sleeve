@@ -12,6 +12,7 @@ import { FileChangedError, readLyricsTag, writeLyricsTag } from './tags/lyricsTa
 import { throttledFetch } from './throttle.ts';
 import { shiftLyrics } from './timing.ts';
 import type { Lyrics, ProviderError, ScoredCandidate, TrackMark, TrackQuery } from './types.ts';
+import { DEFAULT_DELAY_MS, DEFAULT_JOBS } from './defaults.ts';
 
 // `sleeve tag`: lyrics written into mp3 files' USLT frame as LRC text, the user's offset applied, word times left
 // out (most players would show them as text). Synced lyrics replace unsynced ones in the USLT (beets' lyrics plugin
@@ -36,8 +37,6 @@ import type { Lyrics, ProviderError, ScoredCandidate, TrackMark, TrackQuery } fr
 // not: fixReported is what replaces them.
 
 // The gap between requests to one service, and the files looked up at once
-export const DEFAULT_DELAY_MS = 300;
-export const DEFAULT_JOBS = 2;
 
 export type TagStatus =
   | 'written' // the lyrics are in the file

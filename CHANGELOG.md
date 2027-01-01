@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.111.2] - 2026-12-31
+
+### Changed
+
+- Every command starts faster: `sleeve ctl`, as a key binding runs it, in about 0.17 s instead of 0.45 s. A command
+  loads only the code it needs, and Node keeps the compiled code in `~/.cache/sleeve/compile/`.
+
 ## [0.111.1] - 2026-12-31
 
 ### Fixed

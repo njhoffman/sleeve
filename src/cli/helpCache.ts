@@ -16,7 +16,7 @@ const ROOT = path.resolve(HERE, '../..');
 
 // What the help is made of besides src/cli/: the values its switches take, the shell's options, the version
 const SOURCES = ['package.json', 'src/shell/layout.ts', 'src/protocol/messages.ts', 'src/demo/presets.ts', 'src/core/fetchLyrics.ts',
-  'src/core/tagger.ts', 'src/core/fill.ts', 'src/daemon/paths.ts'];
+  'src/core/defaults.ts', 'src/daemon/paths.ts'];
 
 export interface HelpRequest {
   // The words after sleeve naming what help is asked about ([] for sleeve's own), as given: the program resolves them
