@@ -29,7 +29,8 @@ export interface ShellOptions {
   managed: boolean;
   // Map it at the bottom of the stack, for that program to place it from there
   mapBelow: boolean;
-  // The window's title, for that program to find it
+  // The window's title, for that program to find it. In window mode, for the window manager's rules, and it keeps a place of its
+  // own (placeFile)
   title: string | null;
   // What `sleeve ctl display --instance` calls this page (the page's ?instance=)
   instance: string | null;
@@ -459,3 +460,9 @@ export function crashDelay(attempt: number): number {
 
 // How long a page may hang (Electron's unresponsive) before the shell ends its process, to reload it as a crash
 export const HUNG_MS = 10_000;
+
+// Where window mode keeps the place it was last in: the demo's and the gallery's windows, by their titles, apart from the real one's
+export function placeFile(title: string | null): string {
+  const slug = (title ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  return slug ? `window-${slug}.json` : 'window.json';
+}

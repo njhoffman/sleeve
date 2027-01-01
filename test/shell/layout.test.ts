@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   backdropFindsOverlays, backdropRunning, backdropStatePath, chooseMonitor, crashDelay, chooseOverlay, parseMonitors, waitForBackdrop, DEFAULT_URL, formatGeometry, overlayColors, overlayGeometry, parseGeometry, parseShellArgs,
-  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, wrapperGone, type BackdropMonitor, boundsOnScreen, movedOverlay } from '../../src/shell/layout.ts';
+  readBackdropState, rendererUrl, gpuReport, softwareDrawn, stdinEndsWithProgram, wrapperGone, type BackdropMonitor, boundsOnScreen, movedOverlay, placeFile } from '../../src/shell/layout.ts';
 
 const dp3: BackdropMonitor = { name: 'DP-3', x: 0, y: 0, width: 1920, height: 1080, primary: true, visualizer: { geometry: '1920x270+0+810', running: true } };
 const hdmi: BackdropMonitor = { name: 'HDMI-1', x: 1920, y: 0, width: 2560, height: 1440 };
@@ -125,6 +125,12 @@ describe('the shell\'s managed mode, its stdin', () => {
     const run = (stdin: 'pipe' | 'ignore') => spawnSync(process.execPath, ['--input-type=module', '-e', script], { stdio: [stdin, 'pipe', 'pipe'], encoding: 'utf8' }).stdout.trim();
     expect(run('pipe')).to.equal('true');
     expect(run('ignore')).to.equal('false');
+  });
+});
+
+describe('where a window\'s place is kept', () => {
+  it('has one for each title', () => {
+    expect([null, '', 'sleeve demo', 'sleeve presets', '../../x'].map(placeFile)).to.deep.equal(['window.json', 'window.json', 'window-sleeve-demo.json', 'window-sleeve-presets.json', 'window-x.json']);
   });
 });
 

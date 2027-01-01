@@ -17,7 +17,7 @@ const START = (args: string, name: string) => `
   shell=$!
   trap 'kill $shell 2>/dev/null; wait $shell' EXIT
   place() { xwininfo -name "${name}" | awk '/Absolute upper-left X:/ { x = $4 } /Absolute upper-left Y:/ { y = $4 } /Width:/ { w = $2 } /Height:/ { h = $2 } END { print w "x" h "+" x "+" y }'; }
-  for attempt in $(seq 150); do
+  for attempt in $(seq 300); do
     xwininfo -name "${name}" 2>/dev/null | grep -q IsViewable && break
     sleep 0.1
   done
@@ -25,7 +25,8 @@ const START = (args: string, name: string) => `
 `;
 
 describe('the shell\'s window', function () {
-  this.timeout(40_000);
+  // A few seconds each, over 20 on a busy machine
+  this.timeout(70_000);
   let home: string;
 
   before(async function () {
@@ -42,7 +43,7 @@ describe('the shell\'s window', function () {
         ...process.env, ELECTRON: electron, SHELL_ROOT: shell, HOME_DIR: home, XDG_RUNTIME_DIR: path.join(home, 'run'),
         XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_STATE_HOME: path.join(home, 'state')
       },
-      timeout: 35_000
+      timeout: 60_000
     });
     return stdout.trim().split('\n');
   }
@@ -54,6 +55,16 @@ describe('the shell\'s window', function () {
       xdotool windowmove $id 200 100 windowsize $id 640 360
       sleep 1.5`);
     expect(JSON.parse(await readFile(path.join(home, 'state/sleeve/window.json'), 'utf8'))).to.deep.equal({ x: 200, y: 100, width: 640, height: 360 });
+  });
+
+  it('keeps its title and a place of its own with --title', async () => {
+    await mkdir(path.join(home, 'run'));
+    await onScreen(`${START('--window --title "sleeve demo"', 'sleeve demo')}
+      id=$(xdotool search --name '^sleeve demo$' | tail -1)
+      xdotool windowmove $id 200 100 windowsize $id 640 360
+      sleep 1.5`);
+    expect(JSON.parse(await readFile(path.join(home, 'state/sleeve/window-sleeve-demo.json'), 'utf8'))).to.deep.equal({ x: 200, y: 100, width: 640, height: 360 });
+    expect(existsSync(path.join(home, 'state/sleeve/window.json'))).to.equal(false);
   });
 
   it('follows backdrop\'s visualizer and monitors with the overlay', async () => {

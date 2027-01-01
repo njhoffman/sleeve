@@ -459,9 +459,10 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       0.122.0 each runs a session over the real players beside sleeved: three ask the providers at once (reproduced),
       Musixmatch's daily limit and `musicman spotify queue` included. Fix: follow sleeved over its socket
       (`DaemonClient`, `SessionMirror`) when it runs (src/demo/stage.ts).
-- [~] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) Every
+- [x] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) (done 2027-01-01 11:45) Every
       `--window` shares `window.json`, and `--title` counts for managed overlays only (shell/main.ts). Fix: a place
       per title, and the title kept.
+      Done in 0.124.0: `placeFile`.
 - [x] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) (done 2027-01-01 11:40) sleeved, the command line and
       the demo's sessions all write it. Two sessions on one file with a counting provider would have caught two of the
       bugs above.

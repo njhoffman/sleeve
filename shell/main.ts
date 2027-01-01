@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import {
   backdropFindsOverlays, backdropRunning, backdropStatePath, boundsOnScreen, chooseMonitor, CRASH_RESET_MS, crashDelay, HUNG_MS, chooseOverlay, formatGeometry, gpuReport, movedOverlay, overlayColors, overlayGeometry, parseMonitors,
-  parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, withToken, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions
+  parseShellArgs, PARENT_CHECK_MS, readBackdropState, rendererUrl, stdinEndsWithProgram, waitForBackdrop, withToken, wrapperGone, type BackdropMonitor, type BackdropState, type Geometry, type ShellOptions, placeFile
 } from '../src/shell/layout.ts';
 import { compositorRunning, lowerWindow, markOverlay, sizeWindow, stackSelf } from './x11.ts';
 import { validColors } from '../src/renderer/contrast.ts';
@@ -331,14 +331,14 @@ async function openManaged(options: ShellOptions): Promise<BrowserWindow> {
 }
 
 // Window mode: where it was last, as the window manager allows (i3 tiles it unless told to float it)
-function boundsFile(): string {
+function boundsFile(title: string | null): string {
   const base = process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state');
-  return path.join(base, 'sleeve', 'window.json');
+  return path.join(base, 'sleeve', placeFile(title));
 }
 
-function savedBounds(): Rectangle | null {
+function savedBounds(title: string | null): Rectangle | null {
   try {
-    const bounds = JSON.parse(readFileSync(boundsFile(), 'utf8')) as Rectangle;
+    const bounds = JSON.parse(readFileSync(boundsFile(title), 'utf8')) as Rectangle;
     return [bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite) ? bounds : null;
   } catch {
     return null;
@@ -346,24 +346,25 @@ function savedBounds(): Rectangle | null {
 }
 
 function openWindow(options: ShellOptions): BrowserWindow {
-  const saved = savedBounds();
+  const saved = savedBounds(options.title);
   const window = new BrowserWindow({
     ...(saved ? boundsOnScreen(saved, screen.getAllDisplays().map(display => display.bounds)) : { width: 960, height: 720 }),
-    title: 'sleeve',
+    title: options.title ?? 'sleeve',
     // Borderless: the window manager moves and sizes it
     frame: false,
     backgroundColor: '#0f1218',
     autoHideMenuBar: true,
     webPreferences
   });
+  if (options.title) window.on('page-title-updated', event => event.preventDefault());
   let timer: NodeJS.Timeout | null = null;
   const write = () => {
     if (timer) clearTimeout(timer);
     timer = null;
     if (window.isDestroyed()) return;
     try {
-      mkdirSync(path.dirname(boundsFile()), { recursive: true });
-      writeFileSync(boundsFile(), JSON.stringify(window.getBounds()));
+      mkdirSync(path.dirname(boundsFile(options.title)), { recursive: true });
+      writeFileSync(boundsFile(options.title), JSON.stringify(window.getBounds()));
     } catch (error) {
       log(`cannot save the window's place: ${error instanceof Error ? error.message : String(error)}`);
     }
