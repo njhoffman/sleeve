@@ -53,6 +53,12 @@ describe('sleeve check', function () {
     it('measures how far apart the times of the same words are', () => {
       expect(timesApart(shown.lines, late.lines)).to.equal(3000);
       expect(timesApart(shown.lines, other.lines)).to.equal(null);
+      // The same words with each line split in two, one of them spelled another way
+      const split = late.lines.flatMap(({ time, words }, index) => [{ time, words: words.slice(0, 2) }, { time: time + 900, words: index ? words.slice(2) : [...words.slice(2, -1), 'tha'] }]);
+      expect(timesApart(shown.lines, split)).to.equal(3000);
+      expect(timesApart(split, shown.lines)).to.equal(-3000);
+      expect(timesApart([], shown.lines)).to.equal(null);
+      expect(timesApart(shown.lines.slice(0, 3), shown.lines)).to.equal(null);
     });
   });
 
@@ -87,6 +93,15 @@ describe('sleeve check', function () {
       const song5 = await file(song.map(line => ({ ...line, time: line.time + 5000 })));
       expect(await checkCommand(song5, local, io, { cache }, hear)).to.equal(0);
       expect(out.join('\n')).to.match(/not at these times: -\d+ms/).and.to.match(/sleeve offset '.*it'\\''s a song\.mp3' -\d+ --providers=embedded/);
+    });
+
+    it('checks the file\'s own lyrics, which are the ones shown, not better ones online', async () => {
+      fillCache();
+      const own = await file(song.map(line => ({ ...line, time: line.time + 5000 })));
+      // In time and with word times, so it ranks first when every source is asked
+      cache.put('lrclib', { artist: 'A', title: 'T' }, [{ provider: 'lrclib', id: 'online', track: { artist: 'A', title: 'T' }, lyrics: { synced: true, instrumental: false, lines: song.map(line => ({ ...line, words: [{ time: line.time, text: line.text }] })) } }]);
+      expect(await checkCommand(own, { providers: 'embedded,lrclib', json: true }, io, { cache }, hear)).to.equal(0);
+      expect(JSON.parse(out.join(''))).to.include({ verdict: 'offset', lyrics: `embedded:${own}#SYLT` });
     });
 
     it('cannot tell for another song\'s lyrics, with exit status 1', async () => {

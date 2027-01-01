@@ -95,7 +95,7 @@ Categories: robustness cleanup security
       (R.E.M., Drive), so the rule became: heard from seven starting points whose sure answers agree, and nothing under 1 s
       said. Then, its pass mark set beforehand, 18 more songs (`final-20270101/`, `exam.ts`): another song's text accepted 0 of
       90 times; right texts known for 13 of 18, none called off; moved by 2.2 or 5 s, every offset given within 1 s (worst
-      0.92 s, for BENEE, Soaked, a file that does run late against its lyrics). Another version of the same song as the wrong
+      0.92 s, for BENEE, Soaked, a file that does run late against the lyrics online; its own saved ones are in time). Another version of the same song as the wrong
       text is untried.
       Done in 0.119.0: `sleeve check` (src/listen/, src/cli/check.ts), in Node with ONNX Runtime in listen/; no Python.
 - [x] **Question marks in a diamond in NetEase lyrics.** (p2) [bug] (added 2027-01-01) (done 2027-01-01 04:26) NetEase sends U+FFFD where

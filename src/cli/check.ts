@@ -25,8 +25,10 @@ export type Listen = (file: string, options: ListenOptions) => Promise<Heard>;
 export const IN_TIME_MS = 1000;
 // The most lyrics listened for, those shown and the best of the others
 const MOST_LYRICS = 8;
-// Two texts are the same words when this share of the lines of one are in the other
+// Two texts are the same words when this share of the words of one are in the other, in order, and their times can be
+// compared when this many lines begin alike
 const SAME_WORDS = 0.6;
+const FEWEST_TIMES = 4;
 
 export type Answer =
   // The lyrics shown are sung, and in time
@@ -42,15 +44,29 @@ interface Timed {
   lines: TimedLine[];
 }
 
-// How much sooner a's lines are than b's, in ms, when they are the same words; else null
+// How much later b's lines are than a's, in ms, when they are the same words; else null. However each splits its lines: the
+// words are matched in order (their longest common subsequence), and the times taken where both begin a line.
 export function timesApart(a: TimedLine[], b: TimedLine[]): number | null {
-  const times = new Map<string, number[]>();
-  for (const line of b) times.set(line.words.join(''), [...times.get(line.words.join('')) ?? [], line.time]);
-  const apart = a.flatMap(line => {
-    const others = times.get(line.words.join(''));
-    return others ? [others.map(time => time - line.time).reduce((near, each) => Math.abs(each) < Math.abs(near) ? each : near)] : [];
-  });
-  return apart.length >= a.length * SAME_WORDS ? median(apart) : null;
+  const wordsIn = (lines: TimedLine[]) => lines.flatMap(line => line.words.map((word, index) => ({ word, time: index ? null : line.time })));
+  const one = wordsIn(a), two = wordsIn(b), width = two.length + 1;
+  // The most words in common from each pair of places on
+  const common = new Uint16Array((one.length + 1) * width);
+  for (let i = one.length - 1; i >= 0; i--) {
+    for (let j = two.length - 1; j >= 0; j--) {
+      common[i * width + j] = one[i].word === two[j].word ? common[(i + 1) * width + j + 1] + 1 : Math.max(common[(i + 1) * width + j], common[i * width + j + 1]);
+    }
+  }
+  if (!one.length || common[0] < one.length * SAME_WORDS) return null;
+  const apart: number[] = [];
+  for (let i = 0, j = 0; i < one.length && j < two.length;) {
+    if (one[i].word === two[j].word) {
+      if (one[i].time !== null && two[j].time !== null) apart.push(two[j].time! - one[i].time!);
+      i++;
+      j++;
+    } else if (common[(i + 1) * width + j] >= common[i * width + j + 1]) i++;
+    else j++;
+  }
+  return apart.length >= FEWEST_TIMES ? median(apart) : null;
 }
 
 const quote = (text: string) => /^[\w@%+=:,./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`;
@@ -134,10 +150,13 @@ export async function checkCommand(file: string, options: CheckOptions, io: Io, 
     return answer.verdict === 'unknown' ? 1 : 0;
   };
   try {
-    const result = await fetchLyrics(query, { ...rest, providers, timeoutMs, all: true, cache: stores.cache!, prefs: stores.prefs! });
-    for (const error of result.errors) warn(io, `${error.provider} failed: ${error.message}`);
+    const lookup = (all: boolean) => fetchLyrics(query, { ...rest, providers, timeoutMs, all, cache: stores.cache!, prefs: stores.prefs! });
+    // What is shown, as a display looks it up: a file's own lyrics come before better ones online, which asking everyone ranks first
+    const result = await lookup(false);
+    const every = await lookup(true);
+    for (const error of every.errors) warn(io, `${error.provider} failed: ${error.message}`);
     const shown = result.best ? distinct([result.best])[0] ?? null : null;
-    const others = distinct([...(result.best ? [result.best] : []), ...result.candidates, ...result.rejected])
+    const others = distinct([...every.candidates, ...every.rejected])
       .filter(timed => JSON.stringify(timed.lines) !== JSON.stringify(shown?.lines)).slice(0, MOST_LYRICS - 1);
     if (!shown && !others.length) return finish({ verdict: 'unknown', reason: 'No synced lyrics were found for it' });
     const texts = stores.cache!.otherSongs(query, OTHERS).map(lyrics => lyrics.lines.flatMap(line => wordsOf(line.text)));

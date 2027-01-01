@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.119.1] - 2027-01-01
+
+### Fixed
+
+- `sleeve check` checks the lyrics a display shows: for a file with synced lyrics of its own, those. It took the best of all
+  sources instead, so its answer, and the offset it gave, could be about other lyrics than the ones shown.
+- `sleeve check` no longer proposes other lyrics that are the same words with their lines split another way.
+
 ## [0.119.0] - 2027-01-01
 
 ### Added
