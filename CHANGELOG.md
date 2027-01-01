@@ -6,6 +6,11 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/harmonic.md` is now an agreed contract: which fields of `sleeve lyrics --json` and `--words --json` another program can
+  rely on, what they mean, and the exit codes.
+
 ## [0.115.2] - 2026-12-31
 
 ### Added

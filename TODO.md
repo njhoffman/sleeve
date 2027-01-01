@@ -98,7 +98,7 @@ Categories: robustness cleanup security
       Done in 0.111.3: NetEase joins words with no-break spaces, which something dropped before they were saved (sleeve makes them
       plain ones now). `gluedLyrics` (src/core/match.ts) tells such lyrics; the online sources are asked despite them and
       rank above them. The files keep their text.
-- [ ] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
+- [x] **Lyrics for harmonic.** (p3) [feature] (added 2026-11-04) (done 2027-01-01 00:07) harmonic (`~/git/harmonic`) is a visualizer driven by separated stems,
       and wants timed lyrics for its scenes. It has just started, and its real separation waits on AWS GPU quota (noted
       2026-11-04), so nothing here is decided. Ideas, to settle with it: sleeve as its source of lyrics, instead of its
       planned "import line-timed lyrics" and `lyric_tracks` fetching a second time (`sleeve lyrics FILE --json` may be
@@ -107,9 +107,11 @@ Categories: robustness cleanup security
       by artist, title and length, in milliseconds. In the other direction, aligning lyrics to its vocal stem could give
       the word timings no provider has (see "A source of word timings"); untried. A contract goes in writing first, as
       with musicman.
-      Since 2026-12-31 `docs/harmonic.md` proposes the contract: harmonic imports with `sleeve lyrics`, by the recording's
-      file, into its `harmonic.lyrics.v1`. Nothing to change in sleeve for it. Waits for harmonic to agree; the vocal stem's
-      word times are still untried.
+      Done in 0.115.3: the contract is agreed, sleeve's half in `docs/harmonic.md` (held by test/cli/harmonic.test.ts) and
+      harmonic's in its `docs/sleeve.md`, with its own item to build `harmonic lyrics fetch --from sleeve`.
+- [ ] **Word times from harmonic's vocal stem.** (p3) [feature] (added 2027-01-01) Words aligned to the separated voice could be
+      timed better than any source's. Measure it first against a song with good word times from Musixmatch; it would come back
+      as a sidecar LRC with word times, which sleeve reads. Waits for harmonic's full-song separation.
 - [x] **Lookups by ISRC or Spotify id read a provider's whole table.** (p1) [perf] (added 2026-12-31) (done 2026-12-31 18:12) `trackMatch`
       with `sameLength` (src/core/db.ts, since 0.84.0) nests its ORs, so SQLite uses only `provider = ?` of an index.
       Measured on the real sleeve.db (22,932 answers): 184 ms by ISRC, 36 ms by Spotify id, under 0.1 ms by names;
@@ -352,7 +354,7 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       layers of their own, or the shadow as a blurred copy.
       Done in 0.115.1: a still copy behind each line casts its shadow and the sung words' glow (`shadeLines`), and a word
       has a glow filter only while it glows. Not for looks whose words hide, dim or are outlined (`shadeable`).
-- [ ] **A glow is cut off at each word's edges where the rest of the line dims.** (p3) [bug] (added 2026-12-31) With a gradient, a glow on
+- [~] **A glow is cut off at each word's edges where the rest of the line dims.** (p3) [bug] (added 2026-12-31) With a gradient, a glow on
       the words sung and `spotlight` (karaoke with `--colors mint`), dark seams stand between the words: the sung copy's
       clip (`.word .fill`, src/renderer/style.css) cuts its own glow.
 - [~] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or

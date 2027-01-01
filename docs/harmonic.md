@@ -1,56 +1,73 @@
-# Lyrics for harmonic
+# Lyrics for harmonic: the contract
 
-Status: **proposed** (2026-12-31), not agreed with harmonic yet. harmonic (`~/git/harmonic`) draws scenes from a recording
-it has analyzed, and keeps line-timed lyrics in files of its own, `harmonic.lyrics.v1`, one per recording. Today it makes
-them from LRC files only, and drops word times. This is how it could take them from sleeve, words included.
+Status: **agreed** (2027-01-01), version 1. sleeve keeps its half from 0.115.2; harmonic's half is not built yet.
 
-## What sleeve gives
+harmonic (`~/git/harmonic`) draws scenes from a recording it has analyzed, and keeps its lyrics in files of its own,
+`harmonic.lyrics.v1`, one per recording. It can take them from sleeve, word times included. This file is what sleeve promises
+to print. What harmonic makes of it is in harmonic's `docs/sleeve.md`. Either side changes its own file first, and tells the
+other.
 
-Two commands, which change neither the file nor anything sleeve keeps but its stored answers:
+## The two commands
 
-- `sleeve lyrics FILE --words --json`: every word in order, as `{ start, end, line, timing, text }`. `start` and `end` are
-  milliseconds into the song with the user's offset applied. `line` counts the lyrics' lines from 0. `timing` is `source`, or
-  `estimate` where the lyrics have line times only and sleeve spread the words over the line.
-- `sleeve lyrics FILE --json`: the same lyrics whole. `best.provider` and `best.id` say where they are from, and
-  `best.wordsFrom` who lent the word times when that was another source. `best.lyrics.lines[line].text` is the line.
-  `offsetMs` is the user's offset, **not** applied to the times here. `query.durationMs` is the file's length by its tags.
+`FILE` is the recording itself, so there is no matching of songs between the two. Both commands find the same lyrics: the
+user's pick when there is one, else the best of every source. Neither changes the recording, a pick or an offset; sleeve
+only keeps the answers it was given.
 
-Both exit with 1 when there are no lyrics, and the first also when the lyrics have no times. Both use the user's picks, so
-what is shown in sleeve is what harmonic gets. Asking sources over the network can be ruled out with
-`-p sidecar,embedded`, which leaves the file's own lyrics, most of them without word times.
+```
+sleeve lyrics FILE --json           the lyrics, and where they are from
+sleeve lyrics FILE --words --json   every word of them, with its times
+```
 
-## What the word times are like
+- `-a ARTIST -t TITLE` are needed for a file without those tags (sleeve does not read names from file names), and win over them.
+- `-p sidecar,embedded` keeps to the file's own lyrics, with nothing asked over the network. Most have no word times.
 
-Checked on 2026-12-31 over two random samples of the library: 53 songs by their own lyrics, and 29 by every source, 23 of
-those with word times of a source. Each was made into a `harmonic.lyrics.v1` document and given to harmonic's own
-`validate()`. Words never ran backwards or overlapped within a line, and always made up the line's text. But:
+| Exit code | Standard output with `--json` | Means |
+|---|---|---|
+| 0 | the JSON | lyrics found, timed or not |
+| 1 | JSON with `best: null` | no lyrics, or the user marked the song as having none; `errors` names the sources that failed |
+| 1 | nothing | it failed (no such file, no names); the reason is on standard error |
+| 2 | nothing | a wrong option |
 
-- A word can end as it starts (72 words in 11 songs): the source gives two words one time, or the word starts after the
-  next line has (below). A reader that wants `start < end` has to give such a word a sample.
+With `--words --json` the output is the JSON and 0, or nothing and 1: also for lyrics without times, and instrumentals. So ask
+for the lyrics first, and for the words only when `best.lyrics.synced` is true.
+
+## What harmonic reads
+
+Of `sleeve lyrics FILE --json`:
+
+| Field | Is |
+|---|---|
+| `best.provider`, `best.id` | the source (`lrclib`, `musixmatch`, `netease`, `embedded`, `sidecar`) and its id there, text |
+| `best.wordsFrom` | `{ provider, id }` of the source that lent the word times; absent when they are the lyrics' own, or none |
+| `best.track.artist`, `.title`, `.album`, `.durationMs` | the song as the source has it; the last two can be absent |
+| `best.lyrics.synced`, `.instrumental` | whether the lines have times; whether the song is known to have no words |
+| `best.lyrics.lines[].time`, `.text` | ms into the song, `offsetMs` **not** applied. An empty text ends the line before it. `time` is null for a line without one. Times are whole ms and never go back from one line to the next |
+| `offsetMs` | the user's offset for these lyrics, in whole ms: **plus shows them later**. Add it to `time`. (An LRC `[offset:]` is the other way round.) |
+
+Of `sleeve lyrics FILE --words --json`, a list in the order of the lines:
+
+| Field | Is |
+|---|---|
+| `start`, `end` | whole ms into the song, `offsetMs` **already applied** |
+| `line` | an index into `best.lyrics.lines` |
+| `timing` | `source` for a source's own times, `estimate` where sleeve spread the words over the line |
+| `text` | the word, trimmed; a line's words joined by spaces are its text |
+
+Other fields can come and go. A change to one of these, or to what it means, is a new version of this contract.
+
+## What to expect of the times
+
+Over 82 songs of the library on 2026-12-31, each made into a harmonic file:
+
+- Within a line, words never run backwards or overlap.
+- A word can have no length, `end` equal to `start` (72 words in 11 of 29 songs): two words given one time, or the case below.
 - No word ends after the next line starts, since sleeve shows one line at a time. Where singers overlap, the last words of a
   line can still start up to a second after the next line does (38 lines in 10 songs), and then have no length.
-- A line's first word may start a little before or after the line (8 lines in 3 songs).
-- Lyrics can go on past the end of the file, being timed to a longer version (1 song). harmonic refuses the whole file for
-  that now; a line past the end is better left out, with a warning.
+- A line's first word can start a little off the line's own time (8 lines in 3 songs).
+- Times can be past the end of the file. Seen only for an empty text that ends the last line (1 song).
 
-## What harmonic would do
+## Later: the other way
 
-- A third way in beside its LRC import, `harmonic lyrics import RECORDING --from sleeve`, run on the recording's source file,
-  so the two agree on the recording by the file itself and need no matching by name.
-- Milliseconds times 48 for its samples, held within the recording's `sample_count`.
-- `words` in each line, `{ start_sample, end_sample, timing, text }`, left out when there are none. Its two readers ignore
-  fields they do not know, so files with words stay readable by a harmonic from before.
-- `source` with `format: "sleeve"`, the provider and id, `wordsFrom`, and the offset that was applied, so its own correction
-  starts from 0 and says only what the user changed there.
-
-It would take the place of its planned import from LRCLIB, which sleeve asks already.
-
-## The other way
-
-harmonic separates the voice from the rest, which sleeve cannot. Word times aligned to that stem could be better than any
-source's, and could come back to sleeve as a sidecar LRC with word times (`<mm:ss.xx>`), which it reads today. Untried; a
-song with good word times from Musixmatch is the one to measure it against.
-
-## What sleeve promises once this is agreed
-
-The fields above keep their names and meaning. A change to any of them goes here first.
+harmonic separates the voice from the rest, which sleeve cannot. Words aligned to that stem could be timed better than any
+source's, and could come back as a sidecar LRC with word times (`<mm:ss.xx>`), which sleeve reads today. Not part of this
+version, and untried.
