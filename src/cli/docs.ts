@@ -109,7 +109,7 @@ const ARGUMENT_VALUES: Record<string, Completion> = {
   'ctl args': { after: { mark: 'mark', offset: 'offset-reset' } },
   'lyrics file': 'files',
   'reports file': 'files',
-  'check file': 'files',
+  'check paths': 'files',
   'review paths': 'files',
   'tag paths': 'files',
   'cache fill paths': 'files',

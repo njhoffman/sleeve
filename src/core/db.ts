@@ -11,7 +11,7 @@ import type { TrackQuery } from './types.ts';
 //
 // Schema 1: answers. Schema 2: track_prefs. Schema 3: isrc and spotify_id on both. Schema 4: tag_retries. Schema 6: track_prefs.mark. Schema 7: tag_fallbacks. Schema 8: track_prefs.reports. Schema 12: provider_calls and provider_blocks. Schema 17: fill_runs and fill_results (fillHistory.ts). Schema 18: provider_blocks by kind, provider_pace.
 
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 // A track is its normalized artist and title plus the duration asked with; rows match a query whose duration
 // is within DURATION_WINDOW_MS of theirs, or when both have none. When the query carries IDs, a row with the
@@ -301,6 +301,15 @@ const MIGRATIONS: Record<number, string> = {
       rating INTEGER NOT NULL,
       rated_at INTEGER NOT NULL,
       PRIMARY KEY (preset, styles)
+    );
+  `,
+  // What sleeve check said about each file (src/core/songChecks.ts)
+  23: `
+    CREATE TABLE IF NOT EXISTS song_checks (
+      path TEXT PRIMARY KEY,
+      key TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      checked_at INTEGER NOT NULL
     );
   `
 };

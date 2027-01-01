@@ -25,9 +25,12 @@ Categories: robustness cleanup security contract
       word starts at the middle of the silence before it (`placed`, src/listen/align.ts), so short lines 4 s apart
       came out 1.65 s early, over the 1 s limit, on made-up sound; real songs stayed under it. Fix: a line starts at
       its first letter. The limits then have to be proved again on new songs (AGENTS.md).
-- [~] **`sleeve check` over many files.** (p3) [feature] (added 2027-01-01) Doubtful and reported files one after the
+- [x] **`sleeve check` over many files.** (p3) [feature] (added 2027-01-01) (done 2027-01-01 12:25) Doubtful and reported files one after the
       other, resumable, the verdict shown by `sleeve review`. Costs about half a song's length and 2.5 GB of memory
       each.
+      Done in 0.125.0: `sleeve check PATH ...`, over the doubtful and reported files (`--all`, `--again`,
+      `--limit`), its answers in `song_checks`; `sleeve review` says them and offers the lyrics that are sung
+      first. It starts only when asked to.
 - [x] **A source of word timings.** (p2) [feature] (added 2026-11-02) (done 2026-12-31 20:00) Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`

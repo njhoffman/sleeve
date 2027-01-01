@@ -16,7 +16,8 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
   ONNX Runtime, from `listen/`, a package of its own, and the model `just listen-install` fetches), what the model hears
   (`letters.ts`), where words are sung (`align.ts`) and when that is sure (`judge.ts`). The limits in `judge.ts` and
   `IN_TIME_MS` were proved on songs they were not drawn from: changing one takes new songs again (`TODO.md`, "Check lyrics
-  against the audio"). Tests sing with `test/helpers/heard.ts`; none needs the model.
+  against the audio"). The answers are kept by file in
+  `src/core/songChecks.ts`; a change to the rules bumps `RULES` in `src/cli/check.ts`. Tests sing with `test/helpers/heard.ts`; none needs the model.
 - `src/players/`: MPD, MPRIS and the hub that picks the active one; `src/now/`: the session that follows them with lyrics.
 - `src/daemon/`: sleeved, serving the session over a WebSocket and a Unix socket (`src/protocol/`, `docs/protocol.md`;
   the WebSocket wants the token in `token.ts`, which `hello` says over the socket only and `src/shell/pageToken.ts` asks for),

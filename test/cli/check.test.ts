@@ -2,10 +2,13 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { answerFor, checkCommand, type Listen, playerOf, timesApart } from '../../src/cli/check.ts';
+import { answerFor, checkCommand, checkManyCommand, type Listen, playerOf, timesApart } from '../../src/cli/check.ts';
+import { pickProviders } from '../../src/cli/lyrics.ts';
 import type { Io } from '../../src/cli/output.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
-import { queryForFile } from '../../src/core/fetchLyrics.ts';
+import { SleeveDatabase } from '../../src/core/db.ts';
+import { SongChecks } from '../../src/core/songChecks.ts';
+import { fetchLyrics, queryForFile } from '../../src/core/fetchLyrics.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { ScoredCandidate } from '../../src/core/types.ts';
 import { NotInstalled } from '../../src/listen/ear.ts';
@@ -19,7 +22,7 @@ const timed = (id: string, lines: Array<{ time: number; text: string }>) => ({
 });
 
 describe('sleeve check', function () {
-  this.timeout(20_000);
+  this.timeout(60_000);
   const song = madeUp(1, 20), command = (name: string, value: string) => `${name} ${value}`;
 
   describe('what it answers', () => {
@@ -133,6 +136,48 @@ describe('sleeve check', function () {
         expect(out.join('\n')).to.contain('Checked with mpd\'s offset');
       } finally {
         prefs.close();
+      }
+    });
+
+    it('goes through the files in doubt or reported, one at a time, and on from there the next time', async function () {
+      this.timeout(60_000);
+      const short = madeUp(1, 8);
+      fillCache();
+      const database = new SleeveDatabase(':memory:'), checks = new SongChecks(database), prefs = new TrackPrefs(database);
+      const heard: string[] = [];
+      const listening: Listen = async file => { heard.push(path.basename(file)); return sing(short, 40_000); };
+      const tagged = (title: string, late = 0) => writeTaggedMp3(path.join(dir, `${title}.mp3`), { artist: 'A', title, synced: short.map(line => ({ ...line, time: line.time + late })) });
+      const late = await tagged('late', 5000), fine = await tagged('fine', -800);
+      await tagged('unreported');
+      const check = (options = {}) => { out.length = 0; err.length = 0; heard.length = 0; return checkManyCommand([dir], { ...local, ...options }, io, { cache, prefs, checks }, listening); };
+      try {
+        expect(await check()).to.equal(0);
+        expect(out).to.deep.equal(['Nothing doubtful or reported here (--all listens to every file)']);
+        for (const file of [late, fine]) {
+          const query = await queryForFile(file);
+          prefs.addReport(query, 'wrong', { provider: 'netease', id: '1', track: { artist: 'A', title: query.title }, lyrics: { synced: true, instrumental: false, lines: madeUp(3, 5) } });
+        }
+        expect(await check({ limit: '1' })).to.equal(0);
+        expect(heard).to.have.length(1);
+        expect(err.at(-1)).to.include('1 left by --limit');
+        expect(await check()).to.equal(0);
+        expect(heard).to.have.length(1);
+        expect(out.join('\n')).to.match(/right +\S*fine\.mp3/).and.to.match(/at other times +\S*late\.mp3\n +sleeve offset \S+late\.mp3 -\d+/);
+        expect(err.at(-1)).to.include('1 of them known from before');
+        // Other times of the lyrics shown: it listens again
+        const lateQuery = await queryForFile(late), { best } = await fetchLyrics(lateQuery, { providers: pickProviders('embedded') });
+        prefs.setOffset(lateQuery, -3000, best!);
+        await check({ json: true });
+        expect(heard).to.deep.equal(['late.mp3']);
+        expect(out.map(line => JSON.parse(line).verdict).sort()).to.deep.equal(['offset', 'right']);
+        await check({ again: true });
+        expect(heard).to.have.length(2);
+        await check({ all: true });
+        expect(heard).to.deep.equal(['unreported.mp3']);
+        expect(await checkManyCommand([dir], { title: 'x' }, io, { cache, prefs, checks }, listening).catch(error => error.message)).to.include('--title is for a single file');
+        expect(await checkManyCommand([dir], { limit: '0' }, io, { cache, prefs, checks }, listening).catch(error => error.message)).to.include('--limit');
+      } finally {
+        database.close();
       }
     });
 

@@ -1191,12 +1191,12 @@ Show this track's lyrics 250 ms sooner
 Show the offsets
 .RE
 .SS "sleeve check"
-.B sleeve check FILE [switches]
+.B sleeve check PATH ... [switches]
 .PP
-Listens to a song and says whether the lyrics shown for it are what is sung and in time, or what to run when they are not: an offset, or a pick of other lyrics found for it. It changes nothing itself, and says it cannot tell unless it is sure: for about three songs in ten with the right lyrics it is not. Times less than a second off are called in time. Listening takes about half the song's length and 2.5 GB of memory; what was heard is kept for the last 20 songs. It needs ffmpeg and an extra install: just listen\-install, in sleeve's directory.
+Listens to a song and says whether the lyrics shown for it are what is sung and in time, or what to run when they are not: an offset, or a pick of other lyrics found for it. It changes nothing itself, and says it cannot tell unless it is sure: for about three songs in ten with the right lyrics it is not. Times less than a second off are called in time. Listening takes about half the song's length and 2.5 GB of memory; what was heard is kept for the last 20 songs. With several files or a directory it listens to those whose lyrics sleeve tag calls doubtful or you reported, one at a time; the answers are stored, so a run can be stopped and the next goes on from there, and sleeve review says them. It needs ffmpeg and an extra install: just listen\-install, in sleeve's directory.
 .TP
-.I FILE
-an audio file, whose tags give the track
+.I PATH ...
+an audio file, whose tags give the track; or several mp3 files, or directories to go through
 .TP
 .B \-a, \-\-artist \fIartist\fR
 the artist, over the file's tag
@@ -1219,8 +1219,17 @@ per\-provider timeout in seconds (default: 10)
 .B \-\-player \fIname\fR
 check with the offset this player shows them at (mpd, spotify); without it, the player with an offset of its own for the track, else the shared offset
 .TP
+.B \-\-all
+of several files: every one, not only those in doubt or reported
+.TP
+.B \-\-again
+of several files: those checked before too
+.TP
+.B \-\-limit \fIcount\fR
+of several files: stop after listening to this many
+.TP
 .B \-\-json
-print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands, player
+print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands, player; of several files a line for each, with file
 .PP
 Examples:
 .PP
@@ -1228,6 +1237,12 @@ Examples:
 .B sleeve check ~/Music/Sorted/Rated/Rock/Indie\-Rock/Singles/"alt\-J \- Ms.mp3"
 .br
 Whether the lyrics shown for this song are right and in time
+.RE
+.PP
+.RS 4
+.B sleeve check \-\-limit 10 ~/Music/Sorted/Rated/Rock
+.br
+Ten of the doubtful and reported ones here; the next run goes on from there
 .RE
 .PP
 .RS 4

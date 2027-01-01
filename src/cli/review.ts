@@ -1,6 +1,7 @@
 import type { FetchOptions } from '../core/fetchLyrics.ts';
 import { formatRef } from '../core/prefs.ts';
 import type { Provider } from '../core/providers/provider.ts';
+import type { Answer, SongChecks } from '../core/songChecks.ts';
 import type { TagFallbacks, TagRetries } from '../core/retries.ts';
 import { doubtDistance, doubts, listMp3s, TAG_STATUSES, tagFiles, type FileDoubt, type TagReport, type TagStatus } from '../core/tagger.ts';
 import { clockTime } from '../players/clock.ts';
@@ -10,7 +11,7 @@ import { openStores } from './stores.ts';
 import { LiveLine, paint, shortenPath, stylePath } from './style.ts';
 import { forBatch, progressLine } from './tag.ts';
 import path from 'node:path';
-import { candidateRows, clock, done, errStyle, type Io, outStyle, warn } from './output.ts';
+import { candidateRows, clock, done, errStyle, formatOffset, type Io, outStyle, warn } from './output.ts';
 
 // `sleeve review <paths>`: the files sleeve tag held lyrics back from as not fitting, for someone to decide, closest match first so
 // the likely ones come early and stopping partway leaves the likely wrong. Accepting pins those lyrics, as sleeve pick does, and writes
@@ -27,6 +28,7 @@ export type Ask = (prompt: string, keys: string) => Promise<string>;
 export interface ReviewDeps extends Pick<FetchOptions, 'cache' | 'prefs' | 'tags' | 'fetch'> {
   retries?: TagRetries;
   fallbacks?: TagFallbacks;
+  checks?: SongChecks;
   providers?: Provider[];
   ask?: Ask;
   // Whether keys can be read, without a given ask
@@ -80,9 +82,10 @@ function factsLine(doubt: FileDoubt, candidate: ScoredCandidate, io: Io): string
   ].join(paints.dim(' · '));
 }
 
-// The doubtful files under the paths, closest first
-async function findDoubtful(paths: string[], io: Io, providers: Provider[], deps: ReviewDeps, stores: ReturnType<typeof openStores>): Promise<TagReport[]> {
-  const files = await listMp3s(paths);
+const heardTimes = (heard: Answer) => 'offsetMs' in heard && heard.verdict !== 'right' && heard.offsetMs ? `at an offset of ${formatOffset(heard.offsetMs)}` : 'and in time';
+
+// The doubtful among the files, closest first
+export async function findDoubtful(files: string[], io: Io, providers: Provider[], deps: Pick<ReviewDeps, 'fetch' | 'tags'>, stores: ReturnType<typeof openStores>): Promise<TagReport[]> {
   const started = Date.now();
   const seen = Object.fromEntries(TAG_STATUSES.map(status => [status, 0])) as Record<TagStatus, number>;
   const line = io.live && errStyle(io).tty ? new LiveLine(io.live) : null;
@@ -111,7 +114,7 @@ async function findDoubtful(paths: string[], io: Io, providers: Provider[], deps
 // Resolves to the exit code: 0, or 1 when a write failed
 export async function reviewCommand(paths: string[], options: ReviewOptions, io: Io, deps: ReviewDeps = {}): Promise<number> {
   const providers = deps.providers ?? forBatch(pickProviders(options.providers)!);
-  const stores = openStores({ cache: true, prefs: true, retries: true, fallbacks: true }, deps);
+  const stores = openStores({ cache: true, prefs: true, retries: true, fallbacks: true, checks: true }, deps);
   const base = paths.length === 1 ? path.resolve(paths[0]) : process.cwd();
   const shown = (file: string) => {
     const relative = path.relative(base, path.resolve(file));
@@ -120,7 +123,7 @@ export async function reviewCommand(paths: string[], options: ReviewOptions, io:
   const input = deps.input ?? process.stdin;
   const ask = deps.ask ?? (input.isTTY && !options.list ? terminalAsk(input, text => (io.live ?? process.stdout.write.bind(process.stdout))(text)) : null);
   try {
-    const found = await findDoubtful(paths, io, providers, deps, stores);
+    const found = await findDoubtful(await listMp3s(paths), io, providers, deps, stores);
     const style = outStyle(io);
     const paints = paint(style);
     if (!found.length) {
@@ -137,11 +140,16 @@ export async function reviewCommand(paths: string[], options: ReviewOptions, io:
     for (; index < found.length; index++) {
       const report = found[index];
       const doubt = report.doubt!;
-      let candidate = doubt.candidates[0];
+      // What sleeve check heard, when it listened to the file: the lyrics it found sung are the first offered
+      const heard = stores.checks!.get(report.file);
+      const sung = heard && heard.verdict !== 'unknown' ? doubt.candidates.find(each => formatRef(each) === heard.lyrics) : undefined;
+      let candidate = sung ?? doubt.candidates[0];
       io.out('');
       const where = style.columns ? shortenPath(shown(report.file), style.columns - 12) : shown(report.file);
       io.out(`${paints.dim(`${index + 1}/${found.length}`)}  ${paints.bold(`${doubt.query.artist} - ${doubt.query.title}`)}`);
       io.out(`  ${stylePath(where, paints)}`);
+      if (sung) io.out(`  ${paints.green(`Heard: ${formatRef(sung)} is what is sung, ${heardTimes(heard!)}`)}`);
+      else if (heard?.verdict === 'unknown') io.out(`  ${paints.dim('Listened to: it could not tell')}`);
       let decided = false;
       while (!decided) {
         io.out(`  ${factsLine(doubt, candidate, io)}`);

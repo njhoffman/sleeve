@@ -11,6 +11,7 @@ import { musicMetadataReader } from '../../src/core/tags/musicMetadata.ts';
 import { SleeveDatabase } from '../../src/core/db.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { Provider } from '../../src/core/providers/provider.ts';
+import { SongChecks } from '../../src/core/songChecks.ts';
 import { TagFallbacks, TagRetries } from '../../src/core/retries.ts';
 import { readLyricsTag } from '../../src/core/tags/lyricsTag.ts';
 import type { Candidate, Lyrics } from '../../src/core/types.ts';
@@ -45,7 +46,7 @@ describe('sleeve review', () => {
     return { prompts, ask: async prompt => { prompts.push(prompt); return answers.shift() ?? 'q'; } };
   };
   const review = (deps: Partial<ReviewDeps> = {}, list = false) => reviewCommand([dir], { ...(list ? { list } : {}) }, io, {
-    providers: [provider], cache: new LyricsCache(database), prefs, retries: new TagRetries(database), fallbacks: new TagFallbacks(database),
+    providers: [provider], cache: new LyricsCache(database), prefs, retries: new TagRetries(database), fallbacks: new TagFallbacks(database), checks: new SongChecks(database),
     input: { isTTY: false } as NodeJS.ReadStream, ...deps
   });
   const prefsOf = async (title: string) => prefs.get(await queryForFile(path.join(dir, `${title}.mp3`), {}, musicMetadataReader));
@@ -135,6 +136,18 @@ describe('sleeve review', () => {
     expect(await written(file)).to.include('Other one');
     expect((await prefsOf('two'))?.pick).to.deep.include({ id: '2' });
     expect(asked.prompts[0]).to.include('ther (1)');
+  });
+
+  it('says what sleeve check heard, and offers the lyrics that are sung first', async () => {
+    const file = await mp3('heard'), checks = new SongChecks(database);
+    answers.heard = [candidate('1', 9), candidate('2', 10, { ...lyrics, lines: [{ time: 1000, text: 'Other one' }, { time: 2000, text: 'Other two' }] })];
+    checks.put(file, 'key', { verdict: 'other', lyrics: 'fake:2', offsetMs: -1500, commands: [] });
+    await review({ ask: keys('s').ask, checks });
+    expect(out.join('\n')).to.include('Heard: fake:2 is what is sung, at an offset of -1500ms').and.to.match(/fake:2 · file/);
+    out.length = 0;
+    checks.put(file, 'key', { verdict: 'unknown', reason: 'x' });
+    await review({ ask: keys('s').ask, checks });
+    expect(out.join('\n')).to.include('it could not tell').and.to.match(/fake:1 · file/);
   });
 
   it('keeps the candidate when asked to, and offers no others when there are none', async () => {

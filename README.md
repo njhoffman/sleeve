@@ -171,6 +171,8 @@ sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" 2.5s
 sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
 # Whether the lyrics shown for this song are right and in time
 sleeve check ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# Ten of the doubtful and reported ones here; the next run goes on from there
+sleeve check --limit 10 ~/Music/Sorted/Rated/Rock
 # The same, at the offset MPD shows them with
 sleeve check ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" --player mpd
 # The same as JSON
@@ -847,6 +849,11 @@ those, each with the command to run: it changes nothing itself. Otherwise it say
 It is made to say nothing rather than something wrong, so expect "Cannot tell" for about three songs in ten whose lyrics are
 fine. Times less than a second off are called in time, as it cannot hear finer than that in every song. It compares the
 lyrics with those of other artists' songs in the stored answers, so a few of those have to be there first.
+
+Given several files or a directory, it goes through the mp3s whose lyrics are in doubt (those `sleeve review` asks about) or that
+you reported, one at a time (`--all`: every one; `--limit 10`: ten). Each answer is stored, so stop it when you like: the next run
+goes on from there, and listens again only where the file, its lyrics or its offset changed. `sleeve review` then says what was
+heard and offers the lyrics that are sung first.
 
 It needs ffmpeg and an install of its own, which nothing else in sleeve uses:
 
