@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import type { Picture } from '../core/tags/reader.ts';
-import { readMusicmanPaths } from '../players/musicman.ts';
+import { readMusicmanPaths, type MusicmanPaths } from '../players/musicman.ts';
 import type { Playback, PlayingTrack } from '../players/types.ts';
 import { rasterFormat } from './art.ts';
 import { requestUrl } from './static.ts';
@@ -33,12 +33,17 @@ export const WAIT_MS = 6000;
 const LOOKUP_AGAIN_MS = 60 * 60_000;
 const SERVED_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-origin' };
 
-// The names a track's artist is looked for by: as it is, then the first of several (A, B / A & B / A feat. B / A; B)
+// "A feat. B": the rest is others, where a comma or "&" may be a band's own (Earth, Wind & Fire)
+const FEATURING = /\s+(?:feat\.?|ft\.?|featuring)\s+/i;
+
+// The names a track's artist is looked for by: as it is, less those featured, then the first of several (A, B / A & B /
+// A with B / A; B)
 export function artistNames(artist: string): string[] {
   const whole = artist.trim();
-  if (!whole) return [];
-  const first = whole.split(/\s*[,;]\s*|\s+&\s+|\s+(?:feat\.?|ft\.?|featuring|with|x)\s+/i)[0]?.trim();
-  return first && first.toLowerCase() !== whole.toLowerCase() ? [whole, first] : [whole];
+  const lead = whole.split(FEATURING)[0].trim();
+  const first = lead.split(/\s*[,;]\s*|\s+&\s+|\s+(?:with|x)\s+/i)[0].trim();
+  const names = new Map([whole, lead, first].filter(Boolean).reverse().map(name => [name.toLowerCase(), name]));
+  return [...names.values()].reverse();
 }
 
 // What musicman has for an artist by name: its pictures, or null when it has no rows for the name (never looked up,
@@ -49,13 +54,17 @@ export type LookupPictures = (name: string) => Promise<ArtistPicture[]>;
 
 const isKind = (kind: unknown): kind is ArtistKind => ARTIST_KINDS.includes(kind as ArtistKind);
 
-// The view, opened read-only on first use; null without a musicman database or one that predates it
-export function musicmanPictures(): ReadPictures {
-  let db: DatabaseSync | null | undefined;
+// The view, opened read-only on first use; null without a musicman database or one that predates it, looked for again
+// after VIEW_AGAIN_MS
+const VIEW_AGAIN_MS = 60_000;
+export function musicmanPictures({ now = Date.now, paths = readMusicmanPaths }: { now?: () => number; paths?: () => MusicmanPaths | null } = {}): ReadPictures {
+  let db: DatabaseSync | null = null;
+  let triedAt = -Infinity;
   const open = (): DatabaseSync | null => {
-    if (db !== undefined) return db;
+    if (db || now() - triedAt < VIEW_AGAIN_MS) return db;
+    triedAt = now();
     try {
-      const dbPath = readMusicmanPaths()?.db.path;
+      const dbPath = paths()?.db.path;
       db = dbPath ? new DatabaseSync(dbPath, { readOnly: true }) : null;
       if (db && !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'view' AND name = 'artist_picture_files'").get()) {
         db.close();
@@ -76,7 +85,7 @@ export function musicmanPictures(): ReadPictures {
 
 export function musicmanLookup(timeoutMs = LOOKUP_TIMEOUT_MS): LookupPictures {
   return name => new Promise((resolve, reject) => {
-    execFile('musicman', ['artists', 'pictures', name, '--format=json'], { timeout: timeoutMs, maxBuffer: 1 << 20 }, (error, stdout) => {
+    execFile('musicman', ['artists', 'pictures', '--format=json', '--', name], { timeout: timeoutMs, maxBuffer: 1 << 20 }, (error, stdout) => {
       if (error) return reject(error);
       try {
         const text = String(stdout);
@@ -175,15 +184,11 @@ export class ArtistArt {
     return null;
   }
 
-  // The artist's pictures under the first name musicman knows; looked up through musicman when it knows none
+  // The artist's pictures under the whole name, known to musicman or looked up, then under the first of several: a band
+  // with a comma would get its first word's otherwise. "A feat. B" is no artist to look up, so there A comes at once.
   private async find(artist: string): Promise<ArtistPicture[]> {
-    const names = artistNames(artist);
-    for (const name of names) {
-      const found = this.pictures(name);
-      if (found) return found;
-    }
-    for (const name of names) {
-      const found = await this.lookUp(name);
+    for (const name of artistNames(artist)) {
+      const found = this.pictures(name) ?? (FEATURING.test(name) ? [] : await this.lookUp(name));
       if (found.length) return found;
     }
     return [];

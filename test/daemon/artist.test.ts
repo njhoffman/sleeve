@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { ArtistArt, artistNames, type ArtistPicture } from '../../src/daemon/artist.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { ArtistArt, artistNames, type ArtistPicture, musicmanPictures } from '../../src/daemon/artist.ts';
 import { SleeveDaemon } from '../../src/daemon/server.ts';
 import { StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
@@ -28,6 +29,7 @@ describe('artist pictures', () => {
     expect(artistNames('Simon & Garfunkel')).to.deep.equal(['Simon & Garfunkel', 'Simon']);
     expect(artistNames('Calvin Harris feat. Rihanna')).to.deep.equal(['Calvin Harris feat. Rihanna', 'Calvin Harris']);
     expect(artistNames('A ft B')).to.deep.equal(['A ft B', 'A']);
+    expect(artistNames('Earth, Wind & Fire feat. B')).to.deep.equal(['Earth, Wind & Fire feat. B', 'Earth, Wind & Fire', 'Earth']);
     expect(artistNames('  ')).to.deep.equal([]);
   });
 
@@ -61,8 +63,11 @@ describe('artist pictures', () => {
       lookup: async name => { looked.push(name); return found; },
       random: () => 0, now: () => clock
     });
-    expect((await art.picture(track({ artist: 'Daft Punk, Pharrell Williams' }), 'portrait'))?.format).to.equal('image/png');
+    // Another featured is nobody to look up; names with a comma may be one band's, so they are looked up whole first
+    expect((await art.picture(track({ artist: 'Daft Punk feat. Pharrell Williams' }), 'portrait'))?.format).to.equal('image/png');
     expect(looked).to.deep.equal([]);
+    expect((await art.picture(track({ artist: 'Daft Punk, Pharrell Williams' }), 'portrait'))?.format).to.equal('image/png');
+    expect(looked.splice(0)).to.deep.equal(['Daft Punk, Pharrell Williams']);
     expect(await art.picture(track({ key: 'a', artist: 'Nobody' }), 'portrait')).to.equal(null);
     expect(await art.picture(track({ key: 'b', artist: 'Nobody' }), 'portrait')).to.equal(null);
     expect(looked).to.deep.equal(['Nobody']);
@@ -118,6 +123,20 @@ describe('artist pictures', () => {
     expect(looked[2]).to.equal('Two');
     ends[2]();
     await again;
+  });
+
+  it('looks for musicman\'s view again a minute after it was missing', async () => {
+    const file = path.join(dir, 'musicman.db');
+    let clock = 0;
+    const pictures = musicmanPictures({ now: () => clock, paths: () => ({ mpd: { host: '', port: 0, baseDirectory: dir }, db: { path: file } }) });
+    expect(pictures('Radiohead')).to.equal(null);
+    const db = new DatabaseSync(file);
+    db.exec("CREATE TABLE t (artist TEXT, file TEXT, kind TEXT, id INTEGER); INSERT INTO t VALUES ('Radiohead', '/p.png', 'portrait', 1); CREATE VIEW artist_picture_files AS SELECT * FROM t");
+    db.close();
+    clock = 59_000;
+    expect(pictures('Radiohead')).to.equal(null);
+    clock = 60_000;
+    expect(pictures('Radiohead')).to.deep.equal([{ file: '/p.png', kind: 'portrait' }]);
   });
 
   it('answers 404 to a request the lookup outlasts, and the picture to the next once it is found', async () => {
