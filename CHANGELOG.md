@@ -6,14 +6,20 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.125.0] - 2027-01-01
+
 ### Added
 
-- `sleeve check` takes several files or a directory: it listens to those whose lyrics are in doubt or reported, one at a time, and a run that is stopped goes on from there the next time. `sleeve review` says what was heard and offers the lyrics that are sung first.
-- `sleeve presets save-shown` saves what a page shows now as a preset of your own: the options it started with, and every `sleeve ctl display` change since.
+- `sleeve check` takes several files or a directory: it listens to those whose lyrics are in doubt or reported, one at a time,
+  and a run that is stopped goes on from there the next time. `sleeve review` says what was heard and offers the lyrics that are
+  sung first.
+- `sleeve presets save-shown` saves what a page shows now as a preset of your own: the options it started with, and every
+  `sleeve ctl display` change since.
 
 ### Changed
 
-- A look put on the open pages (`sleeve presets apply`, the gallery, the preset page) outlasts a restart of sleeved, until `sleeve ctl display --reset`. Windows backdrop places are left to backdrop.
+- A look put on the open pages (`sleeve presets apply`, the gallery, the preset page) outlasts a restart of sleeved, until
+  `sleeve ctl display --reset`. Windows backdrop places are left to backdrop.
 
 ## [0.124.0] - 2027-01-01
 
