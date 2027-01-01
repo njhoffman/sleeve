@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Io } from '../../src/cli/output.ts';
@@ -89,6 +89,20 @@ describe('sleeve tag --recheck-fallbacks', () => {
     expect(out).to.deep.equal(['has lyrics   a.mp3  (changed since the fallback; left alone)']);
     expect((await readLyricsTag(recorded)).uslt?.text).to.equal('[00:01.00]Old');
     expect(fallbacks.count()).to.equal(0);
+  });
+
+  it('finds the files through a symlinked folder, and forgets those gone', async () => {
+    const real = path.join(dir, 'real');
+    const link = path.join(dir, 'link');
+    await mkdir(real);
+    await symlink(real, link);
+    const recorded = await writeTaggedMp3(path.join(real, 'a.mp3'), { artist: 'A', title: 'T', unsynced: '[00:01.00]Old' });
+    fallbacks.record(recorded, 'netease', ['lrclib'], 'something else');
+    fallbacks.record(path.join(real, 'gone.mp3'), 'netease', ['lrclib'], 'x');
+    fallbacks.record(path.join(dir, 'other', 'gone.mp3'), 'netease', ['lrclib'], 'x');
+    await tagCommand([link], { recheckFallbacks: true, verbose: true, cache: false, prefs: false, providers: 'lrclib' }, io, { fallbacks, fetch: fakeFetch([]).fetch });
+    expect(out).to.deep.equal(['has lyrics   a.mp3  (changed since the fallback; left alone)']);
+    expect(fallbacks.paths().sort()).to.deep.equal([path.join(dir, 'other', 'gone.mp3'), recorded].sort());
   });
 
   it('refuses --force with it', async () => {

@@ -311,6 +311,15 @@ describe('sleeve tag', () => {
         return { file, fallbacks };
       };
 
+      it('writes the lyrics with the offset set for them, as the other runs do', async () => {
+        const { file, fallbacks } = await fellBack('a.mp3');
+        const prefs = new TrackPrefs(database);
+        const answer = from(better, 'first');
+        prefs.setOffset(await queryForFile(file), 500, answer);
+        await run([file], { fallbacks, prefs, recheck: true, write: true, providers: [first(() => [answer])] });
+        expect((await readLyricsTag(file)).uslt!.text).to.equal('[00:01.50]Better\n[00:03.00]Words');
+      });
+
       it('finds the record through another path to the file, and one stored by the path as given', async () => {
         const { file, fallbacks } = await fellBack('a.mp3');
         const link = path.join(dir, 'link.mp3');

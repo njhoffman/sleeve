@@ -140,7 +140,7 @@ export async function listMp3s(paths: string[]): Promise<string[]> {
 // longer on disk, and those a directory's listing leaves out (listMp3s). Paths outside the given directories are left alone.
 // A file's path as the retries and fallbacks keep it: its real path (symlinks followed, as a tag's file is), or as given
 // once it is gone. Fallbacks stored before 0.84.1 are under path.resolve's form, which recheckFile reads too.
-function storedPath(file: string): string {
+export function storedPath(file: string): string {
   try {
     return realpathSync(file);
   } catch {
@@ -149,17 +149,26 @@ function storedPath(file: string): string {
 }
 
 export function pruneRetries(paths: string[], retries: TagRetries): number {
-  // Real paths, as the retries are: under a symlinked root, none would look inside it
+  const gone = unreachable(paths, retries.paths());
+  for (const file of gone) retries.clear(file);
+  return gone.length;
+}
+
+// As pruneRetries, for the files written from a later provider
+export function pruneFallbacks(paths: string[], fallbacks: TagFallbacks): number {
+  const gone = unreachable(paths, fallbacks.paths());
+  for (const file of gone) fallbacks.forget(file);
+  return gone.length;
+}
+
+// Those of the stored files inside the directories given that a run over them would not come to: gone, or hidden
+function unreachable(paths: string[], stored: string[]): string[] {
+  // Real paths, as the stored ones are: under a symlinked root, none would look inside it
   const roots = paths.map(given => path.resolve(given)).filter(root => statSync(root, { throwIfNoEntry: false })?.isDirectory()).map(storedPath);
-  let forgotten = 0;
-  for (const file of retries.paths()) {
+  return stored.filter(file => {
     const relative = roots.map(root => path.relative(root, file)).find(inside => !inside.startsWith('..') && !path.isAbsolute(inside));
-    if (relative === undefined) continue;
-    if (existsSync(file) && !relative.split(path.sep).some(part => part.startsWith('.'))) continue;
-    retries.clear(file);
-    forgotten++;
-  }
-  return forgotten;
+    return relative !== undefined && (!existsSync(file) || relative.split(path.sep).some(part => part.startsWith('.')));
+  });
 }
 
 const time = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
@@ -326,7 +335,7 @@ async function recheckFile(file: string, options: TagOptions & { fetch: typeof f
   if (failed.length) return report('deferred', `${failed.map(error => error.provider).join(', ')} failed again; ${record.provider}'s lyrics stay until the next recheck`);
   const chosen = result.candidates.find(candidate => candidate.lyrics.synced && doubts(query, candidate) === null);
   if (!chosen) return done('has lyrics', `${record.waitedFor.join(', ')} has nothing that fits; ${record.provider}'s lyrics stay`);
-  const text = formatLrc(chosen.lyrics, { words: false });
+  const text = formatLrc(shiftLyrics(chosen.lyrics, chosen === result.best ? result.offsetMs : 0), { words: false });
   const source = `${formatRef(chosen)}, synced, ${chosen.lyrics.lines.length} lines, replacing ${record.provider}'s lyrics`;
   if (tag.uslt.text === text) return done('unchanged', source);
   if (!options.write) return report('would write', source);

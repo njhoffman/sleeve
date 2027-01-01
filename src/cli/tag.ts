@@ -3,7 +3,7 @@ import { DEFAULT_TIMEOUT_MS, type FetchOptions } from '../core/fetchLyrics.ts';
 import type { Provider } from '../core/providers/provider.ts';
 import { createLrclib } from '../core/providers/lrclib.ts';
 import type { TagFallbacks, TagRetries } from '../core/retries.ts';
-import { listMp3s, pruneRetries, reportedFiles, TAG_STATUSES, tagFiles, type TagReport, type TagStatus } from '../core/tagger.ts';
+import { listMp3s, pruneFallbacks, pruneRetries, reportedFiles, storedPath, TAG_STATUSES, tagFiles, type TagReport, type TagStatus } from '../core/tagger.ts';
 import { pickProviders } from './lyrics.ts';
 import { openStores } from './stores.ts';
 import { elapsed, gradientBar, LiveLine, pad, paint, percent, shortenPath, stylePath, table, truncate, visibleWidth, type Cell, type Paint, type Painter, type StreamStyle } from './style.ts';
@@ -116,7 +116,7 @@ export async function tagCommand(paths: string[], options: TagCommandOptions, io
   const started = Date.now();
   // The bar goes where the messages go, so a run piped to a file still shows it
   const line = io.live && errStyle(io).tty ? new LiveLine(io.live) : null;
-  const files = options.recheckFallbacks ? found.filter(file => stores.fallbacks!.get(path.resolve(file)))
+  const files = options.recheckFallbacks ? found.filter(file => stores.fallbacks!.get(storedPath(file)) ?? stores.fallbacks!.get(path.resolve(file)))
     : options.fixReported ? await reportedFiles(found, { ...(stores.prefs ? { prefs: stores.prefs } : {}), ...(given.tags ? { tags: given.tags } : {}) })
       : found;
   // Ctrl-C lets the files under way finish (a lookup is cut short, a write is not), never stopping halfway through one
@@ -138,6 +138,7 @@ export async function tagCommand(paths: string[], options: TagCommandOptions, io
     const style = outStyle(io);
     const forgotten = stores.retries ? pruneRetries(paths, stores.retries) : 0;
     if (forgotten) io.err(`Forgot ${forgotten} deferred file${forgotten === 1 ? '' : 's'} no run would ask about again (gone, or in a hidden directory)`);
+    if (stores.fallbacks) pruneFallbacks(paths, stores.fallbacks);
     if (!options.write) io.err(`Looking up ${files.length} file${files.length === 1 ? '' : 's'}; nothing is written without --write`);
     counts = await tagFiles(files, {
       ...rest, providers, timeoutMs, delayMs, jobs, signal,

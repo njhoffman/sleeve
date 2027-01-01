@@ -122,6 +122,10 @@ export class TagFallbacks {
     this.database.db.prepare('DELETE FROM tag_fallbacks WHERE path = ?').run(path);
   }
 
+  paths(): string[] {
+    return (this.database.db.prepare('SELECT path FROM tag_fallbacks').all() as Array<{ path: string }>).map(row => row.path);
+  }
+
   count(): number {
     return (this.database.db.prepare('SELECT COUNT(*) AS count FROM tag_fallbacks').get() as { count: number }).count;
   }
