@@ -682,8 +682,8 @@ to copy. Left and Right step through the presets, in the window or in the termin
 switches between what plays and the demo's song, and the one chosen then stays, `i` hides the card and `q` quits. `--list` prints the presets, `--start` picks the first by name or number,
 `--browser` prints the page's address instead of opening the window, and `--user-css` loads your own stylesheet too.
 
-The demo, the gallery and the preset page all follow your players (the players, stored answers, picks and offsets sleeved
-uses): music that starts is switched to as soon as its synced lyrics are in, and the demo's song comes back 5 seconds after it
+The demo, the gallery and the preset page all follow your players, through sleeved while it runs (without it, with the same
+players, stored answers, picks and offsets): music that starts is switched to as soon as its synced lyrics are in, and the demo's song comes back 5 seconds after it
 stops, or at once for a song without them.
 
 `sleeve presets` in a terminal is a gallery of those looks (it needs fzf 0.77 and curl; piped, it prints the list). Enter

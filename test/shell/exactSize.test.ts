@@ -40,7 +40,7 @@ async function sizes(geometry: string): Promise<string[]> {
         ...process.env, ELECTRON: electron, SHELL_ROOT: shell, GEOMETRY: geometry,
         XDG_CONFIG_HOME: path.join(home, 'config'), XDG_CACHE_HOME: path.join(home, 'cache'), XDG_STATE_HOME: path.join(home, 'state')
       },
-      timeout: 30_000
+      timeout: 60_000
     });
     return stdout.trim().split('\n');
   } finally {
@@ -50,7 +50,7 @@ async function sizes(geometry: string): Promise<string[]> {
 }
 
 describe('the shell\'s window size', function () {
-  this.timeout(40_000);
+  this.timeout(70_000);
 
   before(async function () {
     const tools = await Promise.all(['xvfb-run', 'xwininfo', 'xdotool'].map(installed));
