@@ -107,7 +107,8 @@ just install-docs        # the manpage and the zsh and bash completions, into ~/
   (OPTION_VALUES, COMMAND_OPTION_VALUES or SHELL_KINDS): the help lists them, the completions offer them described, and
   `sleeve help KIND` and `sleeve help VALUE` explain them. A new `sleeve ctl` action or Musixmatch method needs its page in
   `helpSpec.ts` (CTL_ACTION_PAGES, MUSIXMATCH_METHOD_PAGES). `test/cli/completionData.test.ts` holds them to it.
-- A new stylesheet variable needs a kind of style in `src/presets/kinds.ts`. A style sets what is of its kind only, and a
+- A new stylesheet variable needs a kind of style in `src/presets/kinds.ts`, and a label, a line of help and a control in
+  `src/presets/properties.ts` (`test/presets/properties.test.ts`). A style sets what is of its kind only, and a
   preset's name keeps its look (`test/presets/catalogue.test.ts` holds both).
 - A new preset or style is tried by the suite in Chrome (`test/renderer/presets.browser.test.ts`) and measured with
   `just bench-presets --look NAME`; look at its picture with `just test-presets --look NAME`.
