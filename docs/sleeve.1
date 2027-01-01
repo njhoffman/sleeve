@@ -1102,8 +1102,11 @@ comma\-separated providers to ask, as for sleeve lyrics (sidecar, embedded, lrcl
 .B \-\-timeout \fIseconds\fR
 per\-provider timeout in seconds (default: 10)
 .TP
+.B \-\-player \fIname\fR
+check with the offset this player shows them at (mpd, spotify); without it, the player with an offset of its own for the track, else the shared offset
+.TP
 .B \-\-json
-print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands
+print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands, player
 .PP
 Examples:
 .PP
@@ -1111,6 +1114,12 @@ Examples:
 .B sleeve check ~/Music/Sorted/Rated/Rock/Indie\-Rock/Singles/"alt\-J \- Ms.mp3"
 .br
 Whether the lyrics shown for this song are right and in time
+.RE
+.PP
+.RS 4
+.B sleeve check ~/Music/Sorted/Rated/Rock/Indie\-Rock/Singles/"alt\-J \- Ms.mp3" \-\-player mpd
+.br
+The same, at the offset MPD shows them with
 .RE
 .PP
 .RS 4

@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { formatRef } from '../core/prefs.ts';
+import { formatRef, type TrackPrefsRecord } from '../core/prefs.ts';
 import { DEFAULT_TIMEOUT_MS, fetchLyrics, type FetchOptions } from '../core/fetchLyrics.ts';
 import type { ScoredCandidate } from '../core/types.ts';
 import { type ListenOptions, listen, NotInstalled } from '../listen/ear.ts';
@@ -7,7 +7,7 @@ import { FEWEST_OTHERS, judge, median, OTHERS, type Verdict } from '../listen/ju
 import { type Heard, type TimedLine, timedLines, wordsOf } from '../listen/letters.ts';
 import { buildQuery, pickProviders } from './lyrics.ts';
 import { describeCandidate, done, errStyle, formatOffset, type Io, outStyle, parseDuration, problem, warn } from './output.ts';
-import type { TrackCommandOptions } from './prefs.ts';
+import { playerNamed, type TrackCommandOptions } from './prefs.ts';
 import { openStores } from './stores.ts';
 import { paint } from './style.ts';
 
@@ -98,6 +98,13 @@ export function answerFor(shown: Timed | null, offsetMs: number, others: Timed[]
   return { verdict: 'other', lyrics: ref, offsetMs: ms, commands: [commandFor('pick', quote(ref)), ...(late ? [commandFor('offset', String(ms))] : [])] };
 }
 
+// The player whose offset counts when none is named: the one with an offset of its own for the track, which wins over the
+// shared one there. With several, MPD, which plays files
+export function playerOf(record: TrackPrefsRecord | null): string | undefined {
+  const players = Object.keys(record?.players ?? {}).sort();
+  return players.includes('mpd') ? 'mpd' : players[0];
+}
+
 // Once each: several sources often have the very same lyrics
 function distinct(candidates: ScoredCandidate[]): Timed[] {
   const seen = new Set<string>();
@@ -121,7 +128,7 @@ function progress(io: Io): (share: number) => void {
   };
 }
 
-function printAnswer(answer: Answer, shown: Timed | null, others: Timed[], io: Io): void {
+function printAnswer(answer: Answer, shown: Timed | null, others: Timed[], player: string | undefined, io: Io): void {
   if (answer.verdict === 'unknown') {
     io.out(`Cannot tell. ${answer.reason}`);
     return;
@@ -132,6 +139,7 @@ function printAnswer(answer: Answer, shown: Timed | null, others: Timed[], io: I
   else if (answer.verdict === 'offset') io.out(`The lyrics shown are what is sung, but not at these times: ${formatOffset(answer.offsetMs)} puts them right`);
   else io.out(`${shown ? 'The lyrics shown could not be made out in the song; these' : 'These'} are what is sung${answer.offsetMs ? `, at an offset of ${formatOffset(answer.offsetMs)}` : ''}`);
   io.out(dim(`  ${answer.lyrics}  ${describeCandidate(candidate)}`));
+  if (player) io.out(dim(`  Checked with ${player}'s offset, as ${player} shows them`));
   if (answer.verdict === 'right') return;
   io.out('Nothing is changed. To use this:');
   for (const command of answer.commands) io.out(`  ${command}`);
@@ -139,18 +147,21 @@ function printAnswer(answer: Answer, shown: Timed | null, others: Timed[], io: I
 
 // Resolves to the exit code: 0 with an answer, 1 when it cannot tell
 export async function checkCommand(file: string, options: CheckOptions, io: Io, fetchOptions: FetchOptions = {}, hear: Listen = listen): Promise<number> {
+  const named = playerNamed(options.player);
   const query = await buildQuery(file, options, fetchOptions.tags);
   const providers = pickProviders(options.providers);
   const timeoutMs = options.timeout ? parseDuration(options.timeout) : DEFAULT_TIMEOUT_MS;
   const { cache: _cache, prefs: _prefs, ...rest } = fetchOptions;
   const stores = openStores({ cache: true, prefs: true }, fetchOptions);
+  let player: string | undefined;
   const finish = (answer: Answer, shown: Timed | null = null, others: Timed[] = []): number => {
-    if (options.json) io.out(JSON.stringify(answer, null, 2));
-    else printAnswer(answer, shown, others, io);
+    if (options.json) io.out(JSON.stringify(player ? { ...answer, player } : answer, null, 2));
+    else printAnswer(answer, shown, others, player, io);
     return answer.verdict === 'unknown' ? 1 : 0;
   };
   try {
-    const lookup = (all: boolean) => fetchLyrics(query, { ...rest, providers, timeoutMs, all, cache: stores.cache!, prefs: stores.prefs! });
+    player = named || playerOf(stores.prefs!.get(query));
+    const lookup = (all: boolean) => fetchLyrics(query, { ...rest, providers, timeoutMs, all, ...(player ? { player } : {}), cache: stores.cache!, prefs: stores.prefs! });
     // What is shown, as a display looks it up: a file's own lyrics come before better ones online, which asking everyone ranks first
     const result = await lookup(false);
     const every = await lookup(true);
@@ -174,7 +185,7 @@ export async function checkCommand(file: string, options: CheckOptions, io: Io, 
       return 2;
     }
     const names = (['artist', 'title', 'album', 'duration', 'providers'] as const).flatMap(name => options[name] ? [`--${name}=${quote(options[name])}`] : []);
-    const commandFor = (command: string, value: string) => ['sleeve', command, quote(file), value, ...names].join(' ');
+    const commandFor = (command: string, value: string) => ['sleeve', command, quote(file), value, ...(player && command === 'offset' ? [`--player=${player}`] : []), ...names].join(' ');
     return finish(answerFor(shown, result.offsetMs, others, timed => judge(heard, timed.lines, texts), commandFor), shown, others);
   } finally {
     stores.close();

@@ -8,6 +8,7 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- `sleeve check` counts a player's own offset, which the display's keys set, and proposes one for that player. `--player` names another.
 - A song with many LRCLIB records beside NetEase's no longer holds sleeved up as it starts.
 
 ## [0.123.0] - 2027-01-01

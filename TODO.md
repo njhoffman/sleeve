@@ -9,11 +9,12 @@ Categories: robustness cleanup security contract
 
 ## 3. Lyrics fetching
 
-- [~] **`sleeve check` ignores a player's own offset.** (p1) [bug] (added 2027-01-01) The display's keys save an
+- [x] **`sleeve check` ignores a player's own offset.** (p1) [bug] (added 2027-01-01) (done 2027-01-01 11:40) The display's keys save an
       offset for the player playing, while the check compares with the shared one only, and the `sleeve offset FILE
       MS` it proposes sets the shared one, which the player's own still beats: nothing changes on screen (reproduced,
       mpd at +4000). Fix: `--player` on `check`, by default the player with an offset for the track, named in the
       answer and in the commands (src/cli/check.ts).
+      Done in 0.124.0: as described (`playerOf`); with offsets of several players, MPD's.
 - [x] **Ranking is slow when NetEase answers beside many LRCLIB records.** (p2) [perf] (added 2027-01-01) (done 2027-01-01 11:40)
       `contradicted` (src/core/match.ts) makes the 8-letter runs of every candidate again for each NetEase one, and
       again for every partial answer: 205 ms of CPU for 20 records and 2 from NetEase, 32 ms without NetEase;

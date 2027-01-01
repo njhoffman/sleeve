@@ -314,7 +314,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     .summary('Listen to a song and say whether its lyrics are right and in time')
     .description(`Listens to a song and says whether the lyrics shown for it are what is sung and in time, or what to run when they are not: an offset, or a pick of other lyrics found for it. It changes nothing itself, and says it cannot tell unless it is sure: for about three songs in ten with the right lyrics it is not. Times less than a second off are called in time. Listening takes about half the song's length and 2.5 GB of memory; what was heard is kept for the last 20 songs. It needs ffmpeg and an extra install: just listen-install, in sleeve's directory.`)
     .argument('<file>', 'an audio file; its tags give the track')
-    .option('--json', 'print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands')
+    .option('--player <name>', 'check with the offset this player shows them at (mpd, spotify); without it, the player with an offset of its own for the track, else the shared offset')
+    .option('--json', 'print the answer as JSON: verdict (right, offset, other, unknown), lyrics, offsetMs, commands, player')
     .action(async (file: string, options: CheckOptions) => {
       setExit(await (await import('./check.ts')).checkCommand(file, options, io));
     });

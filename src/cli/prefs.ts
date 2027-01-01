@@ -21,7 +21,8 @@ export interface TrackCommandOptions {
   reset?: boolean;
   none?: boolean;
   instrumental?: boolean;
-  // sleeve offset: the player whose own offset to show or set (mpd, spotify); without it, the shared one
+  // sleeve offset: the player whose own offset to show or set (mpd, spotify); without it, the shared one. sleeve check: the
+  // one whose offset to check with
   player?: string;
 }
 
@@ -80,6 +81,13 @@ export async function pickCommand(args: string[], options: TrackCommandOptions, 
   });
 }
 
+// The player --player names, '' without it
+export function playerNamed(option: string | undefined): string {
+  const player = option?.trim() ?? '';
+  if (option !== undefined && !/^[A-Za-z][\w.-]*$/.test(player)) throw new UsageError(`Invalid player: ${option} (a name like mpd or spotify)`);
+  return player;
+}
+
 // Every offset stored for the track, a line each: the shared one, then each player's own
 function describeOffsets(record: TrackPrefsRecord | null, best: Candidate, track: string): string[] {
   const line = (who: string, offset: TrackOffset) => `${who} offset ${formatOffset(offset.ms)} for ${formatRef(offset)}${offsetApplies(best, offset)
@@ -97,8 +105,7 @@ export async function offsetCommand(args: string[], options: TrackCommandOptions
   const value = args.length && looksLikeOffset(args.at(-1)!) ? args.at(-1)! : undefined;
   const files = value === undefined ? args : args.slice(0, -1);
   if (files.length > 1) throw new UsageError(`Invalid offset: ${args.at(-1)} (milliseconds like 250 or -1200, or seconds like 2.5s)`);
-  const player = options.player?.trim() ?? '';
-  if (options.player !== undefined && !/^[A-Za-z][\w.-]*$/.test(player)) throw new UsageError(`Invalid player: ${options.player} (a name like mpd or spotify)`);
+  const player = playerNamed(options.player);
   const whose = player ? `${player}'s offset` : 'the shared offset';
   if (options.reset && value !== undefined) throw new UsageError('Give an offset or --reset, not both');
   const ms = value === undefined ? undefined : parseOffset(value);

@@ -157,6 +157,8 @@ sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" 2.5s
 sleeve offset ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
 # Whether the lyrics shown for this song are right and in time
 sleeve check ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
+# The same, at the offset MPD shows them with
+sleeve check ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3" --player mpd
 # The same as JSON
 sleeve check --json ~/Music/Sorted/Rated/Rock/Indie-Rock/Singles/"alt-J - Ms.mp3"
 # The lyrics reported as wrong, mistimed or with wrong word times

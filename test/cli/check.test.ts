@@ -2,9 +2,11 @@ import { expect } from 'chai';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { answerFor, checkCommand, type Listen, timesApart } from '../../src/cli/check.ts';
+import { answerFor, checkCommand, type Listen, playerOf, timesApart } from '../../src/cli/check.ts';
 import type { Io } from '../../src/cli/output.ts';
 import { LyricsCache } from '../../src/core/cache.ts';
+import { queryForFile } from '../../src/core/fetchLyrics.ts';
+import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { ScoredCandidate } from '../../src/core/types.ts';
 import { NotInstalled } from '../../src/listen/ear.ts';
 import { timedLines } from '../../src/listen/letters.ts';
@@ -102,6 +104,36 @@ describe('sleeve check', function () {
       cache.put('lrclib', { artist: 'A', title: 'T' }, [{ provider: 'lrclib', id: 'online', track: { artist: 'A', title: 'T' }, lyrics: { synced: true, instrumental: false, lines: song.map(line => ({ ...line, words: [{ time: line.time, text: line.text }] })) } }]);
       expect(await checkCommand(own, { providers: 'embedded,lrclib', json: true }, io, { cache }, hear)).to.equal(0);
       expect(JSON.parse(out.join(''))).to.include({ verdict: 'offset', lyrics: `embedded:${own}#SYLT` });
+    });
+
+    it('checks with a player\'s own offset, which is the one that counts there', async () => {
+      fillCache();
+      const own = await file(song.map(line => ({ ...line, time: line.time + 5000 })));
+      const prefs = new TrackPrefs(':memory:'), query = await queryForFile(own);
+      const ran = async (options = {}) => {
+        out = [];
+        expect(await checkCommand(own, { ...local, json: true, ...options }, io, { cache, prefs }, hear)).to.equal(0);
+        return JSON.parse(out.join('')) as { verdict: string; offsetMs?: number; player?: string; commands?: string[] };
+      };
+      try {
+        expect(await ran()).to.not.have.property('player');
+        const lyrics = { synced: true, instrumental: false, lines: song.map(line => ({ ...line, time: line.time + 5000 })) };
+        const shown = { provider: 'embedded', id: `${own}#SYLT`, track: { artist: 'A', title: 'T' }, lyrics };
+        prefs.setOffset(query, 4000, shown, 'mpd');
+        const wrong = await ran();
+        expect(wrong).to.include({ verdict: 'offset', player: 'mpd' });
+        expect(wrong.commands![0]).to.match(/ -\d+ --player=mpd /);
+        prefs.setOffset(query, wrong.offsetMs!, shown, 'mpd');
+        expect(await ran()).to.include({ verdict: 'right', player: 'mpd' });
+        // Another player has none of its own: the shared one counts there
+        expect(await ran({ player: 'spotify' })).to.include({ verdict: 'offset', player: 'spotify' });
+        expect(playerOf(prefs.get(query))).to.equal('mpd');
+        out = [];
+        await checkCommand(own, local, io, { cache, prefs }, hear);
+        expect(out.join('\n')).to.contain('Checked with mpd\'s offset');
+      } finally {
+        prefs.close();
+      }
     });
 
     it('cannot tell for another song\'s lyrics, with exit status 1', async () => {

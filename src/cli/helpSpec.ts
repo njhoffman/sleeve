@@ -253,6 +253,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     arguments: [['FILE', 'an audio file, whose tags give the track']],
     examples: [
       [`sleeve check ${SONG}`, 'Whether the lyrics shown for this song are right and in time'],
+      [`sleeve check ${SONG} --player mpd`, 'The same, at the offset MPD shows them with'],
       [`sleeve check --json ${SONG}`, 'The same as JSON']
     ],
     files: [DB_FILE, ['$XDG_DATA_HOME/sleeve/listen/model.onnx', 'the model it listens with'], ['$XDG_CACHE_HOME/sleeve/heard/', 'what was heard in the last 20 songs']],
