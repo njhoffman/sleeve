@@ -3,12 +3,28 @@
 Roadmap and open issues for sleeve, a synced-lyrics fetcher and viewer that starts over from Sunamu
 (`~/git/Sunamu`, the working fork) and lyricist. Items that depend on the stack wait until it is decided.
 
-Reviewed: 2026-12-31
+Reviewed: 2027-01-01
 
-Categories: robustness cleanup security
+Categories: robustness cleanup security contract
 
 ## 3. Lyrics fetching
 
+- [ ] **`sleeve check` ignores a player's own offset.** (p1) [bug] (added 2027-01-01) The display's keys save an
+      offset for the player playing, while the check compares with the shared one only, and the `sleeve offset FILE
+      MS` it proposes sets the shared one, which the player's own still beats: nothing changes on screen (reproduced,
+      mpd at +4000). Fix: `--player` on `check`, by default the player with an offset for the track, named in the
+      answer and in the commands (src/cli/check.ts).
+- [ ] **Ranking is slow when NetEase answers beside many LRCLIB records.** (p2) [perf] (added 2027-01-01)
+      `contradicted` (src/core/match.ts) makes the 8-letter runs of every candidate again for each NetEase one, and
+      again for every partial answer: 205 ms of CPU for 20 records and 2 from NetEase, 32 ms without NetEase;
+      sleeved's line timers wait meanwhile. Fix: keep the runs by lyrics object (`WeakMap`).
+- [ ] **`sleeve check` may call lyrics early in songs with long pauses.** (p2) [bug] (added 2027-01-01) A line's first
+      word starts at the middle of the silence before it (`placed`, src/listen/align.ts), so short lines 4 s apart
+      came out 1.65 s early, over the 1 s limit, on made-up sound; real songs stayed under it. Fix: a line starts at
+      its first letter. The limits then have to be proved again on new songs (AGENTS.md).
+- [ ] **`sleeve check` over many files.** (p3) [feature] (added 2027-01-01) Doubtful and reported files one after the
+      other, resumable, the verdict shown by `sleeve review`. Costs about half a song's length and 2.5 GB of memory
+      each.
 - [x] **A source of word timings.** (p2) [feature] (added 2026-11-02) (done 2026-12-31 20:00) Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`
@@ -353,6 +369,20 @@ Categories: robustness cleanup security
 
 ## Presets, gallery and styles
 
+- [ ] **Saving over a preset of yours keeps the old one's rating.** (p3) [bug] (added 2027-01-01) A hidden one (rated
+      0) stays out of the list after a new look is saved under its name. The gallery, the page and `sleeve presets
+      save` each do it their own way. Fix: one function that forgets the name's ratings and carries over the source's.
+- [ ] **The preset page drops the newest change after an error.** (p3) [bug] (added 2027-01-01) `show()`
+      (src/web/main.ts) leaves its loop when a request fails while a newer change waits, and that one is never sent.
+      Fix: catch inside the loop.
+- [ ] **Reloading the preset page loses unsaved settings and leaves a look behind.** (p3) [bug] (added 2027-01-01)
+      Only the preset and styles are in the address, and the page's instance name is new each time, so the server
+      sends every old look with each display message. Fix: both in `sessionStorage`.
+- [ ] **Your own styles from the command line.** (p3) [feature] (added 2027-01-01) Only the page saves and deletes
+      them; `saveStyle` and `deleteStyle` are there.
+- [ ] **Save what is on screen as a preset.** (p3) [feature] (added 2027-01-01) What `sleeve ctl display` changed
+      cannot be kept. The protocol returns the displays and `savePreset` checks them; a look laid over the shell's
+      start options needs a rule.
 Design: `docs/specs/presets.md` (agreed 2026-12-31).
 
 - [x] **Presets made of styles.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:46) Layout, background, colors, lettering and words as
@@ -413,6 +443,34 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 
 ## 7. Daemon, display and upkeep
 
+- [ ] **Changes made outside sleeved are not seen, then overwritten.** (p1) [bug] (added 2027-01-01) A pick, offset or
+      report from the demo, the gallery or the command line goes to `sleeve.db`, while sleeved shows its old state; a
+      nudge there starts from the old offset and replaces the new one (reproduced with two sessions on one database).
+      Fix: watch `PRAGMA data_version`, look the track up again when what is stored for it changed, and read the store
+      before a nudge (src/now/session.ts).
+- [ ] **Each open demo, gallery and preset page looks every song up again.** (p2) [perf] (added 2027-01-01) Since
+      0.122.0 each runs a session over the real players beside sleeved: three ask the providers at once (reproduced),
+      Musixmatch's daily limit and `musicman spotify queue` included. Fix: follow sleeved over its socket
+      (`DaemonClient`, `SessionMirror`) when it runs (src/demo/stage.ts).
+- [ ] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) Every
+      `--window` shares `window.json`, and `--title` counts for managed overlays only (shell/main.ts). Fix: a place
+      per title, and the title kept.
+- [ ] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) sleeved, the command line and
+      the demo's sessions all write it. Two sessions on one file with a counting provider would have caught two of the
+      bugs above.
+- [ ] **Keep an applied look when sleeved restarts.** (p3) [feature] (added 2027-01-01) `sleeve presets apply` lasts
+      until then. To decide first: how it ranks against the shell's start options and what backdrop sends.
+- [ ] **Looks that follow the song's mood and tempo.** (p2) [feature] (added 2027-01-01) musicman has tempo, key and
+      mood scores for every song of the library. A style or preset by mood, the pulse by tempo. Waits for musicman's
+      `song_features` view (its TODO, in its contract first).
+- [ ] **An artist's picture chosen for the text over it.** (p2) [feature] (added 2027-01-01) sleeved takes one at
+      random. musicman has measured brightness, color and detail: leave out busy and bright ones behind lyrics. Waits
+      for musicman's `picture_looks` view (its TODO, in its contract first).
+- [ ] **Picks, offsets, reports and ratings on both computers.** (p2) [feature] (added 2027-01-01) Each has its own
+      `sleeve.db`. Export and import as JSON, the newest winning (rows have `updated_at`); deletions need a rule.
+- [ ] **Say what each look costs, and share the ratings of styles, for backdrop.** (p3) [contract] (added 2027-01-01)
+      backdrop keeps its own ratings of sleeve's styles, and cannot read `benchmarks/presets.jsonl`, with which its
+      random picks could leave out heavy looks under load. Goes into backdrop's `docs/specs/sleeve.md` first.
 - [x] **An artist's portrait and background asked for together: one is lost.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 18:12) For an
       artist musicman has not looked up, `ArtistArt.find` (src/daemon/artist.ts) marks the name looked up as it
       starts, so the other kind's request, arriving during the lookup, gets nothing at once and `picked` keeps that
