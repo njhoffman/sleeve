@@ -127,6 +127,10 @@ with other backgrounds, and in two cases other colors or words. Nearly all those
 So a preset there would say the layout and what else is on the screen (GLava, the wallpaper), with a style of each other
 kind to start from, and the styles would be picked apart from it, as GLava's are. That leaves about 26 built-in presets.
 
+Narrowed by the user the same day: only `colors`, `lettering` and `words` are picked apart. Nothing of position, placement or which shader runs
+is a style there, so the background stays the preset's and few of the 26 fold. Random presets take random styles. Where this differs from
+what follows, it goes first.
+
 - The styles stay sleeve's: backdrop reads them from the installed sleeve, so a new one shows up there by itself.
 - backdrop keeps the backgrounds only it can draw, which follow the wallpaper (`auto`, `auto@0.5`, `muted`), as styles of its own.
 - Its lyrics gallery (20 looks for the text) already lies over any preset, but as one choice of colors, lettering, words and

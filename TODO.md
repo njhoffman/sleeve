@@ -378,7 +378,8 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [~] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) 26 of its 49 presets
       with lyrics are three layouts in other styles. Presets there keep the layout, GLava and the wallpaper; sleeve's styles
       are picked over them, a kind at a time; the layouts it lacks are added. Agreed 2027-01-01
-      (`docs/specs/presets.md`, backdrop); its contract first. After the web page.
+      (`docs/specs/presets.md`, backdrop); its contract first. After the web page. Narrowed the same day to colors,
+      lettering and words; handed to the backdrop session, which builds it from Styles in its `docs/specs/sleeve.md`.
 
 ## 7. Daemon, display and upkeep
 
