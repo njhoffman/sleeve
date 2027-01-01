@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { defaultDatabasePath, FOUND_TTL_MS, LyricsCache, NOT_FOUND_TTL_MS } from '../../src/core/cache.ts';
+import { trackMatch } from '../../src/core/db.ts';
 import type { Candidate } from '../../src/core/types.ts';
 
 const candidate: Candidate = {
@@ -89,6 +90,18 @@ describe('LyricsCache', () => {
     // A new version reads them again: that one is none now, and past its time
     expect(await cache.prunePaced('1.1.0')).to.equal(1);
     expect(stored()).to.deep.equal({ found: 1, notFound: 0 });
+  });
+
+  it('finds a track by an index for each way it can match, never reading all of a provider\'s answers', () => {
+    const key = { artist: 'radiohead', title: 'airbag', duration: 284_000, isrc: 'GBAYE0000351', spotifyId: '7ujL8Is7FyIE8uoe4O3807' };
+    const db = cache.database.db;
+    for (const [name, asked] of Object.entries({ both: key, isrc: { ...key, spotifyId: null }, spotify: { ...key, isrc: null }, names: { ...key, isrc: null, spotifyId: null }, lengthless: { ...key, duration: null } })) {
+      const { where, params } = trackMatch(asked, { provider: 'lrclib' });
+      const plan = (db.prepare(`EXPLAIN QUERY PLAN SELECT id FROM answers WHERE ${where}`).all(...params) as Array<{ detail: string }>).map(row => row.detail);
+      const steps = plan.filter(detail => /^(SEARCH|SCAN)/.test(detail));
+      expect(steps, name).to.have.length(1 + Number(Boolean(asked.isrc)) + Number(Boolean(asked.spotifyId)));
+      for (const step of steps) expect(step, name).to.match(/\(provider=\? AND (isrc|spotify_id|artist_key)=\?/);
+    }
   });
 
   it('gives the id of the stored candidate that fits the track, by Spotify id, ISRC or names', () => {

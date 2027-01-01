@@ -58,34 +58,31 @@ export function trackKey(query: TrackQuery): TrackKey {
 }
 
 // The WHERE clause and its parameters for rows of a table that belong to the track (rank them with rankRows). By
-// ISRC or Spotify id at any length (picks and offsets: the user's, for the recording), or, with sameLength, only
-// within DURATION_WINDOW_MS of it as by names (answers: what a provider answers depends on the length asked with,
-// and another length is another master or edit)
-export function trackMatch(key: TrackKey, { sameLength = false }: { sameLength?: boolean } = {}): { where: string; params: Array<string | number> } {
-  const text = key.duration === null
-    ? { where: 'artist_key = ? AND title_key = ? AND duration_ms IS NULL', params: [key.artist, key.title] as Array<string | number> }
+// ISRC or Spotify id at any length (picks and offsets: the user's, for the recording), or, with provider (answers),
+// that provider's only, and only within DURATION_WINDOW_MS of the track as by names: what a provider answers depends on
+// the length asked with, and another length is another master or edit. Every arm of the OR names the provider itself:
+// beside the OR, SQLite uses an index for the provider alone and reads all its answers (184 ms of 23,000).
+export function trackMatch(key: TrackKey, { provider }: { provider?: string } = {}): { where: string; params: Array<string | number> } {
+  type Arm = { where: string; params: Array<string | number> };
+  const names: Arm = key.duration === null
+    ? { where: 'artist_key = ? AND title_key = ? AND duration_ms IS NULL', params: [key.artist, key.title] }
     : { where: 'artist_key = ? AND title_key = ? AND duration_ms BETWEEN ? AND ?', params: [key.artist, key.title, key.duration - DURATION_WINDOW_MS, key.duration + DURATION_WINDOW_MS] };
   if (key.isrc) {
-    text.where += ' AND (isrc IS NULL OR isrc = ?)';
-    text.params.push(key.isrc);
+    names.where += ' AND (isrc IS NULL OR isrc = ?)';
+    names.params.push(key.isrc);
   }
-  const clauses = [`(${text.where})`];
-  const params = [...text.params];
-  if (key.isrc) {
-    clauses.unshift('isrc = ?');
-    params.unshift(key.isrc);
-  }
-  if (key.spotifyId) {
-    clauses.splice(key.isrc ? 1 : 0, 0, 'spotify_id = ?');
-    params.splice(key.isrc ? 1 : 0, 0, key.spotifyId);
-  }
-  if (sameLength && key.duration !== null && clauses.length > 1) {
-    return {
-      where: `(${clauses[clauses.length - 1]} OR ((${clauses.slice(0, -1).join(' OR ')}) AND (duration_ms IS NULL OR duration_ms BETWEEN ? AND ?)))`,
-      params: [...params.slice(-text.params.length), ...params.slice(0, -text.params.length), key.duration - DURATION_WINDOW_MS, key.duration + DURATION_WINDOW_MS]
-    };
-  }
-  return { where: clauses.length > 1 ? `(${clauses.join(' OR ')})` : clauses[0], params };
+  const sameLength: Arm = provider !== undefined && key.duration !== null
+    ? { where: ' AND (duration_ms IS NULL OR duration_ms BETWEEN ? AND ?)', params: [key.duration - DURATION_WINDOW_MS, key.duration + DURATION_WINDOW_MS] }
+    : { where: '', params: [] };
+  const byId = (column: string, id: string | null): Arm[] => id ? [{ where: `${column} = ?${sameLength.where}`, params: [id, ...sameLength.params] }] : [];
+  const arms = [...byId('isrc', key.isrc), ...byId('spotify_id', key.spotifyId), names];
+  return eitherArm(arms, provider);
+}
+
+// Rows matching any of the arms, each of them the provider's own when one is given (see trackMatch)
+export function eitherArm(arms: Array<{ where: string; params: Array<string | number> }>, provider?: string): { where: string; params: Array<string | number> } {
+  const own = provider === undefined ? { where: '', params: [] } : { where: 'provider = ? AND ', params: [provider] };
+  return { where: `(${arms.map(arm => `(${own.where}${arm.where})`).join(' OR ')})`, params: arms.flatMap(arm => [...own.params, ...arm.params]) };
 }
 
 // How a row matched: 0 by ISRC, 1 by Spotify id, 2 by names and length

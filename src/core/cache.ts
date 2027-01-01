@@ -1,4 +1,4 @@
-import { DURATION_WINDOW_MS, defaultDatabasePath, normalizeIsrc, normalizeSpotifyId, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
+import { DURATION_WINDOW_MS, defaultDatabasePath, eitherArm, normalizeIsrc, normalizeSpotifyId, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
 import { normalizeArtist, normalizeTitle, scoreCandidate, THRESHOLD } from './match.ts';
 import { keepsOut, reportFor, type LyricsReport } from './reports.ts';
 import { latinCandidates } from './script.ts';
@@ -103,34 +103,25 @@ export class LyricsCache {
   // Rows for the same provider and track, best match first, newest first among equals
   private matching(provider: string, query: TrackQuery): Row[] {
     const key = trackKey(query);
-    const { where, params } = trackMatch(key, { sameLength: true });
-    const sql = `SELECT id, duration_ms, isrc, spotify_id, candidates, fetched_at, found FROM answers WHERE provider = ? AND ${where} ORDER BY fetched_at DESC`;
-    return rankRows(this.db.prepare(sql).all(provider, ...params) as unknown as Row[], key);
+    const { where, params } = trackMatch(key, { provider });
+    const sql = `SELECT id, duration_ms, isrc, spotify_id, candidates, fetched_at, found FROM answers WHERE ${where} ORDER BY fetched_at DESC`;
+    return rankRows(this.db.prepare(sql).all(...params) as unknown as Row[], key);
   }
 
   // The provider's own id for the track found last, by Spotify id, ISRC or names at any length, however old (an id stays
   // the track's): its best candidate that could be shown, scored against the stored track, and not reported wrong or
   // mistimed by reportsOf (the user's reports for that track). null when no stored answer has one.
   knownId(provider: string, track: { spotifyId?: string; isrc?: string; artist?: string; title?: string }, reportsOf: (query: TrackQuery) => LyricsReport[] = () => []): string | null {
-    const clauses: string[] = [];
-    const params: string[] = [];
+    const arms: Array<{ where: string; params: string[] }> = [];
     const spotifyId = normalizeSpotifyId(track.spotifyId);
     const isrc = normalizeIsrc(track.isrc);
-    if (spotifyId) {
-      clauses.push('spotify_id = ?');
-      params.push(spotifyId);
-    }
-    if (isrc) {
-      clauses.push('isrc = ?');
-      params.push(isrc);
-    }
-    if (track.artist && track.title) {
-      clauses.push('(artist_key = ? AND title_key = ?)');
-      params.push(normalizeArtist(track.artist), normalizeTitle(track.title));
-    }
-    if (!clauses.length) return null;
-    const rows = this.db.prepare(`SELECT artist_key, title_key, duration_ms, isrc, spotify_id, candidates FROM answers WHERE provider = ? AND found = 1 AND (${clauses.join(' OR ')}) ORDER BY fetched_at DESC`)
-      .all(provider, ...params) as unknown as KeyRow[];
+    if (spotifyId) arms.push({ where: 'spotify_id = ?', params: [spotifyId] });
+    if (isrc) arms.push({ where: 'isrc = ?', params: [isrc] });
+    if (track.artist && track.title) arms.push({ where: 'artist_key = ? AND title_key = ?', params: [normalizeArtist(track.artist), normalizeTitle(track.title)] });
+    if (!arms.length) return null;
+    const { where, params } = eitherArm(arms, provider);
+    const rows = this.db.prepare(`SELECT artist_key, title_key, duration_ms, isrc, spotify_id, candidates FROM answers WHERE found = 1 AND ${where} ORDER BY fetched_at DESC`)
+      .all(...params) as unknown as KeyRow[];
     for (const row of rows) {
       const reports = reportsOf(keyQuery(row));
       const best = usableForKeys(row).find(candidate => candidate.id && !keepsOut(reportFor(candidate, reports, false)));
