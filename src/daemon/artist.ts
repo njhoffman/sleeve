@@ -104,10 +104,13 @@ export class ArtistArt {
   private random: () => number;
   private now: () => number;
   private waitMs: number;
-  // The picture picked for a track key and kind, the most recent last (null: none)
+  // The picture picked for a track's key, artist and kind, the most recent last; none found is not kept, as the artist's
+  // pictures may come yet (looked limits how often musicman is asked)
   private picked = new Map<string, Promise<Picture | null>>();
   // Names musicman was asked to look up: when, so one with nothing is not asked again soon
   private looked = new Map<string, number>();
+  // The lookups under way, by name: the portrait and the background, asked for together, share one
+  private looking = new Map<string, Promise<ArtistPicture[]>>();
 
   constructor({ pictures = musicmanPictures(), lookup = musicmanLookup(), random = Math.random, now = Date.now, waitMs = WAIT_MS }: ArtistArtOptions = {}) {
     this.waitMs = waitMs;
@@ -144,13 +147,14 @@ export class ArtistArt {
     return true;
   }
 
-  // The track's picture of the kind, picked once while the track is among the last few
+  // The track's picture of the kind, picked once while the track is among the last few; null for none yet
   picture(track: PlayingTrack, kind: ArtistKind): Promise<Picture | null> {
-    const id = JSON.stringify([track.key, kind]);
+    const id = JSON.stringify([track.key, track.artist, kind]);
     const known = this.picked.get(id);
     if (known) return known;
     const found = this.pick(track.artist, kind).catch(() => null);
     this.picked.set(id, found);
+    void found.then(picture => { if (!picture && this.picked.get(id) === found) this.picked.delete(id); });
     while (this.picked.size > KEEP) this.picked.delete(this.picked.keys().next().value!);
     return found;
   }
@@ -174,13 +178,23 @@ export class ArtistArt {
       if (found) return found;
     }
     for (const name of names) {
-      const asked = this.looked.get(name.toLowerCase());
-      if (asked !== undefined && this.now() - asked < LOOKUP_AGAIN_MS) continue;
-      this.looked.set(name.toLowerCase(), this.now());
-      const found = await this.lookup(name).catch(() => []);
+      const found = await this.lookUp(name);
       if (found.length) return found;
     }
     return [];
+  }
+
+  // musicman's answer for the name, the lookup under way shared; none when it was asked lately
+  private lookUp(name: string): Promise<ArtistPicture[]> {
+    const key = name.toLowerCase();
+    const running = this.looking.get(key);
+    if (running) return running;
+    const asked = this.looked.get(key);
+    if (asked !== undefined && this.now() - asked < LOOKUP_AGAIN_MS) return Promise.resolve([]);
+    this.looked.set(key, this.now());
+    const lookup = this.lookup(name).catch(() => []).finally(() => this.looking.delete(key));
+    this.looking.set(key, lookup);
+    return lookup;
   }
 }
 

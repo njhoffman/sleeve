@@ -309,6 +309,11 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
 
   it('dips the panel on a change of song, swapping it at the bottom, and fades the new lyrics in', async () => {
     type Faded = { document: { getElementById(id: string): { textContent: string; getAnimations(): Array<{ playState: string }> } } };
+    type Dipped = {
+      document: { getElementById(id: string): { textContent: string; animate(...args: unknown[]): unknown } };
+      performance: { now(): number }; requestAnimationFrame(callback: () => void): number;
+      dip?: { swappedAfter: number | null; lateFrames: number };
+    };
     const { page, problems } = await open(`?now=full&style=${encodeURIComponent('--song-fade:1200ms')}`);
     const titled = (text: string) => page.waitForFunction(text => (globalThis as unknown as Faded).document.getElementById('title').textContent === text, text);
     await titled('Title');
@@ -317,16 +322,38 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     await page.waitForSelector('#now-art:not([hidden])');
     const lines = Array.from({ length: 12 }, (_, at) => ({ time: at * 2000, text: `another song, line ${at + 1}` }));
     answer = { ...answer, best: { ...answer.best!, id: '2', lyrics: { synced: true, instrumental: false, lines } } };
-    const changed = Date.now();
+    // Timed in the page, by its own clock: how late this process hears of it depends on what else the machine runs
+    await page.evaluate(() => {
+      const root = globalThis as unknown as Dipped;
+      const status = root.document.getElementById('status');
+      const animate = status.animate.bind(status);
+      status.animate = (...args) => {
+        const began = root.performance.now();
+        root.dip = { swappedAfter: null, lateFrames: 0 };
+        const watch = () => {
+          const after = root.performance.now() - began;
+          if (root.document.getElementById('title').textContent === 'Other') root.dip!.swappedAfter = after;
+          else {
+            if (after > 600) root.dip!.lateFrames++;
+            root.requestAnimationFrame(watch);
+          }
+        };
+        root.requestAnimationFrame(watch);
+        return animate(...args);
+      };
+    });
     player.set({ ...player.current()!, positionMs: 0, at: monotonic(), changedAt: monotonic(), track: { key: '/m/other.mp3', artist: 'Other Artist', title: 'Other', file: '/m/other.mp3', durationMs: 60_000 } });
     // The panel dips, still showing the old song
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('status').getAnimations().some(animation => animation.playState === 'running'), undefined, { polling: 16 });
     expect(await page.locator('#title').textContent()).to.equal('Title');
     // The new lyrics fade in
     await page.waitForFunction(() => (globalThis as unknown as Faded).document.getElementById('lines').getAnimations().some(animation => animation.playState === 'running'), undefined, { polling: 16 });
-    // Swapped at the bottom of the dip, about half way
+    // Swapped at the bottom of the dip, half way: not before, and within a few frames after
     await titled('Other');
-    expect(Date.now() - changed).to.be.within(450, 1500);
+    await page.waitForFunction(() => (globalThis as unknown as Dipped).dip?.swappedAfter);
+    const dip = await page.evaluate(() => (globalThis as unknown as Dipped).dip!);
+    expect(dip.swappedAfter).to.be.at.least(550);
+    expect(dip.lateFrames).to.be.at.most(3);
     expect(problems).to.deep.equal([]);
   });
 
@@ -380,6 +407,21 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     // Asked again (the background's and the thumbnail's tries may share sleeved's one download)
     expect(asked).to.be.within(2, 3);
     expect(problems.filter(problem => !/404|Failed to load resource/.test(problem))).to.deep.equal([]);
+  });
+
+  it('asks once more for an artist\'s portrait not found at first, the cover in its place until then', async () => {
+    const { page } = await open();
+    let asked = 0;
+    await page.route('**/art/artist?*', route => ++asked <= 1 ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: 'image/png', body: png(64, 64, [200, 60, 40]) }));
+    await page.goto(`${base}/?now=full&style=${encodeURIComponent('--now-art:artist')}`);
+    type Shown = { document: { getElementById(id: string): { src: string; hidden: boolean } } };
+    const shows = (part: string) => page.waitForFunction(part => {
+      const art = (globalThis as unknown as Shown).document.getElementById('now-art');
+      return !art.hidden && art.src.includes(part);
+    }, part);
+    await shows('/art/current');
+    await shows('/art/artist');
+    expect(asked).to.equal(2);
   });
 
   it('goes on after a frame that throws, saying so once', async () => {

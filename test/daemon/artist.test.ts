@@ -71,6 +71,29 @@ describe('artist pictures', () => {
     expect(looked).to.deep.equal(['Nobody', 'Nobody']);
   });
 
+  it('shares one lookup between the portrait and the background asked for together, and keeps no answer of none', async () => {
+    const file = path.join(dir, 'p.png');
+    await writeFile(file, PNG);
+    const looked: string[] = [];
+    let found: (pictures: ArtistPicture[]) => void = () => {};
+    let known: ArtistPicture[] | null = null;
+    const art = new ArtistArt({ pictures: () => known, lookup: name => { looked.push(name); return new Promise(resolve => { found = resolve; }); } });
+    const both = Promise.all([art.picture(track(), 'background'), art.picture(track(), 'portrait')]);
+    // Another track by the artist, while musicman looks
+    const next = art.picture(track({ key: 'k2' }), 'portrait');
+    found([{ file, kind: 'portrait' }, { file, kind: 'background' }]);
+    expect((await both).map(picture => picture?.format)).to.deep.equal(['image/png', 'image/png']);
+    expect((await next)?.format).to.equal('image/png');
+    expect(looked).to.deep.equal(['Radiohead']);
+    // None found, then musicman has one: the same track gets it
+    const late = art.picture(track({ key: 'x', artist: 'Late' }), 'portrait');
+    found([]);
+    expect(await late).to.equal(null);
+    known = [{ file, kind: 'portrait' }];
+    expect((await art.picture(track({ key: 'x', artist: 'Late' }), 'portrait'))?.format).to.equal('image/png');
+    expect(looked).to.deep.equal(['Radiohead', 'Late']);
+  });
+
   it('answers 404 to a request the lookup outlasts, and the picture to the next once it is found', async () => {
     const file = path.join(dir, 'p.png');
     await writeFile(file, PNG);

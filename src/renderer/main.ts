@@ -789,11 +789,25 @@ function panelLine(line: HTMLElement, text: string): void {
 }
 
 let thumbnailTries = 0;
+let portraitRetried = false;
+// The portrait again, loaded aside so the cover stays until it is in
+function retryPortrait(key: string): void {
+  const wanted = () => thumbnailKey === key && thumbnailArtist && !thumbnailOnArtist;
+  if (!wanted()) return;
+  const portrait = new Image();
+  portrait.onload = () => {
+    if (!wanted()) return;
+    thumbnailOnArtist = true;
+    nowArt.src = portrait.src;
+  };
+  portrait.src = `${artistUrl(key, 'portrait', token)}&try=1`;
+}
 function updateThumbnail(key: string | null): void {
   if (key === thumbnailKey && nowArtArtist === thumbnailArtist) return;
   thumbnailKey = key;
   thumbnailArtist = thumbnailOnArtist = nowArtArtist;
   thumbnailTries = 0;
+  portraitRetried = false;
   nowArt.hidden = true;
   nowArt.removeAttribute('src');
   if (key) nowArt.src = nowArtArtist ? artistUrl(key, 'portrait', token) : coverUrl(key, 0, token);
@@ -804,15 +818,19 @@ nowArt.addEventListener('error', () => {
   nowArt.hidden = true;
   const key = thumbnailKey;
   if (thumbnailOnArtist && key) {
-    // No portrait: the cover
+    // No portrait: the cover, and the portrait asked for once more, as the background is (loadArtist)
     thumbnailOnArtist = false;
     nowArt.src = coverUrl(key, 0, token);
+    if (!portraitRetried) {
+      portraitRetried = true;
+      setTimeout(() => retryPortrait(key), ARTIST_RETRY_MS);
+    }
     return;
   }
   const delay = key ? coverRetryDelay(thumbnailTries) : null;
   if (delay === null) return;
   setTimeout(() => {
-    if (thumbnailKey !== key || !key) return;
+    if (thumbnailKey !== key || !key || thumbnailOnArtist) return;
     thumbnailTries++;
     nowArt.src = coverUrl(key, thumbnailTries, token);
   }, delay);
