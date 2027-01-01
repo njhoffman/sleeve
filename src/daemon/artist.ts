@@ -109,7 +109,11 @@ export class ArtistArt {
   private picked = new Map<string, Promise<Picture | null>>();
   // Names musicman was asked to look up: when, so one with nothing is not asked again soon
   private looked = new Map<string, number>();
-  // The lookups under way, by name: the portrait and the background, asked for together, share one
+  // The names of the artist last asked about, and the end of the lookups waiting: musicman runs one at a time, and a
+  // name no longer wanted when its turn comes (tracks skipped past) is not looked up
+  private wanted = new Set<string>();
+  private turn: Promise<unknown> = Promise.resolve();
+  // The lookups under way or waiting, by name: the portrait and the background, asked for together, share one
   private looking = new Map<string, Promise<ArtistPicture[]>>();
 
   constructor({ pictures = musicmanPictures(), lookup = musicmanLookup(), random = Math.random, now = Date.now, waitMs = WAIT_MS }: ArtistArtOptions = {}) {
@@ -149,6 +153,7 @@ export class ArtistArt {
 
   // The track's picture of the kind, picked once while the track is among the last few; null for none yet
   picture(track: PlayingTrack, kind: ArtistKind): Promise<Picture | null> {
+    this.wanted = new Set(artistNames(track.artist).map(name => name.toLowerCase()));
     const id = JSON.stringify([track.key, track.artist, kind]);
     const known = this.picked.get(id);
     if (known) return known;
@@ -191,8 +196,13 @@ export class ArtistArt {
     if (running) return running;
     const asked = this.looked.get(key);
     if (asked !== undefined && this.now() - asked < LOOKUP_AGAIN_MS) return Promise.resolve([]);
-    this.looked.set(key, this.now());
-    const lookup = this.lookup(name).catch(() => []).finally(() => this.looking.delete(key));
+    const ask = async (): Promise<ArtistPicture[]> => {
+      if (!this.wanted.has(key)) return [];
+      this.looked.set(key, this.now());
+      return this.lookup(name);
+    };
+    const lookup = this.turn.then(ask).catch(() => []).finally(() => this.looking.delete(key));
+    this.turn = lookup;
     this.looking.set(key, lookup);
     return lookup;
   }

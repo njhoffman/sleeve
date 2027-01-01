@@ -9,6 +9,7 @@ import { StaticFiles } from '../../src/daemon/static.ts';
 import { NowPlaying } from '../../src/now/session.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback, PlayingTrack } from '../../src/players/types.ts';
+import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9]);
@@ -81,17 +82,42 @@ describe('artist pictures', () => {
     const both = Promise.all([art.picture(track(), 'background'), art.picture(track(), 'portrait')]);
     // Another track by the artist, while musicman looks
     const next = art.picture(track({ key: 'k2' }), 'portrait');
+    await until(() => looked.length === 1);
     found([{ file, kind: 'portrait' }, { file, kind: 'background' }]);
     expect((await both).map(picture => picture?.format)).to.deep.equal(['image/png', 'image/png']);
     expect((await next)?.format).to.equal('image/png');
     expect(looked).to.deep.equal(['Radiohead']);
     // None found, then musicman has one: the same track gets it
     const late = art.picture(track({ key: 'x', artist: 'Late' }), 'portrait');
+    await until(() => looked.length === 2);
     found([]);
     expect(await late).to.equal(null);
     known = [{ file, kind: 'portrait' }];
     expect((await art.picture(track({ key: 'x', artist: 'Late' }), 'portrait'))?.format).to.equal('image/png');
     expect(looked).to.deep.equal(['Radiohead', 'Late']);
+  });
+
+  it('has musicman look up one artist at a time, and none of those skipped past', async () => {
+    const looked: string[] = [];
+    const ends: Array<() => void> = [];
+    const art = new ArtistArt({ pictures: () => null, lookup: name => { looked.push(name); return new Promise(resolve => ends.push(() => resolve([]))); } });
+    const ask = (artist: string) => art.picture(track({ key: artist, artist }), 'portrait');
+    const asked = [ask('One')];
+    await until(() => looked.length === 1);
+    asked.push(ask('Two'), ask('Three'));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(looked).to.deep.equal(['One']);
+    ends[0]();
+    await until(() => looked.length === 2);
+    expect(looked).to.deep.equal(['One', 'Three']);
+    ends[1]();
+    expect(await Promise.all(asked)).to.deep.equal([null, null, null]);
+    // Two was dropped, not looked up in vain: asked again at once when it plays
+    const again = art.picture(track({ key: 'Two', artist: 'Two' }), 'portrait');
+    await until(() => looked.length === 3);
+    expect(looked[2]).to.equal('Two');
+    ends[2]();
+    await again;
   });
 
   it('answers 404 to a request the lookup outlasts, and the picture to the next once it is found', async () => {
