@@ -9,7 +9,7 @@ Categories: robustness cleanup security
 
 ## 3. Lyrics fetching
 
-- [~] **A source of word timings.** (p2) [feature] (added 2026-11-02) Word-by-word highlight (0.12.0) needs `words`, and almost no
+- [x] **A source of word timings.** (p2) [feature] (added 2026-11-02) (done 2026-12-31 20:00) Word-by-word highlight (0.12.0) needs `words`, and almost no
       lyrics have them: on 2026-11-02 none of the 27 cached answers did, nor any of 160 LRCLIB synced records for
       8 popular tracks (no enhanced LRC tags, `hasWordSync` false on all). Today only a word-timed `.lrc`
       sidecar gives them; the rest falls back to `?words=estimate`. Candidates, best first:
@@ -58,8 +58,9 @@ Categories: robustness cleanup security
       CTC on the mix 160 ms, p90 1068, 62%; better by over 50 ms in 29 songs, worse in 9. Aligned only above a line score
       (cutoff from half the songs, tested on the other half): 174 ms, p90 966, against 240 and 1039. Moving each song to
       its line times does not help (207 ms). So the median wins and the big misses stay, for about 60 h of CPU at the
-      earlier 158 s a song. Recommended: drop it, and let `sleeve cache fill` pick up new word times; to be decided.
-- [ ] **Wrong NetEase lyrics saved in files.** (p2) [bug] (added 2026-12-31) Embedded lyrics win over every online answer,
+      earlier 158 s a song. Decided with the user: not
+      worth building; LRCLIB, Musixmatch and NetEase are the sources, and `sleeve cache fill` picks up new word times.
+- [~] **Wrong NetEase lyrics saved in files.** (p2) [bug] (added 2026-12-31) Embedded lyrics win over every online answer,
       and some are another song's: Sublime's "Boss D.J." holds Kay One's "Boss", 311's "Prisoner" one by Needtobreathe.
       Of 5370 files with synced embedded lyrics, 145 have online sources that split; in about 9 of the 36 of those read,
       the file matches NetEase alone while LRCLIB (and mostly Musixmatch) has other words. Probably `sleeve tag` wrote
