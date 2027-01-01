@@ -6,8 +6,24 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.114.0] - 2026-12-31
+
+### Added
+
+- Eleven presets for what none showed: `artist-wall`, `artist-card`, `blue-show`, `mint-strip`, `framed-cover`, `slow-ink`,
+  `busy-ink`, `duet`, `paper`, `tall` (a monitor on its side) and `subtitles`, and the styles they are made of.
+- 19 styles: six backgrounds (the artist's picture, slow and busy flow, a framed cover, paper), four layouts, five colors
+  and more (`sleeve presets styles`).
+- `sleeve demo`'s band has pictures of its own, so the looks that show the artist can be seen without one.
+
+### Changed
+
+- The artist's picture as a background is shown as wide as it is, not cropped to a square first.
+
 ### Fixed
 
+- Letters in a gradient stay readable with `--lyrics-outline`: the outline covered them.
+- `--lyrics-halo` behind a gradient stays dark: the line's glow was cast from its box and turned it gray.
 - Stored lyrics that a new version's matching refuses are never deleted any more: they are passed over, asked for again, and
   used again when a later version accepts them. `sleeve cache clear --expired` removes only answers that hold no lyrics.
 

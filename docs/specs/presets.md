@@ -1,7 +1,7 @@
 # Presets and styles
 
 Status: **agreed** (2026-12-31): D1 A, five kinds of style; D2 A, the demo's server; D3 A, near-copies folded, old names kept.
-Step 1 of the order of work is built (0.113.0), with 47 presets, 84 styles and 20 variants.
+Steps 1 to 3 of the order of work are built (0.113.0, 0.114.0), with 58 presets, 103 styles and 20 variants.
 
 What was asked for: new presets for the features none shows, presets whose styles (coloring, font and so on) can be
 swapped so that near-copies fold together, an fzf gallery to run and manage them as `glava-gallery` does, a web page to
@@ -128,8 +128,8 @@ its contract (`docs/specs/sleeve.md` there), so it goes there first and comes la
 Each step is a release of its own.
 
 1. Done (0.113.0): the kinds, the shipped styles, and the presets folded onto them; `sleeve presets list`, `show` and `apply`.
-2. The tests over every preset and style, and the benchmark.
-3. New presets and styles, checked with step 2.
+2. Done (0.114.0): the tests over every preset and style, and the benchmark.
+3. Done (0.114.0): new presets and styles, checked with step 2.
 4. Saving, ratings and the fzf gallery.
 5. The web page.
 6. backdrop's contract.

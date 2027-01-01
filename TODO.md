@@ -332,12 +332,23 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [x] **Presets made of styles.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 21:46) Layout, background, colors, lettering and words as
       named styles a preset picks from, and the near-copies among `sleeve demo`'s 67 presets folded onto them.
       Done in 0.113.0: `src/presets/`, 47 presets and 84 styles; the other 20 names are variants with exactly the look they had.
-- [~] **A test over every preset and style.** (p2) [test] (added 2026-12-31) As data in the suite, and every
+- [x] **A test over every preset and style.** (p2) [test] (added 2026-12-31) (done 2026-12-31 23:10) As data in the suite, and every
       combination in Chrome on demand, with pictures.
-- [~] **A benchmark of every preset and style.** (p2) [feature] (added 2026-12-31) GPU, CPU and memory in the real shell,
+      Done in 0.114.0: every preset and style once in Chrome in the suite (`test/renderer/presets.browser.test.ts`), with
+      pictures and contrast by `just test-presets`, and with `--all` every preset with every style.
+- [x] **A benchmark of every preset and style.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:10) GPU, CPU and memory in the real shell,
       shown in the gallery.
-- [~] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) The artist's pictures, the panel's own look, the
+      Done in 0.114.0: `just bench-presets`, kept in `benchmarks/presets.jsonl`; the gallery item shows it.
+- [x] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) (done 2026-12-31 23:10) The artist's pictures, the panel's own look, the
       whole cover's frame, the flow's shape, and the looks saved in backdrop's config on minerva.
+      Done in 0.114.0: 11 presets and 19 styles, and pictures of the demo's band.
+- [ ] **Lyrics in a gradient cost two to four times the rest.** (p2) [performance] (added 2026-12-31) In the real shell on
+      charon (`benchmarks/presets.jsonl`): `blue-show` 130% of a core, every line in a gradient 117%, words sung in a
+      glowing one 68 to 101%, against about 31% for the defaults and 29 to 50% for most backgrounds. Each such line casts its
+      shadows by CSS filters, drawn again every frame the fill moves. Ideas: filters on the line sung only, its words in
+      layers of their own, or the shadow as a blurred copy.
+- [ ] **Run every preset with every style once to the end.** (p3) [test] (added 2026-12-31) `just test-presets --all` (3900 looks or
+      so, half an hour) was stopped after 500, when it had found two bugs; look at what the rest says.
 - [~] **An fzf gallery.** (p2) [feature] (added 2026-12-31) `sleeve presets`, after `glava-gallery`: run one, step through its
       styles, rate, save and delete.
 - [~] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
