@@ -1,5 +1,5 @@
 import { DEFAULT_TIMEOUT_MS, fetchLyrics, type FetchOptions } from '../core/fetchLyrics.ts';
-import { formatRef, parseRef, sameCandidate, type TrackOffset, type TrackPrefs, type TrackPrefsRecord } from '../core/prefs.ts';
+import { formatRef, offsetApplies, parseRef, sameCandidate, samePick, type TrackOffset, type TrackPrefs, type TrackPrefsRecord } from '../core/prefs.ts';
 import type { Candidate, LyricsResult, TrackQuery } from '../core/types.ts';
 import { buildQuery, describeCandidate, done, errStyle, formatOffset, parseDuration, pickProviders, problem, type Io } from './lyrics.ts';
 import { paint } from './style.ts';
@@ -97,8 +97,8 @@ const looksLikeOffset = (text: string) => OFFSET.test(text.trim());
 
 // Every offset stored for the track, a line each: the shared one, then each player's own
 function describeOffsets(record: TrackPrefsRecord | null, best: Candidate, track: string): string[] {
-  const line = (who: string, offset: TrackOffset) => `${who} offset ${formatOffset(offset.ms)} for ${formatRef(offset)}${sameCandidate(best, offset)
-    ? ` (${track})` : `, which is not the lyrics shown now (${formatRef(best)}); not applied`}`;
+  const line = (who: string, offset: TrackOffset) => `${who} offset ${formatOffset(offset.ms)} for ${formatRef(offset)}${offsetApplies(best, offset)
+    ? ` (${track})` : samePick(best, offset) ? ', whose times have changed since; not applied' : `, which is not the lyrics shown now (${formatRef(best)}); not applied`}`;
   return [
     ...(record?.offset ? [line('Shared', record.offset)] : []),
     ...Object.entries(record?.players ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([player, offset]) => line(player, offset))
@@ -130,7 +130,7 @@ export async function offsetCommand(args: string[], options: TrackCommandOptions
     if (ms !== undefined) {
       // A player's 0 is kept only against a shared offset, which it stands in for
       const shared = prefs.get(query)?.offset;
-      if (ms === 0 && !(shared && sameCandidate(result.best, shared))) prefs.clearOffset(query, player);
+      if (ms === 0 && !(shared && offsetApplies(result.best, shared))) prefs.clearOffset(query, player);
       else prefs.setOffset(query, ms, result.best, player);
       done(io, `Offset ${formatOffset(ms)}${player ? ` for ${player}` : ', shared,'} on ${formatRef(result.best)} (${name(query)})`);
       return 0;

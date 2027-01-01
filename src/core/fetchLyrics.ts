@@ -9,7 +9,7 @@ import { netease } from './providers/netease.ts';
 import { asUntimed, keepsOut, reportFor, withoutWords } from './reports.ts';
 import { overlayWords, wordTimed } from './words.ts';
 import { latinCandidate, latinCandidates } from './script.ts';
-import { formatRef, offsetFor, sameCandidate, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
+import { formatRef, offsetApplies, offsetFor, sameCandidate, samePick, type CandidateRef, type TrackPrefs, type TrackPrefsRecord } from './prefs.ts';
 import { networkDown, type Provider, type ProviderContext } from './providers/provider.ts';
 import { musicMetadataReader } from './tags/musicMetadata.ts';
 import type { FileTags, TagReader } from './tags/reader.ts';
@@ -28,7 +28,8 @@ import { heldTimeout } from './throttle.ts';
 // among those asked. Without `all` nothing else is asked: an online pick is the copy stored with it, a local
 // one is read from its file again (an edited .lrc counts). With `all` every provider runs as usual and the
 // pick goes first. A pick that is no longer there (its file gone) is reported in errors and the ranking
-// stands. The offset for the candidate shown comes back as offsetMs; the lyrics themselves are not shifted.
+// stands. The offset for the candidate shown comes back as offsetMs (for a file's own
+// lyrics, only while their times are those it was set against); the lyrics themselves are not shifted.
 //
 // Word times: when the lyrics shown (the best, or the pick) are synced without words, the providers that can give words
 // (Provider.words) are asked too, if they were not already, and the words of the best candidate that has them are laid
@@ -183,7 +184,7 @@ function finish(candidates: ScoredCandidate[], rejected: ScoredCandidate[], pinn
   const others = (candidate: ScoredCandidate) => !ref || !sameCandidate(candidate, ref);
   const ranked = pinned ? [pinned, ...candidates.filter(others)] : candidates;
   const best = ranked[0] ?? (mistimed ? asUntimed(mistimed) : null);
-  const applies = Boolean(record?.offset && best && sameCandidate(best, record.offset));
+  const applies = Boolean(record?.offset && best && offsetApplies(best, record.offset));
   return {
     best, candidates: ranked, rejected: rejected.filter(others), errors, pinned: Boolean(pinned), offsetMs: applies ? record!.offset!.ms : 0,
     ...(applies ? { offsetScope: record!.offset!.shared === false ? 'player' as const : 'shared' as const } : {})
@@ -377,7 +378,7 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
     if (pickedProvider!.local) {
       const read = await run([pickedProvider!], query, settings);
       errors.push(...read.errors);
-      pinned = read.candidates.find(candidate => sameCandidate(candidate, ref)) ?? null;
+      pinned = read.candidates.find(candidate => samePick(candidate, ref)) ?? null;
     } else {
       pinned = scoreCandidate(query, pick!);
     }
@@ -435,13 +436,13 @@ export async function fetchLyrics(query: TrackQuery, options: FetchOptions = {})
   errors.push(...local.errors, ...online.errors);
   let pinned: ScoredCandidate | null = null;
   if (ref && options.all) {
-    pinned = all.find(candidate => sameCandidate(candidate, ref)) ?? (pickedProvider!.local ? null : scoreCandidate(query, pick!));
+    pinned = all.find(candidate => samePick(candidate, ref)) ?? (pickedProvider!.local ? null : scoreCandidate(query, pick!));
     if (!pinned) gone();
   }
   let candidates = rankCandidates(all.filter(passes));
   // The lyrics the user tuned an offset on stay first while they pass: a better-ranked newcomer (word times, a closer
   // score) would show at offset 0 without a word. Their words, when others have them, are laid over them below.
-  const tuned = record?.offset && !pinned ? candidates.find(candidate => sameCandidate(candidate, record.offset!)) : undefined;
+  const tuned = record?.offset && !pinned ? candidates.find(candidate => offsetApplies(candidate, record.offset!)) : undefined;
   if (tuned) candidates = [tuned, ...candidates.filter(candidate => candidate !== tuned)];
   const rejected = rankCandidates(all.filter(candidate => !passes(candidate)));
   // The words of any candidate that has them, over the lyrics shown when those have none

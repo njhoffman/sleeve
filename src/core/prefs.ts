@@ -1,5 +1,6 @@
 import { defaultDatabasePath, openShared, rankRows, rememberIds, SleeveDatabase, trackKey, trackMatch, type TrackRow } from './db.ts';
-import { lineTimes, withoutPicked, wordsHash, type LyricsReport } from './reports.ts';
+import { FILE_PROVIDERS } from './match.ts';
+import { lineTimes, sameTimes, withoutPicked, wordsHash, type LyricsReport } from './reports.ts';
 import type { Candidate, ReportKind, TrackMark, TrackQuery } from './types.ts';
 
 // What the user decided for a track: a pick (the candidate to show, whatever the ranking says) or a mark (no
@@ -19,6 +20,10 @@ import type { Candidate, ReportKind, TrackMark, TrackQuery } from './types.ts';
 // A report says lyrics shown were wrong or mistimed (src/core/reports.ts); a track can have any number, kept with its row.
 // Reporting the lyrics picked removes the pick, and picking reported lyrics removes the report.
 //
+// A file's own lyrics are named by their file, which says nothing of what is in it: they may be edited, written anew by
+// `sleeve tag`, or moved. So an offset on them keeps the line times it was set against and applies only to those, wherever
+// the file is now; a pick of them means whatever the file holds, edited or moved.
+//
 // Offsets are in milliseconds, positive to show lyrics later. (LRC's own [offset:] tag runs the other way.)
 // Tracks match as db.ts defines: by ISRC or Spotify id first, else by names, the closest duration winning.
 
@@ -29,6 +34,9 @@ export interface CandidateRef {
 
 export interface TrackOffset extends CandidateRef {
   ms: number;
+  // When each line of a file's own lyrics started as the offset was set; absent for other lyrics, and for offsets set
+  // before 0.110.5
+  times?: number[];
 }
 
 export interface TrackPrefsRecord {
@@ -49,6 +57,7 @@ interface Row extends TrackRow {
   offset_ms: number | null;
   offset_provider: string | null;
   offset_id: string | null;
+  offset_times: string | null;
   updated_at: number;
   reports: string | null;
   player_offsets: string | null;
@@ -75,6 +84,20 @@ export function parseRef(text: string): CandidateRef | null {
 
 export function sameCandidate(candidate: { provider: string; id?: string }, ref: CandidateRef): boolean {
   return candidate.provider === ref.provider && candidate.id === ref.id;
+}
+
+// Whether the candidate is the one picked: the same record, or the file's own lyrics from the same place in it (the .lrc
+// beside it, the same tag), edited or moved since
+export function samePick(candidate: { provider: string; id?: string }, ref: CandidateRef): boolean {
+  if (sameCandidate(candidate, ref)) return true;
+  if (candidate.provider !== ref.provider || !FILE_PROVIDERS.includes(ref.provider)) return false;
+  const tag = (id = '') => id.slice(id.lastIndexOf('#') + 1);
+  return ref.provider === 'sidecar' || tag(candidate.id) === tag(ref.id);
+}
+
+// Whether the offset was set against these lyrics: the same record, or, for a file's own, the same line times
+export function offsetApplies(candidate: Pick<Candidate, 'provider' | 'id' | 'lyrics'>, offset: TrackOffset): boolean {
+  return offset.times ? samePick(candidate, offset) && sameTimes(offset.times, lineTimes(candidate.lyrics)) : sameCandidate(candidate, offset);
 }
 
 function refOf(candidate: Candidate): CandidateRef {
@@ -110,7 +133,7 @@ export class TrackPrefs {
   private row(query: TrackQuery): Row | null {
     const key = trackKey(query);
     const { where, params } = trackMatch(key);
-    const rows = this.db.prepare(`SELECT id, duration_ms, isrc, spotify_id, pick_candidate, mark, offset_ms, offset_provider, offset_id, updated_at, reports, player_offsets FROM track_prefs WHERE ${where}`)
+    const rows = this.db.prepare(`SELECT id, duration_ms, isrc, spotify_id, pick_candidate, mark, offset_ms, offset_provider, offset_id, offset_times, updated_at, reports, player_offsets FROM track_prefs WHERE ${where}`)
       .all(...params) as unknown as Row[];
     const [row] = rankRows(rows, key);
     if (row) rememberIds(this.database, 'track_prefs', row, key);
@@ -123,7 +146,7 @@ export class TrackPrefs {
     return {
       pick: row.pick_candidate ? JSON.parse(row.pick_candidate) as Candidate : null,
       offset: row.offset_ms !== null && row.offset_provider && row.offset_id
-        ? { ms: row.offset_ms, provider: row.offset_provider, id: row.offset_id }
+        ? { ms: row.offset_ms, provider: row.offset_provider, id: row.offset_id, ...(row.offset_times ? { times: JSON.parse(row.offset_times) as number[] } : {}) }
         : null,
       updatedAt: row.updated_at,
       ...(row.player_offsets ? { players: JSON.parse(row.player_offsets) as Record<string, TrackOffset> } : {}),
@@ -224,11 +247,13 @@ export class TrackPrefs {
   setOffset(query: TrackQuery, ms: number, candidate: Candidate, player = ''): void {
     if (!Number.isInteger(ms)) throw new Error(`Offset must be whole milliseconds: ${ms}`);
     const ref = refOf(candidate);
+    const starts = FILE_PROVIDERS.includes(ref.provider) ? lineTimes(candidate.lyrics) : [];
+    const times = starts.length ? { times: starts } : {};
     if (!player) {
-      this.update(query, { offset_ms: ms, offset_provider: ref.provider, offset_id: ref.id });
+      this.update(query, { offset_ms: ms, offset_provider: ref.provider, offset_id: ref.id, offset_times: starts.length ? JSON.stringify(starts) : null });
       return;
     }
-    const players = { ...this.get(query)?.players, [player]: { ms, provider: ref.provider, id: ref.id } };
+    const players = { ...this.get(query)?.players, [player]: { ms, provider: ref.provider, id: ref.id, ...times } };
     this.update(query, { player_offsets: JSON.stringify(players) });
   }
 
@@ -237,7 +262,7 @@ export class TrackPrefs {
     const record = this.get(query);
     if (!player) {
       if (!record?.offset) return false;
-      return this.update(query, { offset_ms: null, offset_provider: null, offset_id: null });
+      return this.update(query, { offset_ms: null, offset_provider: null, offset_id: null, offset_times: null });
     }
     if (!record?.players?.[player]) return false;
     const { [player]: _gone, ...rest } = record.players;

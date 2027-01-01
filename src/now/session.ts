@@ -1,7 +1,7 @@
 import { DURATION_WINDOW_MS } from '../core/db.ts';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from '../core/fetchLyrics.ts';
 import type { TagReader } from '../core/tags/reader.ts';
-import { formatRef, offsetFor, sameCandidate, type CandidateRef, type TrackOffset } from '../core/prefs.ts';
+import { formatRef, offsetApplies, offsetFor, sameCandidate, type CandidateRef, type TrackOffset } from '../core/prefs.ts';
 import type { OffsetReply, OffsetScope, OffsetsReply, StoredOffset } from '../protocol/messages.ts';
 import type { LyricsResult, ReportKind, ScoredCandidate, TrackMark, TrackQuery } from '../core/types.ts';
 import { positionAt } from '../players/clock.ts';
@@ -457,7 +457,7 @@ export class NowPlaying {
     let applied: Pick<LyricsResult, 'offsetMs' | 'offsetScope'> = { offsetMs, ...(offsetMs ? { offsetScope: player ? 'player' as const : 'shared' as const } : {}) };
     if (prefs) {
       const shared = prefs.get(query)?.offset;
-      const against = shared && sameCandidate(result.best, shared);
+      const against = shared && offsetApplies(result.best, shared);
       if (offsetMs === 0 && !(player && against)) prefs.clearOffset(query, player);
       else prefs.setOffset(query, offsetMs, result.best, player);
       applied = this.applied(result.best);
@@ -485,7 +485,7 @@ export class NowPlaying {
   private applied(best: ScoredCandidate): Pick<LyricsResult, 'offsetMs' | 'offsetScope'> {
     const query = this.state.query;
     const found = query ? offsetFor(this.options.prefs?.get(query), this.playerName() ?? undefined) : null;
-    if (!found || !sameCandidate(best, found)) return { offsetMs: 0 };
+    if (!found || !offsetApplies(best, found)) return { offsetMs: 0 };
     return { offsetMs: found.ms, offsetScope: found.shared ? 'shared' : 'player' };
   }
 
@@ -501,7 +501,7 @@ export class NowPlaying {
     if (!query) throw new Error(this.state.playback?.track ? 'The track has no artist and title to look up' : 'Nothing playing');
     const record = this.requirePrefs().get(query);
     const best = this.state.result?.best;
-    const stored = (offset: TrackOffset): StoredOffset => ({ ms: offset.ms, ref: formatRef(offset), applies: Boolean(best && sameCandidate(best, offset)) });
+    const stored = (offset: TrackOffset): StoredOffset => ({ ms: offset.ms, ref: formatRef(offset), applies: Boolean(best && offsetApplies(best, offset)) });
     const players = Object.fromEntries(Object.entries(record?.players ?? {}).map(([name, offset]) => [name, stored(offset)]));
     return { ...this.offsetNow(), track: { artist: query.artist, title: query.title }, shared: record?.offset ? stored(record.offset) : null, players };
   }

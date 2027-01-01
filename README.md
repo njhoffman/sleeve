@@ -672,7 +672,7 @@ When the ranking chooses the wrong lyrics, `sleeve pick` chooses for it: the can
 `sleeve lyrics --all` or its `provider:id`, is shown for the track from then on, even if it scores under the
 threshold. Nothing else is asked while a pick stands: an online pick is kept with a copy of its lyrics, so it
 outlives the stored answer, and a local one (`sidecar`, `embedded`) is read from its file again, so edits to
-an `.lrc` count. If that file is gone, the ranking decides and stderr says so. `--all` still asks everyone and
+an `.lrc` count, and the pick follows the file when it moves. If its lyrics are gone, the ranking decides and stderr says so. `--all` still asks everyone and
 lists the pick first; `-p` without the pick's provider leaves it out.
 
 When the lyrics shown are simply wrong, say so: `x` in the window (or `sleeve ctl wrong`) never shows them for this track
@@ -690,7 +690,8 @@ often plays from another master in MPD than in Spotify, a different length, so a
 shared: `--player mpd` sets MPD's own, which wins over the shared one; a player without its own uses the shared one
 (offsets set before 0.75.0 are shared). Offsets live in sleeve's database, not in the files' tags, so they cover
 Spotify too and survive the lyrics being looked up again. An offset belongs to the
-candidate it was set for, so picking other lyrics leaves it stored but unused. `sleeve lyrics` prints the
+candidate it was set for, so picking other lyrics leaves it stored but unused; on a file's own lyrics it also goes unused
+once their line times change (an edited `.lrc`, `sleeve tag --force --write`), and `sleeve offset` says so. `sleeve lyrics` prints the
 shifted LRC and says `pinned` / `offset -250ms` on stderr; `--json` gives the lyrics unshifted with
 `offsetMs` and `pinned`, for displays that shift them live. `--no-prefs` ignores both. Picks and offsets
 live in the same database as the stored answers, match tracks the same way, and are kept until reset;

@@ -135,6 +135,13 @@ describe('sleeve pick and sleeve offset', function () {
 
     expect(await main(['offset', file, ...local], io)).to.equal(0);
     expect(out.at(-1)).to.equal(`Shared offset -500ms for sidecar:${dir}/song.lrc (A - T)`);
+    // The .lrc timed anew: the offset was for the old times
+    await writeFile(path.join(dir, 'song.lrc'), '[00:01.20]Sidecar\n[00:03.20]Two');
+    expect(await main(['lyrics', file, ...local], io)).to.equal(0);
+    expect(out.at(-1)).to.equal('[00:01.20]Sidecar\n[00:03.20]Two');
+    expect(await main(['offset', file, ...local], io)).to.equal(0);
+    expect(out.at(-1)).to.equal(`Shared offset -500ms for sidecar:${dir}/song.lrc, whose times have changed since; not applied`);
+    await writeFile(path.join(dir, 'song.lrc'), '[00:02.00]Sidecar\n[00:04.00]Two');
     await main(['pick', file, '2', ...local], io);
     expect(await main(['lyrics', file, ...local], io)).to.equal(0);
     expect(out.at(-1)).to.equal('[00:01.00]Embedded');

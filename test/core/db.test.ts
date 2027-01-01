@@ -68,7 +68,7 @@ describe('SleeveDatabase', () => {
     const cache = new LyricsCache(before);
     cache.put('musixmatch', query, [{ provider: 'musixmatch', id: '1', track, lyrics: words }]);
     cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
-    before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; PRAGMA user_version = 9');
+    before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; ALTER TABLE track_prefs DROP COLUMN offset_times; PRAGMA user_version = 9');
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);
@@ -87,7 +87,7 @@ describe('SleeveDatabase', () => {
     cache.put('lrclib', { ...query, title: 'Lucky' }, [{ provider: 'lrclib', id: '2', track: { ...track, title: 'Lucky' }, lyrics: lyrics(true) }]);
     cache.put('lrclib', { ...query, title: 'Electioneering' }, []);
     cache.put('netease', query, [{ provider: 'netease', id: '3', track, lyrics: lyrics(false) }]);
-    before.db.exec('PRAGMA user_version = 19');
+    before.db.exec('ALTER TABLE track_prefs DROP COLUMN offset_times; PRAGMA user_version = 19');
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);
@@ -110,7 +110,7 @@ describe('SleeveDatabase', () => {
     cache.put('netease', { ...query, title: 'Other' }, []);
     cache.put('lrclib', query, [{ provider: 'lrclib', id: '2', track, lyrics: lines }]);
     new TrackPrefs(before).setPick(query, picked);
-    before.db.exec(`PRAGMA user_version = ${from}`);
+    before.db.exec(`ALTER TABLE track_prefs DROP COLUMN offset_times; PRAGMA user_version = ${from}`);
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);
@@ -130,7 +130,7 @@ describe('SleeveDatabase', () => {
     cache.put('musixmatch', query, []);
     cache.put('musixmatch', { ...query, title: 'Other' }, [{ provider: 'musixmatch', id: '1', track: { ...track, title: 'Other' }, lyrics: lines }]);
     cache.put('netease', query, []);
-    before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; PRAGMA user_version = 10');
+    before.db.exec('ALTER TABLE track_prefs DROP COLUMN player_offsets; ALTER TABLE track_prefs DROP COLUMN offset_times; PRAGMA user_version = 10');
     before.close();
     const after = new SleeveDatabase(file);
     const kept = new LyricsCache(after);

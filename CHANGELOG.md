@@ -6,6 +6,16 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.110.5] - 2026-12-31
+
+### Fixed
+
+- An offset on a file's own lyrics no longer moves the lyrics that replace them (an `.lrc` timed anew, `sleeve tag --force
+  --write`): it applies only while their line times are those it was set against, and `sleeve offset` says when they are not.
+  Offsets set before this version apply as they did until set again. A pick still follows the file's lyrics as they change.
+- Offsets (set from now on) and picks on a file's own lyrics survive the file being moved. `sleeve.db` moves to schema 21,
+  which older sleeves refuse.
+
 ## [0.110.4] - 2026-12-31
 
 ### Fixed

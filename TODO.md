@@ -98,12 +98,15 @@ Categories: robustness cleanup security
       `QuotaExhausted`, fall back to `storedOnly`, still reporting the error so sleeved retries.
       Done in 0.110.4: `ask` falls back to `storedOnly` on any failure and on `QuotaExhausted`; the error is still reported,
       and `onAnswer` still says the provider failed.
-- [~] **An offset or pick on the file's own lyrics carries over to what replaces them.** (p2) [bug] (added 2026-12-31)
+- [x] **An offset or pick on the file's own lyrics carries over to what replaces them.** (p2) [bug] (added 2026-12-31) (done 2026-12-31 18:28)
       Local candidates are named by path (`path#USLT`, the sidecar's path; src/core/providers/local.ts) and
       `sameCandidate` (src/core/prefs.ts) compares only that. Reproduced: -500 ms and a pick on embedded lyrics, then
       `sleeve tag --force --write`, and the new text shows with `offsetMs -500 pinned true`. An edited `.lrc` does the
       same, and a file musicman moves loses both (read). Fix: keep a hash of the words and times with a local offset
       or pick, apply it only while it matches, and compare local ids by provider and frame, not path.
+      Done in 0.110.5, as decided: the offset keeps the line times it was set against (`offsetApplies`, schema 21) and stands
+      only while they match within 150 ms; the pick follows whatever the file holds (`samePick`). Both follow a moved
+      file. Offsets from before have no times and apply by path, as they did.
 - [x] **NetEase loses good lyrics when another song's request fails.** (p2) [robustness] (added 2026-12-31) (done 2026-12-31 18:23)
       `Promise.all` over the picked songs (src/core/providers/netease.ts, `search`): one 502 throws away the synced
       lyrics the other gave (reproduced). Fix: `Promise.allSettled`, returning what came with

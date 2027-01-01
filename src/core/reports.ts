@@ -40,7 +40,7 @@ export function lineTimes(lyrics: Lyrics): number[] {
   return lyrics.lines.flatMap(line => line.time === null ? [] : [line.time]);
 }
 
-function sameTimes(a: number[], b: number[]): boolean {
+export function sameTimes(a: number[], b: number[]): boolean {
   return a.length > 0 && a.length === b.length && a.every((time, index) => Math.abs(time - b[index]) <= SAME_TIME_MS);
 }
 

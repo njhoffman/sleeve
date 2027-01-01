@@ -503,6 +503,28 @@ describe('fetchLyrics with prefs', () => {
     expect(gone.errors).to.deep.equal([{ provider: 'prefs', message: 'picked sidecar:/m/song.lrc is no longer there; ranking as usual' }]);
   });
 
+  it('drops an offset on the file\'s own lyrics once their times change, keeps a pick of them, and follows both when the file moves', async () => {
+    const own = (name: string, file: string, time: number, text = 'synced') =>
+      provider(name, true, async () => [answer(name, { ...synced, lines: [{ time, text }] }, { id: name === 'sidecar' ? `${file}.lrc` : `${file}#USLT`, exact: true })]);
+    for (const name of ['embedded', 'sidecar']) {
+      const look = (file: string, time: number, text?: string, player?: string) => fetchLyrics(query, { prefs, providers: [own(name, file, time, text)], ...(player ? { player } : {}) });
+      const first = (await look('/m/song', 1000)).best!;
+      prefs.setPick(query, first);
+      prefs.setOffset(query, -500, first);
+      prefs.setOffset(query, 700, first, 'mpd');
+      // As it was, within an LRC's rounding, with a word corrected, and in another folder
+      for (const [file, time, text] of [['/m/song', 1000, 'synced'], ['/m/song', 1005, 'synced'], ['/m/song', 1000, 'sunk'], ['/n/song', 1000, 'synced']] as const) {
+        expect(await look(file, time, text), `${name} ${file} ${time} ${text}`).to.deep.include({ pinned: true, offsetMs: -500 });
+        expect((await look(file, time, text, 'mpd')).offsetMs).to.equal(700);
+      }
+      // Other times: the pick stands, without the offsets; they are back with the old times
+      expect(await look('/m/song', 3000)).to.deep.include({ pinned: true, offsetMs: 0, errors: [] });
+      expect((await look('/m/song', 3000, undefined, 'mpd')).offsetMs).to.equal(0);
+      expect((await look('/m/song', 1000)).offsetMs).to.equal(-500);
+      prefs.clearOffset(query, 'mpd');
+    }
+  });
+
   it('gives the offset only for the candidate it was set against', async () => {
     prefs.setOffset(query, 250, good);
     expect((await fetchLyrics(query, { prefs, providers: [online(good)] })).offsetMs).to.equal(250);
