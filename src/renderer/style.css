@@ -661,6 +661,9 @@ html.whole-cover.art #art-whole { display: block; }
 #viewport:not(.unsynced) .line { cursor: pointer; }
 html.overlay #viewport .line { cursor: default; }
 .line.past { color: var(--past); opacity: var(--lyrics-past-opacity); }
+/* main.ts sets it on every line as the song moves on, for the focus effect: registered as not inherited, so that does
+   not restyle every word of the song */
+@property --away { syntax: '<number>'; inherits: false; initial-value: 0; }
 .line.current { color: var(--text); opacity: var(--lyrics-current-opacity); transform: scale(1); font-weight: var(--lyrics-current-weight); --line-shadow: 0 0 var(--lyrics-current-glow) color-mix(in srgb, currentColor calc(var(--lyrics-glow-opacity) * 100%), transparent); text-shadow: var(--line-shadow); }
 .line.current:not(.blank) { background: var(--lyrics-current-background); border-radius: 0.3em; }
 html.rest-blur :where(#viewport:not(.unsynced)) .line:not(.current) { filter: blur(var(--lyrics-rest-blur)); }
