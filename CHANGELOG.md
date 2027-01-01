@@ -22,6 +22,18 @@ All notable changes to sleeve are recorded here. The format follows
   are filed under the wrong song. It writes the other source's instead, or calls the file doubtful, for `sleeve review`, when
   those have no times. NetEase's are still written when no other source has the song.
 
+## [0.119.3] - 2027-01-01
+
+### Fixed
+
+- A test of filling the cache without a network no longer fails for time on a slow machine.
+
+## [0.119.2] - 2027-01-01
+
+### Fixed
+
+- A test of `sleeve tag` without a network no longer fails for time on a slow machine.
+
 ## [0.119.1] - 2027-01-01
 
 ### Fixed

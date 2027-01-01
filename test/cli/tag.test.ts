@@ -34,7 +34,9 @@ describe('sleeve tag providers', () => {
 });
 
 describe('sleeve tag with no network', () => {
-  it('stops, says so, holds nothing against the files, and exits 1', async () => {
+  it('stops, says so, holds nothing against the files, and exits 1', async function () {
+    // 1.4 s of it is LRCLIB's rate limit, two gaps of 700 ms, which leaves a slow CI runner little of mocha's 2 s
+    this.timeout(10_000);
     const dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-tag-offline-'));
     const database = new SleeveDatabase(path.join(dir, 'sleeve.db'));
     try {
