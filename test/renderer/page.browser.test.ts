@@ -41,7 +41,9 @@ async function classes(page: Page, names: string[], problems: string[]): Promise
 }
 
 // A real PNG of one color, so the page can decode and draw it (a cover that fails to load only clears the art)
-function png(width: number, height: number, [red, green, blue]: [number, number, number]): Buffer {
+const png = (width: number, height: number, color: [number, number, number]): Buffer => pngOf(width, height, () => color);
+
+function pngOf(width: number, height: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
     const length = Buffer.alloc(4);
@@ -54,8 +56,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header.set([8, 2, 0, 0, 0], 8);
-  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, () => [red, green, blue]).flat())]);
-  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, () => row)));
+  const row = (y: number) => Buffer.concat([Buffer.from([0]), Buffer.from(Array.from({ length: width }, (_, x) => pixel(x, y)).flat())]);
+  const pixels = deflateSync(Buffer.concat(Array.from({ length: height }, (_, y) => row(y))));
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
 }
 
@@ -72,6 +74,8 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   // How sleeved fetches a cover by its URL (a track with artUrl); not found unless a test says otherwise
   let coverFetch: typeof fetch;
   let base: string;
+  // The file's own cover; a test may set another before it opens the page
+  let picture: Buffer;
   // Every page a test opened, closed before sleeved is, so none is left reconnecting into the next test
   let pages: Page[];
 
@@ -102,12 +106,12 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     hub.start();
     session = new NowPlaying(hub, { lookup: async () => answer });
     session.start();
-    const cover = png(64, 64, [40, 120, 200]);
+    picture = png(64, 64, [40, 120, 200]);
     coverFetch = async () => new Response(null, { status: 404 });
     daemon = new SleeveDaemon(session, {
       port: 0, socketPath: null,
       renderer: new StaticFiles(SOURCE_ROOT, path.join(dir, 'none.css')),
-      art: new CoverArt({ fetch: (...args) => coverFetch(...args), tags: { read: async () => ({ lyrics: [] }), picture: async () => ({ format: 'image/png', data: cover }) } })
+      art: new CoverArt({ fetch: (...args) => coverFetch(...args), tags: { read: async () => ({ lyrics: [] }), picture: async () => ({ format: 'image/png', data: picture }) } })
     });
     await daemon.listen();
     base = `http://127.0.0.1:${daemon.port}`;
@@ -246,13 +250,47 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
   });
 
   it('runs the flow and the swirl shaders without a warning', async () => {
-    for (const look of ['sleeve-art-flow', 'sleeve-art-swirl']) {
+    for (const look of ['sleeve-art-flow', 'sleeve-art-swirl', 'sleeve-art-swirl;--art-soft:0.8;--art-soft-second:0;--art-soft-to:0.2;--swirl-blend:overlay;--art-soft-shape:sweep']) {
       const { page, problems } = await open(`?style=${encodeURIComponent(`--art-animation:${look}`)}`);
       await classes(page, ['flow', 'art'], problems);
       // A few frames drawn
       await page.waitForTimeout(500);
         expect(problems, look).to.deep.equal([]);
     }
+  });
+
+  it('softens the cover by --art-soft, and only where its shape says', async function () {
+    // A checkerboard, whose squares a soft focus evens out
+    const side = 64;
+    const squares = pngOf(side, side, (x, y) => ((x >> 3) + (y >> 3)) % 2 ? [255, 255, 255] : [0, 0, 0]);
+    picture = squares;
+    // How far apart the lightest and darkest are along a row near the middle and one at the top of what the shader drew
+    const busy = async (style: string) => {
+      const { page, problems } = await open(`?now=lyrics&lyrics-area=none&style=${encodeURIComponent(`--art-animation:sleeve-art-flow;--flow-amount:0;--flow-zoom:1;--art-size:64;--art-blur:0;--art-dim:0;--art-opacity:1;--flow-resolution:0.25;${style}`)}`);
+      await classes(page, ['flow', 'art'], problems);
+      await page.waitForTimeout(1500);
+      expect(problems).to.deep.equal([]);
+      const shot = `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
+      const rows = await page.evaluate(async url => {
+        const scope = globalThis as unknown as { Image: new () => { src: string; decode(): Promise<void> }; OffscreenCanvas: new (width: number, height: number) => { getContext(kind: '2d'): { drawImage(image: unknown, x: number, y: number): void; getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray } } } };
+        const image = new scope.Image();
+        image.src = url;
+        await image.decode();
+        const context = new scope.OffscreenCanvas(1280, 720).getContext('2d');
+        context.drawImage(image, 0, 0);
+        return [280, 4].map(y => {
+          const { data } = context.getImageData(0, y, 1280, 1);
+          const greys = Array.from({ length: 1280 }, (_, x) => data[x * 4]);
+          return Math.max(...greys.slice(320, 960)) - Math.min(...greys.slice(320, 960));
+        });
+      }, shot);
+      return { middle: rows[0], top: rows[1] };
+    };
+    const [sharp, soft, rim] = [await busy(''), await busy('--art-soft:0.9'), await busy('--art-soft-shape:rim;--art-soft-edge:0.9')];
+    expect(sharp.middle).to.be.greaterThan(200);
+    expect(soft.middle).to.be.lessThan(40);
+    expect(soft.top).to.be.lessThan(40);
+    expect(rim.middle).to.be.lessThan(rim.top);
   });
 
   // The lyrics background (0.57.0): over the left half, where the lyrics are

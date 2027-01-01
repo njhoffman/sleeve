@@ -116,7 +116,13 @@ const ENTRIES: readonly Entry[] = [
   { name: 'duet', description: 'Backing vocals small and faint beside the lead, in rose, the song on the right glowing too', styles: { layout: 'panel-right', colors: 'rose', words: 'duet' } },
   { name: 'paper', description: 'A page of a book: dark serif on warm paper, the words turning red as they are sung', styles: { layout: 'centered', background: 'paper', colors: 'ink', lettering: 'book' } },
   { name: 'tall', description: 'For a monitor on its side: the card in the upper half and the lyrics below it, over the cover in soft turning shapes', styles: { layout: 'tall', background: 'soft' } },
-  { name: 'subtitles', description: 'A few outlined lines low on the screen, nothing else, the desktop showing through on the overlay', styles: { layout: 'low-band', background: 'clear', lettering: 'outlined' } }
+  { name: 'subtitles', description: 'A few outlined lines low on the screen, nothing else, the desktop showing through on the overlay', styles: { layout: 'low-band', background: 'clear', lettering: 'outlined' } },
+  { name: 'focus-pull', description: 'The cover turning in and out of focus behind the lyrics', styles: { layout: 'centered', background: 'focus-pull' } },
+  { name: 'focus-trade', description: 'Two copies of the cover trading focus, one sharpening as the other melts', styles: { layout: 'centered', background: 'focus-trade' } },
+  { name: 'sharp-over-soft', description: 'A sharp cover turning over a soft one, deep in color', styles: { layout: 'centered', background: 'sharp-over-soft' } },
+  { name: 'focus-rim', description: 'The cover sharp at the edges and soft under the lyrics', styles: { layout: 'centered', background: 'focus-rim' } },
+  { name: 'focus-sweep', description: 'A band of focus drifting across the soft cover', styles: { layout: 'centered', background: 'focus-sweep' } },
+  { name: 'develop', description: 'The cover developing like a photograph, from color to sharp, each song', styles: { layout: 'centered', background: 'develop' } }
 ];
 
 // The look of a preset with some of its styles replaced. A style chosen takes the place of all the preset has of its

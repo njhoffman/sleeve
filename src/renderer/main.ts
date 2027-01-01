@@ -4,9 +4,9 @@ import type { NowState } from '../now/state.ts';
 import type { Playback } from '../players/types.ts';
 import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
-import { CoverFlow, type FlowMode } from './flow.ts';
+import { CoverFlow, type FlowChoices, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, shadeable, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { choiceIndex, focusUnder, softness, SOFT_SHAPES, SWIRL_BLENDS, flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack, shadeable } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -106,6 +106,7 @@ class CoverLayer {
   private swirlEase: (progress: number) => number = progress => progress;
   private latestCover: HTMLCanvasElement | null = null;
   private flowTarget: FlowSettings | null = null;
+  private flowChoices: FlowChoices = { shape: 0, blend: 0, once: false };
   private flowView: FlowView | null = null;
   private swirlBox: HTMLDivElement | null = null;
   // The cover's dark vibrant color (darkVibrant), worked out when it is drawn
@@ -238,6 +239,8 @@ class CoverLayer {
     this.mark('art', true);
     this.latestCover = canvas;
     if (this.flowOn) this.flow?.setCover(canvas, performance.now(), this.fadeMs());
+    // A focus that moves once a song starts over with its cover
+    if (this.flowView && this.flowChoices.once) this.flowView = { ...this.flowView, softTurn: 0 };
     const sample = document.createElement('canvas');
     sample.width = sample.height = COLOR_SAMPLE_SIZE;
     const sampleContext = sample.getContext('2d', { willReadFrequently: true });
@@ -286,7 +289,11 @@ class CoverLayer {
     this.swirlEase = timingFunction(this.setting('--swirl-timing') || 'ease-in-out');
     this.mark('flow', on);
     this.flowTarget = on ? flowSettings(name => this.setting(name)) : null;
-    if (this.flowTarget) this.flowView ??= { ...this.flowTarget, phase: 0, turn: 0 };
+    if (this.flowTarget) this.flowView ??= { ...this.flowTarget, phase: 0, turn: 0, softTurn: 0 };
+    this.flowChoices = {
+      shape: choiceIndex(SOFT_SHAPES, this.setting('--art-soft-shape')), blend: choiceIndex(SWIRL_BLENDS, this.setting('--swirl-blend')),
+      once: this.setting('--art-soft-repeat') === 'once'
+    };
     const swirlCss = wanted && look === 'sleeve-art-swirl-css';
     if (swirlCss && !this.swirlBox) {
       this.swirlBox = document.createElement('div');
@@ -320,10 +327,18 @@ class CoverLayer {
     }
   }
 
+  // How much of the cover's detail shows under a box of the window: all of it unless a soft focus takes some away
+  focusUnder(box: DOMRect): number {
+    if (!this.flowOn || !this.flowView) return 1;
+    const soft = softness(this.flowView, this.flowChoices.once);
+    return focusUnder(this.flowMode === 'swirl' ? soft : [soft[0]], SOFT_SHAPES[this.flowChoices.shape], this.flowView.softEdge, this.flowView.softTurn,
+      { left: box.left / innerWidth, top: box.top / innerHeight, right: box.right / innerWidth, bottom: box.bottom / innerHeight });
+  }
+
   updateFlow(now: number, dt: number): void {
     if (!this.flowOn || !this.flowTarget || !this.flowView || !this.shown) return;
     this.flowView = flowStep(this.flowView, this.flowTarget, dt);
-    this.flow!.draw(now, this.flowView, this.flowMode, this.swirlEase);
+    this.flow!.draw(now, this.flowView, this.flowMode, this.swirlEase, this.flowChoices);
   }
 }
 
@@ -338,7 +353,8 @@ const LAYER_SETTINGS = [
   '--art-animation', '--art-duration', '--art-timing', '--art-delay', '--art-iteration', '--art-direction', '--art-scale', '--art-opacity',
   '--art-dim', '--art-vignette', '--art-saturation', '--art-size', '--art-blur', '--art-fade',
   '--flow-speed', '--flow-amount', '--flow-detail', '--flow-zoom', '--flow-resolution', '--flow-fps',
-  '--swirl-period', '--swirl-delay', '--swirl-size', '--swirl-brightness', '--swirl-timing', '--swirl-blur', '--swirl-tint'
+  '--swirl-period', '--swirl-delay', '--swirl-size', '--swirl-brightness', '--swirl-timing', '--swirl-blur', '--swirl-tint',
+  '--swirl-blend', '--art-soft', '--art-soft-second', '--art-soft-to', '--art-soft-period', '--art-soft-phase', '--art-soft-repeat', '--art-soft-shape', '--art-soft-edge'
 ];
 let lyricsLookShown = '';
 function applyLyricsLook(): void {
@@ -473,9 +489,12 @@ function applyTheme(): void {
 // busy), and never under a lyrics background, which stands in for it. --lyrics-scrim-blur is put on only when set, since
 // even blur(0) costs a layer of its own
 let scrimShown = '';
+// A moving focus changes what is under the lyrics: the scrim looks again this often
+const SCRIM_CHECK_MS = 250;
+let scrimChecked = 0;
 function applyScrim(): void {
   const over = !!windowArt.colors && !lyricsBackdropOn();
-  const alpha = over ? scrimAlpha(setting('--lyrics-scrim'), windowArt.detail) : 0;
+  const alpha = over ? scrimAlpha(setting('--lyrics-scrim'), windowArt.detail * windowArt.focusUnder(lyricsArea.getBoundingClientRect())) : 0;
   const blurred = over && number('--lyrics-scrim-blur', 0) > 0;
   const shown = `${alpha} ${blurred}`;
   if (shown === scrimShown) return;
@@ -1486,6 +1505,10 @@ function frame(now: number): void {
   }
   updateArt(state);
   windowArt.updateFlow(now, dt);
+  if (now - scrimChecked >= SCRIM_CHECK_MS) {
+    scrimChecked = now;
+    applyScrim();
+  }
   // Told to hide by whatever places this page: the background goes on, and no text to work out until it shows again
   // (nor the lyrics' own cover, hidden with them)
   if (display!.visible) lyricsArt.updateFlow(now, dt);

@@ -14,6 +14,10 @@ export interface PresetStyle {
 const copies = (style: Record<string, string>): Look => ({ style: { '--art-animation': 'sleeve-art-swirl-css', '--art-dim': '0', ...style } });
 const sunamu = (style: Record<string, string> = {}) => copies({ '--art-saturation': '1.5', '--art-opacity': '1', ...style });
 const soft = (style: Record<string, string> = {}) => copies({ '--art-saturation': '1.25', '--art-opacity': '0.75', '--swirl-blur': '50px', '--swirl-brightness': '0.75', ...style });
+// A sharp cover for the soft focus to start from, drawn by the shader: two copies turning, or one slowly warping
+const SHARP_DRAWN = { '--art-size': '1024', '--art-blur': '0', '--flow-resolution': '0.5', '--art-opacity': '0.9', '--art-dim': '0.2', '--art-saturation': '1.2' };
+const focusTurning = (style: Record<string, string>): Look => ({ style: { '--art-animation': 'sleeve-art-swirl', ...SHARP_DRAWN, '--swirl-size': '1.2', ...style } });
+const focusFlowing = (style: Record<string, string>): Look => ({ style: { '--art-animation': 'sleeve-art-flow', ...SHARP_DRAWN, '--flow-zoom': '1.2', ...style } });
 const turning = (style: Record<string, string> = {}) => copies({ '--art-saturation': '1', '--art-opacity': '0.5', '--swirl-blur': '0px', '--swirl-brightness': '1', '--swirl-timing': 'linear', ...style });
 const SHARP = { '--art-size': '512', '--art-blur': '0', '--art-scale': '1', '--art-opacity': '1' };
 const SERIF = 'Georgia, Noto Serif, serif';
@@ -69,6 +73,17 @@ export const STYLES: Record<StyleKind, readonly PresetStyle[]> = {
     { name: 'turning', summary: 'Sharp copies of the cover turning evenly through each other', look: turning() },
     { name: 'turning-tinted', summary: 'Sharp turning copies in the cover\'s dark accent', look: turning({ '--swirl-tint': 'cover' }) },
     { name: 'turning-blue', summary: 'Sharp turning copies in one blue, whatever the cover', look: turning({ '--swirl-tint': '#4a6a9a' }) },
+    // Soft focus: blurred as it is drawn, so it moves and differs over the picture and between the copies
+    { name: 'focus-pull', summary: 'Two turning copies coming into focus and melting into color again', look: focusTurning({ '--swirl-brightness': '0.7', '--art-soft': '0.8', '--art-soft-to': '0', '--art-soft-period': '24' }) },
+    { name: 'focus-trade', summary: 'The two copies trading focus, one sharpening as the other melts', look: focusTurning({ '--swirl-blend': 'average', '--swirl-brightness': '1.1', '--art-soft': '0.75', '--art-soft-to': '0', '--art-soft-phase': '0.5', '--art-soft-period': '24' }) },
+    { name: 'sharp-over-soft', summary: 'A sharp copy turning over a soft one, deep in color', look: focusTurning({ '--swirl-blend': 'overlay', '--swirl-brightness': '1', '--art-soft': '0.7', '--art-soft-second': '0' }) },
+    { name: 'sharp-in-haze', summary: 'A sharp copy showing through the light of a soft one', look: focusTurning({ '--swirl-blend': 'screen', '--swirl-brightness': '0.6', '--art-soft': '0.75', '--art-soft-second': '0.05' }) },
+    { name: 'sharp-in-shadow', summary: 'A sharp copy lit and shaded by a soft one', look: focusTurning({ '--swirl-blend': 'multiply', '--swirl-brightness': '1.3', '--art-soft': '0.6', '--art-soft-second': '0.1' }) },
+    { name: 'bokeh', summary: 'A sharp copy with the other\'s lights glowing soft over it', look: focusTurning({ '--swirl-blend': 'lighten', '--swirl-brightness': '0.8', '--art-soft': '0.7', '--art-soft-second': '0.1' }) },
+    { name: 'focus-rim', summary: 'The turning copies sharp at the edges, soft under the lyrics', look: focusTurning({ '--swirl-blend': 'average', '--swirl-brightness': '1', '--art-soft-shape': 'rim', '--art-soft-edge': '0.85' }) },
+    { name: 'focus-lens', summary: 'The cover sharp in the middle and soft around it', look: focusFlowing({ '--art-soft-shape': 'lens', '--art-soft-edge': '0.85' }) },
+    { name: 'focus-sweep', summary: 'A band of focus drifting across the soft cover', look: focusFlowing({ '--art-soft-shape': 'sweep', '--art-soft-period': '24' }) },
+    { name: 'develop', summary: 'The cover developing like a photograph, from color to sharp, each song', look: focusFlowing({ '--art-soft': '1', '--art-soft-to': '0', '--art-soft-repeat': 'once', '--art-soft-period': '24' }) },
     { name: 'turning-bright', summary: 'Sharp turning copies brightened into a collage', look: turning({ '--swirl-brightness': '1.4' }) },
     { name: 'turning-bright-tinted', summary: 'The bright collage in the cover\'s dark accent', look: turning({ '--swirl-brightness': '1.4', '--swirl-tint': 'cover' }) },
     { name: 'panel', summary: 'The lyrics on a dark rounded panel', look: { lyricsBackground: '#0b0f18c8', style: { '--lyrics-background-radius': '24px' } } },

@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { outlineParts, shadeable, flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
+import { choiceIndex, focusUnder, softness, SOFT_SHAPES, outlineParts, flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition, shadeable } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -396,7 +396,8 @@ describe('renderer view', () => {
     const settings = (values: Record<string, string> = {}) => flowSettings(name => values[name] ?? '');
 
     it('takes its settings from CSS variables, its defaults for what is missing or unreadable, within range', () => {
-      expect(settings()).to.deep.equal({ speed: 1, amount: 1, detail: 1, zoom: 1.4, saturation: 1.3, resolution: 0.25, fps: 30, period: 60, delay: 10, size: 2, brightness: 0.5 });
+      expect(settings()).to.deep.equal({ speed: 1, amount: 1, detail: 1, zoom: 1.4, saturation: 1.3, resolution: 0.25, fps: 30, period: 60, delay: 10, size: 2, brightness: 0.5,
+        soft: 0, softSecond: -1, softTo: -1, softPeriod: 40, softPhase: 0, softEdge: 0.8 });
       expect(settings({ '--swirl-period': '0', '--swirl-size': '20', '--swirl-delay': '-4' })).to.deep.include({ period: 1, size: 6, delay: -4 });
       expect(settings({ '--flow-speed': ' 2.5 ', '--flow-fps': '20', '--art-saturation': '0.5' })).to.deep.include({ speed: 2.5, fps: 20, saturation: 0.5 });
       expect(settings({ '--flow-speed': 'fast' }).speed).to.equal(1);
@@ -404,7 +405,7 @@ describe('renderer view', () => {
     });
 
     it('moves at the speed shown, so a new speed carries on from where the picture is', () => {
-      const start = { ...settings(), phase: 10, turn: 0 };
+      const start = { ...settings(), phase: 10, turn: 0, softTurn: 0 };
       expect(flowStep(start, settings(), 500).phase).to.be.closeTo(10.5, 1e-9);
       // Wrapped where the shader draws the same, so it never grows past what a float32 holds finely
       const late = flowStep({ ...start, phase: FLOW_PHASE_PERIOD - 0.25 }, settings(), 500).phase;
@@ -418,7 +419,7 @@ describe('renderer view', () => {
     it('glides to a changed setting and settles on it, the same at any frame rate; resolution and fps apply at once', () => {
       const target = settings({ '--flow-amount': '3', '--flow-resolution': '0.5', '--flow-fps': '60' });
       const steps = (count: number, dtMs: number) => {
-        let view = { ...settings(), phase: 0, turn: 0 };
+        let view = { ...settings(), phase: 0, turn: 0, softTurn: 0 };
         for (let at = 0; at < count; at++) view = flowStep(view, target, dtMs);
         return view;
       };
@@ -429,7 +430,7 @@ describe('renderer view', () => {
     });
 
     it('turns the swirl once a period at the speed shown, and a new period carries on from where it is', () => {
-      const start = { ...settings(), phase: 0, turn: 0.25 };
+      const start = { ...settings(), phase: 0, turn: 0.25, softTurn: 0 };
       expect(flowStep(start, settings(), 6000).turn).to.be.closeTo(0.35, 1e-9);
       expect(flowStep({ ...start, speed: -1 }, settings({ '--flow-speed': '-1' }), 6000).turn).to.be.closeTo(0.15, 1e-9);
       const slower = flowStep(start, settings({ '--swirl-period': '600' }), 16);
@@ -448,6 +449,37 @@ describe('renderer view', () => {
       expect(timingFunction('ease-in')(0.5)).to.be.lessThan(0.5);
       expect(timingFunction('ease-out')(0.5)).to.be.greaterThan(0.5);
       for (const text of ['linear', 'steps(4)', 'cubic-bezier(2, 0, 0.5, 1)', 'bounce', '']) expect(timingFunction(text)(0.3)).to.be.closeTo(0.3, 1e-9);
+    });
+
+    it('moves the soft focus there and back once a period, the second copy behind by its phase, or once and no more', () => {
+      const soft = { soft: 0.8, softSecond: -1, softTo: 0, softPhase: 0.5 };
+      const at = (softTurn: number, once = false) => softness({ ...soft, softTurn }, once).map(value => Math.round(value * 1000) / 1000 + 0);
+      expect(at(0)).to.deep.equal([0.8, 0]);
+      expect(at(0.5)).to.deep.equal([0, 0.8]);
+      expect(at(3.25)).to.deep.equal([0.4, 0.4]);
+      expect(softness({ ...soft, softPhase: 0, softTurn: 0 }, true)).to.deep.equal([0.8, 0.8]);
+      expect(softness({ ...soft, softPhase: 0, softTurn: 7.2 }, true)[0]).to.be.closeTo(0, 1e-9);
+      // Each copy its own, held still without a place to go
+      expect(softness({ soft: 0.7, softSecond: 0, softTo: -1, softPhase: 0, softTurn: 0.4 })).to.deep.equal([0.7, 0]);
+      const start = { ...settings({ '--art-soft-period': '20' }), phase: 0, turn: 0, softTurn: 0.25 };
+      expect(flowStep(start, settings({ '--art-soft-period': '20' }), 5000).softTurn).to.be.closeTo(0.5, 1e-9);
+      expect(settings({ '--art-soft-second': 'auto', '--art-soft-to': 'none' })).to.deep.include({ softSecond: -1, softTo: -1 });
+      expect(['rim', '', 'heart'].map(name => choiceIndex(SOFT_SHAPES, name))).to.deep.equal([2, 0, 0]);
+    });
+
+    it('says how much of the cover a soft focus leaves under the lyrics, for the scrim', () => {
+      const middle = { left: 0.2, top: 0.1, right: 0.8, bottom: 0.9 };
+      expect(focusUnder([0], 'even', 0.8, 0, middle)).to.equal(1);
+      expect(focusUnder([0.8], 'even', 0.8, 0, middle)).to.equal(0);
+      // One sharp copy is enough to disturb the text
+      expect(focusUnder([0.8, 0], 'even', 0.8, 0, middle)).to.equal(1);
+      expect(focusUnder([0, 0], 'rim', 0.85, 0, middle)).to.be.lessThan(0.4);
+      expect(focusUnder([0], 'lens', 0.85, 0, middle)).to.be.greaterThan(0.3);
+      // The band is off the picture at the start of a round and in the middle halfway; on the left it comes sooner
+      expect(focusUnder([0], 'sweep', 0.8, 0, middle)).to.equal(0);
+      expect(focusUnder([0], 'sweep', 0.8, 0.5, middle)).to.be.greaterThan(0.3);
+      const left = { left: 0, top: 0, right: 0.3, bottom: 1 };
+      expect(focusUnder([0], 'sweep', 0.8, 0.33, left)).to.be.greaterThan(focusUnder([0], 'sweep', 0.8, 0.66, left));
     });
 
     it('places the swirl layers at the corners of a box 125% of the window, turning opposite ways, the second trailing', () => {

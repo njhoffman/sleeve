@@ -6,6 +6,22 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.116.0] - 2027-01-01
+
+### Added
+
+- Soft focus for the cover drawn by a shader (`sleeve-art-flow` and `sleeve-art-swirl`): `--art-soft` blurs it as it is
+  drawn, `--art-soft-second` gives the swirl's second copy a blur of its own (a sharp one over a soft one), and with
+  `--art-soft-to` and `--art-soft-period` the picture comes into focus and melts again, once a song with
+  `--art-soft-repeat: once`, or the two copies in turn with `--art-soft-phase: 0.5`. `--art-soft-shape` keeps the middle
+  sharp (`lens`) or soft under the lyrics (`rim`), or sends a band of focus across (`sweep`).
+- `--swirl-blend`: how the shader swirl's two copies mix: `exclusion` as before, `screen`, `lighten`, `multiply`, `average` or
+  `overlay`.
+- Six presets of them (`focus-pull`, `focus-trade`, `sharp-over-soft`, `focus-rim`, `focus-sweep` and `develop`), and ten backgrounds
+  (`sleeve presets styles`), which also hold `sharp-in-haze`, `sharp-in-shadow`, `bokeh` and `focus-lens`.
+- The soft layer behind the lyrics (`--lyrics-scrim: auto`) follows a soft focus: no dark box over a picture that is soft
+  there, and it comes as the picture sharpens.
+
 ## [0.115.3] - 2027-01-01
 
 ### Changed

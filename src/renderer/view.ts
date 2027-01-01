@@ -302,6 +302,15 @@ export interface FlowSettings {
   delay: number;
   size: number;
   brightness: number;
+  // The soft focus of either look (--art-soft-*), 0 as the cover is drawn to 1 its broad colors only: the first copy, the
+  // second (-1: as the first) and what both move to and back (-1: nothing) over softPeriod seconds, the second softPhase
+  // of a round behind; softEdge is what it is where softShape says out of focus
+  soft: number;
+  softSecond: number;
+  softTo: number;
+  softPeriod: number;
+  softPhase: number;
+  softEdge: number;
 }
 
 // What is drawn this frame: phase is how far the flow has moved, turn how many turns the swirl has made, so a new
@@ -309,6 +318,8 @@ export interface FlowSettings {
 export interface FlowView extends FlowSettings {
   phase: number;
   turn: number;
+  // How many rounds the soft focus has made
+  softTurn: number;
 }
 
 const FLOW_VARIABLES: Record<keyof FlowSettings, { name: string; fallback: number; min: number; max: number }> = {
@@ -322,7 +333,13 @@ const FLOW_VARIABLES: Record<keyof FlowSettings, { name: string; fallback: numbe
   period: { name: '--swirl-period', fallback: 60, min: 1, max: 3600 },
   delay: { name: '--swirl-delay', fallback: 10, min: -3600, max: 3600 },
   size: { name: '--swirl-size', fallback: 2, min: 0.5, max: 6 },
-  brightness: { name: '--swirl-brightness', fallback: 0.5, min: 0, max: 2 }
+  brightness: { name: '--swirl-brightness', fallback: 0.5, min: 0, max: 2 },
+  soft: { name: '--art-soft', fallback: 0, min: 0, max: 1 },
+  softSecond: { name: '--art-soft-second', fallback: -1, min: 0, max: 1 },
+  softTo: { name: '--art-soft-to', fallback: -1, min: 0, max: 1 },
+  softPeriod: { name: '--art-soft-period', fallback: 40, min: 2, max: 3600 },
+  softPhase: { name: '--art-soft-phase', fallback: 0, min: 0, max: 1 },
+  softEdge: { name: '--art-soft-edge', fallback: 0.8, min: 0, max: 1 }
 };
 const FLOW_GLIDE_MS = 800;
 
@@ -346,7 +363,7 @@ export const FLOW_PHASE_PERIOD = 200 * Math.PI;
 // The next frame's view: the phase moved on at the speed shown, the rest closer to its setting
 export function flowStep(view: FlowView, target: FlowSettings, dtMs: number): FlowView {
   const share = 1 - Math.exp(-Math.max(0, dtMs) / FLOW_GLIDE_MS);
-  const glide = (key: 'speed' | 'amount' | 'detail' | 'zoom' | 'saturation' | 'period' | 'delay' | 'size' | 'brightness') => {
+  const glide = (key: 'speed' | 'amount' | 'detail' | 'zoom' | 'saturation' | 'period' | 'delay' | 'size' | 'brightness' | 'soft' | 'softPeriod' | 'softPhase' | 'softEdge') => {
     const next = view[key] + (target[key] - view[key]) * share;
     return Math.abs(next - target[key]) < 0.001 ? target[key] : next;
   };
@@ -364,8 +381,39 @@ export function flowStep(view: FlowView, target: FlowSettings, dtMs: number): Fl
     period: glide('period'),
     delay: glide('delay'),
     size: glide('size'),
-    brightness: glide('brightness')
+    brightness: glide('brightness'),
+    softTurn: view.softTurn + seconds / view.softPeriod,
+    soft: glide('soft'),
+    // -1 is none: nothing to glide from or to
+    softSecond: target.softSecond,
+    softTo: target.softTo,
+    softPeriod: glide('softPeriod'),
+    softPhase: glide('softPhase'),
+    softEdge: glide('softEdge')
   };
+}
+
+// Where the soft focus is sharp: even (all over), lens (the middle, softer outward), rim (the edges, the middle soft, as
+// under centered lyrics) or sweep (a band crossing the picture once a round). --art-soft-shape
+export const SOFT_SHAPES = ['even', 'lens', 'rim', 'sweep'] as const;
+// How the swirl's two copies mix: exclusion (default, Sunamu's), screen, lighten, multiply, average, or overlay, the
+// second over the first. --swirl-blend
+export const SWIRL_BLENDS = ['exclusion', 'screen', 'lighten', 'multiply', 'average', 'overlay'] as const;
+
+// A name's place in its list, the first for one not in it
+export const choiceIndex = (names: readonly string[], value: string): number => Math.max(0, names.indexOf(value));
+
+// The soft focus of the two copies now. once: it goes from --art-soft to --art-soft-to a single time, over half a round,
+// and stays (--art-soft-repeat: once, started again by each new cover)
+export function softness(view: Pick<FlowView, 'soft' | 'softSecond' | 'softTo' | 'softPhase' | 'softTurn'>, once = false): [number, number] {
+  const at = (from: number, turn: number) => {
+    if (view.softTo < 0) return from;
+    // A cosine: it lingers at both ends
+    const share = once ? Math.min(0.5, Math.max(0, turn)) : turn - Math.floor(turn);
+    return from + (view.softTo - from) * (0.5 - 0.5 * Math.cos(2 * Math.PI * share));
+  };
+  const second = view.softSecond < 0 ? view.soft : view.softSecond;
+  return [at(view.soft, view.softTurn), at(second, view.softTurn - view.softPhase)];
 }
 
 // A CSS timing function (--swirl-timing) as a function of progress 0..1: the keywords, cubic-bezier() and steps() aside
@@ -693,6 +741,35 @@ export function scrimAlpha(setting: string, detail: number): number {
   const fixed = value === '' || value === 'auto' ? Number.NaN : Number(value);
   const alpha = Number.isFinite(fixed) ? fixed : SCRIM_MAX * detail;
   return Math.round(Math.min(1, Math.max(0, alpha)) * 100) / 100;
+}
+
+const smoothstep = (from: number, to: number, value: number) => {
+  const share = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return share * share * (3 - 2 * share);
+};
+
+// How far out of focus a point of the window is for --art-soft-shape, 0 to 1: outOfFocus in flow.ts, x and y from 0 to 1
+// with y from the bottom up as there
+function outOfFocus(shape: typeof SOFT_SHAPES[number], x: number, y: number, turn: number): number {
+  if (shape === 'even') return 0;
+  if (shape === 'sweep') return smoothstep(0.08, 0.42, Math.abs(x * 0.8 + y * 0.2 - ((turn - Math.floor(turn)) * 1.9 - 0.45)));
+  const away = smoothstep(0.25, 1.05, Math.hypot((x - 0.5) * 2, (y - 0.5) * 2));
+  return shape === 'lens' ? away : 1 - away;
+}
+
+// How much of the cover's detail a soft focus leaves under an area of the window (shares of it, top down), 1 all of it to
+// 0 none, in steps of 0.05: the average over the area of the sharper copy. What is left at a softness of 0.4 is too
+// coarse to disturb text. The scrim follows it.
+export function focusUnder(soft: readonly number[], shape: typeof SOFT_SHAPES[number], edge: number, turn: number, area: { left: number; top: number; right: number; bottom: number }): number {
+  const steps = [0.1, 0.3, 0.5, 0.7, 0.9];
+  let sum = 0;
+  for (const across of steps) {
+    for (const down of steps) {
+      const out = outOfFocus(shape, area.left + (area.right - area.left) * across, 1 - (area.top + (area.bottom - area.top) * down), turn);
+      sum += 1 - smoothstep(0, 0.4, Math.min(...soft.map(own => own + (edge - own) * out)));
+    }
+  }
+  return Math.round(sum / steps.length ** 2 * 20) / 20;
 }
 
 // The colors behind the lyrics when the cover is the background, for textTheme (contrast.ts): each pixel of the

@@ -225,6 +225,20 @@
   --swirl-brightness: 0.5;       /* each layer's brightness before the two are blended (0 to 2) */
   --swirl-timing: ease-in-out;   /* how each turn eases: linear, ease, ease-in, ease-out, ease-in-out or cubic-bezier() */
   --swirl-blur: 180px;           /* sleeve-art-swirl-css only: the blur of each full-size layer */
+  --swirl-blend: exclusion;      /* how the shader's two copies mix (since 0.116.0): exclusion, screen, lighten, multiply, average, or overlay
+                                    (the second over the first) */
+  /* Soft focus, with sleeve-art-flow and sleeve-art-swirl (since 0.116.0): a blur made while drawing, so that it can
+     move, differ between the swirl's copies, and differ over the picture. Draw a sharp cover for it to start from:
+     --art-blur: 0, --art-size: 512 and --flow-resolution: 0.5 or so. */
+  --art-soft: 0;                 /* 0 as the cover is drawn, to 1, its broad colors only */
+  --art-soft-second: auto;       /* the swirl's second copy's own: a sharp one over a soft one; auto as the first */
+  --art-soft-to: none;           /* where it goes and comes back from, e.g. 0 with --art-soft: 1 to come into focus and melt again */
+  --art-soft-period: 40;         /* seconds there and back (2 to 3600) */
+  --art-soft-phase: 0;           /* how much of that the second copy is behind, 0 to 1: at 0.5 one comes into focus as the other leaves it */
+  --art-soft-repeat: infinite;   /* or once: there only, over half the period, started again by each song's cover */
+  --art-soft-shape: even;        /* where it is in focus: even (all over), lens (the middle), rim (the edges, soft in the middle under the
+                                    lyrics) or sweep (a band crossing the picture once a period) */
+  --art-soft-edge: 0.8;          /* how soft it is out of that shape */
   --swirl-tint: none;            /* both swirls (the shader since 0.51.0): a color each layer is multiplied with, as Sunamu does with its
                                     --color-bg: none, cover (the hue of the cover's dark vibrant at full strength) or #rrggbb */
 }

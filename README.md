@@ -377,6 +377,7 @@ loads after its own. Edits apply to an open page within a few seconds, with no r
                                          sleeve-art-swirl-css (the same in CSS), sleeve-art-drift (slow turn), sleeve-art-breathe (slow zoom) */
   --flow-speed: 1;                    /* also --flow-amount, --flow-detail, --flow-zoom, --flow-resolution, --flow-fps */
   --swirl-period: 60;                 /* also --swirl-delay, --swirl-size, --swirl-brightness, --swirl-timing, --swirl-blur, --swirl-tint */
+  --art-soft: 0;                      /* soft focus with the two WebGL looks; also --art-soft-second, -to, -period, -phase, -repeat, -shape, -edge, and --swirl-blend */
   --art-size: 64;                     /* the cover's side in pixels: higher is sharper */
   --art-fit: contain;                 /* also the whole cover, sharp, beside the lyrics; also --art-fit-position, -margin, -radius, -shadow */
   --lyrics-scrim: auto;               /* a soft layer behind the lyrics, auto by how busy the cover is; also --lyrics-scrim-blur, --lyrics-scrim-edge */
@@ -397,6 +398,12 @@ each copy with its `--color-bg`, the cover's dark vibrant color; `--swirl-tint: 
 both swirls with that color's hue at full strength (sleeve works the color out as node-vibrant does, then scales it so
 its brightest channel is full, since a dark cover's dark vibrant can be near black), and `--swirl-tint: #rrggbb` uses a
 color of your own as given.
+Both WebGL looks take a soft focus, a blur made while drawing, so it can move and differ over the picture: `--art-soft: 1`
+with `--art-soft-to: 0` comes into focus and melts again every `--art-soft-period` seconds (`--art-soft-repeat: once` does it
+once a song), `--art-soft-second: 0` keeps the swirl's second copy sharp over a soft first one, and `--art-soft-shape: rim`
+is soft in the middle, under the lyrics, and sharp around them. Give it a sharp cover to start from (`--art-blur: 0`,
+`--art-size: 1024`, `--flow-resolution: 0.5`). `--swirl-blend` picks how the two copies mix.
+On a GTX 960 at 2560x1440 that took at most 0.36 ms of the GPU a frame, about 1% at 30 frames a second.
 `--art-fit: contain` adds the whole cover, sharp and uncropped, over whatever background is set (the still cover, the
 flow or the swirl): in the larger free side beside the lyrics area, or the middle of the window when neither side is a
 fifth of it, as large as the space takes less `--art-fit-margin`. `--art-fit-position` (`left`, `center`, `right`)
