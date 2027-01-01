@@ -120,8 +120,21 @@ into `benchmarks/presets.jsonl`: GPU, CPU and memory. The gallery and the page s
 medium or heavy. Measured already on full monitors: a still cover about 15% of a core, CSS drift 34%, flow 38%,
 CSS swirl 50%, flow at full size 99%.
 
-**backdrop.** It could take `sleeve: { preset: NAME }` instead of 42 presets of its own. That is a change to
-its contract (`docs/specs/sleeve.md` there), so it goes there first and comes last.
+**backdrop.** Proposed, not agreed yet. Counted 2027-01-01 on backdrop 3.134.1: 49 of its built-in presets have a sleeve page, and
+26 of those are three layouts (the panel on the left, a strip along the bottom, the strip with a wave under it) drawn
+with other backgrounds, and in two cases other colors or words. Nearly all those backgrounds are styles here already.
+So a preset there would say the layout and what else is on the screen (GLava, the wallpaper), with a style of each other
+kind to start from, and the styles would be picked apart from it, as GLava's are. That leaves about 26 built-in presets.
+
+- The styles stay sleeve's: backdrop reads them from the installed sleeve, so a new one shows up there by itself.
+- backdrop keeps the backgrounds only it can draw, which follow the wallpaper (`auto`, `auto@0.5`, `muted`), as styles of its own.
+- Its lyrics gallery (20 looks for the text) already lies over any preset, but as one choice of colors, lettering, words and
+  backing together; a picker for each kind would take its place.
+- The folded names go on working, since the user's config, the rules and the random pick can name them.
+- New there as presets are only the layouts it lacks: lines low on the screen as subtitles, a strip along the top, a
+  card over the lyrics for a monitor on its side.
+
+It is a change to its contract (`docs/specs/sleeve.md` there), so it goes there first and comes last.
 
 ## Order of work
 

@@ -365,6 +365,10 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       styles, rate, save and delete.
       Done in 0.115.0: `sleeve presets` in a terminal (`src/cli/gallery.ts`), and `sleeve presets save` and `delete`.
 - [~] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
+- [ ] **Lyric presets for backdrop, with styles picked apart from them.** (p2) [feature] (added 2027-01-01) 26 of its 49 presets
+      with lyrics are three layouts in other styles. Presets there keep the layout, GLava and the wallpaper; sleeve's styles
+      are picked over them, a kind at a time; the layouts it lacks are added. Needs the design agreed
+      (`docs/specs/presets.md`, backdrop), then its contract first. After the web page.
 
 ## 7. Daemon, display and upkeep
 
