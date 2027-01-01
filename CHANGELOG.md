@@ -8,6 +8,7 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- A pick, offset or report made in the demo, the gallery or with a command shows in every open window within a second, and is no longer overwritten by the next nudge there.
 - `sleeve check` counts a player's own offset, which the display's keys set, and proposes one for that player. `--player` names another.
 - A song with many LRCLIB records beside NetEase's no longer holds sleeved up as it starts.
 

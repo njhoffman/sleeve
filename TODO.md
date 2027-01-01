@@ -446,11 +446,12 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 
 ## 7. Daemon, display and upkeep
 
-- [~] **Changes made outside sleeved are not seen, then overwritten.** (p1) [bug] (added 2027-01-01) A pick, offset or
+- [x] **Changes made outside sleeved are not seen, then overwritten.** (p1) [bug] (added 2027-01-01) (done 2027-01-01 11:40) A pick, offset or
       report from the demo, the gallery or the command line goes to `sleeve.db`, while sleeved shows its old state; a
       nudge there starts from the old offset and replaces the new one (reproduced with two sessions on one database).
       Fix: watch `PRAGMA data_version`, look the track up again when what is stored for it changed, and read the store
       before a nudge (src/now/session.ts).
+      Done in 0.124.0: looked at once a second and before each nudge, tap and offset (`checkStored`).
 - [ ] **Each open demo, gallery and preset page looks every song up again.** (p2) [perf] (added 2027-01-01) Since
       0.122.0 each runs a session over the real players beside sleeved: three ask the providers at once (reproduced),
       Musixmatch's daily limit and `musicman spotify queue` included. Fix: follow sleeved over its socket
@@ -458,9 +459,10 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [ ] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) Every
       `--window` shares `window.json`, and `--title` counts for managed overlays only (shell/main.ts). Fix: a place
       per title, and the title kept.
-- [~] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) sleeved, the command line and
+- [x] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) (done 2027-01-01 11:40) sleeved, the command line and
       the demo's sessions all write it. Two sessions on one file with a counting provider would have caught two of the
       bugs above.
+      Done in 0.124.0: `test/now/session.test.ts`, "on a database others write to".
 - [ ] **Keep an applied look when sleeved restarts.** (p3) [feature] (added 2027-01-01) `sleeve presets apply` lasts
       until then. To decide first: how it ranks against the shell's start options and what backdrop sends.
 - [ ] **Looks that follow the song's mood and tempo.** (p2) [feature] (added 2027-01-01) musicman has tempo, key and

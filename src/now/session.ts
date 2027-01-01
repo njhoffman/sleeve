@@ -28,6 +28,8 @@ export const RETRY_DELAYS_MS = [20_000, 60_000, 180_000, 600_000];
 // when the length is unknown
 const SWITCH_SHARE = 0.2;
 const SWITCH_MS = 30_000;
+// How often the stored picks, offsets and reports are looked at for changes by others: another sleeve window, a command
+export const STORED_POLL_MS = 1000;
 
 
 export interface SessionOptions extends Pick<FetchOptions, 'providers' | 'timeoutMs' | 'fetch' | 'cache' | 'prefs' | 'userAgent'> {
@@ -38,11 +40,20 @@ export interface SessionOptions extends Pick<FetchOptions, 'providers' | 'timeou
   prefetch?: boolean;
   // When online providers failed, ask again after each of these pauses, while the track plays
   retryDelaysMs?: number[];
+  storedPollMs?: number;
 }
 
 interface Answer {
   query: TrackQuery | null;
   result: LyricsResult | null;
+  // What was stored about the track as the lookup began
+  stored?: Stored;
+}
+
+// What the user decided about a track, as text to compare: its offsets, and the rest (a pick, a mark, the reports)
+interface Stored {
+  offsets: string;
+  choices: string;
 }
 
 // A lookup started ahead for the track queued next, adopted when that track starts
@@ -128,6 +139,11 @@ export class NowPlaying {
   private unsubscribe: (() => void) | null = null;
   private prefetched: Prefetch | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private storedTimer: ReturnType<typeof setInterval> | null = null;
+  // What the lyrics shown were looked up with, and the store's count of changes when that was last compared (null: to be
+  // compared again)
+  private stored: Stored = { offsets: '', choices: '' };
+  private storeSeen: number | null = null;
 
   constructor(source: PlaybackSource, options: SessionOptions = {}) {
     this.source = source;
@@ -137,6 +153,44 @@ export class NowPlaying {
   start(): void {
     this.unsubscribe = this.source.onChange(playback => this.follow(playback));
     this.follow(this.source.active());
+    if (!this.options.prefs) return;
+    this.storedTimer = setInterval(() => {
+      try {
+        this.checkStored();
+      } catch {
+        // The database is busy: looked at again next time
+      }
+    }, this.options.storedPollMs ?? STORED_POLL_MS);
+    // Never what keeps a process alive
+    (this.storedTimer as { unref?: () => void }).unref?.();
+  }
+
+  private readStored(query: TrackQuery | null): Stored {
+    const { offset = null, players = null, pick = null, mark = null, reports = null } = (query && this.options.prefs?.get(query)) || {};
+    return { offsets: JSON.stringify([offset, players]), choices: JSON.stringify([pick, mark, reports]) };
+  }
+
+  // Takes up what others (the demo, the gallery, a command) stored about the track since: another offset is applied at once, for a
+  // pick, a mark or a report the track is looked up again. Whether it is being looked up again
+  private checkStored(): boolean {
+    const { query, result, loading, playback } = this.state;
+    const prefs = this.options.prefs;
+    if (!prefs || !query || loading || !playback?.track) return false;
+    const seen = prefs.changes();
+    if (seen === this.storeSeen) return false;
+    const before = this.stored;
+    this.stored = this.readStored(query);
+    this.storeSeen = seen;
+    if (this.stored.choices !== before.choices) {
+      this.loading = this.load(playback.track);
+      return true;
+    }
+    if (this.stored.offsets === before.offsets || !result?.best) return false;
+    const applied = this.applied(result.best);
+    if (applied.offsetMs === result.offsetMs && applied.offsetScope === result.offsetScope) return false;
+    this.state = { ...this.state, result: { ...withoutScope(result), ...applied } };
+    this.listeners.emit(this.state);
+    return false;
   }
 
   current(): NowState {
@@ -222,12 +276,15 @@ export class NowPlaying {
       const answer = adopted ? await adopted.answer.catch(() => null) : null;
       if (stale()) return;
       const usable = answer && !(answer.result && !answer.result.best && answer.result.errors.length);
+      this.storeSeen = null;
       if (usable) {
+        this.stored = answer.stored ?? this.readStored(answer.query);
         this.state = { ...this.state, query: answer.query, result: answer.result };
       } else {
         const query = fresh || requery || !this.state.query ? await queryForPlayback(track, this.options) : this.state.query;
         if (stale()) return;
         this.state = { ...this.state, query };
+        this.stored = this.readStored(query);
         if (query) {
           const { lookup, fetchOptions } = this.lookupOptions();
           // What the first providers found shows while the rest are still out
@@ -323,8 +380,9 @@ export class NowPlaying {
       const query = await queryForPlayback(next, this.options);
       abort.signal.throwIfAborted();
       if (!query) return { query: null, result: null };
+      const stored = this.readStored(query);
       const { lookup, fetchOptions } = this.lookupOptions();
-      return { query, result: await lookup(query, { ...fetchOptions, signal: abort.signal }) };
+      return { query, stored, result: await lookup(query, { ...fetchOptions, signal: abort.signal }) };
     })();
     answer.catch(() => {});
     this.prefetched = { key: wanted, abort, answer };
@@ -435,6 +493,7 @@ export class NowPlaying {
   // Moves the lyrics shown by deltaMs (positive: later) from the offset applied now and remembers it for the track, for
   // the playing player alone or shared (see setOffset); the new offset, or null when there are no lyrics to move
   nudge(deltaMs: number, scope: OffsetScope = 'player'): number | null {
+    if (this.checkStored()) return null;
     const offsetMs = this.state.result?.best ? this.state.result.offsetMs + deltaMs : null;
     return offsetMs === null ? null : this.setOffset(offsetMs, scope);
   }
@@ -442,6 +501,7 @@ export class NowPlaying {
   // Tap to sync (tapOffset): the offset that puts the line or word start nearest the position at `now` (monotonic) there,
   // set and remembered as setOffset does; null without lyrics or a start near enough
   tap(now?: number): Tapped | null {
+    if (this.checkStored()) return null;
     const tapped = tapOffset(this.state.result, this.position(now));
     if (!tapped || this.setOffset(tapped.offsetMs) === null) return null;
     return tapped;
@@ -459,6 +519,7 @@ export class NowPlaying {
   setOffset(offsetMs: number, scope: OffsetScope = 'player'): number | null {
     if (!Number.isInteger(offsetMs)) throw new Error(`Offset must be whole milliseconds: ${offsetMs}`);
     if (Math.abs(offsetMs) > MAX_OFFSET_MS) throw new Error(`Offset too large: ${offsetMs} ms (at most ${MAX_OFFSET_MS / 60_000} minutes either way)`);
+    if (this.checkStored()) return null;
     const { query, result } = this.state;
     if (!query || !result?.best) return null;
     const prefs = this.options.prefs;
@@ -470,6 +531,7 @@ export class NowPlaying {
       if (offsetMs === 0 && !(player && against)) prefs.clearOffset(query, player);
       else prefs.setOffset(query, offsetMs, result.best, player);
       applied = this.applied(result.best);
+      this.storeSeen = null;
     }
     this.state = { ...this.state, result: { ...withoutScope(result), ...applied } };
     this.listeners.emit(this.state);
@@ -484,6 +546,7 @@ export class NowPlaying {
     const prefs = this.requirePrefs();
     const player = scope === 'player' ? this.playerName() ?? '' : '';
     prefs.clearOffset(query, player);
+    this.storeSeen = null;
     const applied = this.applied(result.best);
     this.state = { ...this.state, result: { ...withoutScope(result), ...applied } };
     this.listeners.emit(this.state);
@@ -530,6 +593,7 @@ export class NowPlaying {
   close(): void {
     this.generation++;
     this.clearRetry();
+    if (this.storedTimer) clearInterval(this.storedTimer);
     this.unsubscribe?.();
     this.abort?.abort();
     this.prefetched?.abort.abort();

@@ -116,6 +116,11 @@ export class TrackPrefs {
     return this.database.db;
   }
 
+  // A number that changes once another connection, another process's too, has written to the database; its own writes leave it
+  changes(): number {
+    return (this.db.prepare('PRAGMA data_version').get() as { data_version: number }).data_version;
+  }
+
   // The track's rows, best first. There can be two: one stored without an ISRC, and one by the ISRC the file got later.
   private rows(query: TrackQuery): Row[] {
     const key = trackKey(query);

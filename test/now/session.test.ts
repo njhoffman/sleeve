@@ -1,7 +1,10 @@
 import { expect } from 'chai';
+import { execFile } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { fetchLyrics } from '../../src/core/fetchLyrics.ts';
 import { TrackPrefs } from '../../src/core/prefs.ts';
 import type { LyricsResult, ScoredCandidate, TrackQuery } from '../../src/core/types.ts';
 import { lineAt, NowPlaying, queryForPlayback, takeLater, type NowState } from '../../src/now/session.ts';
@@ -352,6 +355,82 @@ describe('NowPlaying commands', () => {
     for (const command of [() => session.refresh(), () => session.candidates(), () => session.pick({ provider: 'a', id: 'b' }), () => session.unpick()]) {
       await command().then(() => expect.fail('ran'), error => expect(error.message).to.equal('Nothing playing'));
     }
+  });
+});
+
+// sleeved, the demo, the gallery and the commands each open sleeve.db for themselves
+describe('NowPlaying on a database others write to', () => {
+  const other: ScoredCandidate = { ...best, id: '2', score: 0.9, lyrics: { ...best.lyrics, lines: [{ time: 2000, text: 'two' }] } };
+  const provider = { name: 'lrclib', local: false, search: async () => [best, other].map(({ provider: name, id, lyrics }) => ({ provider: name, id, lyrics, track: { artist: 'A', title: 'T', durationMs: 200_000 } })) };
+  const query: TrackQuery = { artist: 'A', title: 'T', album: 'Al', durationMs: 200_000, spotifyId: 'sp1' };
+  let dir: string, file: string, closing: Array<() => void>;
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'sleeve-shared-'));
+    file = path.join(dir, 'sleeve.db');
+    closing = [];
+  });
+  afterEach(async () => {
+    for (const close of closing.reverse()) close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const open = async (storedPollMs = 20) => {
+    const hub = new PlayerHub([fakePlayer('spotify', { playback: { player: 'spotify', state: 'playing', track: spotifyTrack, positionMs: 0, at: 0, rate: 1, changedAt: 0 } })]);
+    hub.start();
+    const prefs = new TrackPrefs(file);
+    const session = new NowPlaying(hub, { providers: [provider], lookup: fetchLyrics, prefs, storedPollMs });
+    closing.push(() => prefs.close(), () => session.close());
+    session.start();
+    await session.settled();
+    return { session, prefs };
+  };
+  const shows = (session: NowPlaying) => ({ id: session.current().result?.best?.id, offsetMs: session.current().result?.offsetMs });
+
+  it('shows a pick and an offset made by another session', async () => {
+    const [one, two] = [await open(), await open()];
+    expect(shows(one.session)).to.deep.equal({ id: '1', offsetMs: 0 });
+    await two.session.pick({ provider: 'lrclib', id: '2' });
+    expect(two.session.setOffset(700)).to.equal(700);
+    await until(() => shows(one.session).id === '2' && shows(one.session).offsetMs === 700);
+    expect(one.session.nudge(50)).to.equal(750);
+    await until(() => shows(two.session).offsetMs === 750);
+    expect(two.session.current().result?.offsetScope).to.equal('player');
+  });
+
+  it('nudges from the offset stored meanwhile, not from the one shown', async () => {
+    const [one, two] = [await open(60_000), await open(60_000)];
+    two.session.setOffset(700);
+    expect(one.session.nudge(50)).to.equal(750);
+    expect(one.prefs.get(query)?.players?.spotify.ms).to.equal(750);
+  });
+
+  it('moves nothing while other lyrics picked elsewhere are on their way', async () => {
+    const [one, two] = [await open(60_000), await open(60_000)];
+    await two.session.pick({ provider: 'lrclib', id: '2' });
+    two.session.setOffset(700);
+    expect(one.session.nudge(50)).to.equal(null);
+    await one.session.settled();
+    expect(shows(one.session)).to.deep.equal({ id: '2', offsetMs: 700 });
+  });
+
+  it('takes up lyrics reported, and an offset removed, by another process', async () => {
+    const { session } = await open();
+    session.setOffset(300, 'shared');
+    const run = (work: string) => promisify(execFile)(process.execPath, ['--input-type=module', '-e', `import { TrackPrefs } from ${JSON.stringify(new URL('../../src/core/prefs.ts', import.meta.url).href)}; const prefs = new TrackPrefs(${JSON.stringify(file)}); const query = ${JSON.stringify(query)}; ${work}; prefs.close();`]);
+    await run('prefs.clearOffset(query)');
+    await until(() => shows(session).offsetMs === 0);
+    await run(`prefs.addReport(query, 'wrong', ${JSON.stringify(best)})`);
+    await until(() => shows(session).id === '2');
+  }).timeout(15_000);
+
+  it('leaves the lyrics alone when another track was changed', async () => {
+    const { session } = await open();
+    const states: NowState[] = [];
+    session.onChange(state => states.push(state));
+    const prefs = new TrackPrefs(file);
+    closing.push(() => prefs.close());
+    prefs.setOffset({ artist: 'B', title: 'U' }, 500, best);
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(states).to.deep.equal([]);
   });
 });
 
