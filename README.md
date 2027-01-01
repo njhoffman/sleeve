@@ -681,6 +681,9 @@ saves it as a preset of your own (Alt-d deletes one), Ctrl-o puts it on the over
 has every key, what makes the look, and what it costs in GPU and CPU. Your presets are JSON files in
 `~/.config/sleeve/presets`, which `sleeve presets save` and `delete` write and remove too; the ratings are in `sleeve.db`.
 
+`just preset-videos` records a clip of each preset, yours too, into `~/Videos/sleeve`: 12 silent seconds of the demo's song, all
+of them in about ten minutes, or some with `--look NAME`. It needs Chrome and ffmpeg.
+
 `sleeve presets web --open` (or `Alt-e` in the gallery) is the same on a web page, with a control for every setting a look has:
 change the preset until it is yours, see it drawn as you do, then save it, put it on the overlay with Apply to open pages, or copy
 it as `sleeve shell` options. Changes not saved stay with their preset while you look at others. The address it prints opens the

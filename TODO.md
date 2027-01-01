@@ -406,6 +406,10 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       then on; the demo's song stands in when nothing plays (5 s after it stops) or the song has no synced lyrics. `s` still
       switches by hand, for good. In `src/demo/follow.ts` and `src/demo/stage.ts`.
       Done in 0.122.0: as described.
+- [x] **A video clip of each preset.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 08:23) `just preset-videos`: 12 silent seconds of the demo's song
+      (0:28 to 0:40) per preset, the user's too, 1280x720 at 30 fps, recorded live in headless Chrome two at a time into
+      `~/Videos/sleeve/NAME.mp4`; `--look NAME` for some of them. Agreed 2027-01-01.
+      Done in 0.123.0: as described (`src/bench/videos.ts`).
 
 ## 7. Daemon, display and upkeep
 

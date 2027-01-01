@@ -6,6 +6,13 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.123.0] - 2027-01-01
+
+### Added
+
+- `just preset-videos` records a video clip of each preset, your own too, into `~/Videos/sleeve`: 12 silent seconds of the demo's
+  song at 1280x720. `--look NAME` records only some. It needs Chrome and ffmpeg.
+
 ## [0.122.0] - 2027-01-01
 
 ### Changed

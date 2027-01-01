@@ -166,6 +166,12 @@ test-presets *args:
 preset-pictures *args:
     node src/bench/tryPresets.ts --presets "$@"
 
+# A video clip of each preset, yours too, into ~/Videos/sleeve/NAME.mp4: 12 silent seconds of the demo's song, 1280x720 (about
+# ten minutes; needs ffmpeg, and other heavy work meanwhile makes them less smooth). --look NAME only those with that in
+# their name, --pages N how many at once (2), --out DIR another directory
+preset-videos *args:
+    node src/bench/presetVideos.ts "$@"
+
 # What each background costs the GPU, the CPU and memory in the real shell (overlays, and a floated 1280x720 --window), kept in
 # benchmarks/gpu.jsonl, with the average of every run so far. NVIDIA's driver is sampled with nvidia-smi pmon.
 # Placeholder lyrics show on the desktop while it runs, ignoring clicks. E.g. just bench-gpu --rounds 3; --show only prints

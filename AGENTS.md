@@ -39,7 +39,7 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
   served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
 - `src/bench/`: measures (`just bench-words`: the word estimate against real word times; `just bench-gpu`: the backgrounds;
   `just bench-presets`: what every preset and style costs, in `benchmarks/presets.jsonl`), and the looks tried in Chrome
-  (`looks.ts`, for `just test-presets` and the suite).
+  (`looks.ts`, for `just test-presets` and the suite) and recorded (`videos.ts`, for `just preset-videos`).
 
 What is still to do, and the open design questions, are in `TODO.md`; `OUTLINE.md` is the original brief.
 
