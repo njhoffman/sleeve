@@ -94,7 +94,9 @@ describe('sleeve cache fill', () => {
     prefs.close();
   });
 
-  it('stops when the network looks down, says so, and exits 1', async () => {
+  it('stops when the network looks down, says so, and exits 1', async function () {
+    // 1.4 s of it is LRCLIB's rate limit, two gaps of 700 ms, which leaves a slow CI runner little of mocha's 2 s
+    this.timeout(10_000);
     for (const name of ['a', 'b', 'c', 'd', 'e']) await writeTaggedMp3(path.join(dir, `${name}.mp3`), { artist: 'Artist', title: name });
     const out: string[] = [];
     const err: string[] = [];

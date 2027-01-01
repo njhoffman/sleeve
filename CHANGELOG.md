@@ -6,6 +6,12 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.119.3] - 2027-01-01
+
+### Fixed
+
+- A test of filling the cache without a network no longer fails for time on a slow machine.
+
 ## [0.119.2] - 2027-01-01
 
 ### Fixed
