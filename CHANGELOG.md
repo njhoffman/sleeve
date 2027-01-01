@@ -6,6 +6,32 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.112.0] - 2026-12-31
+
+### Added
+
+- `--motion` (a style setting): `auto` keeps the page still when the system asks for less motion
+  (`prefers-reduced-motion`): no cover animations or spinning cover, no word effects that move, and the lyrics cut from
+  line to line. `full` moves whatever the system says, `reduced` never does.
+
+### Changed
+
+- Skipping through tracks no longer starts musicman for each one: what plays next is asked for once a track has played a
+  second, and artists are looked up one at a time, leaving out those skipped past.
+
+### Fixed
+
+- Spotify's next track is asked for again when the first answer had nothing, and once more near the end of the track, so
+  its lyrics are more often ready when it starts.
+- A player that gives a track's length after its title gets lyrics matched by that length.
+- With `background: artist`, a new artist whose picture is slow to come shows the cover after a second, not the last
+  artist's picture for six.
+- A word filling as it is sung no longer blinks empty near its end after a small correction of the position.
+- A new line no longer restyles every word of the song.
+- Unsynced lyrics over a cover, a color or the desktop show in full, not half faded.
+- Backing vocals after an emoji are marked from the right letter.
+- Ctrl+wheel and pinching over the lyrics zoom the page again, and a sideways swipe moves the horizontal row.
+
 ## [0.111.3] - 2026-12-31
 
 ### Fixed

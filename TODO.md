@@ -195,15 +195,15 @@ Categories: robustness cleanup security
       sleeve would send the header when one is configured. LRCLIB still answered 429 about 180 times in the
       fourth dry run at about 85 requests a minute, below the 90 its docs give; the registered allowance would
       cover that. 0.29.0 sends the header when `~/.config/sleeve/lrclib-app-id` holds an id; registering is left.
-- [ ] **--recheck-fallbacks writes lyrics without your offset.** (p3) [bug] (added 2026-12-31) `recheckFile`
+- [~] **--recheck-fallbacks writes lyrics without your offset.** (p3) [bug] (added 2026-12-31) `recheckFile`
       (src/core/tagger.ts) formats `chosen.lyrics` as they are: with +500 ms set it wrote `[00:01.00]` where `tag
       --force` writes `[00:01.50]` (reproduced). Fix: `shiftLyrics` by the result's offset when `chosen` is its best,
       as the other two paths do.
-- [ ] **--recheck-fallbacks finds nothing through a symlinked folder.** (p3) [bug] (added 2026-12-31) src/cli/tag.ts
+- [~] **--recheck-fallbacks finds nothing through a symlinked folder.** (p3) [bug] (added 2026-12-31) src/cli/tag.ts
       looks fallbacks up by `path.resolve(file)`, but they are stored under the real path (`storedPath` in
       src/core/tagger.ts): "no fallbacks recorded here" through a link, "1 would write" without it (reproduced). Fix:
       export `storedPath` and try both forms, as `recheckFile` does.
-- [ ] **Forget the fallbacks of files that are gone.** (p3) [cleanup] (added 2026-12-31) `pruneRetries`
+- [~] **Forget the fallbacks of files that are gone.** (p3) [cleanup] (added 2026-12-31) `pruneRetries`
       (src/core/tagger.ts) clears only `tag_retries`; `tag_fallbacks` rows of moved or deleted files stay forever.
       None are stored today.
 
@@ -218,21 +218,26 @@ Categories: robustness cleanup security
       Done in 0.111.0: `timedStatus` stamps the middle and asks up to three times, the quickest counting; `nextBatch` sizes
       prune batches for 15 ms. On a copy of the real database the longest stall went from 731 to 197 ms (one turn's
       median from 103 to 14), in the same 14 s.
-- [ ] **Spotify's next track is asked for once, so an early answer means no prefetch.** (p3) [robustness] (added 2026-12-31)
+- [x] **Spotify's next track is asked for once, so an early answer means no prefetch.** (p3) [robustness] (added 2026-12-31) (done 2026-12-31 21:19)
       `askNext` (src/players/mpris.ts) never retries: `spotifyNext` gives null while Spotify's API still
       names the previous track, and any failure or a queue changed mid-song leaves the next song unknown, without its
       ISRC too (reproduced with a fake bus). The journal has no prefetch for 24 of 167 tracks shown over a minute (why
       is not known; a queue's end counts too). Fix: ask again after about 10 s on null or failure, and once near the
       track's end.
-- [ ] **Skipping through tracks starts a musicman process for each.** (p3) [perf] (added 2026-12-31) Each skip runs
+      Done in 0.112.0: asked again after 10 s when the first answer gave nothing or failed, and once more 30 s before
+      the end.
+- [x] **Skipping through tracks starts a musicman process for each.** (p3) [perf] (added 2026-12-31) (done 2026-12-31 21:19) Each skip runs
       `musicman spotify queue` (`askNext`) and, for a new artist, `musicman artists pictures` (src/daemon/artist.ts),
       full Node starts that are not cancelled: ten quick skips gave ten at once of each (reproduced with fakes). Fix:
       wait about 1 s on a track before asking for the queue, and run one artist lookup at a time, dropping those for
       tracks gone.
-- [ ] **A length that arrives after the title is ignored.** (p3) [bug] (added 2026-12-31) `NowPlaying.follow`
+      Done in 0.112.0: the queue is asked for once a track has played 1 s; artist lookups run one at a time, and those
+      for tracks gone are dropped.
+- [x] **A length that arrives after the title is ignored.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 21:19) `NowPlaying.follow`
       (src/now/session.ts) looks up on a new key only, so an MPRIS player giving `mpris:length` later leaves the
       lookup without a duration and versions cannot be told apart (reproduced with a fake player; no real player seen
       doing it). Fix: look up again when a duration first appears.
+      Done in 0.112.0: looked up again when the length first comes.
 
 ## 6. Display
 
@@ -271,31 +276,39 @@ Categories: robustness cleanup security
       again on both, applied to the window.
       Done in 0.111.1: `keepPlaced` (shell/main.ts), on backdrop's state and on `screen` events. Tested under Xvfb through
       backdrop's state; the `screen` events of a real hotplug are not tested.
-- [ ] **A new artist shows the last track's picture for 6 s.** (p3) [bug] (added 2026-12-31) With `background: artist`
+- [x] **A new artist shows the last track's picture for 6 s.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 21:19) With `background: artist`
       the layer waits for the artist request before showing anything (`updateArt` in src/renderer/main.ts), so
       the previous artist stays until sleeved's 6 s wait ends (reproduced: 6.9 s). Fix: the cover when the artist has
       not answered within about 1 s.
-- [ ] **A word's sweep can blink empty near its end.** (p3) [bug] (added 2026-12-31) `keepInStep`
+      Done in 0.112.0: the cover after 1 s, the artist's picture when it comes.
+- [x] **A word's sweep can blink empty near its end.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 21:19) `keepInStep`
       (src/renderer/main.ts) calls `play()` on a finished animation after a correction back of under 40 ms, which
       rewinds it to 0 for a frame (4 of 24 tries at -32 ms). Rare: MPRIS ignores corrections under 30 ms. Fix: set
       `currentTime` after `play()` when it had finished.
-- [ ] **Every line change restyles every word of the song.** (p3) [perf] (added 2026-12-31) `mark()`
+      Done in 0.112.0: as described; `keepInStep` is in view.ts now, tested with a fake animation.
+- [x] **Every line change restyles every word of the song.** (p3) [perf] (added 2026-12-31) (done 2026-12-31 21:19) `mark()`
       (src/renderer/main.ts) sets the inherited `--away` on every line, though only the focus effect reads it: 10 to
       32 ms a line change with it, 3 to 12 ms without, on 90 lines of words (noisy machine). Fix: set it only with
       focus on, or register it with `inherits: false`.
-- [ ] **Unsynced lyrics are half faded over a cover and on the overlay.** (p3) [bug] (added 2026-12-31) `html.art
+      Done in 0.112.0: `--away` is registered as not inherited; the time per line change was not measured again.
+- [x] **Unsynced lyrics are half faded over a cover and on the overlay.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 21:19) `html.art
       .line` and its siblings (src/renderer/style.css) win over `.unsynced .line`, so the text gets the coming color,
       alpha 0.5 (reproduced). Fix: an `.unsynced` rule for those modes with `--overlay-text`.
-- [ ] **Backing vocals are marked one letter off after an emoji.** (p3) [bug] (added 2026-12-31) `backingMask`
+      Done in 0.112.0: as described.
+- [x] **Backing vocals are marked one letter off after an emoji.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 21:19) `backingMask`
       (src/renderer/view.ts) is sized and read by code point but filled by UTF-16 index: a line with one emoji before
       "(ooh)" marks "ooh) " (reproduced). Fix: UTF-16 indexes throughout, in `backingWords` too.
-- [ ] **Honor prefers-reduced-motion.** (p3) [feature] (added 2026-12-31) Nothing in the page reads it. Still the
+      Done in 0.112.0: as described.
+- [x] **Honor prefers-reduced-motion.** (p3) [feature] (added 2026-12-31) (done 2026-12-31 21:19) Nothing in the page reads it. Still the
       cover animations, spin, jitter, flicker and bounce, and cut instead of gliding, unless a look was set on
       purpose.
-- [ ] **Ctrl+wheel and sideways swipes over the lyrics.** (p3) [bug] (added 2026-12-31) The wheel handler
+      Done in 0.112.0: `--motion: auto` follows the system, and `full` is how to move on purpose: every look that
+      moves is set by someone, so that alone could not tell. `pulse` and `trail` only fade, so they stay.
+- [x] **Ctrl+wheel and sideways swipes over the lyrics.** (p3) [bug] (added 2026-12-31) (done 2026-12-31 21:19) The wheel handler
       (src/renderer/main.ts) prevents every wheel event, so Ctrl+wheel and pinch cannot zoom the page, and it ignores
       `deltaX`, so a sideways swipe does nothing in the horizontal row (read). Fix: leave Ctrl+wheel alone, and use
       `deltaX` in the row.
+      Done in 0.112.0: as described.
 
 ## 7. Daemon, display and upkeep
 
@@ -320,23 +333,23 @@ Categories: robustness cleanup security
       `server.close()` for good (reproduced: still waiting after 70 s), so systemd kills sleeved after 90 s and the
       next start calls it a crash. Fix: `http.closeAllConnections()` in the 200 ms cut-off.
       Done in 0.111.0: as the fix says.
-- [ ] **Refused and closed WebSockets leak when the client keeps its side open.** (p3) [security] (added 2026-12-31)
+- [~] **Refused and closed WebSockets leak when the client keeps its side open.** (p3) [security] (added 2026-12-31)
       `refuseUpgrade` and `answerClose` (src/daemon/websocket.ts) only `end()` the socket, and half-open ones are
       never ended: 20 refused clients left 20 connections (reproduced), no token needed, and they hold up the stop.
       Fix: destroy the socket about 1 s after `end()`, and track sockets from the start of the upgrade.
-- [ ] **A slow-stopping sleeved deletes its successor's socket.** (p3) [bug] (added 2026-12-31) `close()`
+- [~] **A slow-stopping sleeved deletes its successor's socket.** (p3) [bug] (added 2026-12-31) `close()`
       (src/daemon/server.ts) runs `rmSync(this.socketPath)` after every connection has ended; a sleeved started by
       hand in between loses its socket file (reproduced). Fix: drop it, Node unlinks the path as the server closes.
-- [ ] **Bands with a comma get their first name's pictures.** (p3) [bug] (added 2026-12-31) `find`
+- [~] **Bands with a comma get their first name's pictures.** (p3) [bug] (added 2026-12-31) `find`
       (src/daemon/artist.ts) tries every form of the name in the view before looking any up, so "Earth, Wind & Fire"
       gets Earth's pictures when Earth is known (reproduced); a test pins the order for Daft Punk. Fix: skip the whole
       name's lookup only at `feat.`-like separators. Also pass `--` before the name, so an artist like "-M-" is not
       read as a switch (read).
-- [ ] **The artist view is given up for good if missing at first use.** (p3) [robustness] (added 2026-12-31)
+- [~] **The artist view is given up for good if missing at first use.** (p3) [robustness] (added 2026-12-31)
       `musicmanPictures` (src/daemon/artist.ts) remembers `db = null` for sleeved's life when paths.json, the database
       or the view is not there yet, and each artist then costs a musicman process (reproduced). Fix: try again after a
       minute.
-- [ ] **A line time over 24.8 days makes the line timer spin.** (p3) [robustness] (added 2026-12-31) `setTimeout` over
+- [~] **A line time over 24.8 days makes the line timer spin.** (p3) [robustness] (added 2026-12-31) `setTimeout` over
       2^31 ms fires at once: an offset of 3e9 fired `scheduleLines` (src/daemon/server.ts) 518 times in a second, each
       with a warning in the journal (reproduced); an LRC `[offset:]` tag is taken unbounded too. Fix: cap the delay,
       bound offsets, and ignore absurd tags in `parseLrc`.
@@ -371,12 +384,12 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
 
 ### Reading them
 
-- [ ] **Word times can run backwards, or stay behind on a repeated line.** (p3) [bug] (added 2026-12-31) Two cases,
+- [~] **Word times can run backwards, or stay behind on a repeated line.** (p3) [bug] (added 2026-12-31) Two cases,
       both reproduced: words laid over another source's lines go back in time when they start before the line
       (src/core/words.ts: 10000, 9650, 9650, 10500), so clamp each to the one before; and a line with two stamps
       (`[00:10.00][01:10.00]<00:10.00>One`) keeps the first one's word times at the second (src/core/lrc.ts), so shift
       them by the difference.
-- [ ] **Word tags show as text for FLAC files.** (p3) [bug] (added 2026-12-31) Enhanced LRC in a Vorbis `LYRICS`
+- [~] **Word tags show as text for FLAC files.** (p3) [bug] (added 2026-12-31) Enhanced LRC in a Vorbis `LYRICS`
       comment comes back from music-metadata with its word tags in the text (`<00:01.00>one`;
       src/core/tags/musicMetadata.ts; reproduced). Fix: pass the native comment to `parseLrc`, as for ID3. Matters
       only when MPD plays files other than mp3.
@@ -392,29 +405,29 @@ A word is 200-400 ms, so position errors that never showed per line now do. Foun
       Done in 0.111.2: each action imports its module, what the commands share to print is in src/cli/output.ts, and
       compiled code is kept; `sleeve ctl version` went from 447 to 177 ms (median of 8 each, load about 5).
       test/cli/startup.test.ts checks which modules `ctl` and `--version` load, and holds `ctl` to a time.
-- [ ] **A closed pipe ends a command with a stack trace.** (p3) [bug] (added 2026-12-31) `sleeve manpage` into a
+- [~] **A closed pipe ends a command with a stack trace.** (p3) [bug] (added 2026-12-31) `sleeve manpage` into a
       reader that has gone exits 1 with an unhandled `write EPIPE` (reproduced); `sleeve lyrics ... | head` and a bar
       closing `sleeve line` can too. Fix: in src/cli/index.ts and sleeved.ts, end quietly on EPIPE from stdout.
-- [ ] **install-shell-service writes a unit systemd refuses for percent areas.** (p3) [bug] (added 2026-12-31) Extra
+- [~] **install-shell-service writes a unit systemd refuses for percent areas.** (p3) [bug] (added 2026-12-31) Extra
       arguments go into ExecStart as they are, and systemd reads `%` as a specifier: `--lyrics-area 50%x20%+25%+70%`
       gives "Failed to resolve unit specifiers" and the unit never starts (checked with systemd-analyze verify).
       Arguments with spaces lose their quotes too. Fix: double each `%` and quote each argument in the justfile.
-- [ ] **sleeved fails twice at every boot before it finds node.** (p3) [robustness] (added 2026-12-31) The unit runs
+- [~] **sleeved fails twice at every boot before it finds node.** (p3) [robustness] (added 2026-12-31) The unit runs
       `/usr/bin/env node`, and the user manager starts it before the login imports PATH: on 2026-12-30 it failed twice
       with "'node': No such file or directory" and started 10 s late. Fix: `Environment=PATH=` in the unit with the
       directory of the node found at install (a stable one, such as pnpm's bin) before the default PATH.
-- [ ] **sleeve review crashes when two digits arrive at once.** (p3) [bug] (added 2026-12-31) `terminalAsk`
+- [~] **sleeve review crashes when two digits arrive at once.** (p3) [bug] (added 2026-12-31) `terminalAsk`
       (src/cli/review.ts) takes a whole read as one key and checks it with `includes`, so "12" passes for `12k` and
       picks candidate 12 of 2: undefined, then a TypeError (the read reproduced alone). Fix: go through the characters
       one at a time, as `sleeve now` does.
-- [ ] **mocha's glob has new advisories.** (p3) [chore] (added 2026-12-31) `npm audit` reports 2 moderate ones again,
+- [~] **mocha's glob has new advisories.** (p3) [chore] (added 2026-12-31) `npm audit` reports 2 moderate ones again,
       dev-only: glob up to 15.0.13 (GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3), and the override holds ^14.0.9. mocha
       12.0.3 is still the latest. Raise the override to glob ^15.0.14 or later and check, as in 0.108.2, that the
       suite, one file and `--ignore` pick the same files.
-- [ ] **Dependency updates of 2026-12-31.** (p3) [chore] (added 2026-12-31) music-metadata 13.10.0 -> 13.12.0; in
+- [~] **Dependency updates of 2026-12-31.** (p3) [chore] (added 2026-12-31) music-metadata 13.10.0 -> 13.12.0; in
       `shell/`, electron 45.8.2 -> 45.8.3 and x11 4.4.1 -> 4.5.0. For music-metadata compare what the library's tags
       give before and after, as in 0.107.1.
-- [ ] **Let the typecheck find unused code.** (p3) [chore] (added 2026-12-31) `tsc --noUnusedLocals
+- [~] **Let the typecheck find unused code.** (p3) [chore] (added 2026-12-31) `tsc --noUnusedLocals
       --noUnusedParameters` finds two unused imports (`LyricLine` in src/core/words.ts, `WordTiming` in
       src/renderer/view.ts) and a few unused parameters. Turn on `noUnusedLocals` in tsconfig.json and remove them;
       there is no linter to catch these.

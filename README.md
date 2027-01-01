@@ -476,6 +476,11 @@ The panel has a look of its own, since 0.80.0: `--now-text-scale` and `--now-cov
 and cover swapped at the bottom of the dip, its colors ease over the same time, and the new song's lyrics fade in over
 half of it. The window's cover crossfades on its own, over `--art-fade`.
 
+`--motion` (`auto`, since 0.112.0) keeps the page still when the system asks for less motion (`prefers-reduced-motion`; on
+Linux, the desktop's animations turned off): no cover animations or spin, only the word effects that fade (`pulse`,
+`trail` and those that do not move), and the lyrics cut from line to line (the row of
+`--lyrics-direction: horizontal` still runs on with the song). `full` moves whatever the system says, `reduced` never does.
+
 `--lyrics-word-effects` (`?lyrics-word-effects=`, `sleeve ctl display --word-effects`) stacks effects on any word
 style, spaces or commas between. Each is timed by the word's own start and length, so a slow held word moves slowly and a
 quick run snaps, and each follows pausing and seeking:

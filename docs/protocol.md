@@ -55,7 +55,7 @@ names starting `--art-`, `--flow-`, `--swirl-` or `--lyrics-scrim` (but not `--a
 page works out itself), since 0.49.0 `--now-scale` and `--now-margin`, since 0.78.0 `--now-opacity`, `--now-cover-opacity`,
 `--now-text-opacity` and `--background-opacity`, since 0.80.0 the panel's look `--now-text-scale`, `--now-cover-scale`, `--now-color`,
 `--now-color-dim`, `--now-glow`, `--now-weight`, `--now-title-weight`, `--now-background`, `--now-background-padding`,
-`--now-background-radius`, `--now-background-edge` and `--now-background-shape`, since 0.81.0 `--song-fade`, since 0.82.0 `--now-halo` and `--now-halo-size`, since 0.100.0 `--now-background-` with `opacity`, `mask`, `falloff`, `gradient`, `shadow`,
+`--now-background-radius`, `--now-background-edge` and `--now-background-shape`, since 0.81.0 `--song-fade`, since 0.112.0 `--motion`, since 0.82.0 `--now-halo` and `--now-halo-size`, since 0.100.0 `--now-background-` with `opacity`, `mask`, `falloff`, `gradient`, `shadow`,
 `inner-shadow`, `border`, `blur`, `saturate` and `brightness`, `--now-` with `title`, `artist`, `album`, `source`, `seek`, `track`, `times`, `badge` and
 `shadow` before `-opacity`, `--now-font`, `--now-letter-spacing`, `--now-cover-radius`, `--now-cover-shadow` and `--now-cover-spin`, and since 0.56.0 any name starting `--lyrics-` (the lyric
 text: `--lyrics-scale`, `--lyrics-color`, `--lyrics-color-coming`, `--lyrics-weight`, `--lyrics-current-weight`,
