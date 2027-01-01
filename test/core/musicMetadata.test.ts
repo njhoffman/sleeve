@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { firstIsrc, musicbrainzRecording, musicMetadataReader, storedLyrics } from '../../src/core/tags/musicMetadata.ts';
@@ -78,5 +78,26 @@ describe('music-metadata tag reader', () => {
 
   it('skips SYLT timed in MPEG frames, which need the frame rate', () => {
     expect(storedLyrics({ contentType: 1, timeStampFormat: 1, syncText: [{ text: 'x', timestamp: 10 }] } as never)).to.equal(null);
+  });
+
+  it('reads the lyrics comment of a FLAC file as it is, its times and word tags included', async () => {
+    const text = '[00:01.00]<00:01.00>one <00:01.50>two';
+    const block = (type: number, last: boolean, data: Buffer) => {
+      const head = Buffer.alloc(4);
+      head.writeUInt32BE(data.length);
+      head[0] = type | (last ? 0x80 : 0);
+      return Buffer.concat([head, data]);
+    };
+    // 44.1 kHz, stereo, 16 bits, no samples
+    const info = Buffer.alloc(34);
+    info.writeUInt16BE(4096, 0);
+    info.writeUInt16BE(4096, 2);
+    info.writeUInt32BE(0x0ac442f0, 10);
+    const sized = (value: string) => { const size = Buffer.alloc(4); size.writeUInt32LE(Buffer.byteLength(value)); return Buffer.concat([size, Buffer.from(value)]); };
+    const count = Buffer.alloc(4);
+    count.writeUInt32LE(2);
+    const file = path.join(dir, 'song.flac');
+    await writeFile(file, Buffer.concat([Buffer.from('fLaC'), block(0, false, info), block(4, true, Buffer.concat([sized('test'), count, sized('TITLE=T'), sized(`LYRICS=${text}`)]))]));
+    expect((await musicMetadataReader.read(file)).lyrics).to.deep.equal([{ frame: 'USLT', synced: false, text, lines: [] }]);
   });
 });
