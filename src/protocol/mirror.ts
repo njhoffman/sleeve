@@ -24,6 +24,8 @@ export function fromWire(playback: WirePlayback, { wall = Date.now, monotonic: l
 
 export class SessionMirror {
   private state: NowState = { playback: null, query: null, result: null, loading: false, error: null };
+  // The track the lyrics are of (playback.track.key): a new one's playback comes first
+  lyricsKey: string | null = null;
   private problemList: PlayerProblem[] = [];
   private listeners = new Listeners<NowState>();
   private clocks: MirrorClocks;
@@ -73,6 +75,7 @@ export class SessionMirror {
         this.state = { ...this.state, playback: message.playback ? fromWire(message.playback, this.clocks, this.skew) : null };
         break;
       case 'lyrics':
+        this.lyricsKey = message.trackKey ?? null;
         this.state = { ...this.state, query: message.query, result: message.result, loading: message.loading, error: message.error };
         break;
       case 'offset': {

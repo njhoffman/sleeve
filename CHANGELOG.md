@@ -15,6 +15,10 @@ All notable changes to sleeve are recorded here. The format follows
 - `sleeve check` counts a player's own offset, which the display's keys set, and proposes one for that player. `--player` names another.
 - A song with many LRCLIB records beside NetEase's no longer holds sleeved up as it starts.
 
+### Changed
+
+- `sleeve demo`, the gallery and the preset page show what sleeved has while it runs, rather than asking the players and the lyrics sources again each.
+
 ## [0.123.0] - 2027-01-01
 
 ### Added

@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { Picture } from '../core/tags/reader.ts';
 import { CoverArt } from '../daemon/art.ts';
 import { DEFAULT_HOST, defaultSocketPath } from '../daemon/paths.ts';
-import { pageAddress, SleeveDaemon, type DemoControl, type DaemonOptions } from '../daemon/server.ts';
+import { pageAddress, SleeveDaemon, type DaemonSession, type DemoControl, type DaemonOptions } from '../daemon/server.ts';
 import { SOURCE_ROOT, StaticFiles, userStylesheet } from '../daemon/static.ts';
 import { readOrCreateToken } from '../daemon/token.ts';
 import { NowPlaying } from '../now/session.ts';
@@ -34,7 +34,7 @@ export class DemoCover extends CoverArt {
 }
 
 export interface PlayingSession {
-  session: NowPlaying;
+  session: DaemonSession;
   close(): unknown;
 }
 
@@ -95,7 +95,7 @@ export class DemoStage {
 
   // Resolves once it is known which song to start over; players that cannot be had leave the demo's
   private async follow(): Promise<void> {
-    let session: NowPlaying;
+    let session: DaemonSession;
     try {
       ({ session } = await this.system());
     } catch {

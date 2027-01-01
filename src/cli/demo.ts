@@ -1,10 +1,11 @@
 import type { Readable } from 'node:stream';
-import { DemoStage } from '../demo/stage.ts';
+import { DemoStage, type PlayingSession } from '../demo/stage.ts';
 import { DemoTour, type DemoState } from '../demo/tour.ts';
 import { findPreset, presetOptions, stylesheetDefaults } from '../presets/catalogue.ts';
 import { allPresets } from '../presets/own.ts';
 import type { Io } from './output.ts';
-import { openSession, type OpenSession } from './session.ts';
+import { RemoteSession } from '../daemon/remoteSession.ts';
+import { openSession } from './session.ts';
 import { shellCommand } from './shell.ts';
 import { UsageError } from './usage.ts';
 import { DEFAULT_INTERVAL_S } from '../core/defaults.ts';
@@ -13,8 +14,8 @@ import { DEFAULT_INTERVAL_S } from '../core/defaults.ts';
 // server of its own (never sleeved, whose players and lyrics it leaves alone) on a free port, with no control socket,
 // and opens the shell's window on it, or prints the page's address with --browser. The page shows each preset's name and
 // the settings that make it, and its arrow keys (and the terminal's) step through them. While the system's players play
-// something with synced lyrics the looks show over that (a session of its own over them, as sleeved's: the same players,
-// stored answers, picks and offsets); s switches by hand, for good.
+// something with synced lyrics the looks show over that (sleeved's session, or one of its own without sleeved: the same
+// players, stored answers, picks and offsets); s switches by hand, for good.
 
 export const MIN_INTERVAL_S = 1;
 
@@ -85,9 +86,11 @@ export function terminalKey(data: string): { step: number } | { pause: true } | 
   return null;
 }
 
-// What the system plays, as sleeved follows it: its players, stored answers, picks and offsets
-// Quiet, since it is opened unasked
-export async function systemSession(): Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>> {
+// What the system plays: sleeved's own session while it runs, so nothing is looked up twice, else one as sleeved would have
+// it, its players, stored answers, picks and offsets. Quiet, since it is opened unasked
+export async function systemSession(): Promise<PlayingSession> {
+  const remote = await RemoteSession.open();
+  if (remote) return { session: remote, close: () => remote.close() };
   return openSession({}, { out: () => {}, err: () => {} });
 }
 export type OpenPlaying = typeof systemSession;

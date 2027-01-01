@@ -3,7 +3,8 @@ import { createServer as createHttpServer, type IncomingMessage, type Server as 
 import { connect, createServer as createNetServer, isIP, type Server as NetServer, type Socket } from 'node:net';
 import path from 'node:path';
 import pkg from '../../package.json' with { type: 'json' };
-import { formatRef, parseRef } from '../core/prefs.ts';
+import { formatRef, parseRef, type CandidateRef } from '../core/prefs.ts';
+import type { ReportKind, ScoredCandidate } from '../core/types.ts';
 import type { NowPlaying } from '../now/session.ts';
 import type { NowState } from '../now/state.ts';
 import { nextLineTime } from '../now/lines.ts';
@@ -29,7 +30,12 @@ import { CLOSE, handshakeProblem, refuseUpgrade, upgrade, type WebSocketOptions 
 // hello, then the playback, lyrics and players messages, then every change as it happens; see
 // src/protocol/messages.ts and docs/protocol.md.
 
-export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position' | 'nudge' | 'setOffset' | 'unoffset' | 'offsetNow' | 'offsets' | 'tap' | 'pick' | 'mark' | 'unpick' | 'report' | 'unreport' | 'seek' | 'refresh' | 'candidates' | 'probe'>
+// What is asked of a NowPlaying, or of sleeved's from another process (remoteSession.ts), which answers later and a pick or a
+// report with its refs alone
+type Later<K extends keyof NowPlaying> = { [M in K]: NowPlaying[M] extends (...args: infer A) => infer R ? (...args: A) => R | Promise<Awaited<R>> : never };
+export type DaemonSession = Pick<NowPlaying, 'current' | 'onChange' | 'line' | 'position'>
+  & Later<'nudge' | 'setOffset' | 'unoffset' | 'offsetNow' | 'offsets' | 'tap' | 'mark' | 'unpick' | 'unreport' | 'seek' | 'refresh' | 'candidates' | 'probe'>
+  & { pick(ref: CandidateRef): Promise<CandidateRef | ScoredCandidate>; report(kind: ReportKind): Promise<ReportReply | Awaited<ReturnType<NowPlaying['report']>>> }
   & Partial<Pick<NowPlaying, 'prefetching'>>;
 
 export interface DaemonOptions {
@@ -363,13 +369,13 @@ export class SleeveDaemon {
       case 'nudge':
       case 'offset':
       case 'unoffset': {
-        const offsetMs = command.type === 'nudge' ? this.session.nudge(command.ms, command.scope)
-          : command.type === 'offset' ? this.session.setOffset(command.ms, command.scope) : this.session.unoffset(command.scope);
+        const offsetMs = command.type === 'nudge' ? await this.session.nudge(command.ms, command.scope)
+          : command.type === 'offset' ? await this.session.setOffset(command.ms, command.scope) : await this.session.unoffset(command.scope);
         if (offsetMs === null) throw new Error(this.session.current().loading ? 'Still looking up lyrics' : 'No lyrics to move');
-        return { data: this.session.offsetNow() };
+        return { data: await this.session.offsetNow() };
       }
       case 'offsets':
-        return { data: this.session.offsets() };
+        return { data: await this.session.offsets() };
       case 'pick': {
         const ref = parseRef(command.ref);
         if (!ref) throw new Error(`Invalid candidate: ${command.ref} (use provider:id)`);
@@ -387,10 +393,10 @@ export class SleeveDaemon {
         return { data: { removed } };
       }
       case 'report': {
-        const { reported, next } = await this.session.report(command.kind);
-        const data: ReportReply = {
-          kind: command.kind, ref: formatRef(reported), next: next ? formatRef(next) : null,
-          untimed: Boolean(next && next.reported === 'mistimed' && !next.lyrics.synced)
+        const done = await this.session.report(command.kind);
+        const data: ReportReply = 'ref' in done ? done : {
+          kind: command.kind, ref: formatRef(done.reported), next: done.next ? formatRef(done.next) : null,
+          untimed: Boolean(done.next && done.next.reported === 'mistimed' && !done.next.lyrics.synced)
         };
         this.log(`report: ${describeReport(data)}`);
         return { data };
@@ -409,7 +415,7 @@ export class SleeveDaemon {
         // a command took its time to start and connect
         const age = command.at !== undefined ? this.wall() - command.at : 0;
         if (age > TAP_MAX_AGE_MS) throw new Error('That tap is too old');
-        const tapped = this.session.tap(this.monotonic() - Math.max(0, age));
+        const tapped = await this.session.tap(this.monotonic() - Math.max(0, age));
         if (!tapped) {
           const { result, loading } = this.session.current();
           throw new Error(loading ? 'Still looking up lyrics' : !result?.best ? 'No lyrics to move' : !result.best.lyrics.synced ? 'These lyrics have no times' : 'No line starts near here');

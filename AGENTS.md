@@ -20,7 +20,8 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
 - `src/players/`: MPD, MPRIS and the hub that picks the active one; `src/now/`: the session that follows them with lyrics.
 - `src/daemon/`: sleeved, serving the session over a WebSocket and a Unix socket (`src/protocol/`, `docs/protocol.md`;
   the WebSocket wants the token in `token.ts`, which `hello` says over the socket only and `src/shell/pageToken.ts` asks for),
-  the renderer's files and the cover over HTTP, and the desktop notification as it starts (`notice.ts`).
+  the renderer's files and the cover over HTTP, and the desktop notification as it starts (`notice.ts`). `remoteSession.ts` is
+  its session followed from another process: the demo, the gallery and the preset page use it while sleeved runs.
 - `src/renderer/`: the page that shows the lyrics, in a browser or in the Electron shell (`shell/`, a package of its
   own; its decisions in `src/shell/`).
 - `src/cli/`: the commands: `lyrics`, `now`, `daemon`, `ctl`, `shell`, `line`, `pick`, `offset`, `check`, `reports`, `review`,
