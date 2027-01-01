@@ -234,10 +234,17 @@ const RUN = 8;
 const OTHER_WORDS = 0.15;
 const FEWEST_RUNS = 50;
 
+// Kept as long as the lyrics are: each ranking compares the same ones many times over
+const runsOf = new WeakMap<Lyrics, Set<string>>();
+
 function letterRuns(lyrics: Lyrics): Set<string> {
+  const known = runsOf.get(lyrics);
+  if (known) return known;
   // Credits ("Lyrics by: ...") are no words of the song
   const letters = lyrics.lines.filter(line => !/[:：]/.test(line.text)).map(line => line.text).join('').normalize('NFKD').toLowerCase().replace(/[^\p{L}]/gu, '');
-  return new Set(Array.from({ length: Math.max(0, letters.length - RUN + 1) }, (_, at) => letters.slice(at, at + RUN)));
+  const runs = new Set(Array.from({ length: Math.max(0, letters.length - RUN + 1) }, (_, at) => letters.slice(at, at + RUN)));
+  runsOf.set(lyrics, runs);
+  return runs;
 }
 
 // Whether two lyrics are clearly different songs' words; false too when one has too few to say

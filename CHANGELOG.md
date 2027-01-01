@@ -6,6 +6,10 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A song with many LRCLIB records beside NetEase's no longer holds sleeved up as it starts.
+
 ## [0.123.0] - 2027-01-01
 
 ### Added

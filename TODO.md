@@ -9,15 +9,17 @@ Categories: robustness cleanup security contract
 
 ## 3. Lyrics fetching
 
-- [ ] **`sleeve check` ignores a player's own offset.** (p1) [bug] (added 2027-01-01) The display's keys save an
+- [~] **`sleeve check` ignores a player's own offset.** (p1) [bug] (added 2027-01-01) The display's keys save an
       offset for the player playing, while the check compares with the shared one only, and the `sleeve offset FILE
       MS` it proposes sets the shared one, which the player's own still beats: nothing changes on screen (reproduced,
       mpd at +4000). Fix: `--player` on `check`, by default the player with an offset for the track, named in the
       answer and in the commands (src/cli/check.ts).
-- [ ] **Ranking is slow when NetEase answers beside many LRCLIB records.** (p2) [perf] (added 2027-01-01)
+- [x] **Ranking is slow when NetEase answers beside many LRCLIB records.** (p2) [perf] (added 2027-01-01) (done 2027-01-01 11:40)
       `contradicted` (src/core/match.ts) makes the 8-letter runs of every candidate again for each NetEase one, and
       again for every partial answer: 205 ms of CPU for 20 records and 2 from NetEase, 32 ms without NetEase;
       sleeved's line timers wait meanwhile. Fix: keep the runs by lyrics object (`WeakMap`).
+      Done in 0.124.0: as described (`letterRuns`); 20 records and 2 from NetEase take 9 ms a ranking, 38
+      before.
 - [ ] **`sleeve check` may call lyrics early in songs with long pauses.** (p2) [bug] (added 2027-01-01) A line's first
       word starts at the middle of the silence before it (`placed`, src/listen/align.ts), so short lines 4 s apart
       came out 1.65 s early, over the 1 s limit, on made-up sound; real songs stayed under it. Fix: a line starts at
@@ -443,7 +445,7 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 
 ## 7. Daemon, display and upkeep
 
-- [ ] **Changes made outside sleeved are not seen, then overwritten.** (p1) [bug] (added 2027-01-01) A pick, offset or
+- [~] **Changes made outside sleeved are not seen, then overwritten.** (p1) [bug] (added 2027-01-01) A pick, offset or
       report from the demo, the gallery or the command line goes to `sleeve.db`, while sleeved shows its old state; a
       nudge there starts from the old offset and replaces the new one (reproduced with two sessions on one database).
       Fix: watch `PRAGMA data_version`, look the track up again when what is stored for it changed, and read the store
@@ -455,7 +457,7 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
 - [ ] **The demo and gallery windows move the real window's remembered place.** (p3) [bug] (added 2027-01-01) Every
       `--window` shares `window.json`, and `--title` counts for managed overlays only (shell/main.ts). Fix: a place
       per title, and the title kept.
-- [ ] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) sleeved, the command line and
+- [~] **No test has two processes sharing `sleeve.db`.** (p3) [test] (added 2027-01-01) sleeved, the command line and
       the demo's sessions all write it. Two sessions on one file with a counting provider would have caught two of the
       bugs above.
 - [ ] **Keep an applied look when sleeved restarts.** (p3) [feature] (added 2027-01-01) `sleeve presets apply` lasts
