@@ -66,6 +66,21 @@ Categories: robustness cleanup security
       the file matches NetEase alone while LRCLIB (and mostly Musixmatch) has other words. Probably `sleeve tag` wrote
       them from NetEase (not checked). 6 more differ from two or more online sources that agree. Ideas: do not tag from
       NetEase when another source with other words passes; list such files for `sleeve review`; rewrite none unasked.
+      Listed 2026-12-31: 36 files (29 as NetEase alone, 4 as no source, 3 without spaces), in `wrong-lyrics.json` in the
+      trial kit (`~/.cache/sleeve-align-trial/excerpts-20261231/`). Heard against 30 s of audio (item below), 27 of them:
+      LRCLIB's or Musixmatch's text is the sung one for 11 (311 Hey You, Prisoner, Sweet, Whiskey & Wine; Cypress Hill
+      It Ain't Easy; Phish Ghost, Talk; Sublime Boss D.J., Burritos, Get Ready; Smashing Pumpkins Geek U.S.A.), the
+      file's for Cypress Hill's Psycobetabuckdown and for the three by 2Pac (damaged text), 12 unclear. 9 not heard (no
+      synced online lyrics, Ray LaMontagne's Crazy among them, a Gnarls Barkley cover). No file changed.
+- [ ] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) The user's idea: score lyrics by the audio, and
+      find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
+      kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same
+      length 156 of 156 times; without matching the length 149, so scores compare only against text of equal length, not
+      across songs. Offset (the median of each line's heard start less its written one): an offset of 0.5 to 5 s added on
+      purpose was found within 250 ms in 61 of 78 tries, over 1 s wrong in 5; of the 45 whose lines agreed within 150 ms,
+      40 and 3, so a repeated chorus can still mislead it. Whole songs should do better than excerpts (untried). About 34
+      s of CPU per 30 s of audio, a 1.2 GB model, and Python, which sleeve does not need today. To decide: an on-demand
+      command that proposes (an offset, or which answer is sung) and never applies unasked.
 - [ ] **Embedded lyrics without spaces.** (p3) [bug] (added 2026-12-31) Some files hold lines such as
       "Sailingonmyeverystep" (Pearl Jam, Dead Man; several by 2Pac), which also keeps word times from being laid over
       them. Find where the spaces went (NetEase's text, or sleeve's tagging), and prefer an online answer with the same
