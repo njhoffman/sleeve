@@ -199,9 +199,16 @@ describe('the demo tour', () => {
     expect(asked).to.deep.equal(['playing', 'demo']);
     expect(made.current().song).to.equal('demo');
     expect(states.map(state => state.song)).to.deep.equal(['playing', 'demo']);
-    // Already there: nothing asked
+    // Already there: asked for all the same, since a song chosen stays, but nothing to tell
     await made.song('demo');
-    expect(asked).to.have.length(2);
+    expect(asked).to.have.length(3);
+    expect(states).to.have.length(2);
+    // The stage's own switch is told, and asks for nothing
+    made.songChanged('playing');
+    made.songChanged('playing');
+    expect(states.map(state => state.song)).to.deep.equal(['playing', 'demo', 'playing']);
+    expect(asked).to.have.length(3);
+    made.songChanged('demo');
     refuse = true;
     const error = await made.song('playing').catch(caught => caught);
     expect(error).to.be.instanceOf(Error);

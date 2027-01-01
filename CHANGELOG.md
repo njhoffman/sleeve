@@ -6,6 +6,18 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.122.0] - 2027-01-01
+
+### Changed
+
+- `sleeve demo`, the preset gallery and the preset page (`sleeve presets web`) show the looks over what MPD or Spotify plays, and
+  follow it as it starts and stops. The demo's own song is used only when nothing plays, from 5 seconds after it stops, or when
+  the song playing has no synced lyrics. `s` in the demo and the gallery's window still switches by hand, and your choice then stays.
+
+### Fixed
+
+- Two quick presses of `s` in the gallery's window end on the second.
+
 ## [0.121.0] - 2027-01-01
 
 ### Changed

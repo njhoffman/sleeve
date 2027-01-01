@@ -661,18 +661,21 @@ back to the defaults rather than to the start options (it drops the change befor
 `--reset` brings the start options back), which lets a program switch between whole looks without restarting the page.
 
 `sleeve demo` shows what the page can look like without sleeved or a song playing: it runs a server of its own on a
-free port, with a song written for it (a time for every word, held notes, gaps for the count-in, backing vocals) and a
+free port, over what MPD or Spotify plays while that has synced lyrics, else over a song written for it (a time for every word, held notes, gaps for the count-in, backing vocals) and a
 cover it draws, and opens the shell's window on it. Every 20 seconds (`--interval`) the next preset
 shows: the panels and where they stand, every word style, ease and effect, the window's backgrounds and the cover's
 animations, the lyrics' own background, and the stylesheet variables that change the most. A card in the corner names
 the preset and gives the settings that make it, those that differ from a window's defaults, as `sleeve shell` options
 to copy. Left and Right step through the presets, in the window or in the terminal it runs in, Space pauses, `s`
-shows them over what your players play instead and back (the players, stored answers, picks and offsets sleeved
-uses, opened the first time; the demo's song stays when none can be reached), `i` hides the card and `q` quits. `--list` prints the presets, `--start` picks the first by name or number,
+switches between what plays and the demo's song, and the one chosen then stays, `i` hides the card and `q` quits. `--list` prints the presets, `--start` picks the first by name or number,
 `--browser` prints the page's address instead of opening the window, and `--user-css` loads your own stylesheet too.
 
+The demo, the gallery and the preset page all follow your players (the players, stored answers, picks and offsets sleeved
+uses): music that starts is switched to as soon as its synced lyrics are in, and the demo's song comes back 5 seconds after it
+stops, or at once for a song without them.
+
 `sleeve presets` in a terminal is a gallery of those looks (it needs fzf 0.77 and curl; piped, it prints the list). Enter
-shows the preset under the cursor in a window, over the demo's song, and the next one takes its place there. Tab picks a
+shows the preset under the cursor in a window, over what plays or the demo's song, and the next one takes its place there. Tab picks a
 kind of style and Shift-Left and Shift-Right step through its styles; Alt-1 to Alt-3 rate the look, Alt-0 hides it, Alt-s
 saves it as a preset of your own (Alt-d deletes one), Ctrl-o puts it on the overlay and Ctrl-d starts a tour. The preview
 has every key, what makes the look, and what it costs in GPU and CPU. Your presets are JSON files in

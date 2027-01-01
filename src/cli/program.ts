@@ -161,8 +161,8 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
     });
 
   program.command('demo')
-    .summary('A tour of the looks the page can take, over a song of its own')
-    .description('Shows what the page can look like: a tour of presets over a song of its own with a time for every word, in a window of its own, each preset named with the settings that make it. Left and Right (in the window or the terminal) step through them, Space pauses, s shows them over what your players play and back, q quits. Leaves sleeved alone.')
+    .summary('A tour of the looks the page can take, over what plays or its own song')
+    .description('Shows what the page can look like: a tour of presets in a window of its own, each named with the settings that make it. They show over what your players play while it has synced lyrics, else over a song of the demo\'s own with a time for every word. Left and Right (in the window or the terminal) step through them, Space pauses, s switches the song by hand and keeps it, q quits. Leaves sleeved alone.')
     .option('--interval <seconds>', `how long each preset shows before the next (default: ${DEFAULT_INTERVAL_S})`)
     .option('--start <preset>', 'the preset to start with, by name or number')
     .option('--list', 'print the presets and the options that make each, and exit')
@@ -175,7 +175,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 
   const presets = program.command('presets')
     .summary('Browse the looks the page can take, and apply, rate and save them')
-    .description('Opens the preset gallery in a terminal: an fzf list, with a window that shows the look chosen over the demo\'s song (needs fzf 0.77 and curl). Anywhere else it lists the presets: whole looks the page can take, each made of a layout, a background, colors, lettering and a way the words move. Each of those is a style, and any of them can be swapped for another.')
+    .description('Opens the preset gallery in a terminal: an fzf list, with a window that shows the look chosen over what your players play, or the demo\'s song (needs fzf 0.77 and curl). Anywhere else it lists the presets: whole looks the page can take, each made of a layout, a background, colors, lettering and a way the words move. Each of those is a style, and any of them can be swapped for another.')
     .action(async () => {
       setExit(await (await import('./presets.ts')).presetsCommand(io));
     });
@@ -250,7 +250,7 @@ export function buildProgram(io: Io, setExit: (code: number) => void): Command {
 
   presets.command('web')
     .summary('Browse the presets on a web page, with a control for every setting')
-    .description('Serves the preset page until Ctrl-C and prints an address that opens it once, within a minute: every preset drawn as sleeve draws it over the demo\'s song, a picker for each kind of style, and a control for every setting. What you make of one can be saved as a preset of your own, put on the pages open now, or copied as sleeve shell options. Leaves sleeved alone until you apply a look.')
+    .description('Serves the preset page until Ctrl-C and prints an address that opens it once, within a minute: every preset drawn as sleeve draws it over what your players play, or the demo\'s song when that has no synced lyrics, a picker for each kind of style, and a control for every setting. What you make of one can be saved as a preset of your own, put on the pages open now, or copied as sleeve shell options. Leaves sleeved alone until you apply a look.')
     .option('-o, --open', 'open it in your browser (xdg-open)')
     .option('--port <port>', 'port for its server (default: a free one)')
     .action(async (options: PresetsWebOptions) => {

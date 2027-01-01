@@ -401,6 +401,11 @@ Design: `docs/specs/presets.md` (agreed 2026-12-31).
       are picked over them, a kind at a time; the layouts it lacks are added. Agreed 2027-01-01
       (`docs/specs/presets.md`, backdrop); its contract first. After the web page. Narrowed the same day to colors,
       lettering and words; handed to the backdrop session, which builds it from Styles in its `docs/specs/sleeve.md`.
+- [x] **Looks over what plays, the demo's song only without it.** (p2) [feature] (added 2027-01-01) (done 2027-01-01 08:16) `sleeve demo`, the gallery
+      and the preset page start over the song MPD or Spotify plays when it has synced lyrics and follow the players from
+      then on; the demo's song stands in when nothing plays (5 s after it stops) or the song has no synced lyrics. `s` still
+      switches by hand, for good. In `src/demo/follow.ts` and `src/demo/stage.ts`.
+      Done in 0.122.0: as described.
 
 ## 7. Daemon, display and upkeep
 

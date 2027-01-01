@@ -13,6 +13,7 @@ import { parseCommand, type DemoMessage, type ServerMessage } from '../../src/pr
 import { demoCount, demoKey } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { pageSocket, wsClient } from '../helpers/ws.ts';
+import { fakePlayers, noPlayers } from '../helpers/systemPlayers.ts';
 
 function get(url: string): Promise<{ status: number; type: string | undefined; body: Buffer }> {
   return new Promise((resolve, reject) => {
@@ -57,7 +58,7 @@ describe('sleeve demo', () => {
     const stopped = new Promise<void>(resolve => { stop = resolve; });
     let url = '';
     let tour: DemoTour | null = null;
-    const running = demoCommand({ browser: true, interval: '30', start: 'pop' }, io, { stop: stopped, listening: (at, made) => { url = at; tour = made; } });
+    const running = demoCommand({ browser: true, interval: '30', start: 'pop' }, io, { openPlaying: noPlayers, stop: stopped, listening: (at, made) => { url = at; tour = made; } });
     await until(() => !!url);
     try {
       expect(out).to.include(url);
@@ -118,6 +119,7 @@ describe('sleeve demo', () => {
     let shellArgs: string[] = [];
     let tour: DemoTour | null = null;
     const running = demoCommand({}, io, {
+      openPlaying: noPlayers,
       input,
       listening: (_url, made) => { tour = made; },
       openShell: args => {
@@ -174,13 +176,29 @@ describe('sleeve demo', () => {
     const back = await client.next(message => message.type === 'playback') as Extract<ServerMessage, { type: 'playback' }>;
     expect(back.playback?.track?.key).to.equal('sleeve-demo');
     await client.next(message => message.type === 'reply');
-    // Opened once, kept for the next switch
+    // Tried at the start and again at each s until it opens, then kept for the next switch
     client.send({ type: 'demo', song: 'playing', id: 4 });
     await client.next(message => message.type === 'reply');
-    expect(opened).to.equal(2);
+    expect(opened).to.equal(3);
     client.send({ type: 'demo', quit: true, id: 5 });
     expect(await running).to.equal(0);
     expect(closed).to.equal(1);
+    client.close();
+  });
+
+  it('starts over what plays, and says so in the first step', async () => {
+    const players = fakePlayers();
+    let url = '';
+    const running = demoCommand({ browser: true }, io, { stop: new Promise(() => {}), openPlaying: players.open, listening: at => { url = at; } });
+    await until(() => !!url);
+    const client = await wsClient(pageSocket(url));
+    expect((await client.next(message => message.type === 'playback') as Extract<ServerMessage, { type: 'playback' }>).playback?.track?.key).to.equal('real-track');
+    expect((await client.next(message => message.type === 'demo') as DemoMessage).song).to.equal('playing');
+    expect(out.filter(line => line.includes(' defaults'))).to.have.length(1);
+    expect(out[0]).to.include('defaults (over what plays)');
+    client.send({ type: 'demo', quit: true, id: 1 });
+    expect(await running).to.equal(0);
+    expect(players.closed).to.equal(1);
     client.close();
   });
 

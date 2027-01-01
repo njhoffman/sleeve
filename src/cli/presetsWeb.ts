@@ -6,7 +6,7 @@ import { allPresets, deletePreset, ownPresets, savePreset } from '../presets/own
 import { deleteStyle, saveStyle } from '../presets/ownStyles.ts';
 import { PresetRatings } from '../presets/ratings.ts';
 import pkg from '../../package.json' with { type: 'json' };
-import { parsePort, signalled } from './demo.ts';
+import { parsePort, signalled, systemSession, type OpenPlaying } from './demo.ts';
 import { costsHere, type Costs } from './costsHere.ts';
 import { done, warn, type Io } from './output.ts';
 import { applyLook } from './presets.ts';
@@ -31,12 +31,14 @@ export interface PageDeps {
   apply?: typeof applyLook;
   onChange?: () => void;
   port?: number;
+  // The session over the system's players
+  openPlaying?: OpenPlaying;
 }
 
-export async function openPresetsPage({ ratings, costs = costsHere(), apply = applyLook, onChange, port = 0 }: PageDeps): Promise<OpenedPage> {
+export async function openPresetsPage({ ratings, costs = costsHere(), apply = applyLook, onChange, port = 0, openPlaying = systemSession }: PageDeps): Promise<OpenedPage> {
   let web: PresetsWeb | null = null;
   const stage = new DemoStage({
-    port,
+    port, openPlaying,
     pages: given => (web = new PresetsWeb({
       ...given, version: pkg.version, costs, ratings, onChange, apply: look => apply(look),
       presets: () => allPresets(), own: () => new Set(ownPresets().presets.map(preset => preset.name)), problems: () => ownPresets().problems, save: savePreset, remove: deletePreset, saveStyle, removeStyle: deleteStyle
@@ -58,11 +60,11 @@ export function openInBrowser(address: string, run: typeof spawn = spawn): Promi
   });
 }
 
-export async function presetsWebCommand(options: PresetsWebOptions, io: Io, deps: { stop?: Promise<void>; listening?: (page: OpenedPage) => void; openBrowser?: typeof openInBrowser } = {}): Promise<number> {
+export async function presetsWebCommand(options: PresetsWebOptions, io: Io, deps: { stop?: Promise<void>; listening?: (page: OpenedPage) => void; openBrowser?: typeof openInBrowser; openPlaying?: OpenPlaying } = {}): Promise<number> {
   const port = parsePort(options.port);
   const ratings = new PresetRatings();
   try {
-    const page = await openPresetsPage({ ratings, port });
+    const page = await openPresetsPage({ ratings, port, openPlaying: deps.openPlaying });
     try {
       for (const problem of ownPresets().problems) warn(io, `left out: ${problem}`);
       const address = page.address();

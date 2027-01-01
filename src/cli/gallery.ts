@@ -15,7 +15,7 @@ import { PresetRatings, type Rating } from '../presets/ratings.ts';
 import { hardPair } from '../presets/readable.ts';
 import { DEFAULT_STYLES, STYLES, styleNamed } from '../presets/styles.ts';
 import { costsHere, type Costs } from './costsHere.ts';
-import { systemSession } from './demo.ts';
+import { systemSession, type OpenPlaying } from './demo.ts';
 import { wrap } from './helpFormat.ts';
 import { presetSummary } from './helpValues.ts';
 import { errStyle, outStyle, problem, type Io } from './output.ts';
@@ -129,6 +129,8 @@ export interface GalleryCommandDeps {
   apply?: typeof applyLook;
   costs?: Costs;
   openBrowser?: typeof openInBrowser;
+  // The session over the system's players
+  openPlaying?: OpenPlaying;
 }
 
 // A run of the gallery: the state, the server behind it and the window
@@ -274,7 +276,7 @@ export class GalleryRun {
 
   private async openPage(name: string, chosen: Styles): Promise<void> {
     this.page ??= openPresetsPage({
-      ratings: this.ratings, costs: this.costs, ...(this.deps.apply ? { apply: this.deps.apply } : {}),
+      ratings: this.ratings, costs: this.costs, openPlaying: this.deps.openPlaying, ...(this.deps.apply ? { apply: this.deps.apply } : {}),
       onChange: () => {
         this.gallery.refresh();
         if (!this.naming) void this.tell(this.redraw());
@@ -333,7 +335,7 @@ export class GalleryRun {
     if (this.opening) return;
     this.opening = (async () => {
       if (this.stage) return;
-      const stage = new DemoStage({ demo: this.gallery, openPlaying: () => systemSession({ out: () => {}, err: () => {} }) });
+      const stage = new DemoStage({ demo: this.gallery, openPlaying: this.deps.openPlaying ?? systemSession, onSong: song => this.gallery.songChanged(song) });
       await stage.open();
       this.stage = stage;
     })();

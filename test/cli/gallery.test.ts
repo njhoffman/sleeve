@@ -9,6 +9,7 @@ import type { PresetMeasurement } from '../../src/presets/costs.ts';
 import { lookOf, presetNamed } from '../../src/presets/catalogue.ts';
 import { ownPresets, ownPresetsDir } from '../../src/presets/own.ts';
 import { PresetRatings } from '../../src/presets/ratings.ts';
+import { noPlayers } from '../helpers/systemPlayers.ts';
 
 const measured = (look: string, host = 'here', cpuPercent = 20): PresetMeasurement => ({ at: '2026-12-31', version: '1', host, gpu: '', gpuSource: 'fdinfo', geometry: '', look, gpuPercent: 5, cpuPercent, memoryMb: 1 });
 
@@ -18,7 +19,7 @@ describe('the preset gallery\'s fzf list', () => {
   beforeEach(() => {
     mkdirSync(process.env.XDG_RUNTIME_DIR!, { recursive: true });
     applied = [];
-    run = new GalleryRun(io, { apply: async look => { applied.push(look); }, costs: costsHere([measured('pop'), measured('colors=blue', 'here', 90)], 'here') });
+    run = new GalleryRun(io, { openPlaying: noPlayers, apply: async look => { applied.push(look); }, costs: costsHere([measured('pop'), measured('colors=blue', 'here', 90)], 'here') });
   });
   afterEach(async () => {
     await run.close();
@@ -61,7 +62,7 @@ describe('the preset gallery\'s fzf list', () => {
   it('opens the web page at the preset with its styles, and lists what is saved there', async () => {
     const opened: string[] = [];
     await run.close();
-    run = new GalleryRun(io, { apply: async () => {}, costs: costsHere([], 'here'), openBrowser: async address => { opened.push(address); } });
+    run = new GalleryRun(io, { openPlaying: noPlayers, apply: async () => {}, costs: costsHere([], 'here'), openBrowser: async address => { opened.push(address); } });
     while (run.gallery.kind !== 'colors') await key('kind-next');
     await key('style-next');
     const { colors } = run.gallery.entry('pop')!.chosen;
@@ -105,7 +106,7 @@ describe('the preset gallery\'s fzf list', () => {
 
   it('answers on a socket in a directory of its own, gone afterwards, and tells what failed in the header', async () => {
     await run.close();
-    run = new GalleryRun(io, { apply: async () => { throw new Error('sleeved is not running (x)'); } });
+    run = new GalleryRun(io, { openPlaying: noPlayers, apply: async () => { throw new Error('sleeved is not running (x)'); } });
     await run.listen();
     const ask = (route: string) => new Promise<string>((resolve, reject) => {
       http.get({ socketPath: run.socket, path: route }, response => {
@@ -119,7 +120,7 @@ describe('the preset gallery\'s fzf list', () => {
     const { directory } = run;
     await run.close();
     expect(existsSync(directory)).to.equal(false);
-    run = new GalleryRun(io);
+    run = new GalleryRun(io, { openPlaying: noPlayers });
   });
 
   it('gives fzf text in delimiters it does not have, and says what is missing to run', () => {

@@ -18,6 +18,7 @@ import { monotonic } from '../../src/players/clock.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import type { Playback } from '../../src/players/types.ts';
 import { fakePlayer, type FakePlayer } from '../helpers/players.ts';
+import { noPlayers } from '../helpers/systemPlayers.ts';
 
 // The real page and its scripts in headless Chrome, served by a real sleeved over a fake player with synced lyrics and a
 // cover, so a script error, a request the content security policy blocks, a failed request, or a shader that does not
@@ -1572,7 +1573,7 @@ function pngOf(width: number, height: number, pixel: (x: number, y: number) => [
     const stopped = new Promise<void>(resolve => { stop = resolve; });
     let url = '';
     const io = { out: () => {}, err: () => {} };
-    const running = demoCommand({ browser: true, interval: '600', start: 'pop' }, io, { stop: stopped, listening: at => { url = at; } });
+    const running = demoCommand({ browser: true, interval: '600', start: 'pop' }, io, { openPlaying: noPlayers, stop: stopped, listening: at => { url = at; } });
     try {
       await until(() => !!url);
       // The page takes the token from its address, as sleeve demo --browser prints it

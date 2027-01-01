@@ -1,5 +1,6 @@
 import type { DemoControl, DisplayRequest } from '../daemon/server.ts';
 import { Listeners } from '../players/types.ts';
+import { ShownSong } from '../demo/shownSong.ts';
 import type { DemoMessage, DemoSong } from '../protocol/messages.ts';
 import { lookOf, presetNamed, presetOptions, stylesheetDefaults, type Preset, type Styles } from './catalogue.ts';
 import { partOf, STYLE_KINDS, type Look, type StyleKind } from './kinds.ts';
@@ -70,10 +71,11 @@ export class Gallery implements DemoControl {
   private defaults = stylesheetDefaults();
   private listeners = new Listeners<DemoState>();
   private timer: unknown = null;
-  private shownSong: DemoSong = 'demo';
+  private shownSong: ShownSong;
 
   constructor(deps: GalleryDeps) {
     this.deps = deps;
+    this.shownSong = new ShownSong(async song => { await deps.useSong?.(song); }, () => this.listeners.emit(this.current()));
     this.presets = deps.presets();
     this.owned = deps.own();
     this.rated = deps.ratings.all();
@@ -226,7 +228,7 @@ export class Gallery implements DemoControl {
     const styles = entry ? stylesKey(entry.chosen) : '';
     return {
       index: Math.max(0, list.findIndex(each => each.preset.name === name)), count: Math.max(1, list.length), name: styles ? `${name}, ${styles}` : name,
-      description: entry?.preset.description ?? '', options: this.options(name), intervalMs: this.deps.intervalMs, paused: !this.touring, song: this.shownSong, card: this.touring
+      description: entry?.preset.description ?? '', options: this.options(name), intervalMs: this.deps.intervalMs, paused: !this.touring, song: this.shownSong.current(), card: this.touring
     };
   }
 
@@ -247,11 +249,13 @@ export class Gallery implements DemoControl {
     if (paused === this.touring && this.shown !== null) this.tour(this.shown);
   }
 
-  async song(song: DemoSong): Promise<void> {
-    if (song === this.shownSong) return;
-    await this.deps.useSong?.(song);
-    this.shownSong = song;
-    this.listeners.emit(this.current());
+  song(song: DemoSong): Promise<void> {
+    return this.shownSong.choose(song);
+  }
+
+  // The stage switched by itself, with the players
+  songChanged(song: DemoSong): void {
+    this.shownSong.set(song);
   }
 
   quit(): void {

@@ -10,6 +10,7 @@ import { picturesDir, savePicture } from '../../src/presets/pictures.ts';
 import { PROPERTIES } from '../../src/presets/properties.ts';
 import { PresetRatings } from '../../src/presets/ratings.ts';
 import { API_PATH, TOKEN_HEADER, type Catalogue, type Shown } from '../../src/web/api.ts';
+import { noPlayers } from '../helpers/systemPlayers.ts';
 
 const cost = (look: string, cpuPercent: number) => [look, { at: '', version: '1', host: 'here', gpu: '', gpuSource: 'fdinfo', geometry: '', look, gpuPercent: 5, cpuPercent, memoryMb: 1 }] as const;
 
@@ -20,7 +21,7 @@ describe('the preset page\'s server', () => {
     applied = [];
     changes = 0;
     ratings = new PresetRatings();
-    page = await openPresetsPage({ ratings, apply: async look => { applied.push(look); }, onChange: () => { changes++; }, costs: { host: 'here', looks: new Map([cost('pop', 20), cost('background=flow', 70)]) } });
+    page = await openPresetsPage({ ratings, openPlaying: noPlayers, apply: async look => { applied.push(look); }, onChange: () => { changes++; }, costs: { host: 'here', looks: new Map([cost('pop', 20), cost('background=flow', 70)]) } });
     const address = new URL(page.address());
     origin = address.origin;
     const opened = await fetch(address, { redirect: 'manual' });
@@ -176,10 +177,10 @@ describe('the preset page\'s server', () => {
   it('prints its address, opens it when asked, and says when there is no browser to open it with', async () => {
     const out: string[] = [], err: string[] = [], opened: string[] = [];
     const io = { out: (text: string) => out.push(text), err: (text: string) => err.push(text) };
-    expect(await presetsWebCommand({ open: true }, io, { stop: Promise.resolve(), openBrowser: async address => { opened.push(address); } })).to.equal(0);
+    expect(await presetsWebCommand({ open: true }, io, { openPlaying: noPlayers, stop: Promise.resolve(), openBrowser: async address => { opened.push(address); } })).to.equal(0);
     expect(out[0]).to.match(/^http:\/\/127\.0\.0\.1:\d+\/presets\/open\/[\w-]{24}$/);
     expect(opened).to.deep.equal([out[0]]);
-    await presetsWebCommand({ open: true }, io, { stop: Promise.resolve(), openBrowser: async () => { throw new Error('no browser'); } });
+    await presetsWebCommand({ open: true }, io, { openPlaying: noPlayers, stop: Promise.resolve(), openBrowser: async () => { throw new Error('no browser'); } });
     expect(err.join('\n')).to.include('no browser');
     const missing = await openInBrowser('http://x/', ((_: string, args: string[], options: object) => spawn('/nonexistent/xdg-open', args, options)) as never).then(() => null, (error: Error) => error.message);
     expect(missing).to.include('xdg-open did not start');

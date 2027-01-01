@@ -4,9 +4,10 @@ import { lookOf, presetNamed, PRESETS, type Preset, type Styles } from '../../sr
 import { Gallery, presetMadeOf } from '../../src/presets/gallery.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
 import { readOwnPreset, type OwnPreset } from '../../src/presets/own.ts';
+import type { DemoSong } from '../../src/protocol/messages.ts';
 import { stylesKey, type Rating } from '../../src/presets/ratings.ts';
 
-function setUp() {
+function setUp(useSong?: (song: DemoSong) => Promise<void>) {
   const own = new Map<string, OwnPreset>();
   const rated = new Map<string, Map<string, Rating>>();
   const shown: DisplayRequest[] = [], windows: string[] = [], moves: string[] = [];
@@ -27,13 +28,23 @@ function setUp() {
       },
       forget: preset => void rated.delete(preset)
     },
-    display: request => shown.push(request), openWindow: () => windows.push('open'), closeWindow: () => windows.push('close'), onMove: name => moves.push(name), intervalMs: 1000,
+    useSong, display: request => shown.push(request), openWindow: () => windows.push('open'), closeWindow: () => windows.push('close'), onMove: name => moves.push(name), intervalMs: 1000,
     setTimer: run => timers.push(run), clearTimer: timer => { timers[timer as number - 1] = () => { throw new Error('a cleared timer ran'); }; }
   });
   return { gallery, own, shown, windows, moves, timers };
 }
 
 describe('the preset gallery', () => {
+  it('ends on the second of two quick switches of the song, and tells the stage\'s own', async () => {
+    const { gallery } = setUp(song => new Promise(resolve => setTimeout(resolve, song === 'playing' ? 20 : 0)));
+    const songs: DemoSong[] = [];
+    gallery.onChange(state => songs.push(state.song));
+    await Promise.all([gallery.song('playing'), gallery.song('demo')]);
+    gallery.songChanged('playing');
+    expect(songs).to.deep.equal(['playing', 'demo', 'playing']);
+    expect(gallery.current().song).to.equal('playing');
+  });
+
   it('shows a preset in one window, another in its place, and closes it on the one showing', () => {
     const { gallery, shown, windows } = setUp();
     gallery.toggle('pop');

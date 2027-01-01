@@ -12,9 +12,9 @@ import { DEFAULT_INTERVAL_S } from '../core/defaults.ts';
 // `sleeve demo`: a tour of the looks the page can take, over a song of its own with a time for every word. It runs a
 // server of its own (never sleeved, whose players and lyrics it leaves alone) on a free port, with no control socket,
 // and opens the shell's window on it, or prints the page's address with --browser. The page shows each preset's name and
-// the settings that make it, and its arrow keys (and the terminal's) step through them. s shows the looks over what the
-// system's players play instead (a session of its own over them, opened the first time, as sleeved's: the same players,
-// stored answers, picks and offsets), and back.
+// the settings that make it, and its arrow keys (and the terminal's) step through them. While the system's players play
+// something with synced lyrics the looks show over that (a session of its own over them, as sleeved's: the same players,
+// stored answers, picks and offsets); s switches by hand, for good.
 
 export const MIN_INTERVAL_S = 1;
 
@@ -41,8 +41,8 @@ export interface DemoDeps {
   stop?: Promise<void>;
   input?: KeyInput;
   listening?: (url: string, tour: DemoTour) => void;
-  // The session over the system's players, for s; openSession with sleeved's defaults unless replaced
-  openPlaying?: (io: Io) => Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>>;
+  // The session over the system's players; openSession with sleeved's defaults unless replaced
+  openPlaying?: OpenPlaying;
 }
 
 export function parseInterval(text: string | undefined): number {
@@ -86,9 +86,11 @@ export function terminalKey(data: string): { step: number } | { pause: true } | 
 }
 
 // What the system plays, as sleeved follows it: its players, stored answers, picks and offsets
-export async function systemSession(io: Io): Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>> {
-  return openSession({}, io);
+// Quiet, since it is opened unasked
+export async function systemSession(): Promise<Pick<OpenSession, 'session' | 'hub' | 'close'>> {
+  return openSession({}, { out: () => {}, err: () => {} });
 }
+export type OpenPlaying = typeof systemSession;
 
 export function signalled(): Promise<void> {
   return new Promise(resolve => {
@@ -117,7 +119,7 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
   const quitting = new Promise<void>(resolve => { quit = resolve; });
   let stage: DemoStage | null = null;
   const tour = new DemoTour(presets, { intervalMs, start, apply: request => stage?.daemon.display(request), useSong: song => stage!.useSong(song), onQuit: () => quit() });
-  stage = new DemoStage({ port, userCss: options.userCss, env: deps.env, demo: tour, openPlaying: () => (deps.openPlaying ?? systemSession)(io) });
+  stage = new DemoStage({ port, userCss: options.userCss, env: deps.env, demo: tour, openPlaying: deps.openPlaying ?? systemSession, onSong: song => tour.songChanged(song) });
   const input = deps.input ?? process.stdin;
   const keys = input.isTTY && input.setRawMode;
   const onKey = (chunk: Buffer | string) => {
@@ -128,9 +130,11 @@ export async function demoCommand(options: DemoCommandOptions, io: Io, deps: Dem
     else if ('song' in action) tour.song(tour.current().song === 'demo' ? 'playing' : 'demo').catch(error => io.err(`sleeve demo: ${error instanceof Error ? error.message : String(error)}`));
     else quit();
   };
-  const unsubscribe = tour.onChange(state => io.out(describeStep(state)));
+  let unsubscribe = () => {};
   try {
     await stage.open();
+    // From here on: a song found while it opened is told with the first step
+    unsubscribe = tour.onChange(state => io.out(describeStep(state)));
     tour.start();
     const { url } = stage;
     deps.listening?.(stage.address, tour);

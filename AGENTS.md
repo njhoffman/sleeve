@@ -34,7 +34,8 @@ overlay. A restart of Sunamu (`~/git/Sunamu` holds the old fork, for reference o
   the user's own (`own.ts`) and their styles (`ownStyles.ts`), the pictures of the presets (`pictures.ts`), the colors hard to read on a background (`readable.ts`), their ratings (`ratings.ts`), what each costs (`costs.ts`), and the gallery's state, which knows of no fzf or window (`gallery.ts`).
 - `src/web/`: the preset page (`sleeve presets web`), in a browser: its state (`state.ts`, free of the DOM), what it and its server say
   to each other (`api.ts`), and the DOM (`main.ts`). The server's side is `src/presets/web.ts`, which makes every look the page shows.
-- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets (`stage.ts` is its server, the gallery's too),
+- `src/demo/`: `sleeve demo`: its song with word times, the cover it draws and the tour through the presets (`stage.ts` is its server, the gallery's
+  and the preset page's too; it shows what the players play instead while that has synced lyrics, `follow.ts`),
   served by a `SleeveDaemon` of its own (the `demo` message and command, `docs/protocol.md`).
 - `src/bench/`: measures (`just bench-words`: the word estimate against real word times; `just bench-gpu`: the backgrounds;
   `just bench-presets`: what every preset and style costs, in `benchmarks/presets.jsonl`), and the looks tried in Chrome

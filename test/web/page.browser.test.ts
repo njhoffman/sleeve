@@ -10,6 +10,7 @@ import { presetNamed } from '../../src/presets/catalogue.ts';
 import { PROPERTIES } from '../../src/presets/properties.ts';
 import { STYLE_KINDS } from '../../src/presets/kinds.ts';
 import { PresetRatings } from '../../src/presets/ratings.ts';
+import { noPlayers } from '../helpers/systemPlayers.ts';
 
 // The preset page in headless Chrome, its frame showing the real page. Skipped without Chrome, as the page's own tests are
 describe('the preset page in a browser', function () {
@@ -25,7 +26,7 @@ describe('the preset page in a browser', function () {
     errors = [];
     applied = [];
     ratings = new PresetRatings();
-    opened = await openPresetsPage({ ratings, apply: async look => { applied.push(look); }, costs: { host: 'here', looks: new Map() } });
+    opened = await openPresetsPage({ ratings, openPlaying: noPlayers, apply: async look => { applied.push(look); }, costs: { host: 'here', looks: new Map() } });
     page = await browser!.newPage({ viewport: { width: 1400, height: 900 } });
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
