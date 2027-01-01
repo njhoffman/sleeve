@@ -541,6 +541,9 @@ let coverTrack: string | null | undefined = undefined;
 // cover is; image null: sleeved has none (or is older), and the layer shows the cover
 let artistPicture: { key: string; image: HTMLImageElement | null } | null = null;
 let artistLoad: { key: string } | null = null;
+// The track whose artist has not answered within ARTIST_PATIENCE_MS: its cover shows until the answer
+let artistLate: string | null = null;
+const ARTIST_PATIENCE_MS = 1000;
 const layerArtist = (layer: CoverLayer) => {
   const shown = layer === windowArt ? background : lyricsBackground;
   return shown?.kind === 'cover' && !!shown.artist;
@@ -564,9 +567,9 @@ function updateArt(state: NowState): void {
     if (artistWanted && artistPicture?.key !== wanted) {
       // The artist's picture is asked for first; what the layer shows stays until it answers
       loadArtist(wanted!);
-      continue;
+      if (artistLate !== wanted) continue;
     }
-    const fromArtist = artistWanted && !!artistPicture!.image;
+    const fromArtist = artistWanted && artistPicture?.key === wanted && !!artistPicture.image;
     // What the layer shows: the artist's picture or the cover, of the track
     const shown = wanted ? `${fromArtist ? 'artist' : 'cover'}:${wanted}` : null;
     if (layer.key === shown) continue;
@@ -634,6 +637,11 @@ function loadArtist(key: string, tries = 0): void {
   const image = new Image();
   const load = { key };
   artistLoad = load;
+  setTimeout(() => {
+    if (artistLoad !== load) return;
+    artistLate = key;
+    coverCheck = true;
+  }, ARTIST_PATIENCE_MS);
   const done = (loaded: HTMLImageElement | null) => {
     if (artistLoad !== load) return;
     artistLoad = null;
