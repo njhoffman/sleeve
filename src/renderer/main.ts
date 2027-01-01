@@ -110,10 +110,10 @@ class CoverLayer {
   private swirlBox: HTMLDivElement | null = null;
   // The cover's dark vibrant color (darkVibrant), worked out when it is drawn
   private coverTint: string | null = null;
-  // The cover's color sample and the page's base color, kept so the colors behind the text can follow the tint
-  private coverSample: { pixels: ArrayLike<number>; base: [number, number, number] } | null = null;
-  // The tint the colors were last worked out for (undefined: not yet), so they are worked out again only on a change
-  private tintShown: string | null | undefined = undefined;
+  // The cover's color sample, kept so the colors behind the text can follow those
+  private coverSample: ArrayLike<number> | null = null;
+  // The tint, opacity, dim and base color the colors were last worked out for (undefined: not yet), so they are worked out again only on a change
+  private lookShown: string | null = null;
   // What the cover was drawn with (--art-size, --art-blur): an edit to either draws it again (lookChanged)
   private drawn = '';
   // The track whose cover it shows (null: none), as updateArt last set it; undefined: to be drawn again
@@ -188,7 +188,7 @@ class CoverLayer {
     this.detail = 0;
     this.coverTint = null;
     this.coverSample = null;
-    this.tintShown = undefined;
+    this.lookShown = null;
     this.applyTint();
     if (had) this.changed();
   }
@@ -223,7 +223,6 @@ class CoverLayer {
     this.mark('art', true);
     this.latestCover = canvas;
     if (this.flowOn) this.flow?.setCover(canvas, performance.now(), this.fadeMs());
-    const base = parseHex(this.setting('--bg')) ?? [15, 18, 24];
     const sample = document.createElement('canvas');
     sample.width = sample.height = COLOR_SAMPLE_SIZE;
     const sampleContext = sample.getContext('2d', { willReadFrequently: true });
@@ -234,9 +233,9 @@ class CoverLayer {
     detailContext?.drawImage(canvas, 0, 0, DETAIL_SAMPLE_SIZE, DETAIL_SAMPLE_SIZE);
     this.detail = coverDetail(detailContext?.getImageData(0, 0, DETAIL_SAMPLE_SIZE, DETAIL_SAMPLE_SIZE).data ?? [], DETAIL_SAMPLE_SIZE);
     const samplePixels = sampleContext?.getImageData(0, 0, COLOR_SAMPLE_SIZE, COLOR_SAMPLE_SIZE).data ?? [];
-    this.coverSample = { pixels: samplePixels, base };
+    this.coverSample = samplePixels;
     this.coverTint = darkVibrant(samplePixels);
-    this.tintShown = undefined;
+    this.lookShown = null;
     this.applyTint();
   }
 
@@ -251,10 +250,12 @@ class CoverLayer {
     this.flow?.setTint(color ? parseHex(color) : null);
     // The text's colors from the cover as it shows, tinted: a strong tint can turn a light cover dark or a dark one bright
     const tinting = color && /^sleeve-art-swirl/.test(this.setting('--art-animation').split(',')[0].trim()) ? color : null;
-    if (!this.coverSample || tinting === this.tintShown) return;
-    this.tintShown = tinting;
-    const pixels = tinting ? tintPixels(this.coverSample.pixels, tinting) : this.coverSample.pixels;
-    this.colors = coverColors(pixels, { opacity: this.number('--art-opacity', 0.6), dim: this.number('--art-dim', 0.45), base: this.coverSample.base });
+    if (!this.coverSample) return;
+    const showing = { opacity: this.number('--art-opacity', 0.6), dim: this.number('--art-dim', 0.45), base: parseHex(this.setting('--bg')) ?? [15, 18, 24] as [number, number, number] };
+    const look = JSON.stringify([tinting, showing]);
+    if (look === this.lookShown) return;
+    this.lookShown = look;
+    this.colors = coverColors(tinting ? tintPixels(this.coverSample, tinting) : this.coverSample, showing);
     this.changed();
   }
 
@@ -677,10 +678,13 @@ function applyStyle(rule: string): void {
   if (styleElement.textContent !== rule) styleElement.textContent = rule;
 }
 
+// Set by an edit to the user's style.css, which can change any of what readDisplay reads, not only the display's settings
+let displayStale = false;
 function readDisplay(): void {
   const next = displaySettings(setting, pageParams, overlay, connection.mirror.displayFor(instance));
   const rule = styleRule(next.style);
-  if (display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.direction === display.direction && next.words === display.words && next.wordEase === display.wordEase && next.wordEffects.join() === display.wordEffects.join() && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
+  if (!displayStale && display && next.preset === display.preset && next.position === display.position && next.align === display.align && next.direction === display.direction && next.words === display.words && next.wordEase === display.wordEase && next.wordEffects.join() === display.wordEffects.join() && next.lyricsArea === display.lyricsArea && next.nowArea === display.nowArea && next.background === display.background && next.lyricsBackground === display.lyricsBackground && next.visible === display.visible && rule === styleElement.textContent) return;
+  displayStale = false;
   applyStyle(rule);
   if (display && !display.visible && next.visible) snap = true;
   // From line under line to the row or back: the lyrics are placed at once, not slid over from the other way
@@ -870,6 +874,7 @@ async function checkUserCss(): Promise<void> {
       }
       userStyle.textContent = text;
       settingsReadAt = -Infinity;
+      displayStale = true;
       coverCheck = true;
       reservePanel();
     }
@@ -909,6 +914,8 @@ let lineElements: HTMLDivElement[] = [];
 let wordElements: HTMLSpanElement[][] = [];
 let wordFills: number[] = [];
 let centers: number[] = [];
+// Whether the line sung has another font weight than the rest (--lyrics-current-weight)
+let reweighted = false;
 let shownLyrics: ScoredCandidate | null | undefined = undefined;
 let shownMessage: string | null = null;
 let currentIndex = -2;
@@ -943,6 +950,7 @@ function showToast(text: string): void {
 }
 
 function measure(): void {
+  reweighted = setting('--lyrics-current-weight') !== setting('--lyrics-weight');
   centers = lineElements.map(line => line.offsetTop + line.offsetHeight / 2);
   effectsVersion++;
   wordPlaces = display?.wordEffects.includes('bounce')
@@ -1333,8 +1341,9 @@ function letterLine(index: number, split: boolean): void {
   }
 }
 
-function mark(index: number): void {
-  if (index === currentIndex) return;
+// Makes this the line sung; whether it was not already
+function mark(index: number): boolean {
+  if (index === currentIndex) return false;
   if (display?.wordEffects.includes('wave')) {
     letterLine(currentIndex, false);
     letterLine(index, true);
@@ -1347,6 +1356,7 @@ function mark(index: number): void {
   });
   wordFills = [];
   currentIndex = index;
+  return true;
 }
 
 // Each frame asks for the next whatever happens in it: one that throws is logged (the first time only, not every frame)
@@ -1467,7 +1477,9 @@ function frame(now: number): void {
   if (lyrics?.synced && centers.length) {
     const position = connection.mirror.position(now);
     const index = connection.mirror.line(now).index;
-    mark(index);
+    // A line sung in another weight can wrap anew as the one before it gives a row back: the lines move, their box stays as
+    // high, and the ResizeObserver says nothing
+    if (mark(index) && reweighted) measure();
     if (index >= 0) fillWords(state, index, position);
     else stopEffects();
     showCountIn(lyrics, offsetMs, position);

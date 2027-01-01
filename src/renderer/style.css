@@ -864,6 +864,10 @@ html.solid, html.solid body { background: var(--page-background); }
 html.cover-page, html.cover-page body { background: var(--bg); }
 html.see-through, html.see-through body { background: transparent; }
 html.overlay #message { display: none; }
+html.art #message, html.solid #message, html.themed #message {
+  color: rgba(var(--overlay-text), 0.65);
+  text-shadow: 0 1px 4px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--lyrics-shadow-opacity)));
+}
 html.overlay #status, html.art #status, html.solid #status, html.themed #status, html.now-backed #status { color: rgb(var(--overlay-text)); text-shadow: 0 1px 4px rgba(var(--overlay-shadow), calc(var(--overlay-shadow-alpha) * var(--now-shadow-opacity))); }
 html.overlay #source, html.art #source, html.solid #source, html.themed #source, html.now-backed #source { color: rgba(var(--overlay-text), 0.65); }
 /* The panel's fixed colors and glow (main.ts: html.now-color, now-color-dim, now-glow) */

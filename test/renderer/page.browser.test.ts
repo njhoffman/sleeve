@@ -1,6 +1,6 @@
 import { expect } from 'chai';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
@@ -422,6 +422,81 @@ function png(width: number, height: number, [red, green, blue]: [number, number,
     await shows('/art/current');
     await shows('/art/artist');
     expect(asked).to.equal(2);
+  });
+
+  it('applies every setting an edit to style.css makes to an open page', async () => {
+    const { page, problems } = await open('?now=full');
+    await page.waitForSelector('#lines .line.current');
+    await writeFile(path.join(dir, 'none.css'), ':root { --lyrics-halo: 0.5; --lyrics-background-blur: 6px; --lyrics-background-shape: ellipse; }');
+    await classes(page, ['halo', 'lyrics-backdrop-blur'], problems);
+    expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { dataset: Record<string, string> } } }).document.documentElement.dataset.lyricsBackgroundShape)).to.equal('ellipse');
+    expect(problems).to.deep.equal([]);
+  });
+
+  it('keeps a bolder line on the anchor when it wraps to a row more as the line before gives one back', async () => {
+    type Placed = { document: { querySelector(selector: string): { getBoundingClientRect(): { top: number; height: number; width: number } }; querySelectorAll(selector: string): ArrayLike<{ classList: { contains(name: string): boolean }; textContent: string }> } };
+    // The same words on every line, in an area as wide as they need at the normal weight and not at the bold one
+    const text = 'many words that only just fit in one row of this';
+    const best = answer.best!;
+    answer = { ...answer, best: { ...best, lyrics: { ...best.lyrics, lines: Array.from({ length: 12 }, (_, at) => ({ time: at * 2000, text })) } } };
+    await session.refresh();
+    const style = `&style=${encodeURIComponent('--lyrics-weight:300;--lyrics-current-weight:900;--lyrics-margin:0px')}`;
+    const rows = (page: Page) => page.evaluate(() => {
+      const { document } = globalThis as unknown as Placed;
+      return [document.querySelector('#lines .line.current').getBoundingClientRect().height, document.querySelector('#lines .line:not(.current)').getBoundingClientRect().height];
+    });
+    player.set({ ...player.current()!, state: 'paused', positionMs: 5000, at: monotonic(), changedAt: monotonic() });
+    const { page } = await open(`?instance=bold&lyrics-area=1200x720%2B0%2B0${style}`);
+    await page.waitForSelector('#lines .line.current');
+    let found = false;
+    for (let width = 1200; width > 300 && !found; width -= 60) {
+      await display({ instance: 'bold', lyricsArea: `${width}x720+0+0` });
+      await page.waitForTimeout(250);
+      const [current, other] = await rows(page);
+      found = current > other * 1.5;
+    }
+    expect(found, 'no width wraps the bold line alone').to.equal(true);
+    // On to the next line: the one before gives its row back
+    player.set({ ...player.current()!, state: 'paused', positionMs: 7000, at: monotonic(), changedAt: monotonic() });
+    await page.waitForTimeout(2000);
+    const off = await page.evaluate(() => {
+      const { document } = globalThis as unknown as Placed;
+      const box = document.querySelector('#viewport').getBoundingClientRect();
+      const line = document.querySelector('#lines .line.current').getBoundingClientRect();
+      return line.top + line.height / 2 - (box.top + box.height * 0.42);
+    });
+    expect(Math.abs(off)).to.be.below(3);
+  });
+
+  it('colors its messages for a light background', async () => {
+    answer = { ...answer, best: null, candidates: [] };
+    await session.refresh();
+    const { page } = await open(`?background=${encodeURIComponent('#f5f5f5')}`);
+    await page.waitForSelector('#message:not(:empty)');
+    await classes(page, ['solid'], []);
+    await page.waitForFunction(() => {
+      const root = globalThis as unknown as { document: { querySelector(selector: string): unknown }; getComputedStyle(element: unknown): { color: string } };
+      const channels = root.getComputedStyle(root.document.querySelector('#message')).color.match(/[\d.]+/g)!.map(Number);
+      return channels.slice(0, 3).every(channel => channel < 80) && channels[3] >= 0.6;
+    });
+  });
+
+  it('works the text\'s colors out again when the cover\'s dim or opacity changes live', async () => {
+    const white = png(64, 64, [255, 255, 255]);
+    coverFetch = async () => new Response(white, { headers: { 'Content-Type': 'image/png' } });
+    player.set({ ...player.current()!, at: monotonic(), changedAt: monotonic(), track: { key: 'spotify:track:1', artist: 'Artist', title: 'Title', artUrl: 'https://i.scdn.co/image/1', durationMs: 60_000 } });
+    const { page, problems } = await open('?instance=dimmed');
+    await classes(page, ['art'], problems);
+    const text = (wanted: 'light' | 'dark') => page.waitForFunction(wanted => {
+      const root = globalThis as unknown as { document: { documentElement: unknown }; getComputedStyle(element: unknown): { getPropertyValue(name: string): string } };
+      const red = Number.parseInt(root.getComputedStyle(root.document.documentElement).getPropertyValue('--overlay-text'), 10);
+      return wanted === 'dark' ? red < 80 : red > 180;
+    }, wanted);
+    await text('light');
+    await display({ instance: 'dimmed', style: { '--art-dim': '0', '--art-opacity': '1' } });
+    await text('dark');
+    await display({ instance: 'dimmed', style: { '--art-dim': '0.8' } });
+    await text('light');
   });
 
   it('goes on after a frame that throws, saying so once', async () => {
