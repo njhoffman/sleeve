@@ -1,8 +1,9 @@
+import { MAX_OFFSET_MS } from './defaults.ts';
 import type { LyricLine, LyricWord, Lyrics } from './types.ts';
 
 // LRC lyrics: lines like "[01:23.45]text", several timestamps per line allowed ("[00:10.00][01:10.00]Chorus"),
 // enhanced LRC word times inside a line ("[00:10.00]<00:10.00>One <00:10.50>two"), and an [offset:+/-ms] tag
-// that shifts every time (positive makes the lyrics appear sooner, as the format defines). Other ID tags
+// that shifts every time (positive makes the lyrics appear sooner, as the format defines; one over MAX_OFFSET_MS is ignored). Other ID tags
 // ([ar:], [ti:], [length:] ...) are skipped. Text without any timestamp makes the lyrics unsynced.
 
 const TIME = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
@@ -55,7 +56,7 @@ export function parseLrc(source: string): Lyrics {
     if (!line) continue;
     const tag = TAG.exec(line);
     if (tag && !/^\d/.test(tag[1])) {
-      if (tag[1].toLowerCase() === 'offset' && /^[+-]?\d+$/.test(tag[2].trim())) offset = Number(tag[2].trim());
+      if (tag[1].toLowerCase() === 'offset' && /^[+-]?\d+$/.test(tag[2].trim()) && Math.abs(Number(tag[2].trim())) <= MAX_OFFSET_MS) offset = Number(tag[2].trim());
       continue;
     }
     // The run of timestamps the line starts with (space between them allowed): one in the text ("meet me at

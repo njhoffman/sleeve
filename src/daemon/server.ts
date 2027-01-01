@@ -91,6 +91,8 @@ interface Client {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 const MAX_LINE_BYTES = 1 << 20;
+// The longest setTimeout waits (2^31 - 1 ms, 24.8 days)
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const MAX_BUFFERED_BYTES = 8 << 20;
 const PROBLEM_CHECK_MS = 5000;
 // sun_path holds 108 bytes on Linux, the terminating NUL included
@@ -347,7 +349,8 @@ export class SleeveDaemon {
     const position = this.session.position(now);
     const next = nextLineTime(state.result, position);
     if (next === null) return;
-    const delay = Math.max(0, Math.ceil((next - position) / playback.rate));
+    // setTimeout fires at once when asked for more than it can hold: waited for in parts
+    const delay = Math.min(MAX_TIMER_MS, Math.max(0, Math.ceil((next - position) / playback.rate)));
     this.lineTimer = setTimeout(() => this.scheduleLines(), delay);
   }
 

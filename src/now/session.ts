@@ -1,4 +1,5 @@
 import { DURATION_WINDOW_MS } from '../core/db.ts';
+import { MAX_OFFSET_MS } from '../core/defaults.ts';
 import { DEFAULT_PROVIDERS, fetchLyrics, queryForFile, type FetchOptions } from '../core/fetchLyrics.ts';
 import type { TagReader } from '../core/tags/reader.ts';
 import { formatRef, offsetApplies, offsetFor, sameCandidate, type CandidateRef, type TrackOffset } from '../core/prefs.ts';
@@ -457,6 +458,7 @@ export class NowPlaying {
   // offset changes nothing shown while the player has its own.
   setOffset(offsetMs: number, scope: OffsetScope = 'player'): number | null {
     if (!Number.isInteger(offsetMs)) throw new Error(`Offset must be whole milliseconds: ${offsetMs}`);
+    if (Math.abs(offsetMs) > MAX_OFFSET_MS) throw new Error(`Offset too large: ${offsetMs} ms (at most ${MAX_OFFSET_MS / 60_000} minutes either way)`);
     const { query, result } = this.state;
     if (!query || !result?.best) return null;
     const prefs = this.options.prefs;

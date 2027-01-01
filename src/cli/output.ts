@@ -1,3 +1,4 @@
+import { MAX_OFFSET_MS } from '../core/defaults.ts';
 import { formatRef } from '../core/refs.ts';
 import type { ScoredCandidate } from '../core/types.ts';
 import { wordSource } from '../now/lines.ts';
@@ -110,6 +111,7 @@ export function parseOffset(text: string): number {
   const [, sign, number, unit] = match;
   const ms = unit === 's' ? Math.round(Number(number) * 1000) : Number(number);
   if (!Number.isInteger(ms)) throw invalid();
+  if (ms > MAX_OFFSET_MS) throw new UsageError(`Offset too large: ${text} (at most ${MAX_OFFSET_MS / 60_000} minutes either way)`);
   return sign === '-' ? -ms : ms;
 }
 

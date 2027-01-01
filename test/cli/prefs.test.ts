@@ -32,6 +32,7 @@ describe('sleeve pick and sleeve offset', function () {
 
   it('parses offsets in whole milliseconds', () => {
     expect(parseOffset('250')).to.equal(250);
+    expect(() => parseOffset('3000000s')).to.throw('at most 10 minutes either way');
     expect(parseOffset('+250ms')).to.equal(250);
     expect(parseOffset('-1200')).to.equal(-1200);
     expect(parseOffset('1.5s')).to.equal(1500);
