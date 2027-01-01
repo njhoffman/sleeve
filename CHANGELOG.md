@@ -6,6 +6,14 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.121.0] - 2027-01-01
+
+### Changed
+
+- NetEase's lyrics come last, behind unsynced ones too, when LRCLIB or Musixmatch has the song with clearly other words and
+  neither has NetEase's: about 2% of them are another song's. A song played from Spotify showed those before (34 of 6,880
+  looked up here). `sleeve pick` still chooses them where they are right after all.
+
 ## [0.120.0] - 2027-01-01
 
 ### Changed

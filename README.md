@@ -237,7 +237,8 @@ live, acoustic, unplugged, stripped, edit, demo, instrumental, karaoke, cover, r
 "Hey Now (SBMRGE Remix)" does not get the original's lyrics, while "Live Forever" and "Strobe (Original Mix)"
 count as no version at all. Of the candidates that pass, synced lyrics come first, then those with word times
 (since 0.89.0, whatever their score: their lines are timed closer too), then the higher score. A file's own lyrics
-still come before online ones, borrowing their word times.
+still come before online ones, borrowing their word times. NetEase's come last of all when LRCLIB or Musixmatch has the song with
+clearly other words and neither has NetEase's, since about 2% of its lyrics are another song's (since 0.121.0).
 Without a duration (`sleeve lyrics` with only `-a` and `-t`), candidates are scored against the length most of
 them share, so the album version comes before live ones; another length lowers a score but never vetoes it.
 

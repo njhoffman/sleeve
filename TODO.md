@@ -81,6 +81,10 @@ Categories: robustness cleanup security
       Done in 0.120.0: `sleeve tag` holds NetEase's words against the other sources' (`contradicted`, src/core/match.ts), by the runs of
       8 letters they share: under 15% is another song's. Over the stored answers, different songs share 6% at most (20,000
       pairs) and one song's two texts 29% at least, but for 2% of NetEase's, near 0.
+- [x] **Wrong NetEase lyrics on screen.** (p2) [bug] (added 2027-01-01) (done 2027-01-01 07:11) The same lyrics as in the item above came first
+      on screen for 34 of 6,880 stored songs, since they have word times.
+      Done in 0.121.0: `rankCandidates` puts contradicted ones last. NetEase can be the one that is right (Tep No's Promises, by
+      `sleeve check`); a pick settles those.
 - [x] **Check lyrics against the audio.** (p3) [feature] (added 2026-12-31) (done 2027-01-01 05:00) The user's idea: score lyrics by the audio, and
       find their offset. Trial on 30 s excerpts (CTC aligner, the whole excerpt's text at once; `an2.py`, `an3.py` in the
       kit). Right or wrong: for 13 songs with trusted lyrics the right text scored above another song's of the same

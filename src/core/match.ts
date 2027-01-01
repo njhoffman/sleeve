@@ -207,7 +207,7 @@ export function gluedLyrics(lyrics: Lyrics): boolean {
   return glued.length >= GLUED_LINES && glued.length * 2 >= long.length;
 }
 
-// Best first among accepted candidates: synced over unsynced (the threshold already keeps out wrong songs, and
+// Best first among accepted candidates: another song's words by the look of it (contradicted) last of all, then synced over unsynced (the threshold already keeps out wrong songs, and
 // unsynced lyrics are no use to the display), then lyrics with spaces over ones without (gluedLyrics), then unmasked over masked (since 0.95.0: a source that censors words
 // with asterisks loses to one that has them whole; its word times can still be laid over the winner's lines), then
 // word timing over a higher score (since 0.89.0: every candidate
@@ -216,8 +216,10 @@ export function gluedLyrics(lyrics: Lyrics): boolean {
 // against a file's own lyrics, so those still win and borrow the words.
 export function rankCandidates(candidates: ScoredCandidate[]): ScoredCandidate[] {
   const words = (candidate: ScoredCandidate) => wordTimed(candidate.lyrics);
+  const against = new Set(candidates.filter(candidate => contradicted(candidate, candidates)));
   return [...candidates].sort((a, b) =>
-    Number(b.lyrics.synced) - Number(a.lyrics.synced)
+    Number(against.has(a)) - Number(against.has(b))
+    || Number(b.lyrics.synced) - Number(a.lyrics.synced)
     || Number(gluedLyrics(a.lyrics)) - Number(gluedLyrics(b.lyrics))
     || Number(maskedLyrics(a.lyrics)) - Number(maskedLyrics(b.lyrics))
     || Number(words(b)) - Number(words(a))
@@ -252,10 +254,11 @@ export function otherWords(a: Lyrics, b: Lyrics): boolean {
 const UNSURE_PROVIDERS = ['netease'];
 
 // The lyrics of another provider that speak against these, from one of UNSURE_PROVIDERS: the first with clearly other words, when
-// no other provider has the same. null when none does, or there is none to compare with.
+// no other provider has the same. null when none does, or there is none to compare with. The file's own lyrics have no say:
+// they may have come from the provider in question.
 export function contradicted(candidate: ScoredCandidate, candidates: ScoredCandidate[]): ScoredCandidate | null {
   if (!UNSURE_PROVIDERS.includes(candidate.provider)) return null;
-  const others = candidates.filter(other => !UNSURE_PROVIDERS.includes(other.provider) && letterRuns(other.lyrics).size >= FEWEST_RUNS);
+  const others = candidates.filter(other => ![...UNSURE_PROVIDERS, ...FILE_PROVIDERS].includes(other.provider) && letterRuns(other.lyrics).size >= FEWEST_RUNS);
   return others.length && others.every(other => otherWords(candidate.lyrics, other.lyrics)) ? others[0] : null;
 }
 

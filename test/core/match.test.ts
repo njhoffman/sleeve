@@ -198,6 +198,17 @@ describe('matching', () => {
       expect(contradicted(netease, [netease, lrclib, from('musixmatch', song)])).to.equal(null);
       expect(contradicted(netease, [netease, from('netease', other)])).to.equal(null);
       expect(contradicted(netease, [netease, from('lrclib', lines('La la la'))])).to.equal(null);
+      // The file's own may be NetEase's, saved
+      expect(contradicted(netease, [netease, lrclib, from('embedded', song)])).to.equal(lrclib);
+      expect(contradicted(netease, [netease, from('embedded', other)])).to.equal(null);
+    });
+
+    it('rank last, behind unsynced lyrics too', () => {
+      const netease = from('netease', { ...song, lines: song.lines.map(line => ({ ...line, words: [{ time: line.time!, text: line.text }] })) });
+      const plain = from('lrclib', { synced: false, instrumental: false, lines: other.lines.map(({ text }) => ({ time: null, text })) });
+      expect(rankCandidates([netease, plain])).to.deep.equal([plain, netease]);
+      const same = from('musixmatch', song);
+      expect(rankCandidates([plain, same, netease])).to.deep.equal([netease, same, plain]);
     });
   });
 
