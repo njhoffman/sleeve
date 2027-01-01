@@ -14,7 +14,7 @@ import { NowPlaying } from '../../src/now/session.ts';
 import type { NowState } from '../../src/now/state.ts';
 import { PlayerHub } from '../../src/players/hub.ts';
 import { Connection } from '../../src/renderer/connection.ts';
-import { flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
+import { outlineParts, flickerAnimation, FLICKER_MS, jitterAnimation, JITTER_MS, linesAway, FOCUS_STEPS, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, clickStart, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, FLOW_PHASE_PERIOD, follow, formatOffset, formatTime, lineStart, offsetToast, lyricsInsets, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, NO_SCROLL_BACK, progress, reconnectDelay, SCROLL_BACK_MS, scrollBackOffset, singingWord, wordEasing, sweepAt, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, TRAIL_MS, countIn, parseCountIn, easedFill, styledFill, styleRule, scrimAlpha, wholeCoverPosition, wholeCoverRect, coverDetail, SCRIM_MAX, status, swirlLayers, timingFunction, reducedMotion, wheel, wheelDelta, keepInStep, followMoving, rowAnchor, rowPosition } from '../../src/renderer/view.ts';
 import { until } from '../helpers/fakeMpd.ts';
 import { fakePlayer } from '../helpers/players.ts';
 
@@ -1084,5 +1084,14 @@ describe('part opacities', () => {
     // At 1, as written
     const cover = { kind: 'cover' as const, alpha: null };
     expect(fadedBackground(cover, 1)).to.equal(cover);
+  });
+});
+
+describe('outlineParts', () => {
+  it('gives the width and the color, in either order, and null for no outline', () => {
+    expect(outlineParts('0.16em #000000')).to.deep.equal({ width: '0.16em', color: '#000000' });
+    expect(outlineParts(' rgba(0, 0, 0, 0.5) 3px')).to.deep.equal({ width: '3px', color: 'rgba(0, 0, 0, 0.5)' });
+    expect(outlineParts('2px')).to.deep.equal({ width: '2px', color: 'currentColor' });
+    for (const none of ['0px', '0', '', '0px #000000']) expect(outlineParts(none), none).to.equal(null);
   });
 });

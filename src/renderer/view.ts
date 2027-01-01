@@ -1136,3 +1136,12 @@ export function rowPosition(segments: readonly RowSegment[], positionMs: number)
   if (gap <= 0) return next.left;
   return segment.right + (next.left - segment.right) * Math.min(1, (positionMs - end) / gap);
 }
+
+// --lyrics-outline's width and color, in either order as -webkit-text-stroke takes them; null for none. For letters painted
+// with a gradient, whose outline is made of shadows (style.css)
+export function outlineParts(value: string): { width: string; color: string } | null {
+  const parts = value.trim().match(/[a-z-]+\([^()]*(?:\([^()]*\)[^()]*)*\)|[^\s]+/gi) ?? [];
+  const width = parts.find(part => /^(?:\d*\.?\d+[a-z]*$|calc\()/i.test(part));
+  if (!width || parseFloat(width) === 0) return null;
+  return { width, color: parts.find(part => part !== width) ?? 'currentColor' };
+}

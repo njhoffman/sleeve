@@ -6,7 +6,7 @@ import { Connection } from './connection.ts';
 import { pageTheme, parseHex, parseLyricColor, textTheme, THEME_VARIABLES, themeVariables, validColors, type OverlayColors } from './contrast.ts';
 import { CoverFlow, type FlowMode } from './flow.ts';
 import { describeReport, describeSync, parseBackground, type DemoMessage, parseLyricsBackground, type PageBackground, type ReportReply, type SyncReply, type TapReply, type WordEffect } from '../protocol/messages.ts';
-import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
+import { flickerAnimation, pageToken, hashWithoutToken, socketAddress, jitterAnimation, linesAway, anchorShare, customMask, gradientWash, lyricsMasked, fadedBackground, nowBacking, partOpacity, backingParts, backingWords, candidateEntries, syncBadge, sameLyrics, ignoredRepeat, coverRetryDelay, artistUrl, coverId, coverTrackKey, coverUrl, countIn, COUNT_IN_DOTS, parseCountIn, coverColors, darkVibrant, displaySettings, fullTint, tintPixels, flowSettings, flowStep, follow, formatOffset, formatTime, offsetToast, clickStart, lyricsInsets, NO_SCROLL_BACK, coverDetail, DETAIL_SAMPLE_SIZE, scrimAlpha, lyricsShown, nowShowsCover, nowShowsProgress, nowText, outlineParts, panelPosition, resolveArea, progress, scrollBackOffset, singingWord, status, styledFill, wordEasing, sweepAt, keepInStep, pulseAnimation, rippleAnimation, swellAnimation, trailAnimation, waveAnimation, hopAnimation, ballAt, demoCount, demoKey, followMoving, rowAnchor, rowPosition, type RowSegment, type EffectAnimation, styleRule, timingFunction, reducedMotion, wheel, wheelDelta, wholeCoverPosition, wholeCoverRect, type CandidateEntry, type DisplaySettings, type FlowSettings, type FlowView, type ScrollBack } from './view.ts';
 
 // The renderer: sleeved's session as scrolling lyrics. The current line is worked out every frame from the
 // mirrored playback clock, so line changes land on the frame they are due whatever the socket does; the scroll
@@ -116,6 +116,8 @@ class CoverLayer {
   private lookShown: string | null = null;
   // What the cover was drawn with (--art-size, --art-blur): an edit to either draws it again (lookChanged)
   private drawn = '';
+  // Whether it shows the artist's picture
+  private artist = false;
   // The track whose cover it shows (null: none), as updateArt last set it; undefined: to be drawn again
   key: string | null | undefined = undefined;
   // Since when the shader and the CSS swirl have gone unused (null: in use, or none made)
@@ -157,8 +159,14 @@ class CoverLayer {
     return Math.round(Math.min(1024, Math.max(16, this.number('--art-size', 64))));
   }
 
+  // The artist's picture, which is wide, is kept so where it does not turn: the square every other is drawn as, large
+  // enough to turn, would show its middle alone
+  private wide(): boolean {
+    return this.artist && /^(?:none|sleeve-art-breathe)$/.test(this.setting('--art-animation'));
+  }
+
   private look(): string {
-    return `${this.size()} ${this.number('--art-blur', 6)}`;
+    return `${this.size()} ${this.number('--art-blur', 6)}${this.wide() ? ' wide' : ''}`;
   }
 
   private mark(name: string, on: boolean): void {
@@ -201,20 +209,27 @@ class CoverLayer {
     return true;
   }
 
-  // The cover drawn at --art-size and blurred (cropped to a square), faded in over the last, and its colors for the text
-  show(image: HTMLImageElement): void {
+  // The cover drawn at --art-size and blurred (cropped to a square, but see wide), faded in over the last, and its colors
+  // for the text
+  show(image: HTMLImageElement, artist = false): void {
+    this.artist = artist;
     const size = this.size();
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = size;
+    const wide = this.wide();
+    canvas.classList.toggle('wide', wide);
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const [fromWidth, fromHeight] = wide ? [image.naturalWidth, image.naturalHeight] : [side, side];
+    const longer = Math.max(fromWidth, fromHeight);
+    canvas.width = Math.max(1, Math.round(size * fromWidth / longer));
+    canvas.height = Math.max(1, Math.round(size * fromHeight / longer));
     const context = canvas.getContext('2d');
     if (!context) return;
-    const side = Math.min(image.naturalWidth, image.naturalHeight);
     const blur = this.number('--art-blur', 6);
     this.drawn = this.look();
     // Drawn a little past the edges, so the blur does not fade them to transparent
     const margin = blur * 2;
     context.filter = blur > 0 ? `blur(${blur}px)` : 'none';
-    context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, -margin, -margin, size + 2 * margin, size + 2 * margin);
+    context.drawImage(image, (image.naturalWidth - fromWidth) / 2, (image.naturalHeight - fromHeight) / 2, fromWidth, fromHeight, -margin, -margin, canvas.width + 2 * margin, canvas.height + 2 * margin);
     // sleeve-art-swirl-css draws the whole image itself, as Sunamu does
     this.box.style.setProperty('--cover-art-url', `url("${image.src.replaceAll('"', '%22')}")`);
     this.box.append(canvas);
@@ -379,6 +394,12 @@ function applyTheme(): void {
     gradients = wanted;
     document.documentElement.classList.toggle('gradients', gradients);
     alignGradients();
+  }
+  const outline = gradients ? outlineParts(setting('--lyrics-outline')) : null;
+  document.documentElement.classList.toggle('outlined', !!outline);
+  if (outline) {
+    document.documentElement.style.setProperty('--outline-reach', `calc(${outline.width} / 2)`);
+    document.documentElement.style.setProperty('--outline-color', outline.color);
   }
   // The effects are built from these: made again when they change
   const effectsLook = `${gradients} ${number('--lyrics-swell-size', 0.2)}`;
@@ -580,7 +601,7 @@ function updateArt(state: NowState): void {
     }
     layer.key = shown;
     const image = !wanted ? null : fromArtist ? artistPicture!.image : cover!.image;
-    if (image) layer.show(image);
+    if (image) layer.show(image, fromArtist);
     else layer.clear();
     if (layer === windowArt) {
       if (image) showWhole(image);
