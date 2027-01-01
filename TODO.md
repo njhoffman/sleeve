@@ -313,6 +313,22 @@ Categories: robustness cleanup security
       `deltaX` in the row.
       Done in 0.112.0: as described.
 
+## Presets, gallery and styles
+
+Design: `docs/specs/presets.md` (proposed 2026-12-31; its decisions D1 to D3 wait for an answer).
+
+- [ ] **Presets made of styles.** (p2) [feature] (added 2026-12-31) Layout, background, colors, lettering and words as
+      named styles a preset picks from, and the near-copies among `sleeve demo`'s 67 presets folded onto them.
+- [ ] **A test over every preset and style.** (p2) [test] (added 2026-12-31) As data in the suite, and every
+      combination in Chrome on demand, with pictures.
+- [ ] **A benchmark of every preset and style.** (p2) [feature] (added 2026-12-31) GPU, CPU and memory in the real shell,
+      shown in the gallery.
+- [ ] **New presets for what none shows.** (p2) [feature] (added 2026-12-31) The artist's pictures, the panel's own look, the
+      whole cover's frame, the flow's shape, and the looks saved in backdrop's config on minerva.
+- [ ] **An fzf gallery.** (p2) [feature] (added 2026-12-31) `sleeve presets`, after `glava-gallery`: run one, step through its
+      styles, rate, save and delete.
+- [ ] **A web page for presets.** (p2) [feature] (added 2026-12-31) Browse, adjust live and save, over the demo's server.
+
 ## 7. Daemon, display and upkeep
 
 - [x] **An artist's portrait and background asked for together: one is lost.** (p1) [bug] (added 2026-12-31) (done 2026-12-31 18:12) For an
