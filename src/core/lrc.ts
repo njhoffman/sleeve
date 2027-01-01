@@ -73,9 +73,14 @@ export function parseLrc(source: string): Lyrics {
     }
     const last = stamps[stamps.length - 1];
     const rest = line.slice(last.index + last[0].length);
-    for (const stamp of stamps) {
-      const time = Math.max(0, toMs(stamp[1], stamp[2], stamp[3]) - offset);
-      timed.push({ time, ...parseWords(rest, time, offset) });
+    // A repeated line has word times for one of its stamps, the one nearest its first word; the others get them shifted
+    const times = stamps.map(each => toMs(each[1], each[2], each[3]));
+    const word = [...rest.matchAll(WORD)][0];
+    const sung = word ? toMs(word[1], word[2], word[3]) : 0;
+    const own = times.reduce((best, each) => (Math.abs(each - sung) < Math.abs(best - sung) ? each : best));
+    for (const each of times) {
+      const time = Math.max(0, each - offset);
+      timed.push({ time, ...parseWords(rest, time, offset - (each - own)) });
     }
   }
   if (!timed.length) return { synced: false, instrumental: false, lines: plain };

@@ -27,6 +27,14 @@ describe('wordsFit', () => {
 });
 
 describe('overlayWords', () => {
+  it('never goes back in time for words sung before the line starts', () => {
+    const word = (time: number, text: string) => ({ time, text });
+    const source: Lyrics = { synced: true, instrumental: false, lines: [{ time: 10_000, text: 'two three four', words: [word(9_650, 'two '), word(9_800, 'three '), word(10_500, 'four')] }] };
+    const out = overlayWords({ synced: true, instrumental: false, lines: [{ time: 10_000, text: 'oh oh two three four' }] }, source)!;
+    const times = out.lines[0].words!.map(each => each.time);
+    expect(times).to.deep.equal([10_000, 10_000, 10_000, 10_000, 10_500]);
+  });
+
   const source = lyrics([timed(10_000, 'Come up to meet you'), timed(14_000, 'tell you I\'m sorry'), { time: 18_000, text: '' }, timed(20_000, 'Nobody said it was easy')]);
 
   it('lays the words over matching lines, shifted by the difference in line start, in the line\'s own text', () => {

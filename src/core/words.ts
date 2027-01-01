@@ -153,7 +153,7 @@ function wordTimes(target: Target, source: Source, end: number | null): number[]
     while (next < known.length && known[next] === null) next++;
     const from = times.at(-1) ?? target.time;
     const count = next - i;
-    const to = next < known.length ? known[next]! : Math.max(from, end ?? from + (count + 1) * TAIL_WORD_MS);
+    const to = next < known.length ? Math.max(from, known[next]!) : Math.max(from, end ?? from + (count + 1) * TAIL_WORD_MS);
     // The first word of a line without a time of its own starts with the line
     const first = times.length === 0;
     for (let k = 0; k < count; k++) times.push(Math.round(first ? from + ((to - from) * k) / count : from + ((to - from) * (k + 1)) / (count + 1)));

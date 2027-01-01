@@ -15,6 +15,18 @@ describe('LRC', () => {
     expect(lyrics.lines.map(line => [line.time, line.text])).to.deep.equal([[10000, 'Chorus'], [20000, 'Verse'], [30000, 'Chorus']]);
   });
 
+  it('gives each stamp of a repeated line its own word times', () => {
+    const words = (source: string) => parseLrc(source).lines.map(line => [line.time, line.words?.map(word => word.time), line.end]);
+    expect(words('[00:10.00][01:10.00]<00:10.00>One <00:10.50>two<00:11.00>')).to.deep.equal([[10_000, [10_000, 10_500], 11_000], [70_000, [70_000, 70_500], 71_000]]);
+    // The words timed for the second stamp, and an offset over both
+    expect(words('[offset:1000]\n[00:10.00][01:10.00]<01:10.00>One <01:10.50>two')).to.deep.equal([[9_000, [9_000, 9_500], undefined], [69_000, [69_000, 69_500], undefined]]);
+  });
+
+  it('ignores an [offset:] tag no lyrics could be off by', () => {
+    expect(parseLrc('[offset:-3000000000]\n[00:10.00]a').lines[0].time).to.equal(10_000);
+    expect(parseLrc('[offset:-600000]\n[00:10.00]a').lines[0].time).to.equal(610_000);
+  });
+
   it('takes a time in the text for text: only those the line starts with are its times', () => {
     const lyrics = parseLrc('[00:12.00]Meet me at [10:30] tonight\n[00:20.00] [00:40.00]Spaced [1:05] out');
     expect(lyrics.lines.map(line => [line.time, line.text])).to.deep.equal([
