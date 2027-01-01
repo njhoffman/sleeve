@@ -6,6 +6,32 @@ All notable changes to sleeve are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.112.1] - 2026-12-31
+
+### Changed
+
+- Offsets go to 10 minutes either way at most, and an LRC `[offset:]` tag beyond that is ignored.
+- Names with a comma are looked up whole for the artist's pictures before the first of them is, so Earth, Wind & Fire no
+  longer get Earth's.
+
+### Fixed
+
+- `sleeve tag --recheck-fallbacks` writes lyrics with the offset you set for them, finds its files through a symlinked
+  folder, and forgets files that are gone.
+- Word times no longer run backwards when words start before their line, and a repeated line has its own at each place.
+- Enhanced LRC in a FLAC, APE or MP4 file's lyrics comment shows as words, not with its tags in the text.
+- A command whose reader has gone (`sleeve lyrics ... | head`) ends quietly.
+- `sleeve review` no longer crashes on two digits at once, nor takes an arrow key for a letter.
+- `just install-service` writes the directory of node (and of musicman and notifyd) into sleeved's unit, so it starts the
+  first time at boot. Run it once to get this.
+- `just install-shell-service` takes areas in percent and arguments with spaces.
+- sleeved lets go of refused and closed WebSockets whose client keeps its side open, no longer removes the socket of
+  one started while it stops, and looks again for musicman's pictures when they were missing at first.
+
+### Security
+
+- mocha's glob updated past two advisories (tests only).
+
 ## [0.112.0] - 2026-12-31
 
 ### Added
