@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { durationScore, maskedLyrics, normalizeArtist, normalizeTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
+import { durationScore, maskedLyrics, normalizeArtist, normalizeTitle, plainTitle, rankCandidates, scoreCandidate, similarity, THRESHOLD, versionMarkers, typicalDuration } from '../../src/core/match.ts';
 import type { Candidate, Lyrics, ScoredCandidate } from '../../src/core/types.ts';
 
 const synced: Lyrics = { synced: true, instrumental: false, lines: [{ time: 1000, text: 'a' }] };
@@ -53,6 +53,12 @@ describe('matching', () => {
     expect(scoreCandidate(query, candidate({ durationMs: 260000 })).score).to.be.below(THRESHOLD);
     expect(scoreCandidate(query, candidate({ title: 'Transatlanticism', durationMs: 220000 })).score).to.be.below(THRESHOLD);
     expect(scoreCandidate(query, candidate({ artist: 'The Postal Service', durationMs: 220000 })).score).to.be.below(THRESHOLD);
+  });
+
+  it('takes off a title the suffixes that name the same recording, leaving the rest as written', () => {
+    const plain = { 'Dirty Laundry - 2024 Remaster': 'Dirty Laundry', 'Closer To You (ft. JNNA)': 'Closer To You', 'Hey (Mono) [Live]': 'Hey [Live]',
+      'Airbag': 'Airbag', 'Song - Live at Brixton': 'Song - Live at Brixton', 'Don\'t Stop (Remastered 2011) feat. X': 'Don\'t Stop', '(Remastered)': '' };
+    for (const [title, wanted] of Object.entries(plain)) expect(plainTitle(title), title).to.equal(wanted);
   });
 
   it('takes a band joined by "&" and by "and" for the same, and other bands with one for others', () => {

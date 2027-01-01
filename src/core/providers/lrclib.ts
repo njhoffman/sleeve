@@ -4,6 +4,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { parseLrc } from '../lrc.ts';
 import type { Candidate, LyricLine, Lyrics, TrackQuery } from '../types.ts';
+import { plainTitle } from '../match.ts';
 import { wordsFit } from '../words.ts';
 import { holdsLike } from '../throttle.ts';
 import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit } from './provider.ts';
@@ -13,7 +14,9 @@ import { ProviderHttpError, type Provider, type ProviderContext, type RateLimit 
 // by artist and title. A get hit is the best candidate, so search runs when get misses or when no duration is known
 // (get needs one), and, since get answers with one record (often an old one) and word-synced records come only from
 // search, when get's record has no word times: search's word-synced records join it, and when get's is not synced at all
-// (plain lyrics, or marked instrumental) its synced ones too; scoring (match.ts) keeps those of the wrong length out. That extra search failing leaves get's answer as it was. The service answers 503 "ServerOverloaded" under load, mostly for
+// (plain lyrics, or marked instrumental) its synced ones too; scoring (match.ts) keeps those of the wrong length out. When both find nothing, search runs
+// once more without the title's suffixes that name the same recording (plainTitle; it found 4 of this library's 18 such
+// misses, 2026-12-31). The extra search for better copies failing leaves get's answer as it was. The service answers 503 "ServerOverloaded" under load, mostly for
 // lookups it has not cached, so a 503 or 429 is retried once after a short pause, or after its Retry-After, which
 // also keeps every other request back until it has run out. Overloads often last minutes;
 // sleeved asks again later (src/now/session.ts) rather than holding the lookup up here.
@@ -272,8 +275,14 @@ export function createLrclib({ retries = RETRIES, retryDelayMs = RETRY_DELAY_MS,
           }
         }
       }
-      const records = await request('/search', { artist_name: query.artist, track_name: query.title }, context, retry, clock, hold, application()) as LrclibRecord[] | null;
-      return (records ?? []).map(toCandidate).filter((candidate): candidate is Candidate => candidate !== null);
+      const found = async (title: string) => {
+        const records = await request('/search', { artist_name: query.artist, track_name: title }, context, retry, clock, hold, application()) as LrclibRecord[] | null;
+        return (records ?? []).map(toCandidate).filter((candidate): candidate is Candidate => candidate !== null);
+      };
+      const candidates = await found(query.title);
+      // Nothing under the title as it is: once more without "- 2024 Remaster", "(feat. X)" and the like
+      const plain = plainTitle(query.title);
+      return candidates.length || !plain || plain === query.title ? candidates : found(plain);
     }
   };
 }

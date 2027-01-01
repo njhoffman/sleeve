@@ -20,6 +20,17 @@ export function normalizeTitle(title: string): string {
   return text.replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
 }
 
+// The title as written, less the suffixes normalizeTitle drops, for asking a service that matches names literally:
+// "Dirty Laundry - 2024 Remaster" to "Dirty Laundry"
+export function plainTitle(title: string): string {
+  const sameRecording = (suffix: string) => SAME_RECORDING.test(suffix.toLowerCase());
+  return title
+    .replace(/[([]\s*(feat|ft|featuring|with)\.?\s[^)\]]*[)\]]/gi, ' ').replace(/\s(feat|ft|featuring)\.?\s.*$/i, ' ')
+    .replace(/[([]([^)\]]*)[)\]]/g, (whole, inner: string) => (sameRecording(inner) ? ' ' : whole))
+    .replace(/\s[-–—]\s(.*)$/, (whole, tail: string) => (sameRecording(tail) ? ' ' : whole))
+    .replace(/\s+/g, ' ').trim();
+}
+
 // Artists: the same, and also only the first credited artist ("A & B", "A, B", "A feat. B" count as A)
 export function normalizeArtist(artist: string): string {
   const first = artist.split(/\s*(?:,|;|\/|\s&\s|\sx\s|\sfeat\.?\s|\sft\.?\s|\sfeaturing\s|\swith\s)\s*/i)[0];

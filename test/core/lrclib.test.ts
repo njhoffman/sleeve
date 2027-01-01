@@ -86,6 +86,21 @@ describe('LRCLIB provider', () => {
     expect(noDuration.calls.map(call => new URL(call.url).pathname)).to.deep.equal(['/api/search']);
   });
 
+  it('searches once more without the title\'s suffixes when nothing is found under it as it is', async () => {
+    const titled = { ...query, title: `${query.title} - 2011 Remaster` };
+    const titles = (calls: Array<{ url: string }>) => calls.filter(call => call.url.includes('/search')).map(call => new URL(call.url).searchParams.get('track_name'));
+    const found = context([{ match: /\/api\/get\?/, status: 404 }, { match: /\/api\/search\?.*Remaster/, body: [] }, { match: /\/api\/search\?/, body: [deathCab] }]);
+    expect((await provider.search(titled, found.context)).map(candidate => candidate.id)).to.deep.equal([String(deathCab.id)]);
+    expect(titles(found.calls)).to.deep.equal([titled.title, query.title]);
+    // Found as it is, or nothing to take off: asked once
+    const asIs = context([{ match: /\/api\/get\?/, status: 404 }, { match: /\/api\/search\?/, body: [deathCab] }]);
+    await provider.search(titled, asIs.context);
+    expect(titles(asIs.calls)).to.deep.equal([titled.title]);
+    const bare = context([{ match: /\/api\/get\?/, status: 404 }, { match: /\/api\/search\?/, body: [] }]);
+    expect(await provider.search(query, bare.context)).to.deep.equal([]);
+    expect(titles(bare.calls)).to.deep.equal([query.title]);
+  });
+
   describe('Retry-After', () => {
     // A clock the test moves; sleeping moves it too
     const clocked = (retries: number) => {
