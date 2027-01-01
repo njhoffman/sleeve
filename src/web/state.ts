@@ -10,6 +10,8 @@ interface Draft {
   chosen: Styles;
   edits: Look;
 }
+// The changes not saved, by preset, as they are kept over a reload
+export type Kept = Array<[string, Draft]>;
 const UNTOUCHED: Draft = { chosen: {}, edits: {} };
 
 export const isTouched = ({ chosen, edits }: Draft): boolean => Object.keys(chosen).length > 0 || Object.keys(edits).length > 0;
@@ -43,6 +45,20 @@ export class Editor {
   // The presets with changes not saved
   get unsaved(): string[] {
     return [...this.drafts.keys()].filter(name => this.touched(name));
+  }
+
+  kept(): Kept {
+    return [...this.drafts];
+  }
+
+  // What kept() gave before a reload, but for presets and styles deleted since; the history starts anew
+  restore(kept: Kept, catalogue: Catalogue): void {
+    this.drafts.clear();
+    for (const [name, { chosen, edits }] of kept) {
+      if (!catalogue.presets.some(preset => preset.name === name)) continue;
+      const there = Object.entries(chosen).filter(([kind, style]) => catalogue.styles[kind as StyleKind]?.some(each => each.name === style));
+      this.keep(name, { chosen: Object.fromEntries(there), edits });
+    }
   }
 
   select(name: string): void {

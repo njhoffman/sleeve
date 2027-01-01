@@ -1,7 +1,7 @@
 import { STYLE_KINDS, stylesKey, type Rating, type StyleKind } from '../presets/kinds.ts';
 import { numberOf, type Control } from '../presets/properties.ts';
 import { API_PATH, TOKEN_HEADER, type Catalogue, type PresetShown, type Shown } from './api.ts';
-import { chosenIn, colorText, Editor, filterPresets, hardHere, ownStyleText, parseColor, RATING_FILTERS, rowsOf, valueProblem, withUnit, type Colors, type RatingFilter, type Row } from './state.ts';
+import { chosenIn, colorText, Editor, filterPresets, hardHere, ownStyleText, parseColor, RATING_FILTERS, rowsOf, valueProblem, withUnit, type Colors, type RatingFilter, type Row, type Kept } from './state.ts';
 
 // The preset page (docs/specs/presets.md): the presets on the left, the chosen one in the real page's own frame, a picker
 // for each kind of style under it, and every setting with a control on the right. The server makes the look
@@ -68,7 +68,12 @@ function notice(text: string, bad = false): void {
 }
 const failed = (error: unknown) => notice(error instanceof Error ? error.message : String(error), true);
 
-const instance = `web-${Math.random().toString(36).slice(2, 12)}`;
+// A reload keeps the frame's instance, so the server holds one look for this page, and the changes not saved. Only a
+// reload: a tab duplicated has the same storage, and is a page of its own
+const reloaded = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
+const INSTANCE_KEY = 'sleeve-presets-instance', DRAFTS_KEY = 'sleeve-presets-drafts';
+const instance = (reloaded && sessionStorage.getItem(INSTANCE_KEY)) || `web-${Math.random().toString(36).slice(2, 12)}`;
+sessionStorage.setItem(INSTANCE_KEY, instance);
 let catalogue: Catalogue;
 let editor: Editor;
 let shown: Shown = { look: {}, base: {}, options: [] };
@@ -79,26 +84,26 @@ const preset = (): PresetShown => catalogue.presets.find(({ name }) => name === 
 // The look, asked for after each change: the newest one only, one at a time, however fast a slider moves
 let asking = false, askAgain = false;
 async function show(): Promise<void> {
+  sessionStorage.setItem(DRAFTS_KEY, JSON.stringify(editor.kept()));
   if (asking) {
     askAgain = true;
     return;
   }
   asking = true;
-  try {
-    do {
-      askAgain = false;
+  do {
+    askAgain = false;
+    try {
       const answer = await ask<Shown>('show', { ...editor.made, instance });
       // A newer change is on its way: its answer is the one to draw
       if (!askAgain) {
         shown = answer;
         drawProperties();
       }
-    } while (askAgain);
-  } catch (error) {
-    failed(error);
-  } finally {
-    asking = false;
-  }
+    } catch (error) {
+      failed(error);
+    }
+  } while (askAgain);
+  asking = false;
 }
 
 function changed(): void {
@@ -632,6 +637,7 @@ async function start(): Promise<void> {
   const wanted = params.get('preset');
   const first = catalogue.presets.find(({ name }) => name === wanted) ?? catalogue.presets[0];
   editor = new Editor(first.name, chosenIn(params, catalogue));
+  if (reloaded) editor.restore(JSON.parse(sessionStorage.getItem(DRAFTS_KEY) ?? '[]') as Kept, catalogue);
   $('rating-filter').append(...RATING_FILTERS.map(value => element('option', { value, text: value })));
   $('size').append(...SIZES.map(([text]) => element('option', { text })));
   listen();

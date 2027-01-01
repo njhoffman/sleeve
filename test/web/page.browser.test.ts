@@ -73,6 +73,37 @@ describe('the preset page in a browser', function () {
     expect(errors).to.deep.equal([]);
   });
 
+  it('keeps the changes not saved, and its frame\'s look, over a reload', async () => {
+    await open({ name: 'defaults' });
+    const frame = () => page.getAttribute('#frame', 'src');
+    const before = await frame();
+    await page.locator('#set-lyrics-scale').fill('1.5');
+    expect(await inFrame('--lyrics-scale', '1.5')).to.equal('1.5');
+    page.on('dialog', dialog => void dialog.accept());
+    await page.reload();
+    await page.locator('.property').first().waitFor();
+    expect(await page.textContent('#name')).to.equal('defaults, changed');
+    expect(await inFrame('--lyrics-scale', '1.5')).to.equal('1.5');
+    expect(new URL((await frame())!, page.url()).searchParams.get('instance')).to.equal(new URL(before!, page.url()).searchParams.get('instance')).and.to.match(/^web-/);
+    expect(errors).to.deep.equal([]);
+  });
+
+  it('sends the newest change though one before it failed', async () => {
+    await open({ name: 'defaults' });
+    let fail: () => void = () => {};
+    const failing = new Promise<void>(resolve => { fail = resolve; });
+    let asked = 0;
+    await page.route('**/show', async route => {
+      if (asked++) return route.continue();
+      await failing;
+      return route.abort();
+    });
+    await page.locator('#set-lyrics-scale').fill('1.4');
+    await page.locator('#set-lyrics-scale').fill('1.5');
+    fail();
+    expect(await inFrame('--lyrics-scale', '1.5')).to.equal('1.5');
+  });
+
   it('shows a slider, a typed value and a color as they change, and goes back a change at a time', async () => {
     await open({ name: 'defaults' });
     await page.locator('#set-lyrics-scale').fill('1.5');

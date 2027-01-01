@@ -376,12 +376,14 @@ Categories: robustness cleanup security contract
       0) stays out of the list after a new look is saved under its name. The gallery, the page and `sleeve presets
       save` each do it their own way. Fix: one function that forgets the name's ratings and carries over the source's.
       Done in 0.124.0: `PresetRatings.saved`, in all three.
-- [~] **The preset page drops the newest change after an error.** (p3) [bug] (added 2027-01-01) `show()`
+- [x] **The preset page drops the newest change after an error.** (p3) [bug] (added 2027-01-01) (done 2027-01-01 11:45) `show()`
       (src/web/main.ts) leaves its loop when a request fails while a newer change waits, and that one is never sent.
       Fix: catch inside the loop.
-- [~] **Reloading the preset page loses unsaved settings and leaves a look behind.** (p3) [bug] (added 2027-01-01)
+      Done in 0.124.0: as described.
+- [x] **Reloading the preset page loses unsaved settings and leaves a look behind.** (p3) [bug] (added 2027-01-01) (done 2027-01-01 11:45)
       Only the preset and styles are in the address, and the page's instance name is new each time, so the server
       sends every old look with each display message. Fix: both in `sessionStorage`.
+      Done in 0.124.0: as described, for a reload only, since a tab duplicated has the same storage.
 - [ ] **Your own styles from the command line.** (p3) [feature] (added 2027-01-01) Only the page saves and deletes
       them; `saveStyle` and `deleteStyle` are there.
 - [ ] **Save what is on screen as a preset.** (p3) [feature] (added 2027-01-01) What `sleeve ctl display` changed

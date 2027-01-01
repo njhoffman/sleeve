@@ -8,6 +8,7 @@ All notable changes to sleeve are recorded here. The format follows
 
 ### Fixed
 
+- The preset page keeps changes you have not saved when it is reloaded, and sends the newest change even when one before it failed.
 - A preset saved over another of yours has its own rating, not the old one's: one saved over a hidden preset shows in the list.
 - A pick, offset or report made in the demo, the gallery or with a command shows in every open window within a second, and is no longer overwritten by the next nudge there.
 - `sleeve check` counts a player's own offset, which the display's keys set, and proposes one for that player. `--player` names another.

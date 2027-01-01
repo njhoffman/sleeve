@@ -19,6 +19,21 @@ describe('the preset page\'s state', () => {
     expect(editor.unsaved).to.deep.equal(['two']);
   });
 
+  it('takes up what was kept over a reload, but for presets and styles gone since', () => {
+    const editor = new Editor('one');
+    editor.style('colors', 'blue');
+    editor.style('words', 'mine');
+    editor.set('align', 'center');
+    editor.select('gone');
+    editor.set('align', 'left');
+    const kept = JSON.parse(JSON.stringify(editor.kept())) as ReturnType<Editor['kept']>;
+    const again = new Editor('one', { colors: 'gold' });
+    again.restore(kept, { presets: [preset('one')], styles: { colors: [{ name: 'blue' }], words: [{ name: 'ball' }] } } as unknown as Catalogue);
+    expect(again.draft).to.deep.equal({ chosen: { colors: 'blue' }, edits: { align: 'center' } });
+    expect(again.unsaved).to.deep.equal(['one']);
+    expect(again.canUndo).to.equal(false);
+  });
+
   it('lets a style take the place of the settings changed by hand of its kind, and of no other', () => {
     const editor = new Editor('one');
     editor.set('--lyrics-color', '#ffffff');
